@@ -74,6 +74,11 @@ class EncounterStoreIT {
       var legendary = byId(store.entries(encounter));
       assertThat(legendary.get(troll).legendaryPoints()).isEqualTo(3);
       assertThat(legendary.get(goblin).legendaryPoints()).isEqualTo(0);
+      store.update(legendary.get(troll).recharge(java.util.Set.of("Fire Breath", "Spit")));
+      var recharging = byId(store.entries(encounter));
+      assertThat(recharging.get(troll).rechargeSpent())
+          .containsExactlyInAnyOrder("Fire Breath", "Spit");
+      assertThat(recharging.get(goblin).rechargeSpent()).isEmpty();
       // Changing another field keeps the marks.
       store.update(updated.get(troll).initiative(5, null));
       var again = byId(store.entries(encounter)).get(troll);

@@ -50,8 +50,13 @@ public final class EncounterState {
       Vitals npcVitals,
       boolean dyingByTrait,
       boolean regenSuppressed,
-      int legendaryPoints) {
+      int legendaryPoints,
+      Set<String> rechargeSpent) {
     private static final int REMOVED = Integer.MAX_VALUE;
+
+    public Entry {
+      rechargeSpent = rechargeSpent == null ? Set.of() : Set.copyOf(rechargeSpent);
+    }
 
     public Entry(
         UUID id,
@@ -62,7 +67,19 @@ public final class EncounterState {
         Integer tie,
         Tactics tactics,
         Vitals npcVitals) {
-      this(id, character, monster, ordinal, initiative, tie, tactics, npcVitals, false, false, 0);
+      this(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          false,
+          false,
+          0,
+          Set.of());
     }
 
     public boolean present() {
@@ -85,7 +102,8 @@ public final class EncounterState {
           npcVitals,
           dyingByTrait,
           regenSuppressed,
-          legendaryPoints);
+          legendaryPoints,
+          rechargeSpent);
     }
 
     public Entry tactics(Tactics next) {
@@ -100,7 +118,8 @@ public final class EncounterState {
           npcVitals,
           dyingByTrait,
           regenSuppressed,
-          legendaryPoints);
+          legendaryPoints,
+          rechargeSpent);
     }
 
     public Entry vitals(Vitals next) {
@@ -115,7 +134,8 @@ public final class EncounterState {
           next,
           dyingByTrait,
           regenSuppressed,
-          legendaryPoints);
+          legendaryPoints,
+          rechargeSpent);
     }
 
     public Entry marks(boolean nextDyingByTrait, boolean nextRegenSuppressed) {
@@ -130,7 +150,8 @@ public final class EncounterState {
           npcVitals,
           nextDyingByTrait,
           nextRegenSuppressed,
-          legendaryPoints);
+          legendaryPoints,
+          rechargeSpent);
     }
 
     /** The unspent legendary action points of a creature that has them (RS-MON-028). */
@@ -146,7 +167,25 @@ public final class EncounterState {
           npcVitals,
           dyingByTrait,
           regenSuppressed,
-          points);
+          points,
+          rechargeSpent);
+    }
+
+    /** The recharge abilities that are spent and wait for a roll (RS-MON-009). */
+    public Entry recharge(Set<String> spent) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          dyingByTrait,
+          regenSuppressed,
+          legendaryPoints,
+          spent);
     }
   }
 

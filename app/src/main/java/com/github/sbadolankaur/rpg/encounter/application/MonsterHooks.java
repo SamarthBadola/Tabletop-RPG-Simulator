@@ -8,6 +8,7 @@ import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RollPlan;
 import com.github.sbadolankaur.rpg.engine.monster.EncounterXp;
 import com.github.sbadolankaur.rpg.engine.monster.HookedDamage;
+import com.github.sbadolankaur.rpg.engine.monster.Recharge;
 import com.github.sbadolankaur.rpg.engine.monster.Regeneration;
 import com.github.sbadolankaur.rpg.engine.monster.SpecialTraits;
 import com.github.sbadolankaur.rpg.engine.monster.TraitRules;
@@ -63,6 +64,7 @@ final class MonsterHooks {
    * makes a death save.
    */
   static void startOfTurn(Context context, Creature creature) {
+    rechargeTurn(context, creature);
     if (!defender(context, creature).regeneration()) return;
     var entry = creature.entry();
     var before = creature.vitals().health();
@@ -199,5 +201,54 @@ final class MonsterHooks {
 
   private static RollPlan extra(String name) {
     return RollPlan.builder().dice(name, name, DiceExpression.parse("2d6"), true).build();
+  }
+
+  /** The recharge abilities of a monster definition, in stat-block order (RS-MON-009). */
+  static List<Recharge.Ability> rechargeAbilities(Map<String, ?> definition) {
+    var abilities = new ArrayList<Recharge.Ability>();
+    if (definition.get("actions") instanceof List<?> actions) {
+      for (var action : actions) {
+        if (action instanceof Map<?, ?> fields
+            && fields.get("name") instanceof String name
+            && fields.get("recharge") instanceof Map<?, ?> recharge
+            && recharge.get("threshold") instanceof Number threshold) {
+          abilities.add(new Recharge.Ability(name, threshold.intValue()));
+        }
+      }
+    }
+    return abilities;
+  }
+
+  /** The START_OF_OWN_TURN step: one d6 for each spent ability (RS-MON-009, RS-MON-R15). */
+  static void rechargeTurn(Context context, Creature creature) {
+    var entry = creature.entry();
+    if (entry.monster() == null || entry.rechargeSpent().isEmpty()) return;
+    var abilities =
+        context
+            .content
+            .find("monster", entry.monster())
+            .map(definition -> rechargeAbilities(definition.fields()))
+            .orElse(List.of());
+    var turn = Recharge.startOfTurn(abilities, entry.rechargeSpent(), context.random());
+    for (var roll : turn.rolls()) {
+      context.dm(
+          "RechargeRolled",
+          Map.of(
+              "combatantId",
+              entry.id(),
+              "ability",
+              roll.id(),
+              "die",
+              roll.die(),
+              "recharged",
+              roll.recharged()));
+    }
+    if (!turn.spent().equals(entry.rechargeSpent())) context.update(entry.recharge(turn.spent()));
+  }
+
+  /** Marks a recharge ability as used. A spent ability cannot be used until it recharges. */
+  static void spendRecharge(Context context, UUID combatant, String ability) {
+    var entry = context.entries.get(combatant);
+    context.update(entry.recharge(Recharge.spend(entry.rechargeSpent(), ability)));
   }
 }

@@ -109,7 +109,7 @@ public class EncounterStore {
   public List<Entry> entries(UUID encounter) {
     return jdbc.sql(
             """
-        SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text, dying_by_trait, regen_suppressed, legendary_points
+        SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text, dying_by_trait, regen_suppressed, legendary_points, recharge_spent::text
         FROM combatant WHERE encounter_id = ? ORDER BY ordinal
         """)
         .param(encounter)
@@ -127,7 +127,8 @@ public class EncounterStore {
                   vitals == null ? null : json.readValue(vitals, Vitals.class),
                   row.getBoolean(9),
                   row.getBoolean(10),
-                  row.getInt(11));
+                  row.getInt(11),
+                  spent(row.getString(12)));
             })
         .list();
   }
@@ -135,8 +136,8 @@ public class EncounterStore {
   public void add(UUID encounter, Entry entry) {
     jdbc.sql(
             """
-        INSERT INTO combatant (id,encounter_id,character_id,monster_key,ordinal,initiative,tie_order,tactics,npc_vitals,dying_by_trait,regen_suppressed,legendary_points)
-        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?)
+        INSERT INTO combatant (id,encounter_id,character_id,monster_key,ordinal,initiative,tie_order,tactics,npc_vitals,dying_by_trait,regen_suppressed,legendary_points,recharge_spent)
+        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,CAST(? AS jsonb))
         """)
         .params(
             entry.id(),
@@ -150,14 +151,15 @@ public class EncounterStore {
             entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()),
             entry.dyingByTrait(),
             entry.regenSuppressed(),
-            entry.legendaryPoints())
+            entry.legendaryPoints(),
+            spentJson(entry))
         .update();
   }
 
   public void update(Entry entry) {
     jdbc.sql(
             """
-        UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb), dying_by_trait=?, regen_suppressed=?, legendary_points=?
+        UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb), dying_by_trait=?, regen_suppressed=?, legendary_points=?, recharge_spent=CAST(? AS jsonb)
         WHERE id=?
         """)
         .params(
@@ -168,8 +170,19 @@ public class EncounterStore {
             entry.dyingByTrait(),
             entry.regenSuppressed(),
             entry.legendaryPoints(),
+            spentJson(entry),
             entry.id())
         .update();
+  }
+
+  private String spentJson(Entry entry) {
+    return json.writeValueAsString(new java.util.TreeSet<>(entry.rechargeSpent()));
+  }
+
+  private java.util.Set<String> spent(String text) {
+    var names = new java.util.TreeSet<String>();
+    for (var name : json.readTree(text)) names.add(name.asString());
+    return names;
   }
 
   public void remove(UUID encounter, UUID id) {

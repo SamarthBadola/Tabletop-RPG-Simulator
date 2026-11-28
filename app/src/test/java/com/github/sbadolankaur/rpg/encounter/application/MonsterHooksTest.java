@@ -62,4 +62,18 @@ class MonsterHooksTest {
     assertThat(MonsterHooks.MARTIAL_ADVANTAGE).isEqualTo("Martial Advantage");
     assertThat(MonsterHooks.SURPRISE_ATTACK).isEqualTo("Surprise Attack");
   }
+
+  @Test
+  void readsTheRechargeAbilitiesInStatBlockOrder() {
+    var definition =
+        Map.of(
+            "actions",
+            List.of(
+                Map.of("name", "Bite"),
+                Map.of("name", "Fire Breath", "recharge", Map.of("threshold", 5)),
+                Map.of("name", "Spit", "recharge", Map.of("threshold", 6))));
+    assertThat(MonsterHooks.rechargeAbilities(definition))
+        .extracting(ability -> ability.id() + ":" + ability.minimum())
+        .containsExactly("Fire Breath:5", "Spit:6");
+  }
 }
