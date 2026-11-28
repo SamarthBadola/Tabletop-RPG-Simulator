@@ -55,4 +55,11 @@ class MonsterHooksTest {
     assertThat(MonsterHooks.xp(Map.of("challenge", Map.of("cr", 3, "xp", 700)))).isEqualTo(700);
     assertThat(MonsterHooks.xp(Map.of())).isEqualTo(0);
   }
+
+  @Test
+  void theTraitNamesAreTheOnesTheAttackReads() {
+    assertThat(MonsterHooks.PACK_TACTICS).isEqualTo("Pack Tactics");
+    assertThat(MonsterHooks.MARTIAL_ADVANTAGE).isEqualTo("Martial Advantage");
+    assertThat(MonsterHooks.SURPRISE_ATTACK).isEqualTo("Surprise Attack");
+  }
 }

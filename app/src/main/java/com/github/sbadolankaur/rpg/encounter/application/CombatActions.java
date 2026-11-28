@@ -83,7 +83,9 @@ public class CombatActions {
       boolean opportunity) {
     var target = target(context, request.target());
     context.geometry.validateEnemyNearTarget(
-        request.enemyNearTarget(), attacker.features().contains(RogueFeatures.SNEAK_ATTACK));
+        request.enemyNearTarget(),
+        attacker.features().contains(RogueFeatures.SNEAK_ATTACK)
+            || MonsterHooks.readsAllyNextToTarget(context, attacker));
     if (request.actor().equals(request.target())) throw new CampaignException(Code.INVALID_TARGET);
     if (request.distance() < 0 || request.distance() > weapon.longRange())
       throw new CampaignException(Code.TARGET_OUT_OF_RANGE);
@@ -146,6 +148,8 @@ public class CombatActions {
     var penalties = new ArrayList<>(sources.disadvantages());
     penalties.addAll(opponentSources.disadvantages());
     penalties.addAll(ownSources.disadvantages());
+    if (MonsterHooks.packTactics(context, attacker, request.enemyNearTarget()))
+      advantages.add(MonsterHooks.PACK_TACTICS);
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
     if (Exhaustion.disadvantagesAttacksAndSaves(attacker.vitals().exhaustion()))
       penalties.add("Exhaustion");
@@ -282,6 +286,16 @@ public class CombatActions {
             CombatRolls.damage(
                 sneak, attack.critical(), CriticalDiceMode.valueOf(criticalMode), context.random());
         context.dice("Sneak Attack", request.actor(), roll);
+        damage.merge(weapon.damage().getFirst().type(), roll.total(), Math::addExact);
+      }
+      var trait =
+          MonsterHooks.extraDamage(
+              context, currentAttacker, target, true, request.enemyNearTarget());
+      if (trait != null) {
+        var roll =
+            CombatRolls.damage(
+                trait, attack.critical(), CriticalDiceMode.valueOf(criticalMode), context.random());
+        context.dice("Trait damage", request.actor(), roll);
         damage.merge(weapon.damage().getFirst().type(), roll.total(), Math::addExact);
       }
       CuttingWords.lowerDamage(context, request.actor(), damage);

@@ -4,10 +4,13 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
+import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
+import com.github.sbadolankaur.rpg.engine.dice.RollPlan;
 import com.github.sbadolankaur.rpg.engine.monster.EncounterXp;
 import com.github.sbadolankaur.rpg.engine.monster.HookedDamage;
 import com.github.sbadolankaur.rpg.engine.monster.Regeneration;
 import com.github.sbadolankaur.rpg.engine.monster.SpecialTraits;
+import com.github.sbadolankaur.rpg.engine.monster.TraitRules;
 import com.github.sbadolankaur.rpg.engine.monster.ZeroHitPointHook;
 import java.util.ArrayList;
 import java.util.List;
@@ -138,5 +141,63 @@ final class MonsterHooks {
       members.add(new EncounterXp.Member(xp, false, false));
     }
     return EncounterXp.total(members);
+  }
+
+  static final String PACK_TACTICS = "Pack Tactics";
+  static final String MARTIAL_ADVANTAGE = "Martial Advantage";
+  static final String SURPRISE_ATTACK = "Surprise Attack";
+
+  /** The trait names of a creature. Players have none. */
+  static List<String> traits(Context context, Creature creature) {
+    String monster = creature.entry().monster();
+    if (monster == null) return List.of();
+    return context
+        .content
+        .find("monster", monster)
+        .map(definition -> traitNames(definition.fields()))
+        .orElse(List.of());
+  }
+
+  /** Whether the creature has a trait that reads whether an ally is next to the target. */
+  static boolean readsAllyNextToTarget(Context context, Creature creature) {
+    var names = traits(context, creature);
+    return names.contains(PACK_TACTICS) || names.contains(MARTIAL_ADVANTAGE);
+  }
+
+  /**
+   * Pack Tactics (RS-MON-019). Without a grid the DM says whether an ally is next to the target, so
+   * an answer that was not given counts as no.
+   */
+  static boolean packTactics(Context context, Creature attacker, Boolean allyNextToTarget) {
+    return traits(context, attacker).contains(PACK_TACTICS)
+        && TraitRules.packTacticsAdvantage(Boolean.TRUE.equals(allyNextToTarget));
+  }
+
+  /**
+   * The extra dice of Martial Advantage (RS-MON-020) or Surprise Attack (RS-MON-021) for a hit, or
+   * null. Martial Advantage is spent once per turn. The dice double on a critical hit when rolled.
+   */
+  static RollPlan extraDamage(
+      Context context, Creature attacker, Creature target, boolean hit, Boolean allyNextToTarget) {
+    var names = traits(context, attacker);
+    var id = attacker.entry().id();
+    if (names.contains(MARTIAL_ADVANTAGE)
+        && TraitRules.martialAdvantageApplies(
+            hit,
+            Boolean.TRUE.equals(allyNextToTarget),
+            context.table.budget().sneakAttackUsed().contains(id))) {
+      CombatActions.spend(context, budget -> budget.sneakAttack(id));
+      return extra(MARTIAL_ADVANTAGE);
+    }
+    if (names.contains(SURPRISE_ATTACK)
+        && TraitRules.surpriseAttackApplies(
+            hit, context.table.round(), target.entry().tactics().surprised())) {
+      return extra(SURPRISE_ATTACK);
+    }
+    return null;
+  }
+
+  private static RollPlan extra(String name) {
+    return RollPlan.builder().dice(name, name, DiceExpression.parse("2d6"), true).build();
   }
 }
