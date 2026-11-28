@@ -1088,7 +1088,7 @@ public class CombatActions {
   }
 
   /** What gives a creature advantage or disadvantage on a saving throw of one ability. */
-  private static AdvantageSources saveSources(Context context, Creature creature, Ability ability) {
+  static AdvantageSources saveSources(Context context, Creature creature, Ability ability) {
     boolean dodge =
         ability == Ability.DEX
             && creature.entry().tactics().dodging()
@@ -1111,6 +1111,20 @@ public class CombatActions {
         ? CombatConditions.forcedSaveFailure(creature.conditions(), form.ability())
         : CombatConditions.forcedCheckFailure(
             creature.conditions(), form.requiresSight(), form.requiresHearing());
+  }
+
+  /** A monster's saving-throw action, such as a breath weapon (RS-MON-009, RS-MON-R15). */
+  public Reply monsterAction(
+      UUID campaign, UUID id, UUID actor, Envelope envelope, MonsterActions.Use form) {
+    return commands.run(
+        campaign,
+        id,
+        actor,
+        envelope,
+        "monster-actions",
+        form,
+        true,
+        context -> MonsterActions.resolve(context, form));
   }
 
   public Reply firstAid(UUID campaign, UUID id, UUID actor, Envelope envelope, Help form) {
@@ -1198,7 +1212,7 @@ public class CombatActions {
     return new AdvantageSources(authored.advantages(), penalties);
   }
 
-  private static boolean defense(Creature target, String kind, String type, boolean magical) {
+  static boolean defense(Creature target, String kind, String type, boolean magical) {
     return target.defenses().stream()
         .anyMatch(defense -> defense.kind().equals(kind) && defense.applies(type, magical));
   }

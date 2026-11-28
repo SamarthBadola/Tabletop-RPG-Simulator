@@ -100,7 +100,19 @@
         "ability": "str",
         "dc": "15",
         "onSuccess": "none"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "2d8+4",
+          "damageType": "bludgeoning"
+        },
+        {
+          "type": "damage",
+          "roll": "2d8+4",
+          "damageType": "bludgeoning"
+        }
+      ]
     }
   ],
   "notes": [

@@ -2279,6 +2279,50 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aBreathWeaponRollsOneDamageForEveryoneSpendsTheActionAndWaitsToRecharge() throws Exception {
+    var bout = combatFixture(true);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "step7-test:legendary-creature"))
+        .andExpect(status().isSeeOther());
+    UUID dragon =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE monster_key = 'step7-test:legendary-creature'",
+            UUID.class);
+    forceCombatDice(3, 2, 20, 4, 3, 2);
+    submitBout(bout, "/start");
+    assertThat(jdbcTemplate.queryForObject("SELECT acting_id FROM encounter", UUID.class))
+        .isEqualTo(dragon);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/monster-actions", bout.id())
+                .param("actorId", dragon.toString())
+                .param("actionName", "Fire Breath")
+                .param("targetIds", bout.first().toString()))
+        .andExpect(status().is3xxRedirection());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (payload->'damage'->>'fire')::int FROM combat_event"
+                    + " WHERE type = 'DamageTaken'",
+                Integer.class))
+        .isEqualTo(7);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT recharge_spent::text FROM combatant WHERE id = ?", String.class, dragon))
+        .contains("Fire Breath");
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/monster-actions", bout.id())
+                .param("actorId", dragon.toString())
+                .param("actionName", "Fire Breath")
+                .param("targetIds", bout.first().toString()))
+        .andExpect(status().is4xxClientError());
+  }
+
+  @Test
   void actionSurgeValidatesInputsAndGrantsAnAdditionalAction() throws Exception {
     var bout = combatFixture(false);
     jdbcTemplate.update("UPDATE pc_class SET level = 2 WHERE player_character_id = ?", bout.left());

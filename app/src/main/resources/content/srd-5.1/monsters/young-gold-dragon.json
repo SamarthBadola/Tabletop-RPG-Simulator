@@ -114,7 +114,14 @@
         "ability": "dex",
         "dc": "17",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "10d10",
+          "damageType": "fire"
+        }
+      ]
     },
     {
       "name": "Weakening Breath",

@@ -121,7 +121,14 @@
         "ability": "con",
         "dc": "14",
         "onSuccess": "none"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "1d10",
+          "damageType": "poison"
+        }
+      ]
     },
     {
       "name": "Stunning Screech",

@@ -93,7 +93,14 @@
         "ability": "dex",
         "dc": "11",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "5d8",
+          "damageType": "acid"
+        }
+      ]
     }
   ]
 }

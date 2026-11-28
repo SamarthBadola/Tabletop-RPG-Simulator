@@ -65,7 +65,19 @@
         "ability": "dex",
         "dc": "12",
         "onSuccess": "none"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "3d6",
+          "damageType": "acid"
+        },
+        {
+          "type": "damage",
+          "roll": "6d6",
+          "damageType": "acid"
+        }
+      ]
     }
   ],
   "notes": [

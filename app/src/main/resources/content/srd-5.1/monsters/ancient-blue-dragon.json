@@ -140,7 +140,14 @@
         "ability": "dex",
         "dc": "23",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "16d10",
+          "damageType": "lightning"
+        }
+      ]
     }
   ],
   "legendaryActions": {

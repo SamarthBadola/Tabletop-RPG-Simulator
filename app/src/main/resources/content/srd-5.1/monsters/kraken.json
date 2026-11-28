@@ -122,7 +122,14 @@
         "ability": "dex",
         "dc": "18",
         "onSuccess": "none"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "1d6",
+          "damageType": "bludgeoning"
+        }
+      ]
     },
     {
       "name": "Lightning Storm",
@@ -131,7 +138,14 @@
         "ability": "dex",
         "dc": "23",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "4d10",
+          "damageType": "lightning"
+        }
+      ]
     }
   ],
   "legendaryActions": {

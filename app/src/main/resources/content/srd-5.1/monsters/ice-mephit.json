@@ -109,7 +109,14 @@
         "ability": "dex",
         "dc": "10",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "2d4",
+          "damageType": "cold"
+        }
+      ]
     }
   ],
   "notes": [

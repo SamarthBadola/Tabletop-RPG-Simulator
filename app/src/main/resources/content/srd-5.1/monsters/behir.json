@@ -98,7 +98,14 @@
         "ability": "dex",
         "dc": "16",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "12d10",
+          "damageType": "lightning"
+        }
+      ]
     },
     {
       "name": "Swallow",
@@ -107,7 +114,14 @@
         "ability": "con",
         "dc": "14",
         "onSuccess": "none"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "6d6",
+          "damageType": "acid"
+        }
+      ]
     }
   ]
 }

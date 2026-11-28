@@ -87,7 +87,14 @@
         "ability": "dex",
         "dc": "13",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "7d6",
+          "damageType": "fire"
+        }
+      ]
     }
   ]
 }

@@ -121,7 +121,14 @@
         "ability": "dex",
         "dc": "17",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "12d8",
+          "damageType": "lightning"
+        }
+      ]
     }
   ]
 }

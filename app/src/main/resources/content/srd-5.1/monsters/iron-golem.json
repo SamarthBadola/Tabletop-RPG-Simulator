@@ -118,7 +118,14 @@
         "ability": "con",
         "dc": "19",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "10d8",
+          "damageType": "poison"
+        }
+      ]
     }
   ],
   "notes": [

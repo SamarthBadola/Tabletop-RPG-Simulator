@@ -81,6 +81,16 @@ final class ContentVocabulary {
                "properties":{"type":{"const":"heal"},"amount":{"$ref":"common.schema.json#/$defs/roll"}}}
               """,
               node -> new FeatureAmount(node.path("amount").asString())),
+          "damage",
+          new Entry(
+              """
+              {"type":"object","additionalProperties":false,"required":["type","roll","damageType"],
+               "properties":{"type":{"const":"damage"},"roll":{"$ref":"common.schema.json#/$defs/roll"},
+               "damageType":{"$ref":"#/$defs/damageType"}}}
+              """,
+              node ->
+                  new DamageEffect(
+                      node.path("roll").asString(), node.path("damageType").asString())),
           "grant_action",
           new Entry(
               """
@@ -190,6 +200,8 @@ final class ContentVocabulary {
                   }));
 
   private record FeatureAdvantage(String roll, String activeWhen) {}
+
+  private record DamageEffect(String roll, String damageType) {}
 
   private ContentVocabulary() {}
 

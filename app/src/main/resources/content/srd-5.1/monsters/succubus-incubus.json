@@ -107,7 +107,14 @@
         "ability": "con",
         "dc": "15",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "5d10+5",
+          "damageType": "psychic"
+        }
+      ]
     },
     {
       "name": "Etherealness",

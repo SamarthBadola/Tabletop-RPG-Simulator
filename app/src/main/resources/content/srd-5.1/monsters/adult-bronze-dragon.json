@@ -145,7 +145,14 @@
         "ability": "dex",
         "dc": "19",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "12d10",
+          "damageType": "lightning"
+        }
+      ]
     },
     {
       "name": "Repulsion Breath",

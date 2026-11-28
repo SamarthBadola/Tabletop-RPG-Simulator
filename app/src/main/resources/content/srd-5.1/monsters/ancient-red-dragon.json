@@ -140,7 +140,14 @@
         "ability": "dex",
         "dc": "24",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "26d6",
+          "damageType": "fire"
+        }
+      ]
     }
   ],
   "legendaryActions": {

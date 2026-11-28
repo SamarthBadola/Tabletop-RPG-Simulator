@@ -107,7 +107,14 @@
         "ability": "con",
         "dc": "17",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "12d8",
+          "damageType": "cold"
+        }
+      ]
     },
     {
       "name": "Paralyzing Breath",

@@ -141,7 +141,14 @@
         "ability": "dex",
         "dc": "22",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "14d8",
+          "damageType": "acid"
+        }
+      ]
     },
     {
       "name": "Slowing Breath",

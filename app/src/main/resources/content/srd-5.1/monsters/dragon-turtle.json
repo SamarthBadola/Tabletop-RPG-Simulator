@@ -116,7 +116,14 @@
         "ability": "con",
         "dc": "18",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "15d6",
+          "damageType": "fire"
+        }
+      ]
     }
   ]
 }

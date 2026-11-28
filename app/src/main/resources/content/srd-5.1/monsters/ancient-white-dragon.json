@@ -145,7 +145,14 @@
         "ability": "con",
         "dc": "22",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "16d8",
+          "damageType": "cold"
+        }
+      ]
     }
   ],
   "legendaryActions": {

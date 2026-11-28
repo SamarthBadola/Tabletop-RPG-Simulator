@@ -162,7 +162,14 @@
         "ability": "con",
         "dc": "20",
         "onSuccess": "none"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "16d6",
+          "damageType": "acid"
+        }
+      ]
     }
   ],
   "legendaryActions": {

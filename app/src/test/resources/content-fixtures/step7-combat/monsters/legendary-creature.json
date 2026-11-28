@@ -20,6 +20,13 @@
         "reach": 10,
         "hits": [{"roll": "1d4", "damageType": "bludgeoning"}]
       }
+    },
+    {
+      "name": "Fire Breath",
+      "text": "The creature exhales fire. Each creature in the area must make a DC 13 Dexterity saving throw, taking 7 (2d6) fire damage on a failed save, or half as much damage on a successful one.",
+      "save": {"ability": "dex", "dc": "13", "onSuccess": "half"},
+      "effects": [{"type": "damage", "roll": "2d6", "damageType": "fire"}],
+      "recharge": {"on": "START_OF_OWN_TURN", "die": "1d6", "threshold": 5}
     }
   ],
   "legendaryActions": {

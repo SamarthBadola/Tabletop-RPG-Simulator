@@ -13,6 +13,7 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatFeatures;
 import com.github.sbadolankaur.rpg.encounter.application.CombatOverrides;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
+import com.github.sbadolankaur.rpg.encounter.application.MonsterActions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
@@ -724,6 +725,27 @@ class EncounterController {
             new CombatActions.Help(
                 form.uuid("actorId"), form.uuid("targetId"), null, form.number("distanceFeet", 5))),
         "workspace");
+  }
+
+  @PostMapping("/{id}/monster-actions")
+  Object monsterAction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var result =
+        combat.monsterAction(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new MonsterActions.Use(
+                form.uuid("actorId"), form.optional("actionName"), form.ids("targetIds")));
+    return updated(campaign, id, actor, request, model, result, "workspace");
   }
 
   @PostMapping("/{id}/saving-throws")

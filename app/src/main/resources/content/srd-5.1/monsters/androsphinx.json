@@ -130,7 +130,14 @@
         "ability": "con",
         "dc": "18",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "8d10",
+          "damageType": "thunder"
+        }
+      ]
     }
   ],
   "legendaryActions": {

@@ -147,7 +147,14 @@
         "ability": "con",
         "dc": "18",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "16d6",
+          "damageType": "poison"
+        }
+      ]
     }
   ],
   "legendaryActions": {

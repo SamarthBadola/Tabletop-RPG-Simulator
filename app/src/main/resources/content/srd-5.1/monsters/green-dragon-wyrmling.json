@@ -93,7 +93,14 @@
         "ability": "con",
         "dc": "11",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "6d6",
+          "damageType": "poison"
+        }
+      ]
     }
   ],
   "notes": [

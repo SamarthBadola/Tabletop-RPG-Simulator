@@ -35,6 +35,22 @@
         }
       }
     },
+    "effect-damage" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "roll", "damageType" ],
+      "properties" : {
+        "type" : {
+          "const" : "damage"
+        },
+        "roll" : {
+          "$ref" : "common.schema.json#/$defs/roll"
+        },
+        "damageType" : {
+          "$ref" : "#/$defs/damageType"
+        }
+      }
+    },
     "effect-damage_die_reroll" : {
       "type" : "object",
       "additionalProperties" : false,

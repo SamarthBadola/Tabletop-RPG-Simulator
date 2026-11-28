@@ -89,7 +89,14 @@
         "ability": "con",
         "dc": "14",
         "onSuccess": "none"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "2d6+3",
+          "damageType": "bludgeoning"
+        }
+      ]
     }
   ]
 }

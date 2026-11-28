@@ -138,7 +138,14 @@
         "ability": "dex",
         "dc": "21",
         "onSuccess": "half"
-      }
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "roll": "16d6",
+          "damageType": "fire"
+        }
+      ]
     },
     {
       "name": "Sleep Breath",
