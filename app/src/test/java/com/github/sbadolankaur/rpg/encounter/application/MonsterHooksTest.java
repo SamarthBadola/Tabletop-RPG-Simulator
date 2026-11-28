@@ -49,4 +49,10 @@ class MonsterHooksTest {
     assertThat(MonsterHooks.legendaryUses(Map.of())).isEqualTo(0);
     assertThat(MonsterHooks.legendaryUses(Map.of("legendaryActions", "none"))).isEqualTo(0);
   }
+
+  @Test
+  void readsTheExperiencePointsOfADefinition() {
+    assertThat(MonsterHooks.xp(Map.of("challenge", Map.of("cr", 3, "xp", 700)))).isEqualTo(700);
+    assertThat(MonsterHooks.xp(Map.of())).isEqualTo(0);
+  }
 }

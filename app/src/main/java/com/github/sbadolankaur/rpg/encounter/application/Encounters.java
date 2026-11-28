@@ -142,7 +142,8 @@ public class Encounters {
                 .anyMatch(row -> row.features().contains(CombatFeatures.LAY_ON_HANDS))
             ? afflictions.activeCures(id).stream()
                 .collect(Collectors.groupingBy(CureChoice::target))
-            : Map.of());
+            : Map.of(),
+        MonsterHooks.encounterXp(entries.stream().filter(Encounters::present).toList(), content));
   }
 
   @Transactional(readOnly = true)
@@ -674,7 +675,8 @@ public class Encounters {
       Set<UUID> surpriseSuggestions,
       Map<String, String> conditionNames,
       Recap recap,
-      Map<UUID, List<CureChoice>> cureChoices) {}
+      Map<UUID, List<CureChoice>> cureChoices,
+      long xpTotal) {}
 
   public record Recap(int rounds, List<String> fallen, Map<String, Integer> resourcesSpent) {}
 

@@ -3,6 +3,8 @@ package com.github.sbadolankaur.rpg.encounter.application;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
+import com.github.sbadolankaur.rpg.engine.content.ContentSet;
+import com.github.sbadolankaur.rpg.engine.monster.EncounterXp;
 import com.github.sbadolankaur.rpg.engine.monster.HookedDamage;
 import com.github.sbadolankaur.rpg.engine.monster.Regeneration;
 import com.github.sbadolankaur.rpg.engine.monster.SpecialTraits;
@@ -114,5 +116,27 @@ final class MonsterHooks {
   static void refillLegendary(Context context, Entry entry) {
     int uses = legendaryUses(context, entry.monster());
     if (uses > 0 && entry.legendaryPoints() != uses) context.update(entry.legendary(uses));
+  }
+
+  /** The experience points a monster definition is worth, read from its challenge block. */
+  static int xp(Map<String, ?> definition) {
+    return definition.get("challenge") instanceof Map<?, ?> challenge
+            && challenge.get("xp") instanceof Number xp
+        ? xp.intValue()
+        : 0;
+  }
+
+  /**
+   * The encounter's XP total for the DM to read (RS-MON-044 to RS-MON-046). Nothing is awarded to a
+   * character. Created creatures are left out once the combatant records them.
+   */
+  static long encounterXp(List<Entry> entries, ContentSet content) {
+    var members = new java.util.ArrayList<EncounterXp.Member>();
+    for (var entry : entries) {
+      if (entry.monster() == null) continue;
+      int xp = content.find("monster", entry.monster()).map(found -> xp(found.fields())).orElse(0);
+      members.add(new EncounterXp.Member(xp, false, false));
+    }
+    return EncounterXp.total(members);
   }
 }

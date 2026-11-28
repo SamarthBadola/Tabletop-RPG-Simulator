@@ -2220,6 +2220,8 @@ class ApplicationFlowIT {
             jdbcTemplate.queryForObject(
                 "SELECT legendary_points FROM combatant WHERE id = ?", Long.class, dragon))
         .isEqualTo(3L);
+    assertThat(encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50).xpTotal())
+        .isEqualTo(700L);
     forceCombatDice(18, 12, 3, 15, 2);
     submitBout(bout, "/start");
 
