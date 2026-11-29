@@ -23,6 +23,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.MapStore;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
@@ -80,6 +81,7 @@ public class EncounterCommands {
   private final ContentPacks contentPacks;
   private final MeterRegistry metrics;
   private final AfflictionStore afflictions;
+  private final MapStore maps;
 
   EncounterCommands(
       Campaigns campaigns,
@@ -95,7 +97,9 @@ public class EncounterCommands {
       ReactionStore reactions,
       ContentPacks contentPacks,
       MeterRegistry metrics,
-      AfflictionStore afflictions) {
+      AfflictionStore afflictions,
+      MapStore maps) {
+    this.maps = maps;
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -597,8 +601,7 @@ public class EncounterCommands {
     private final UUID actor;
     private final SettingsView effective;
     final ContentSet content;
-    // Step 14 will resolve the geometry from the encounter's map.
-    final EncounterGeometry geometry = EncounterGeometry.UNMAPPED;
+    final EncounterGeometry geometry;
     final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private final Map<UUID, Creature> profiles = new HashMap<>();
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
@@ -624,6 +627,8 @@ public class EncounterCommands {
         ContentSet content,
         List<Entry> entries) {
       this.table = table;
+      this.geometry =
+          maps.exists(table.id()) ? EncounterGeometry.MAPPED : EncounterGeometry.UNMAPPED;
       this.actor = actor;
       this.seconds = seconds;
       this.clockVersion = clockVersion;

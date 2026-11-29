@@ -2070,6 +2070,55 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aMappedEncounterRefusesManualMovesAndOnlyTakesPlacementsOnTheMap() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(18, 12);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/map-assignments", bout.id())
+                .param("rows", "1111", "1011", "1111"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placements", bout.id())
+                .param("combatantId", bout.first().toString())
+                .param("x", "0")
+                .param("y", "0"))
+        .andExpect(status().isSeeOther());
+    // A wall and a square off the map are refused.
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placements", bout.id())
+                .param("combatantId", bout.second().toString())
+                .param("x", "1")
+                .param("y", "1"))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placements", bout.id())
+                .param("combatantId", bout.second().toString())
+                .param("x", "4")
+                .param("y", "0"))
+        .andExpect(status().isBadRequest());
+    assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM combatant_position", Long.class))
+        .isOne();
+
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/manual-moves", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("distanceFeet", "5"))
+        .andExpect(status().isConflict());
+    // A map is given in setup only.
+    mockMvc
+        .perform(combatAction(bout.url() + "/map-assignments", bout.id()).param("rows", "11", "11"))
+        .andExpect(status().isConflict());
+    assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM encounter_map", Long.class))
+        .isOne();
+  }
+
+  @Test
   void opportunityAttackStopsMovementWhenItDropsTheMover() throws Exception {
     var bout = combatFixture(false);
     jdbcTemplate.update("UPDATE player_character SET hp_current = 1 WHERE id = ?", bout.left());

@@ -12,6 +12,7 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatFeatures;
 import com.github.sbadolankaur.rpg.encounter.application.CombatOverrides;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterMaps;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.application.MonsterActions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
@@ -45,6 +46,7 @@ class EncounterController {
   private final CampaignSettings settings;
   private final EncounterCommands commands;
   private final Encounters encounters;
+  private final EncounterMaps maps;
   private final CombatActions combat;
   private final CombatOverrides overrides;
   private final AccountDirectory accounts;
@@ -55,6 +57,7 @@ class EncounterController {
       CampaignSettings settings,
       EncounterCommands commands,
       Encounters encounters,
+      EncounterMaps maps,
       CombatActions combat,
       CombatOverrides overrides,
       AccountDirectory accounts) {
@@ -63,6 +66,7 @@ class EncounterController {
     this.settings = settings;
     this.commands = commands;
     this.encounters = encounters;
+    this.maps = maps;
     this.combat = combat;
     this.overrides = overrides;
     this.accounts = accounts;
@@ -368,6 +372,50 @@ class EncounterController {
       throw CombatFeatures.invalidInput(key);
     }
     throw CombatFeatures.invalidInput(key);
+  }
+
+  @PostMapping("/{id}/map-assignments")
+  Object assignMap(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        maps.assign(
+            campaign, id, actor, form.envelope(), new EncounterMaps.Terrain(fields.get("rows"))),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/placements")
+  Object place(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var spot =
+        new EncounterMaps.Spot(
+            form.uuid("combatantId"), form.number("x", -1), form.number("y", -1));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        maps.place(campaign, id, actor, form.envelope(), spot),
+        "workspace");
   }
 
   @PostMapping("/{id}/manual-moves")
