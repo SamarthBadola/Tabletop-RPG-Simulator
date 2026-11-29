@@ -178,26 +178,31 @@ public class Encounters {
         CombatStealth.suggestions(entries),
         conditionNames(content),
         table.phase() == Phase.FINISHED ? store.latestRecap(id).orElse(null) : null,
-        afflictions.activeCures(id).stream().collect(Collectors.groupingBy(CureChoice::target)));
+        afflictions.activeCures(id).stream().collect(Collectors.groupingBy(CureChoice::target)),
+        table.inLair() && table.phase() == Phase.ACTIVE
+            ? MonsterLairs.entries(content, entries, entry -> entry.npcVitals().health().state())
+            : List.of());
   }
 
   @Transactional(readOnly = true)
   public String currentTurn(UUID campaign, UUID actor) {
     campaigns.requireDm(campaign, actor);
     return store.list(campaign).stream()
-        .filter(table -> table.phase() == Phase.ACTIVE && table.acting() != null)
+        .filter(table -> table.phase() == Phase.ACTIVE)
         .findFirst()
         .map(
             table ->
-                store.entries(table.id()).stream()
-                    .filter(entry -> entry.id().equals(table.acting()) && present(entry))
-                    .findFirst()
-                    .map(
-                        entry ->
-                            roster
-                                .load(campaign, actor, entry, roster.content(campaign, actor))
-                                .name())
-                    .orElse(null))
+                table.lairTurn()
+                    ? "Lair"
+                    : store.entries(table.id()).stream()
+                        .filter(entry -> entry.id().equals(table.acting()) && present(entry))
+                        .findFirst()
+                        .map(
+                            entry ->
+                                roster
+                                    .load(campaign, actor, entry, roster.content(campaign, actor))
+                                    .name())
+                        .orElse(null))
         .orElse(null);
   }
 
@@ -489,6 +494,19 @@ public class Encounters {
         });
   }
 
+  public Reply lairAction(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, MonsterLairs.Use use) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "lair-actions",
+        use,
+        true,
+        context -> MonsterLairs.execute(context, use));
+  }
+
   public Reply endTurn(UUID cp, UUID id, UUID actor, Envelope envelope, UUID combatant) {
     return commands.run(
         cp,
@@ -502,6 +520,12 @@ public class Encounters {
   }
 
   static void resolveEndTurn(Context context, UUID combatant) {
+    if (context.table.lairTurn() && combatant == null) {
+      context.dm("LairTurnEnded", Map.of());
+      nextTurn(context);
+      return;
+    }
+    if (combatant == null) throw new CampaignException(Code.NOT_YOUR_TURN);
     var entry = context.acting(combatant).entry();
     if (!ties(context.entries.values()).isEmpty()) throw EncounterCommands.invalid();
     var current = context.creature(combatant);
@@ -602,12 +626,20 @@ public class Encounters {
     int round = context.table.round();
     long previous = context.seconds;
     var possible = eligible(remaining, round);
+    if (MonsterLairs.due(context, remaining, possible, round)) {
+      MonsterLairs.start(context, round, previous);
+      return;
+    }
     if (possible.isEmpty()) {
       round++;
       long seconds = context.setting("roundAdvanceSeconds", Long.class);
       context.seconds = Math.addExact(context.seconds, seconds);
       context.dm("RoundEnded", Map.of("advanceSeconds", seconds));
       possible = eligible(remaining, round);
+      if (MonsterLairs.due(context, remaining, possible, round)) {
+        MonsterLairs.start(context, round, previous);
+        return;
+      }
     }
     Entry next = possible.getFirst();
     context.update(next.tactics(next.tactics().start(round)));
@@ -708,7 +740,18 @@ public class Encounters {
       Set<UUID> surpriseSuggestions,
       Map<String, String> conditionNames,
       Recap recap,
-      Map<UUID, List<CureChoice>> cureChoices) {}
+      Map<UUID, List<CureChoice>> cureChoices,
+      List<MonsterLairs.Source> lairSources) {
+    public int lairOrderIndex() {
+      if (lairSources.isEmpty() && !table.lairTurn()) return -1;
+      return (int)
+          combatants.stream()
+              .takeWhile(
+                  entry ->
+                      entry.initiative() != null && entry.initiative() >= MonsterLairs.INITIATIVE)
+              .count();
+    }
+  }
 
   public record Recap(int rounds, List<String> fallen, Map<String, Integer> resourcesSpent) {}
 

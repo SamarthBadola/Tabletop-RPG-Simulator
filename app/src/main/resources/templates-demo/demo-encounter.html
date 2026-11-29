@@ -61,8 +61,35 @@
     <section id="turn-order" th:fragment="turn-order" th:if="${fight.table.phase.name() != 'FINISHED'}">
         <h2>Turn order</h2>
         <p th:if="${fight.table.round > 0}" th:text="|Round ${fight.table.round}|"></p>
+        <section th:if="${fight.table.lairTurn()}">
+            <h3>Lair turn (initiative 20)</h3>
+            <div th:each="source : ${fight.lairSources}">
+                <h4 th:text="${source.name}"></h4>
+                <form th:unless="${reaction != null}" th:each="option : ${source.options}"
+                      th:action="@{${commandPath + '/lair-actions'}}" method="post">
+                    <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                    <input type="hidden" name="creatureId" th:value="${source.creatureId}">
+                    <input type="hidden" name="optionName" th:value="${option.name}">
+                    <p th:text="${option.text}"></p>
+                    <label>Targets <select name="targetIds" multiple>
+                        <option th:each="target : ${fight.combatants}" th:value="${target.id}" th:text="${target.name}"></option>
+                    </select></label>
+                    <button type="submit" th:text="|Use ${option.name}|"></button>
+                </form>
+                <p th:if="${source.options.isEmpty()}" th:text="${source.text}"></p>
+                <p th:if="${source.options.isEmpty()}">Resolve this by hand, then end the LAIR turn.</p>
+            </div>
+            <form th:unless="${reaction != null}" th:action="@{${commandPath + '/end-turn'}}" method="post">
+                <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                <button type="submit">End lair turn</button>
+            </form>
+        </section>
         <table><thead><tr><th>Name</th><th>Initiative</th><th>Hit points</th><th>State</th><th>Conditions</th><th>Actions</th></tr></thead>
-            <tbody><tr th:each="creature : ${fight.combatants}">
+            <tbody><th:block th:each="creature, row : ${fight.combatants}">
+            <th:block th:if="${row.index == fight.lairOrderIndex()}">
+                <tr th:replace="~{demo-encounter :: lair-order-entry}"></tr>
+            </th:block>
+            <tr>
                 <th scope="row" th:text="${creature.name}"></th>
                 <td th:text="${creature.initiative}"></td>
                 <td th:text="|${creature.health.current} / ${creature.health.maximum}|"></td>
@@ -89,7 +116,10 @@
                         <button type="submit">Review correction</button>
                     </form>
                 </td>
-            </tr></tbody>
+            </tr></th:block>
+            <th:block th:if="${fight.combatants.size() == fight.lairOrderIndex()}">
+                <tr th:replace="~{demo-encounter :: lair-order-entry}"></tr>
+            </th:block></tbody>
         </table>
     </section>
     <section th:if="${fight.table.phase.name() == 'SETUP' or fight.table.phase.name() == 'ACTIVE'}">
@@ -645,6 +675,10 @@
         </li></ol>
     </section>
 </main>
+<tr th:fragment="lair-order-entry" id="lair-order-entry"
+    th:attr="aria-current=${fight.table.lairTurn() ? 'step' : null}">
+    <th scope="row">LAIR</th><td>20</td><td colspan="4"></td>
+</tr>
 <th:block th:fragment="command">
     <input type="hidden" name="actionId" th:value="${actionId}">
     <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">

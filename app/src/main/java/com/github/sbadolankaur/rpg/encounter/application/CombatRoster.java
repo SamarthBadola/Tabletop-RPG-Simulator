@@ -521,31 +521,11 @@ class CombatRoster {
     for (var action : monster.path("actions")) {
       var attack = action.path("attack");
       if (attack.isMissingNode()) continue;
-      boolean ranged = attack.path("kind").asString().startsWith("ranged");
-      int normal =
-          ranged ? attack.path("range").path("normal").asInt(5) : attack.path("reach").asInt(5);
-      var dice =
-          attack
-              .path("hits")
-              .valueStream()
-              .map(
-                  hit ->
-                      new DamageDice(
-                          hit.path("roll").asString(), hit.path("damageType").asString()))
-              .toList();
       attacks.add(
-          new AttackOption(
+          MonsterActions.attack(
               entry.monster() + "-attack-" + count++,
-              action.path("name").asString(),
-              Integer.parseInt(attack.path("bonus").asString()),
-              20,
-              ranged,
-              normal,
-              ranged ? attack.path("range").path("long").asInt(normal) : normal,
-              false,
-              false,
-              attack.path("kind").asString().endsWith("spell"),
-              dice));
+              json.convertValue(action, Map.class),
+              Integer.parseInt(attack.path("bonus").asString())));
     }
     var modifiers =
         monster

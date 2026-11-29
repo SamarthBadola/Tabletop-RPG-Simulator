@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 public class EncounterStore {
   private static final String TABLE_COLUMNS =
-      "id,campaign_id,name,state,round,acting_id,budget::text,version";
+      "id,campaign_id,name,state,round,acting_id,budget::text,version,in_lair";
   private static final String EVENT_COLUMNS =
       """
       id,seq,game_time_seconds,round,type,audience,payload::text,
@@ -91,6 +91,27 @@ public class EncounterStore {
         .list();
   }
 
+  public List<Event> lairEvents(UUID encounter, int sinceRound) {
+    return jdbc.sql(
+            "SELECT "
+                + EVENT_COLUMNS
+                + """
+             FROM combat_event event
+             WHERE event.encounter_id = ? AND event.round >= ?
+               AND event.type IN ('LairTurnStarted', 'lair_action_used')
+               AND NOT EXISTS (
+                 SELECT 1 FROM combat_event undo
+                 JOIN combat_event original ON original.id::text = undo.payload->>'entryId'
+                 WHERE undo.encounter_id = event.encounter_id AND undo.type = 'ActionUndone'
+                   AND original.encounter_id = event.encounter_id AND original.action_id = event.action_id
+               )
+             ORDER BY event.seq
+            """)
+        .params(encounter, sinceRound)
+        .query(this::event)
+        .list();
+  }
+
   public Long timeOfDeath(UUID encounter, UUID combatant) {
     return jdbc.sql(
             """
@@ -146,13 +167,13 @@ public class EncounterStore {
         .single();
   }
 
-  public void create(UUID campaign, UUID id, String name) {
+  public void create(UUID campaign, UUID id, String name, boolean inLair) {
     jdbc.sql(
             """
-        INSERT INTO encounter (id,campaign_id,name,state,round,budget,version)
-        VALUES (?,?,?,'SETUP',0,CAST(? AS jsonb),0)
+        INSERT INTO encounter (id,campaign_id,name,state,round,budget,version,in_lair)
+        VALUES (?,?,?,'SETUP',0,CAST(? AS jsonb),0,?)
         """)
-        .params(id, campaign, name, json.writeValueAsString(TurnBudget.start()))
+        .params(id, campaign, name, json.writeValueAsString(TurnBudget.start()), inLair)
         .update();
   }
 
@@ -434,7 +455,8 @@ public class EncounterStore {
         row.getInt(5),
         row.getObject(6, UUID.class),
         json.readValue(row.getString(7), TurnBudget.class),
-        row.getLong(8));
+        row.getLong(8),
+        row.getBoolean(9));
   }
 
   private Event event(ResultSet row, int index) throws SQLException {

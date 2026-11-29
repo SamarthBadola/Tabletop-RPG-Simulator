@@ -593,6 +593,200 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aLairOptionLosesInitiativeTiesAndUsesItsSaveAndEffectsOncePerRound() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8, 1, 4, 1, 4);
+    submitBout(bout, "/start");
+    var first = lairView(bout);
+    assertThat(first.table().acting()).isEqualTo(bout.first());
+    assertThat(first.lairOrderIndex()).isEqualTo(1);
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("id=\"lair-order-entry\"")));
+    assertThat(
+            first.combatants().stream()
+                .filter(row -> row.id().equals(bout.first()))
+                .findFirst()
+                .orElseThrow()
+                .initiative())
+        .isEqualTo(20);
+    mockMvc
+        .perform(lairUse(bout, source, "Tremor").accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("NOT_YOUR_TURN"));
+    endFixtureTurn(bout);
+    var lair = lairView(bout);
+    assertThat(lair.table().lairTurn()).isTrue();
+    assertThat(lair.combatants()).hasSize(3);
+    assertThat(lair.lairSources()).hasSize(1);
+    mockMvc
+        .perform(lairUse(bout, source, "Absent").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("optionName"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+
+    int beforeHp = fighterHp(bout.left());
+    var use = lairUse(bout, source, "Tremor");
+    mockMvc.perform(use).andExpect(status().isSeeOther());
+    mockMvc.perform(use).andExpect(status().isSeeOther());
+    assertThat(fighterHp(bout.left())).isEqualTo(beforeHp - 4);
+    assertThat(lairView(bout).table().budget()).isEqualTo(lair.table().budget());
+    mockMvc.perform(lairUse(bout, source, "Rumble")).andExpect(status().isUnprocessableContent());
+    try (var restarted = restartWithDice(org.mockito.Mockito.mock(EncounterDice.class))) {
+      var service =
+          restarted.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      var useFromRestart =
+          new com.github.sbadolankaur.rpg.encounter.application.MonsterLairs.Use(
+              source, "Rumble", List.of(bout.first()));
+      var envelope =
+          new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+              commands.newActionId(), lairView(bout).table().version());
+      assertThatThrownBy(
+              () ->
+                  service.lairAction(
+                      bout.campaign(), bout.id(), bout.dm(), envelope, useFromRestart))
+          .isInstanceOfSatisfying(
+              com.github.sbadolankaur.rpg.campaign.application.CampaignException.class,
+              failure -> assertThat(failure.ruleRefusal()).isTrue());
+    }
+    advanceToNextLair(bout);
+    mockMvc.perform(lairUse(bout, source, "Tremor")).andExpect(status().isUnprocessableContent());
+    advanceToNextLair(bout);
+    mockMvc.perform(lairUse(bout, source, "Tremor")).andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT round FROM combat_event WHERE encounter_id = ? AND type = 'lair_action_used' ORDER BY seq",
+                Integer.class,
+                bout.id()))
+        .containsExactly(1, 3);
+    assertThat(fighterHp(bout.left())).isEqualTo(beforeHp - 8);
+  }
+
+  @Test
+  void textOnlyLairsOfferOneManualTurn() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:text-lair-sentinel");
+    forceCombatDice(18, 12, 8);
+    submitBout(bout, "/start");
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().lairTurn()).isTrue();
+    assertThat(lairView(bout).lairSources().getFirst().options()).isEmpty();
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.containsString(
+                        "Resolve this by hand, then end the LAIR turn.")));
+    mockMvc
+        .perform(lairUse(bout, source, "Tremor").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("creatureId"));
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+  }
+
+  @Test
+  void anEncounterOutsideALairHasNoLairTurn() throws Exception {
+    var bout = combatFixture(true);
+    addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8);
+    submitBout(bout, "/start");
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+    assertThat(lairView(bout).table().lairTurn()).isFalse();
+  }
+
+  @Test
+  void aSurprisedLairSourceWaitsUntilItsFirstTurnEnds() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/start", bout.id()).param("surprisedIds", source.toString()))
+        .andExpect(status().isSeeOther());
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(source);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.first());
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().lairTurn()).isTrue();
+  }
+
+  @Test
+  void aDeadLairSourceLeavesNoLairTurn() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8, 20);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatCorrection(bout.url(), bout.id(), source, 1, "players", "Prepare lethal hit"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatStrike(
+                bout.url(),
+                commands.newActionId(),
+                combatVersion(bout.id()),
+                bout.first(),
+                source,
+                "unarmed"))
+        .andExpect(status().isOk());
+    assertThat(lairView(bout).lairSources()).isEmpty();
+    assertThat(lairView(bout).lairOrderIndex()).isEqualTo(-1);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+  }
+
+  private UUID addLairMonster(CombatFixture bout, String key) throws Exception {
+    mockMvc
+        .perform(combatAction(bout.url() + "/combatants", bout.id()).param("monsterKey", key))
+        .andExpect(status().isSeeOther());
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM combatant WHERE encounter_id = ? AND monster_key = ?",
+        UUID.class,
+        bout.id(),
+        key);
+  }
+
+  private com.github.sbadolankaur.rpg.encounter.application.Encounters.View lairView(
+      CombatFixture bout) {
+    return encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50);
+  }
+
+  private MockHttpServletRequestBuilder lairUse(CombatFixture bout, UUID source, String option) {
+    return combatAction(bout.url() + "/lair-actions", bout.id())
+        .param("creatureId", source.toString())
+        .param("optionName", option)
+        .param("targetIds", bout.first().toString());
+  }
+
+  private void endFixtureTurn(CombatFixture bout) throws Exception {
+    var actor = lairView(bout).table().acting();
+    var form = combatAction(bout.url() + "/end-turn", bout.id());
+    if (actor != null) form.param("actorId", actor.toString());
+    mockMvc.perform(form).andExpect(status().isSeeOther());
+  }
+
+  private void advanceToNextLair(CombatFixture bout) throws Exception {
+    for (int i = 0; i < 4; i++) endFixtureTurn(bout);
+    assertThat(lairView(bout).table().lairTurn()).isTrue();
+  }
+
+  private int fighterHp(UUID character) {
+    return jdbcTemplate.queryForObject(
+        "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, character);
+  }
+
+  @Test
   void manualClockExpiresNpcAndPlayerEffectsInTheSameOrderDuringCombat() throws Exception {
     var bout = combatFixture(true);
     mockMvc
@@ -6921,6 +7115,10 @@ class ApplicationFlowIT {
   }
 
   private CombatFixture combatFixture(boolean monsterPack) throws Exception {
+    return combatFixture(monsterPack, false);
+  }
+
+  private CombatFixture combatFixture(boolean monsterPack, boolean inLair) throws Exception {
     UUID dm = characterAccount("combat-dm", true);
     UUID p1 = characterAccount("combat-one", false);
     UUID p2 = characterAccount("combat-two", false);
@@ -6948,7 +7146,8 @@ class ApplicationFlowIT {
         mockMvc
             .perform(
                 action(base + "/encounters", "combat-dm", campaign, dm)
-                    .param("name", "Acceptance combat"))
+                    .param("name", "Acceptance combat")
+                    .param("inLair", Boolean.toString(inLair)))
             .andExpect(status().isSeeOther())
             .andReturn()
             .getResponse()

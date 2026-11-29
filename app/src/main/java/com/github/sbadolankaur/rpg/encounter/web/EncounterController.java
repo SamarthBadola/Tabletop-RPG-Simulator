@@ -98,7 +98,9 @@ class EncounterController {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
     if (form.optional("mapId") != null) throw invalid();
-    var result = commands.create(campaign, actor, form.envelope(), form.optional("name"));
+    var result =
+        commands.create(
+            campaign, actor, form.envelope(), form.optional("name"), form.flag("inLair"));
     return CampaignWeb.go(
         request, path(campaign, UUID.fromString(result.data().path("encounterId").asString())));
   }
@@ -218,6 +220,29 @@ class EncounterController {
             actor,
             form.envelope(),
             new Encounters.Tie(form.ids("order"), form.flag("rollOff"))),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/lair-actions")
+  Object lairAction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var use =
+        new com.github.sbadolankaur.rpg.encounter.application.MonsterLairs.Use(
+            form.spellChoiceId("creatureId"), form.optional("optionName"), form.ids("targetIds"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.lairAction(campaign, id, actor, form.envelope(), use),
         "workspace");
   }
 

@@ -329,6 +329,10 @@ public class EncounterCommands {
       SpellPayments payments) {}
 
   public Reply create(UUID campaign, UUID actor, Envelope envelope, String name) {
+    return create(campaign, actor, envelope, name, false);
+  }
+
+  public Reply create(UUID campaign, UUID actor, Envelope envelope, String name, boolean inLair) {
     campaigns.requireDm(campaign, actor);
     String title = name == null ? "" : name.strip();
     if (title.isEmpty() || title.codePointCount(0, title.length()) > 80) throw invalid();
@@ -337,10 +341,10 @@ public class EncounterCommands {
         actor,
         envelope,
         CampaignCommands.Kind.ENCOUNTER_CREATE,
-        title,
+        inLair ? Map.of("name", title, "inLair", true) : title,
         clock -> {
           UUID id = ServerIds.at(Instant.now());
-          store.create(campaign, id, title);
+          store.create(campaign, id, title, inLair);
           return CampaignCommands.Change.unchanged(clock, Map.of("encounterId", id));
         });
   }
@@ -400,6 +404,7 @@ public class EncounterCommands {
         || request instanceof CombatSpellcasting.ApplyRoll
         || request instanceof CombatSpellcasting.CompleteDelayed
         || request instanceof CombatSpellcasting.TriggerReadied
+        || request instanceof MonsterLairs.Use
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -422,7 +427,9 @@ public class EncounterCommands {
               request instanceof CombatSpellcasting.Support support ? support : null,
               request instanceof CombatSpellcasting.ApplyRoll application ? application : null,
               request instanceof CombatSpellcasting.CompleteDelayed completion ? completion : null,
-              request instanceof CombatSpellcasting.TriggerReadied trigger ? trigger : null);
+              request instanceof CombatSpellcasting.TriggerReadied trigger ? trigger : null,
+              endTurn && request == null,
+              request instanceof MonsterLairs.Use lair ? lair : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -673,7 +680,9 @@ public class EncounterCommands {
             saved.support(),
             saved.applyRoll(),
             saved.completeDelayed(),
-            saved.triggerReadied());
+            saved.triggerReadied(),
+            saved.lairEnd(),
+            saved.lair());
     var next =
         new Window(
             id,
@@ -777,7 +786,9 @@ public class EncounterCommands {
       CombatSpellcasting.Support support,
       CombatSpellcasting.ApplyRoll applyRoll,
       CombatSpellcasting.CompleteDelayed completeDelayed,
-      CombatSpellcasting.TriggerReadied triggerReadied) {
+      CombatSpellcasting.TriggerReadied triggerReadied,
+      boolean lairEnd,
+      MonsterLairs.Use lair) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -787,9 +798,10 @@ public class EncounterCommands {
       if (triggerReadied != null) return "readied-spell-triggers";
       if (action != null) return "attack";
       if (move != null) return "move";
+      if (lair != null) return "lair-actions";
       if (check != null) return check.save() ? "save" : "check";
       if (feature != null) return "turn-unholy";
-      return endTurn != null ? "end-turn" : "death-save";
+      return endTurn != null || lairEnd ? "end-turn" : "death-save";
     }
 
     void resolve(Context context) {
@@ -802,9 +814,10 @@ public class EncounterCommands {
       else if (triggerReadied != null) CombatSpellcasting.triggerReadied(context, triggerReadied);
       else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
+      else if (lair != null) MonsterLairs.execute(context, lair);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
-      else if (endTurn != null) Encounters.resolveEndTurn(context, endTurn);
+      else if (endTurn != null || lairEnd) Encounters.resolveEndTurn(context, endTurn);
       else Encounters.resolveExplicitDeathSave(context, deathSave);
     }
   }
@@ -990,6 +1003,10 @@ public class EncounterCommands {
       return monster == null
           ? "humanoid"
           : String.valueOf(content.find("monster", monster).orElseThrow().fields().get("type"));
+    }
+
+    List<EncounterStore.Event> lairEvents(int sinceRound) {
+      return store.lairEvents(table.id(), sinceRound);
     }
 
     Creature acting(UUID id) {

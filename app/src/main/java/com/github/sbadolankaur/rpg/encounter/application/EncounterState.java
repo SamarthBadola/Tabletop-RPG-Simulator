@@ -29,9 +29,26 @@ public final class EncounterState {
       int round,
       UUID acting,
       TurnBudget budget,
-      long version) {
+      long version,
+      boolean inLair) {
+    public Table(
+        UUID id,
+        UUID campaign,
+        String name,
+        Phase phase,
+        int round,
+        UUID acting,
+        TurnBudget budget,
+        long version) {
+      this(id, campaign, name, phase, round, acting, budget, version, false);
+    }
+
+    public boolean lairTurn() {
+      return phase == Phase.ACTIVE && acting == null && inLair;
+    }
+
     public Table position(Phase phase, int round, UUID acting, TurnBudget budget) {
-      return new Table(id, campaign, name, phase, round, acting, budget, version);
+      return new Table(id, campaign, name, phase, round, acting, budget, version, inLair);
     }
   }
 

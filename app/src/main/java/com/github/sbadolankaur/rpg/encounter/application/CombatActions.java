@@ -81,6 +81,11 @@ public class CombatActions {
     return resolveAttack(context, request, attacker, weapon, false, consumable);
   }
 
+  static boolean resolveMonsterAttack(
+      Context context, Attack request, Creature source, CombatRoster.AttackOption attack) {
+    return resolveAttack(context, request, source, attack, true, null);
+  }
+
   private static boolean resolveAttack(
       Context context,
       Attack request,
@@ -1202,7 +1207,7 @@ public class CombatActions {
       RollMode selectedMode,
       java.util.Set<UUID> automaticSuccess,
       java.util.Set<UUID> disadvantaged) {
-    context.acting(form.actor());
+    if (!internal) context.acting(form.actor());
     if (form.ability() == null
         || form.combatants().isEmpty()
         || form.combatants().size() > 30

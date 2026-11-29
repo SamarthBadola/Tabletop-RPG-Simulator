@@ -1,0 +1,62 @@
+{
+  "kind": "monster",
+  "key": "step7-test:lair-sentinel",
+  "name": "Lair sentinel",
+  "size": "medium",
+  "type": "construct",
+  "alignment": "unaligned",
+  "ac": {
+    "value": 10
+  },
+  "hp": {
+    "dice": "4d8",
+    "average": 18
+  },
+  "speeds": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 10,
+    "dex": 10,
+    "con": 10,
+    "int": 10,
+    "wis": 10,
+    "cha": 10
+  },
+  "challenge": {
+    "cr": 1,
+    "xp": 200,
+    "proficiencyBonus": 2
+  },
+  "lairActions": "The sentinel makes the stone floor resonate.",
+  "lairOptions": [
+    {
+      "name": "Tremor",
+      "text": "Each target makes a Constitution save against sudden thunder.",
+      "save": {
+        "ability": "con",
+        "dc": "14",
+        "onSuccess": "none"
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "amount": "1d6",
+          "damageType": "thunder"
+        }
+      ],
+      "noRepeat": true
+    },
+    {
+      "name": "Rumble",
+      "text": "A softer wave rings through the chamber.",
+      "effects": [
+        {
+          "type": "damage",
+          "amount": "1",
+          "damageType": "thunder"
+        }
+      ]
+    }
+  ]
+}
