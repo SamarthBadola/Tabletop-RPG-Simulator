@@ -201,6 +201,16 @@ public final class MonsterActions {
                 "HitPointMaximumReduced", Map.of("targetId", target, "amount", context.lastDamage));
           }
         }
+        case "corrode_item" -> {
+          for (UUID target : targets) {
+            if (successes.getOrDefault(target, false)) continue;
+            var creature = context.creature(target);
+            context.inventory(creature).stream()
+                .filter(item -> item.id().equals(context.chosenItem))
+                .findFirst()
+                .ifPresent(item -> MonsterTraits.corrode(context, creature, item));
+          }
+        }
         case "zero_hp_rider" -> {
           for (UUID target : targets) {
             var seen = damaged.get(target + ":" + text(effect, "damageType"));
@@ -280,9 +290,12 @@ public final class MonsterActions {
       List<UUID> targetIds,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          Boolean allyNearTarget) {
+          Boolean allyNearTarget,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID itemId) {
     public Use(UUID actorId, String actionName, List<String> attackNames, List<UUID> targetIds) {
-      this(actorId, actionName, attackNames, targetIds, null);
+      this(actorId, actionName, attackNames, targetIds, null, null);
     }
 
     public Use {
@@ -308,6 +321,7 @@ public final class MonsterActions {
     var entry = source.entry();
     if (entry.monster() == null) throw invalid("actorId");
     context.geometry.validateAllyNearTarget(use.allyNearTarget());
+    context.chosenItem = use.itemId();
     var fields = MonsterTraits.definition(context, entry);
     if ("Rampage".equals(use.actionName())) {
       rampage(context, use, fields);

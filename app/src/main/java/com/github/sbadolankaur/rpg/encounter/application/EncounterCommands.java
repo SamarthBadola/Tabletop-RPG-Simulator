@@ -885,6 +885,7 @@ public class EncounterCommands {
     private int spellCasts;
     private int damageInstances;
     int lastDamage;
+    UUID chosenItem;
     final long clockVersion;
     private final Map<UUID, EncounterUndo.Snapshot> originals = new LinkedHashMap<>();
     private boolean captureUndo = true;

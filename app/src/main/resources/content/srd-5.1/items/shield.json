@@ -8,5 +8,6 @@
   "cost": 1000,
   "weight": 600,
   "tier": 0,
-  "category": "shield"
+  "category": "shield",
+  "metal": true
 }

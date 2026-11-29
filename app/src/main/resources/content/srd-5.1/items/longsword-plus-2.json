@@ -38,5 +38,6 @@
   "unidentified": {
     "name": "Longsword",
     "text": "Longsword."
-  }
+  },
+  "metal": true
 }

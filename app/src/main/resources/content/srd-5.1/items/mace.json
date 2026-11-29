@@ -15,5 +15,6 @@
     "damage": "1d6",
     "damageType": "bludgeoning",
     "properties": []
-  }
+  },
+  "metal": true
 }

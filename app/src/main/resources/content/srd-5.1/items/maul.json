@@ -18,5 +18,6 @@
       "heavy",
       "two_handed"
     ]
-  }
+  },
+  "metal": true
 }

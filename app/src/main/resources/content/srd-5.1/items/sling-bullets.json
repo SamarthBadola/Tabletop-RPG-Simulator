@@ -6,5 +6,6 @@
   "cost": 4,
   "weight": 150,
   "tier": 0,
-  "category": "ammunition"
+  "category": "ammunition",
+  "metal": true
 }

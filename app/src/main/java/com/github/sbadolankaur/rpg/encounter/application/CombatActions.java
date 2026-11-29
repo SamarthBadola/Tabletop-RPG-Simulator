@@ -459,6 +459,18 @@ public class CombatActions {
             target.owner(),
             target.name() + " now has " + after.health().current() + " hit points.");
     }
+    if (hit
+        && consumable == null
+        && equipment.item() != null
+        && !equipment.thrown()
+        && equipment.ammunition() == null
+        && !magicalWeapon
+        && !MonsterTraits.effects(context, target.entry(), "rust_metal").isEmpty()) {
+      context.inventory(attacker).stream()
+          .filter(item -> item.id().equals(equipment.item()))
+          .findFirst()
+          .ifPresent(held -> MonsterTraits.corrode(context, attacker, held));
+    }
     SpellConditions.endOnCast(context, request.actor());
     context.dm(
         "AttackResolved",

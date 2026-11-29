@@ -72,7 +72,12 @@
         {
           "type": "corrode_item"
         }
-      ]
+      ],
+      "save": {
+        "ability": "dex",
+        "dc": "11",
+        "onSuccess": "none"
+      }
     }
   ]
 }

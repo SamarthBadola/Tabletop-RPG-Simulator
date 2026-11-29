@@ -23,5 +23,6 @@
       "long": 60
     },
     "versatileDamage": "1d8"
-  }
+  },
+  "metal": true
 }

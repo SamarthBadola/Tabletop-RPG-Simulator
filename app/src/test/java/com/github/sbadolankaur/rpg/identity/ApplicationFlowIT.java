@@ -7854,6 +7854,83 @@ class ApplicationFlowIT {
         .isZero();
   }
 
+  private int corrosionOf(UUID character, String itemKey) {
+    return jdbcTemplate.queryForObject(
+        "SELECT coalesce(max(corrosion), -1) FROM inventory_item WHERE player_character_id = ? AND item_key = ?",
+        Integer.class,
+        character,
+        itemKey);
+  }
+
+  @Test
+  void aNonmagicalMetalWeaponThatHitsARustMonsterLosesOnePointAndIsDestroyedAtFive()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID rust = addLairMonster(bout, "srd-5.1:rust-monster");
+    equipLongsword(bout.left());
+    String weapon = "srd-5.1:longsword";
+    String item = weapon;
+    var dice = new java.util.ArrayList<Integer>(java.util.List.of(18, 12, 2));
+    for (int round = 0; round < 6; round++) {
+      dice.add(15);
+      dice.add(1);
+    }
+    forceCombatDice(dice.toArray(Integer[]::new));
+    submitBout(bout, "/start");
+    for (int hits = 1; hits <= 4; hits++) {
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/attacks", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("targetId", rust.toString())
+                  .param("attackKey", weapon))
+          .andExpect(status().isSeeOther());
+      assertThat(corrosionOf(bout.left(), item)).isEqualTo(hits);
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+    }
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", rust.toString())
+                .param("attackKey", weapon))
+        .andExpect(status().isSeeOther());
+    assertThat(corrosionOf(bout.left(), item)).isEqualTo(-1);
+  }
+
+  @Test
+  void aRustMonsterAntennaeCorrodeWornMetalArmorUnlessTheWearerSaves() throws Exception {
+    var bout = combatFixture(false);
+    UUID rust = addLairMonster(bout, "srd-5.1:rust-monster");
+    forceCombatDice(2, 1, 18, 20, 1);
+    submitBout(bout, "/start");
+    assertThat(
+            jdbcTemplate.update(
+                "UPDATE inventory_item SET equipment_slot = 'ARMOR' WHERE player_character_id = ? AND item_key = 'srd-5.1:chain-mail'",
+                bout.left()))
+        .isOne();
+    var armor =
+        jdbcTemplate.queryForMap(
+            "SELECT id, item_key FROM inventory_item WHERE player_character_id = ? AND equipment_slot = 'ARMOR'",
+            bout.left());
+    UUID armorId = (UUID) armor.get("id");
+    mockMvc
+        .perform(
+            monsterAction(bout, rust, "Antennae", bout.first()).param("itemId", armorId.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(corrosionOf(bout.left(), (String) armor.get("item_key"))).isZero();
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(
+            monsterAction(bout, rust, "Antennae", bout.first()).param("itemId", armorId.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(corrosionOf(bout.left(), (String) armor.get("item_key"))).isEqualTo(1);
+  }
+
   private void submitBout(CombatFixture bout, String route) throws Exception {
     mockMvc.perform(combatAction(bout.url() + route, bout.id())).andExpect(status().isSeeOther());
   }

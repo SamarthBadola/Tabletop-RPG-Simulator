@@ -31,5 +31,6 @@
     {
       "type": "add_damage_dice"
     }
-  ]
+  ],
+  "metal": true
 }

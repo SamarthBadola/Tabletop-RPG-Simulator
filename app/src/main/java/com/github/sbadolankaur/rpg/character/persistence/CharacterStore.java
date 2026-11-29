@@ -807,6 +807,22 @@ public class CharacterStore {
       this(id, key, quantity, slot, true, false, 0, null, null, false, null, null);
     }
 
+    public Item corrosion(int next) {
+      return new Item(
+          id,
+          key,
+          quantity,
+          slot,
+          identified,
+          silvered,
+          next,
+          charges,
+          attunedTo,
+          lit,
+          container,
+          slotOverrideNote);
+    }
+
     public Item quantity(int count) {
       return new Item(
           id,

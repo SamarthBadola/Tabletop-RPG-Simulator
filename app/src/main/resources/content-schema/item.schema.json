@@ -40,6 +40,10 @@
           "type": "boolean",
           "x-visibility": "dm"
         },
+        "metal": {
+          "type": "boolean",
+          "x-visibility": "dm"
+        },
         "weaponData": {
           "type": "object",
           "properties": {

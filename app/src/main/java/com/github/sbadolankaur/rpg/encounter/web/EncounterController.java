@@ -241,7 +241,8 @@ class EncounterController {
             form.optional("actionName"),
             java.util.Objects.requireNonNullElse(fields.get("attackNames"), List.<String>of()),
             form.ids("targetIds"),
-            form.optional("allyNearTarget") == null ? null : form.flag("allyNearTarget"));
+            form.optional("allyNearTarget") == null ? null : form.flag("allyNearTarget"),
+            form.uuid("itemId"));
     return updated(
         campaign,
         id,

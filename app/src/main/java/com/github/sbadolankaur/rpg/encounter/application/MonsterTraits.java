@@ -6,6 +6,7 @@ import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.FieldError;
+import com.github.sbadolankaur.rpg.character.persistence.CharacterStore;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
@@ -99,6 +100,36 @@ final class MonsterTraits {
     if (fields.get("forms") instanceof List<?> forms)
       forms.forEach(value -> keys.add(text(object(value), "key")));
     return keys;
+  }
+
+  /**
+   * Rust Metal and Antennae (RS-MON-026): a nonmagical metal item takes a permanent, cumulative -1.
+   * A weapon is destroyed at -5, armor when it would offer armor class 10, and a shield at +0.
+   */
+  static void corrode(Context context, Creature owner, CharacterStore.Item item) {
+    var fields = context.content.find("item", item.key()).orElseThrow().fields();
+    boolean metal =
+        Boolean.TRUE.equals(fields.get("metal"))
+            || Boolean.TRUE.equals(object(fields.get("armorData")).get("metal"));
+    if (!metal || Boolean.TRUE.equals(fields.get("magical"))) return;
+    int next = item.corrosion() + 1;
+    int limit =
+        switch (text(fields, "category")) {
+          case "armor" -> Math.max(1, number(object(fields.get("armorData")), "baseAc") - 10);
+          case "shield" -> 2;
+          default -> 5;
+        };
+    UUID id = owner.entry().id();
+    if (next >= limit) {
+      context.changeItem(owner, item, item.quantity(0));
+      context.dm(
+          "ItemDestroyed", Map.of("combatantId", id, "itemId", item.id(), "itemKey", item.key()));
+    } else {
+      context.changeItem(owner, item, item.corrosion(next));
+      context.dm(
+          "ItemCorroded",
+          Map.of("combatantId", id, "itemId", item.id(), "itemKey", item.key(), "penalty", next));
+    }
   }
 
   static void changeForm(Context context, UUID actor, String form) {

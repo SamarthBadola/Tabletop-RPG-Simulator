@@ -19,5 +19,6 @@
       "reach",
       "two_handed"
     ]
-  }
+  },
+  "metal": true
 }
