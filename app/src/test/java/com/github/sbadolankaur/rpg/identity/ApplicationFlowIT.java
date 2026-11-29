@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -74,6 +75,17 @@ class ApplicationFlowIT {
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
     registry.add("app.instance-key", () -> INSTANCE_KEY);
+    registry.add("app.asset-dir", () -> ASSETS.toString());
+  }
+
+  private static final java.nio.file.Path ASSETS = temporaryAssetDirectory();
+
+  private static java.nio.file.Path temporaryAssetDirectory() {
+    try {
+      return java.nio.file.Files.createTempDirectory("rpg-assets");
+    } catch (java.io.IOException failure) {
+      throw new java.io.UncheckedIOException(failure);
+    }
   }
 
   @Autowired private MockMvc mockMvc;
@@ -7463,6 +7475,148 @@ class ApplicationFlowIT {
         .andExpect(status().isSeeOther());
     var drained = combatant(bout, bout.first());
     assertThat(drained.health().maximum()).isEqualTo(before - 3);
+  }
+
+  private static byte[] png(int width, int height) throws Exception {
+    var out = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(
+        new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB),
+        "png",
+        out);
+    return out.toByteArray();
+  }
+
+  private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder
+      imageUpload(
+          CombatFixture bout, String user, String monster, String name, String type, byte[] bytes) {
+    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+            "/campaigns/" + bout.campaign() + "/monsters/" + monster + "/images")
+        .file(new org.springframework.mock.web.MockMultipartFile("file", name, type, bytes))
+        .with(user(user))
+        .with(csrf())
+        .accept("application/problem+json")
+        .param("actionId", commands.newActionId().toString())
+        .param(
+            "expectedVersion",
+            Long.toString(commands.readClock(bout.campaign(), bout.dm()).version()));
+  }
+
+  @Test
+  void aDmUploadsAMonsterImageThatServesEveryCopyAndOthersCannotTouchIt() throws Exception {
+    var bout = combatFixture(false);
+    String monster = "srd-5.1:goblin";
+    var upload = png(32, 24);
+    var stored =
+        mockMvc
+            .perform(imageUpload(bout, "combat-dm", monster, "any-name.png", "image/png", upload))
+            .andExpect(status().isOk())
+            .andReturn();
+    var data = result(stored);
+    String asset = data.path("assetId").asString();
+    assertThat(asset).matches("[0-9a-f]{64}");
+    assertThat(data.path("widthPx").asInt()).isEqualTo(32);
+    assertThat(data.path("heightPx").asInt()).isEqualTo(24);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT content_hash FROM monster_image WHERE campaign_id = ? AND monster_key = ?",
+                String.class,
+                bout.campaign(),
+                monster))
+        .isEqualTo(asset);
+
+    var again =
+        result(
+            mockMvc
+                .perform(imageUpload(bout, "combat-dm", monster, "other.png", "image/png", upload))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(again.path("assetId").asString()).isEqualTo(asset);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM asset WHERE campaign_id = ?", Integer.class, bout.campaign()))
+        .isOne();
+
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign() + "/assets/" + asset).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+        .andExpect(content().contentType("image/png"));
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign() + "/assets/" + asset).with(user("combat-one")))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(imageUpload(bout, "combat-one", monster, "x.png", "image/png", upload))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            imageUpload(bout, "combat-dm", "srd-5.1:no-such-monster", "x.png", "image/png", upload))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(
+            get("/campaigns/" + bout.campaign() + "/rules/monsters")
+                .with(user("combat-dm"))
+                .param("q", "gob"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Goblin")));
+
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                    "/campaigns/" + bout.campaign() + "/monsters/" + monster + "/images/removals")
+                .with(user("combat-dm"))
+                .with(csrf())
+                .param("actionId", commands.newActionId().toString())
+                .param(
+                    "expectedVersion",
+                    Long.toString(commands.readClock(bout.campaign(), bout.dm()).version())))
+        .andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM monster_image WHERE campaign_id = ?",
+                Integer.class,
+                bout.campaign()))
+        .isZero();
+  }
+
+  @Test
+  void aRefusedMonsterImageStoresNothing() throws Exception {
+    var bout = combatFixture(false);
+    String monster = "srd-5.1:goblin";
+    var svg =
+        "<svg xmlns='http://www.w3.org/2000/svg'/>"
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", monster, "a.png", "image/png", svg))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", monster, "a.png", "image/png", png(4097, 2)))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    mockMvc
+        .perform(
+            imageUpload(
+                bout, "combat-dm", monster, "a.png", "image/png", new byte[5 * 1024 * 1024 + 1]))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM asset WHERE campaign_id = ?", Integer.class, bout.campaign()))
+        .isZero();
+  }
+
+  @Test
+  void imageUploadsAreLimitedToTwentyAnHourForEachUser() throws Exception {
+    var bout = combatFixture(false);
+    var upload = png(4, 4);
+    for (int i = 0; i < 20; i++)
+      mockMvc
+          .perform(imageUpload(bout, "combat-dm", "srd-5.1:goblin", "a.png", "image/png", upload))
+          .andExpect(status().isOk());
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", "srd-5.1:goblin", "a.png", "image/png", upload))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists("Retry-After"));
   }
 
   private void submitBout(CombatFixture bout, String route) throws Exception {
