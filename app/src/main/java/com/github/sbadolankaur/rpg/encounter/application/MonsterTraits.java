@@ -12,6 +12,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.MonsterState;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State;
+import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.monster.Regeneration;
@@ -38,10 +39,13 @@ final class MonsterTraits {
   }
 
   static Map<String, Object> definition(Context context, Entry entry) {
+    return definition(context.content, entry);
+  }
+
+  static Map<String, Object> definition(ContentSet content, Entry entry) {
     @SuppressWarnings("unchecked")
     var fields =
-        (Map<String, Object>)
-            context.content.find("monster", entry.monster()).orElseThrow().fields();
+        (Map<String, Object>) content.find("monster", entry.monster()).orElseThrow().fields();
     return fields;
   }
 
@@ -51,8 +55,12 @@ final class MonsterTraits {
   }
 
   static List<Map<?, ?>> effects(Context context, Entry entry, String type) {
+    return effects(context.content, entry, type);
+  }
+
+  static List<Map<?, ?>> effects(ContentSet content, Entry entry, String type) {
     if (entry.monster() == null) return List.of();
-    var fields = definition(context, entry);
+    var fields = definition(content, entry);
     var out = new ArrayList<Map<?, ?>>();
     if (fields.get("traits") instanceof List<?> traits) {
       for (var value : traits) {

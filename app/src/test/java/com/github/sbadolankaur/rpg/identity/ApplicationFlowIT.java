@@ -7807,6 +7807,53 @@ class ApplicationFlowIT {
         .isEqualTo("wolf");
   }
 
+  @Test
+  void aWightInSunlightAttacksWithDisadvantageOnceTheDmSetsTheFlag() throws Exception {
+    var bout = combatFixture(false);
+    UUID wight = addLairMonster(bout, "srd-5.1:wight");
+    forceCombatDice(2, 1, 18, 20, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/sunlight-settings", bout.id())
+                .param("combatantId", wight.toString())
+                .param("inSunlight", "true"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(monsterAction(bout, wight, "Longsword", bout.first()))
+        .andExpect(status().isSeeOther());
+    // Both d20s were rolled and the lower one (3 plus 4) missed the armor class.
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'hit' FROM combat_event WHERE encounter_id = ? AND type = 'AttackResolved'",
+                String.class,
+                bout.id()))
+        .containsExactly("false");
+  }
+
+  @Test
+  void aSkeletonIsImmuneToExhaustion() throws Exception {
+    var bout = combatFixture(false);
+    UUID skeleton = addLairMonster(bout, "srd-5.1:skeleton");
+    forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "set-exhaustion")
+                .param("combatantId", skeleton.toString())
+                .param("amount", "2")
+                .param("reason", "A spell")
+                .param("visibility", "quiet"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (npc_vitals->>'exhaustion')::integer FROM combatant WHERE id = ?",
+                Integer.class,
+                skeleton))
+        .isZero();
+  }
+
   private void submitBout(CombatFixture bout, String route) throws Exception {
     mockMvc.perform(combatAction(bout.url() + route, bout.id())).andExpect(status().isSeeOther());
   }

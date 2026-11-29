@@ -1126,6 +1126,9 @@ public class EncounterCommands {
 
     void exhaustion(Creature current, int level) {
       if (level < 0 || level > 6) throw invalid();
+      // A creature immune to exhaustion gains no level of it (monster condition immunities).
+      if (level > current.vitals().exhaustion()
+          && current.immunities().contains("srd-5.1:exhaustion")) return;
       var old = current.vitals().health();
       int max =
           com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(

@@ -307,6 +307,7 @@ public final class MonsterActions {
     var source = context.canAct(use.actorId());
     var entry = source.entry();
     if (entry.monster() == null) throw invalid("actorId");
+    context.geometry.validateAllyNearTarget(use.allyNearTarget());
     var fields = MonsterTraits.definition(context, entry);
     if ("Rampage".equals(use.actionName())) {
       rampage(context, use, fields);
@@ -335,17 +336,14 @@ public final class MonsterActions {
             use.allyNearTarget());
     var next = context.entries.get(use.actorId());
     context.update(next.state(MonsterTraits.markUsed(next.state(), action)));
-    context.dm(
-        "MonsterActionUsed",
-        Map.of(
-            "creatureId",
-            use.actorId(),
-            "actionName",
-            use.actionName(),
-            "attacks",
-            labels,
-            "targetIds",
-            use.targetIds()));
+    var event = new java.util.LinkedHashMap<String, Object>();
+    event.put("creatureId", use.actorId());
+    event.put("actionName", use.actionName());
+    event.put("attacks", labels);
+    event.put("targetIds", use.targetIds());
+    // Without a grid the DM's answer about an ally near the target is the record (RS-MON-018).
+    if (use.allyNearTarget() != null) event.put("allyNearTarget", use.allyNearTarget());
+    context.dm("MonsterActionUsed", event);
   }
 
   /** Runs one action, expanding a Multiattack into its attacks. Returns the names that ran. */

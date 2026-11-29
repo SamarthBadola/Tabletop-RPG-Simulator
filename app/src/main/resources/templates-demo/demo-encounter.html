@@ -239,6 +239,12 @@
             </select></label>
             <button type="submit">Use action</button>
         </form>
+        <form th:if="${acting.sunlightSensitive}" th:action="@{${commandPath + '/sunlight-settings'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <input type="hidden" name="combatantId" th:value="${acting.id}">
+            <label><input type="checkbox" name="inSunlight" value="true" th:checked="${acting.inSunlight}">In sunlight</label>
+            <button type="submit">Set sunlight</button>
+        </form>
         <form th:unless="${acting.forms.isEmpty()}" th:action="@{${commandPath + '/form-changes'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
             <label>Form <select name="form"><option th:each="key : ${acting.forms}" th:value="${key}" th:text="${key}" th:selected="${key == acting.form}"></option></select></label>

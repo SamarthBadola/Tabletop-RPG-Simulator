@@ -24,4 +24,10 @@ enum EncounterGeometry {
     if (supplied != null && (this == MAPPED || !hasSneakAttack))
       throw new CampaignException(new FieldError("enemyNearTarget", "INCORRECT"));
   }
+
+  /** On a map the grid decides who is next to the target, so the DM supplies no answer. */
+  void validateAllyNearTarget(Boolean supplied) {
+    if (supplied != null && this == MAPPED)
+      throw new CampaignException(new FieldError("allyNearTarget", "INCORRECT"));
+  }
 }

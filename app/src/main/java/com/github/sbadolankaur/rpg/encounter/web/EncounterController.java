@@ -252,6 +252,31 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/sunlight-settings")
+  Object sunlight(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.sunlight(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.Sunlight(form.uuid("combatantId"), form.flag("inSunlight"))),
+        "workspace");
+  }
+
   @PostMapping("/{id}/form-changes")
   Object formChange(
       @PathVariable UUID campaign,

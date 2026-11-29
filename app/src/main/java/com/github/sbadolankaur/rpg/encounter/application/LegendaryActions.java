@@ -207,11 +207,4 @@ final class LegendaryActions {
     int uses = Integer.parseInt(text(object(trait.get("limit")), "uses"));
     return uses - entry.state().spent(text(trait, "name"));
   }
-
-  /** Returns to full uses on a long rest (RS-MON-032). */
-  static void restore(Context context, UUID id) {
-    var entry = context.entries.get(id);
-    var trait = resistanceTrait(context, entry);
-    if (trait != null) context.update(entry.state(entry.state().spent(text(trait, "name"), 0)));
-  }
 }

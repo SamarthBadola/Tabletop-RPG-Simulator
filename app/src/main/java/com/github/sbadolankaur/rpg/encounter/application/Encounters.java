@@ -161,7 +161,9 @@ public class Encounters {
                           ? List.of()
                           : MonsterTraits.formKeys(
                               content.find("monster", entry.monster()).orElseThrow().fields()),
-                      entry.state().legendaryPoints());
+                      entry.state().legendaryPoints(),
+                      !MonsterTraits.effects(content, entry, "sunlight_sensitivity").isEmpty(),
+                      entry.state().inSunlight());
                 })
             .toList();
     var players =
@@ -566,6 +568,29 @@ public class Encounters {
 
   public record FormChange(UUID actorId, String form) {}
 
+  public record Sunlight(UUID combatantId, boolean inSunlight) {}
+
+  /** Lighting is a DM-set flag in version 1 (E-132); a creature with sensitivity reads it. */
+  public Reply sunlight(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, Sunlight setting) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "sunlight",
+        setting,
+        false,
+        context -> {
+          var entry = context.entries.get(setting.combatantId());
+          if (entry == null || entry.monster() == null || !present(entry))
+            throw EncounterCommands.invalid();
+          context.update(entry.state(entry.state().inSunlight(setting.inSunlight())));
+          context.dm(
+              "SunlightSet", Map.of("combatantId", entry.id(), "inSunlight", setting.inSunlight()));
+        });
+  }
+
   /** Changing form takes an action (RS-MON-024). Nothing else about the stat block is swapped. */
   public Reply formChange(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, FormChange change) {
@@ -886,7 +911,9 @@ public class Encounters {
       List<String> monsterActions,
       String form,
       List<String> forms,
-      int legendaryPoints) {}
+      int legendaryPoints,
+      boolean sunlightSensitive,
+      boolean inSunlight) {}
 
   public record PlayerEvent(String type, String text, long gameSeconds, int round) {}
 }
