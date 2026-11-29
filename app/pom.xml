@@ -28,6 +28,7 @@
         <pitest.tests>com.github.sbadolankaur.rpg.engine.dice.*Test</pitest.tests>
         <bouncycastle.version>1.87</bouncycastle.version>
         <zxing.version>3.5.4</zxing.version>
+        <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
     </properties>
     <dependencies>
@@ -62,6 +63,11 @@
             <artifactId>bcprov-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${twelvemonkeys.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

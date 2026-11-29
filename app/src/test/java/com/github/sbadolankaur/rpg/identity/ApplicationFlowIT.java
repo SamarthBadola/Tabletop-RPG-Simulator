@@ -7579,6 +7579,34 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aWebpMonsterImageIsStoredAsAnReencodedPng() throws Exception {
+    var bout = combatFixture(false);
+    byte[] webp;
+    try (var in = getClass().getResourceAsStream("/images/lossy-with-metadata.webp")) {
+      webp = in.readAllBytes();
+    }
+    var data =
+        result(
+            mockMvc
+                .perform(
+                    imageUpload(bout, "combat-dm", "srd-5.1:goblin", "m.webp", "image/webp", webp))
+                .andExpect(status().isOk())
+                .andReturn());
+    var served =
+        mockMvc
+            .perform(
+                get("/campaigns/" + bout.campaign() + "/assets/" + data.path("assetId").asString())
+                    .with(user("combat-dm")))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("image/png"))
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    assertThat(new String(served, java.nio.charset.StandardCharsets.ISO_8859_1))
+        .doesNotContain("location-secret", "creator-secret");
+  }
+
+  @Test
   void aRefusedMonsterImageStoresNothing() throws Exception {
     var bout = combatFixture(false);
     String monster = "srd-5.1:goblin";

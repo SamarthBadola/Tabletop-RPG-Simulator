@@ -60,17 +60,37 @@ class ImageInspectorTest {
     assertThat(ImageIO.read(new java.io.ByteArrayInputStream(jpeg.bytes()))).isNotNull();
   }
 
+  private static byte[] fixture(String name) throws Exception {
+    try (var in = ImageInspectorTest.class.getResourceAsStream("/images/" + name)) {
+      return in.readAllBytes();
+    }
+  }
+
   @Test
-  void aWebpKeepsItsImageChunksAndLosesItsMetadata() {
-    var exif = chunk("EXIF", "location".getBytes(StandardCharsets.US_ASCII));
-    var xmp = chunk("XMP ", "creator".getBytes(StandardCharsets.US_ASCII));
-    var source = riff(chunk("VP8L", losslessHeader(40, 30)), exif, xmp);
+  void aWebpIsDecodedAndWrittenAgainAsPng() throws Exception {
+    var image = ImageInspector.inspect(fixture("lossless.webp"), BYTES, SIDE);
+    assertThat(image.mediaType()).isEqualTo("image/png");
+    assertThat(image.width()).isEqualTo(24);
+    assertThat(image.height()).isEqualTo(16);
+    var decoded = ImageIO.read(new java.io.ByteArrayInputStream(image.bytes()));
+    assertThat(decoded.getRGB(3, 3) & 0xFFFFFF).isEqualTo(0xC81E1E);
+  }
+
+  @Test
+  void aWebpLosesItsExifAndXmpMetadata() throws Exception {
+    var source = fixture("lossy-with-metadata.webp");
+    assertThat(new String(source, StandardCharsets.ISO_8859_1))
+        .contains("location-secret", "creator-secret");
     var image = ImageInspector.inspect(source, BYTES, SIDE);
-    assertThat(image.mediaType()).isEqualTo("image/webp");
-    assertThat(image.width()).isEqualTo(40);
     assertThat(new String(image.bytes(), StandardCharsets.ISO_8859_1))
-        .doesNotContain("EXIF", "XMP ", "location", "creator")
-        .contains("VP8L");
+        .doesNotContain("location-secret", "creator-secret", "EXIF", "XMP");
+  }
+
+  @Test
+  void aWebpThatIsNotAnImageFailsToDecode() {
+    var source = riff(chunk("VP8L", losslessHeader(40, 30)));
+    assertThatThrownBy(() -> ImageInspector.inspect(source, BYTES, SIDE))
+        .isInstanceOf(ImageInspector.Refused.class);
   }
 
   @Test
@@ -128,6 +148,8 @@ class ImageInspectorTest {
     flags[0] = 0x02;
     var animated = riff(chunk("VP8X", flags), chunk("VP8L", losslessHeader(8, 8)));
     assertThatThrownBy(() -> ImageInspector.inspect(animated, BYTES, SIDE))
+        .isInstanceOf(ImageInspector.Refused.class);
+    assertThatThrownBy(() -> ImageInspector.inspect(fixture("animated.webp"), BYTES, SIDE))
         .isInstanceOf(ImageInspector.Refused.class);
   }
 

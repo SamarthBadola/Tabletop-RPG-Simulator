@@ -75,6 +75,10 @@ ALIGNMENTS = {
     "chaotic evil": "chaotic_evil",
     "unaligned": "unaligned",
 }
+EDITIONS = {
+    "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0": "SRD 5.1 Creative Commons edition (SRD_CC_v5.1.pdf)",
+    "d3f94417d2532f42a5abaec07e71a59007bf6cc46992c6458be6667f7a9f1e34": "SRD 5.1 OGL edition (SRD-OGL_V5.1.pdf); the extraction is identical to the Creative Commons edition",
+}
 XP = {
     "0": 0, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100,
     "5": 1800, "6": 2300, "7": 2900, "8": 3900, "9": 5000, "10": 5900, "11": 7200, "12": 8400,
@@ -145,6 +149,9 @@ def tidy(text):
     text = " ".join(text.split())
     text = re.sub(r" ([,.;:)])", r"\1", text)
     text = re.sub(r"\( ", "(", text)
+    # Word spacing differs between the two SRD PDFs; dice formulas and closing brackets are fixed.
+    text = re.sub(r"(\d+d\d+) ?([+\-\u2212]) ?(\d+)", r"\1 \2 \3", text)
+    text = re.sub(r"\)(?=[A-Za-z])", ") ", text)
     return text.replace("s uggestion", "suggestion")
 
 
@@ -639,7 +646,7 @@ def main():
             json.dumps(
                 {
                     "description": "Source of the SRD 5.1 monster and nonplayer character stat blocks",
-                    "edition": "SRD 5.1 (OGL edition PDF, 2016)",
+                    "edition": EDITIONS.get(digest, "unrecognised SRD 5.1 PDF"),
                     "pdfSha256": digest,
                     "pages": [FIRST_PAGE, LAST_PAGE],
                     "statBlocks": len(monsters),

@@ -29,6 +29,12 @@ public final class ImageInspector {
     }
   }
 
+  static {
+    // The WebP reader registers itself through the service loader, which a packaged jar needs
+    // asked.
+    ImageIO.scanForPlugins();
+  }
+
   private ImageInspector() {}
 
   public static Image inspect(byte[] upload, int maxBytes, int maxSide) {
@@ -192,12 +198,12 @@ public final class ImageInspector {
     if (!image || width < 1 || height < 1) throw new Refused("header");
     check(new int[] {width, height}, maxSide);
     byte[] body = kept.toByteArray();
-    var out = new ByteArrayOutputStream();
-    out.writeBytes("RIFF".getBytes(StandardCharsets.ISO_8859_1));
-    writeLe32(out, body.length + 4);
-    out.writeBytes("WEBP".getBytes(StandardCharsets.ISO_8859_1));
-    out.writeBytes(body);
-    return new Image(out.toByteArray(), "image/webp", width, height);
+    var rebuilt = new ByteArrayOutputStream();
+    rebuilt.writeBytes("RIFF".getBytes(StandardCharsets.ISO_8859_1));
+    writeLe32(rebuilt, body.length + 4);
+    rebuilt.writeBytes("WEBP".getBytes(StandardCharsets.ISO_8859_1));
+    rebuilt.writeBytes(body);
+    return reencode(rebuilt.toByteArray(), "png", "image/png", new int[] {width, height});
   }
 
   private static void writeChunk(ByteArrayOutputStream out, String type, byte[] data) {
