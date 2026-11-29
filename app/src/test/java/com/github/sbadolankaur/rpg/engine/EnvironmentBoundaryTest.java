@@ -24,7 +24,8 @@ class EnvironmentBoundaryTest {
             ENGINE + ".fall..",
             ENGINE + ".hazard..",
             ENGINE + ".affliction..",
-            ENGINE + ".grid.geometry..")
+            ENGINE + ".grid.geometry..",
+            ENGINE + ".grid.pathfinder..")
         .should()
         .dependOnClassesThat()
         .resideInAnyPackage(
