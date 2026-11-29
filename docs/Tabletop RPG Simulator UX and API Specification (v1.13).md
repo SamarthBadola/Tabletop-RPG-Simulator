@@ -712,6 +712,8 @@ Each command is its own controller method and its own template. None is a switch
 | `saving-throws`, `ability-checks` | A save against a DC, or a check. Also valid in a scene as `~/scenes/{sceneId}/{command}` with the campaign's key and version. | FR-ACT-003 |
 | `death-saves` | A death save for a creature at 0 hit points | FR-ENC-005 |
 | `lair-actions` | An option used at the LAIR initiative entry. DM only and excluded from proposals. | RS-MON-034, E-171 |
+| `monster-actions` | One named stat-block action of a monster on its turn. Multiattack runs its listed attacks. DM only and excluded from proposals. | RS-MON-008, RS-MON-009, DEC-129 |
+| `form-changes` | A shapechanger takes an action to change form. DM only and excluded from proposals. | RS-MON-024, DEC-129 |
 
 ### 5.5 Reactions (RXN)
 
@@ -1019,7 +1021,7 @@ One route is added to 5.4. The DM needs the opportunity-attack list before confi
 | Route | Request | Response |
 | --- | --- | --- |
 | API-ENC-002 | name (text, required, 1 to 80); inLair (optional flag, default false); mapId (uuid, optional, a ready map of the campaign, 5.19; any other map is VALIDATION\_FAILED with mapId UNKNOWN\_VALUE) | 303, or HX-Redirect, to the builder |
-| API-ENC-004 | Exactly one of monsterKey (key) with count (int, 1 to 20, default 1), or characterId (uuid); joinMode (choice from the join options of FR-ENC-012, only after the encounter has started) | Fragment #turn-order and the out-of-band regions for the roster and the map tokens |
+| API-ENC-004 | Exactly one of monsterKey (key) with count (int, 1 to 20, default 1), or characterId (uuid); joinMode (choice from the join options of FR-ENC-012, only after the encounter has started); created (flag, optional, a creature a spell made, with monsterKey only) and controllerId (uuid, optional, a member who decides for it); a created group rolls initiative once | Fragment #turn-order and the out-of-band regions for the roster and the map tokens |
 | API-ENC-005 | Path: combatantId (uuid) | Fragment #turn-order |
 | API-ENC-006 | startAnyway (flag). When a player character has no position and the flag is off, the answer is 200 with #start-warning, which names those characters, and nothing is stored or rolled (UX-035). With the flag on, each unplaced character takes the nearest free eligible square, then initiative is rolled | The combat screen regions with the initiative dice in the log. ENCOUNTER\_STARTED if it has started |
 | API-ENC-007 | Exactly one of order (combatantId, multi-valued, the tied creatures in the order the DM chooses) or rollOff (flag) | Fragment #turn-order |
@@ -1060,6 +1062,8 @@ One route is added to 5.4. The DM needs the opportunity-attack list before confi
 | ability-checks | ability (choice as above); skillKey (key, optional); dc (int, 1 to 40, optional); subjectIds (uuid, multi-valued, at most 30); bonusAction (boolean, optional, default false). When true, Fast Hands lets the acting creature make its own Sleight of Hand check. |
 | death-saves | None |
 | lair-actions | creatureId (uuid, required, a combatant with lairOptions); optionName (text, required, an option of that creature); targetIds (uuid, multi-valued, at most 30). No actorId. Outside the LAIR entry the command returns NOT\_YOUR\_TURN. An unknown creature or option returns VALIDATION\_FAILED with INCORRECT for that field. Another use in the same round, a repeated noRepeat option, or a creature unable to act returns 422. The command uses Key E and the usual reaction and version checks (E-171). |
+| monster-actions | actorId (uuid, required, the creature whose turn it is); actionName (text, required, an action or bonus action of that monster in its current form that is not spent; Rampage after a melee kill); attackNames (text, multi-valued, optional, the attack chosen for each Multiattack slot in order); targetIds (uuid, multi-valued, at most 30; a single-target attack in a slot uses the targets in turn); allyNearTarget (true or false, optional, the DM's answer that an ally is within 5 feet of the target, for Pack Tactics and Martial Advantage). A spent Recharge ability, a used-up limit or an action of another form returns 422 with actionName INCORRECT. | The #result region and the regions the command changed. Uses Key E. |
+| form-changes | actorId (uuid, required, the creature whose turn it is); form (text, required, the base form or one of the monster's forms). Uses an action. | The #result region and the regions the command changed. |
 
 In a scene, saving-throws and ability-checks go to \~/scenes/{sceneId}/{command} with the same roll fields, the campaign's key and version, and no actorId or bonusAction.
 

@@ -35,8 +35,8 @@ CREATE TABLE asset (
     kind TEXT NOT NULL CHECK (kind IN ('MONSTER', 'MAP')),
     media_type TEXT NOT NULL CHECK (media_type IN ('image/png', 'image/jpeg', 'image/webp')),
     size_bytes BIGINT NOT NULL,
-    width_px INTEGER NOT NULL CHECK (width_px BETWEEN 1 AND 8192),
-    height_px INTEGER NOT NULL CHECK (height_px BETWEEN 1 AND 8192),
+    width_px BIGINT NOT NULL CHECK (width_px BETWEEN 1 AND 8192),
+    height_px BIGINT NOT NULL CHECK (height_px BETWEEN 1 AND 8192),
     created_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (campaign_id, content_hash),
     CONSTRAINT asset_size CHECK (size_bytes > 0 AND (

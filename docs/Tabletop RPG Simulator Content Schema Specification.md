@@ -640,8 +640,9 @@ Fields follow the stat block of the Ruleset (12.2).
 | `legendaryActions` | object | No | `uses` and `entries` (`ActionDef[]`, each with a `cost`) |
 | `lairActions`, `regionalEffects` | `Text` | No | Printed descriptions. A monster with only lairActions can still have a DM-adjudicated lair turn (E-171). |
 | `lairOptions` | `ActionDef[]` | No | Executable lair options with unique names. Only these options accept `noRepeat` (boolean, default false). They refuse `cost`, `recharge` and `limit` (E-171). |
+| `forms`, `baseForm` | object list, `Text` | No | A shapechanger's forms, each with `key`, `name` and an optional `ac` and `speeds` that replace the base ones in that form (RS-MON-024, DEC-131). `baseForm` is the form it starts in. An `ActionDef` or trait with `forms` is available only in those forms. |
 
-An `ActionDef` has `name`, `text` (the printed description), and the structured part: `attack` (`kind`, `bonus`, `reach` or `range`, and `hits`, a list of `roll` and `damageType`), `save` (`Save`), `effects` (`Effect[]`), `recharge` (`on`, `die`, `threshold`), `limit` (`Limit`), `cost` (legendary action points) and, for a multiattack, `attacks` and `replacements`.
+An `ActionDef` has `name`, `text` (the printed description), an optional `forms` list, and the structured part: `attack` (`kind`, `bonus`, `reach` or `range`, and `hits`, a list of `roll` and `damageType`, and an optional `bloodiedHits` that replaces it at half hit points or fewer), `save` (`Save`), `effects` (`Effect[]`), `recharge` (`on`, `die`, `threshold`), `limit` (`Limit`), `cost` (legendary action points) and, for a multiattack, `attacks` and `replacements`.
 
 Monster images. A monster definition has no image field, because a definition is immutable once loaded. A DM maps an uploaded image to a monster by its content key, the same way for an SRD monster and a monster from a pack. The mapping is campaign data kept by the application outside the pack, and one image serves every copy of the monster. Where no image is mapped, the application shows the placeholder silhouette and the initials of the creature (the UX and API Specification, UX-032).
 

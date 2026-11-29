@@ -614,6 +614,11 @@ def main():
     parser.add_argument("--dump", type=Path)
     args = parser.parse_args()
     digest = hashlib.sha256(args.pdf.read_bytes()).hexdigest()
+    index_path = ROOT / "app/src/main/resources/content/srd-5.1-monster-source.json"
+    if args.check:
+        pinned = json.loads(index_path.read_text(encoding="utf-8"))["pdfSha256"]
+        if pinned != digest:
+            sys.exit("The PDF does not match the pinned monster source")
     monsters = build_all(args.pdf)
     if args.dump:
         args.dump.write_text(json.dumps(monsters, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -629,6 +634,23 @@ def main():
         else:
             target.mkdir(parents=True, exist_ok=True)
             path.write_text(rendered, encoding="utf-8")
+    if not args.check:
+        index_path.write_text(
+            json.dumps(
+                {
+                    "description": "Source of the SRD 5.1 monster and nonplayer character stat blocks",
+                    "edition": "SRD 5.1 (OGL edition PDF, 2016)",
+                    "pdfSha256": digest,
+                    "pages": [FIRST_PAGE, LAST_PAGE],
+                    "statBlocks": len(monsters),
+                    "generator": "deploy/scripts/build_srd_monsters.py",
+                    "structure": "deploy/scripts/srd-monster-structure.json",
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
     if args.check:
         extra = {p.name for p in target.glob("*.json")} - {m["key"].split(":")[1] + ".json" for m in monsters}
         for name in sorted(extra):
