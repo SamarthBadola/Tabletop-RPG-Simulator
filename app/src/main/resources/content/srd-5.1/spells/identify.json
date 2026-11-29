@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:identify",
+  "name": "Identify",
+  "text": {
+    "file": "text/spells/identify.md"
+  },
+  "level": 1,
+  "school": "divination",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pearl worth at least 100 gp and an owl feather",
+      "cost": 10000,
+      "itemKeys": ["srd-5.1:components-identify"]
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

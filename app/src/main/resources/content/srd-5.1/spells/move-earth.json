@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:move-earth",
+  "name": "Move Earth",
+  "text": {
+    "file": "text/spells/move-earth.md"
+  },
+  "level": 6,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "an iron blade and a small bag containing a mixture of soils—clay, loam, and sand"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "7200"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

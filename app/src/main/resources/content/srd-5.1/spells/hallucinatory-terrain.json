@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:hallucinatory-terrain",
+  "name": "Hallucinatory Terrain",
+  "text": {
+    "file": "text/spells/hallucinatory-terrain.md"
+  },
+  "level": 4,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 10
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 300
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a stone, a twig, and a bit of green plant"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "24",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

@@ -1,0 +1,44 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:web",
+  "name": "Web",
+  "text": {
+    "file": "text/spells/web.md"
+  },
+  "level": 2,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a bit of spiderweb"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:web-exposed"
+    }
+  ],
+  "area": {
+    "shape": "cube",
+    "size": 20
+  }
+}

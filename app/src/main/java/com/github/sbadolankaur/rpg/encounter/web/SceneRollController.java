@@ -78,6 +78,35 @@ class SceneRollController {
         rolls.start(campaign, scene, actor, form.envelope(), test));
   }
 
+  @PostMapping("/spells")
+  Object cast(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    for (String unsupported : java.util.List.of("actorId", "targetCell")) {
+      if (form.has(unsupported)) throw invalid(unsupported, "INCORRECT");
+    }
+    UUID caster = form.spellChoiceId("casterId");
+    if (caster == null) throw invalid("casterId", "REQUIRED");
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.cast(
+            campaign,
+            scene,
+            actor,
+            form.envelope(),
+            EncounterController.spellCast(form, null, caster)));
+  }
+
   Object updated(
       UUID campaign, UUID scene, UUID actor, HttpServletRequest request, Model model, Reply reply) {
     if (CampaignWeb.htmx(request)) {
@@ -107,6 +136,13 @@ class SceneRollController {
               .findFirst()
               .orElse("Creature"));
     }
+  }
+
+  private static com.github.sbadolankaur.rpg.campaign.application.CampaignException invalid(
+      String field, String code) {
+    return new com.github.sbadolankaur.rpg.campaign.application.CampaignException(
+        new com.github.sbadolankaur.rpg.campaign.application.CampaignException.FieldError(
+            field, code));
   }
 
   private static String path(UUID campaign, UUID scene) {

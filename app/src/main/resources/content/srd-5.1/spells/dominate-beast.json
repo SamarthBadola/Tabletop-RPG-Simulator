@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:dominate-beast",
+  "name": "Dominate Beast",
+  "text": {
+    "file": "text/spells/dominate-beast.md"
+  },
+  "level": 4,
+  "school": "enchantment",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell with a 5th--level spell slot, the duration is concentration, up to 10 minutes. When you use a 6th--level spell slot, the duration is concentration, up to 1 hour. When you use a spell slot of 7th level or higher, the duration is concentration, up to 8 hours."
+}

@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:conjure-elemental",
+  "name": "Conjure Elemental",
+  "text": {
+    "file": "text/spells/conjure-elemental.md"
+  },
+  "level": 5,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 90
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "burning incense for air, soft clay for earth, sulfur and phosphorus for fire, or water and sand for water"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 6th level or higher, the challenge rating increases by 1 for each slot level above 5th."
+}

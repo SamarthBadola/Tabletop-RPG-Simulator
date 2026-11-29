@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:spirit-guardians",
+  "name": "Spirit Guardians",
+  "text": {
+    "file": "text/spells/spirit-guardians.md"
+  },
+  "level": 3,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a holy symbol"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d8 for each slot level above 3rd."
+}

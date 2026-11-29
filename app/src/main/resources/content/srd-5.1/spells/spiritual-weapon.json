@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:spiritual-weapon",
+  "name": "Spiritual Weapon",
+  "text": {
+    "file": "text/spells/spiritual-weapon.md"
+  },
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d8 for every two slot levels above 2nd."
+}

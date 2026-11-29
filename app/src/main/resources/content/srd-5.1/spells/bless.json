@@ -1,0 +1,46 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:bless",
+  "name": "Bless",
+  "text": {
+    "file": "text/spells/bless.md"
+  },
+  "level": 1,
+  "school": "enchantment",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a sprinkling of holy water"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, you can target one additional creature for each slot level above 1st.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:blessed"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 3,
+    "extraPerSlot": 1
+  }
+}

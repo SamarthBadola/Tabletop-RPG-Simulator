@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:create-or-destroy-water",
+  "name": "Create or Destroy Water",
+  "text": {
+    "file": "text/spells/create-or-destroy-water.md"
+  },
+  "level": 1,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a drop of water if creating water or a few grains of sand if destroying it"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, you create or destroy 10 additional gallons of water, or the size of the cube increases by 5 feet, for each slot level above 1st."
+}

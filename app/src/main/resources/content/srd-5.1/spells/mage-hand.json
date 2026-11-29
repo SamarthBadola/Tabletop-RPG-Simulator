@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:mage-hand",
+  "name": "Mage Hand",
+  "text": {
+    "file": "text/spells/mage-hand.md"
+  },
+  "level": 0,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

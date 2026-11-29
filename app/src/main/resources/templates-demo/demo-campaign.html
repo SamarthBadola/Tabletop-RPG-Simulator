@@ -69,10 +69,11 @@
         </ul>
         <p th:if="${scene != null}" th:text="${scene.name}"></p>
         <p th:if="${isDm && scene != null}" th:text="${scene.notes}"></p>
-        <ul><li th:each="event : ${events}" th:text="|${event.type} at ${event.gameSeconds} s|"></li></ul>
+        <ul><li th:each="event : ${events}" th:text="${event.text != null ? event.text : event.type + ' at ' + event.gameSeconds + ' s'}"></li></ul>
     </section>
     <nav><a th:href="@{/campaigns/{id}/characters(id=${campaign.id})}">Characters</a></nav>
     <nav th:if="${isDm}">
+        <a th:href="@{/campaigns/{id}/rules/spells(id=${campaign.id})}">Spell reference</a>
         <a th:href="@{/campaigns/{id}/encounters(id=${campaign.id})}">Encounters</a>
         <a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id})}">Party rest</a>
         <a th:href="@{/campaigns/{id}/packs(id=${campaign.id})}">Content packs</a>

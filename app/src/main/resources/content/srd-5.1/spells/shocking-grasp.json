@@ -1,0 +1,49 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:shocking-grasp",
+  "name": "Shocking Grasp",
+  "text": {
+    "file": "text/spells/shocking-grasp.md"
+  },
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "UNTIL_TURN_START",
+    "creature": "caster"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "spell_attack"
+    },
+    {
+      "type": "damage",
+      "amount": "(cantrip_dice)d8",
+      "damageType": "lightning",
+      "halfOnSave": false
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:reactions-blocked",
+      "creature": "target"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

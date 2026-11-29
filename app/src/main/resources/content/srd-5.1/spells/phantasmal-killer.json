@@ -1,0 +1,38 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:phantasmal-killer",
+  "name": "Phantasmal Killer",
+  "text": {
+    "file": "text/spells/phantasmal-killer.md"
+  },
+  "level": 4,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 5th level or higher, the damage increases by 1d10 for each slot level above 4th.",
+  "rolls": [
+    {
+      "label": "Psychic damage",
+      "applyAs": "psychic",
+      "roll": "(slot_level)d10"
+    }
+  ]
+}

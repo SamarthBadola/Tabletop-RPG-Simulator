@@ -1,0 +1,12 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:spellbook",
+  "name": "Spellbook",
+  "text": {
+    "file": "text/items/spellbook.md"
+  },
+  "cost": 5000,
+  "weight": 300,
+  "tier": 0,
+  "category": "gear"
+}

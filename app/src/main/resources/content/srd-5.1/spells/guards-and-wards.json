@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:guards-and-wards",
+  "name": "Guards and Wards",
+  "text": {
+    "file": "text/spells/guards-and-wards.md"
+  },
+  "level": 6,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 10
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "burning incense, a small measure of brimstone and oil, a knotted string, a small amount of umber hulk blood, and a small silver rod worth at least 10 gp",
+      "cost": 1000,
+      "itemKeys": ["srd-5.1:components-guards-and-wards"]
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "24",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

@@ -1,0 +1,46 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:dispel-magic",
+  "name": "Dispel Magic",
+  "text": {
+    "file": "text/spells/dispel-magic.md"
+  },
+  "level": 3,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, you automatically end the effects of a spell on the target if the spell's level is equal to or less than the level of the spell slot you used.",
+  "effects": [
+    {
+      "type": "dispel",
+      "choice": {"kind": "effect"},
+      "checkAbility": "spellcasting"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

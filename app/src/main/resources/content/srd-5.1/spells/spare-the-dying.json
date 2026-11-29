@@ -1,0 +1,27 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:spare-the-dying",
+  "name": "Spare the Dying",
+  "text": {
+    "file": "text/spells/spare-the-dying.md"
+  },
+  "level": 0,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0
+}

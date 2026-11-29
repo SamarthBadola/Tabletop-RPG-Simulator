@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:disguise-self",
+  "name": "Disguise Self",
+  "text": {
+    "file": "text/spells/disguise-self.md"
+  },
+  "level": 1,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

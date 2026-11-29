@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:protection-from-energy",
+  "name": "Protection from Energy",
+  "text": {
+    "file": "text/spells/protection-from-energy.md"
+  },
+  "level": 3,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:ranger",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

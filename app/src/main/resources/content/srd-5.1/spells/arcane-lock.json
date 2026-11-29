@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:arcane-lock",
+  "name": "Arcane Lock",
+  "text": {
+    "file": "text/spells/arcane-lock.md"
+  },
+  "level": 2,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "gold dust worth at least 25 gp, which the spell consumes",
+      "cost": 2500,
+      "consumed": true,
+      "itemKeys": ["srd-5.1:components-arcane-lock"]
+    }
+  },
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

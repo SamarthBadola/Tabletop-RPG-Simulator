@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:minor-illusion",
+  "name": "Minor Illusion",
+  "text": {
+    "file": "text/spells/minor-illusion.md"
+  },
+  "level": 0,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "somatic": true,
+    "material": {
+      "text": "a bit of fleece"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

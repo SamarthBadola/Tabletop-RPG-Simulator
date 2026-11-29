@@ -101,21 +101,7 @@ public class CharacterStore {
                 (row, index) ->
                     new Proficiency(row.getString(1), row.getString(2), row.getString(3)))
             .list();
-    List<Item> inventory =
-        jdbc.sql(
-                """
-        SELECT id, item_key, quantity, equipment_slot FROM inventory_item
-        WHERE player_character_id = ? ORDER BY item_key, id
-        """)
-            .param(id)
-            .query(
-                (row, index) ->
-                    new Item(
-                        row.getObject(1, UUID.class),
-                        row.getString(2),
-                        row.getInt(3),
-                        row.getString(4)))
-            .list();
+    List<Item> inventory = inventory(id);
     List<Resource> resources =
         jdbc.sql(
                 """
@@ -365,6 +351,12 @@ public class CharacterStore {
         .single();
   }
 
+  public void setConditionEffects(UUID id, List<ConditionInstance> effects) {
+    jdbc.sql("UPDATE player_character SET condition_effects=CAST(? AS jsonb) WHERE id=?")
+        .params(json.writeValueAsString(effects), id)
+        .update();
+  }
+
   public void combatVitals(
       UUID id,
       int hp,
@@ -393,6 +385,41 @@ public class CharacterStore {
             inspiration == null ? null : json.writeValueAsString(inspiration),
             recoveryOrder,
             id)
+        .update();
+  }
+
+  public List<Item> inventory(UUID id) {
+    return jdbc.sql(
+            """
+        SELECT id, item_key, quantity, equipment_slot FROM inventory_item
+        WHERE player_character_id = ? ORDER BY item_key, id
+        """)
+        .param(id)
+        .query(
+            (row, index) ->
+                new Item(
+                    row.getObject(1, UUID.class),
+                    row.getString(2),
+                    row.getInt(3),
+                    row.getString(4)))
+        .list();
+  }
+
+  public void inventoryQuantity(UUID character, Item entry, int quantity) {
+    if (quantity == 0) {
+      jdbc.sql("DELETE FROM inventory_item WHERE id = ? AND player_character_id = ?")
+          .params(entry.id(), character)
+          .update();
+      return;
+    }
+    jdbc.sql(
+            """
+        INSERT INTO inventory_item (id, player_character_id, item_key, quantity)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET quantity = EXCLUDED.quantity
+        WHERE inventory_item.player_character_id = EXCLUDED.player_character_id
+        """)
+        .params(entry.id(), character, entry.key(), quantity)
         .update();
   }
 

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-scrying",
+  "name": "Components for Scrying",
+  "text": "a focus worth at least 1,000 gp, such as a crystal ball, a silver mirror, or a font filled with holy water",
+  "category": "gear",
+  "cost": 100000,
+  "weight": 0,
+  "tier": 0
+}

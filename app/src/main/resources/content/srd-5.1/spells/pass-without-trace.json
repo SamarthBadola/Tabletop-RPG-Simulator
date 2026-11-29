@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:pass-without-trace",
+  "name": "Pass without Trace",
+  "text": {
+    "file": "text/spells/pass-without-trace.md"
+  },
+  "level": 2,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "ashes from a burned leaf of mistletoe and a sprig of spruce"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0
+}

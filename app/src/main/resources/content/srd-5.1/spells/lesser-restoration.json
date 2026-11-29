@@ -1,0 +1,45 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:lesser-restoration",
+  "name": "Lesser Restoration",
+  "text": {
+    "file": "text/spells/lesser-restoration.md"
+  },
+  "level": 2,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin",
+    "srd-5.1:ranger"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "remove_condition",
+      "choice": {
+        "kind": "condition_or_effect",
+        "conditionKeys": ["srd-5.1:blinded", "srd-5.1:deafened", "srd-5.1:paralyzed", "srd-5.1:poisoned"],
+        "afflictionKinds": ["DISEASE"]
+      }
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

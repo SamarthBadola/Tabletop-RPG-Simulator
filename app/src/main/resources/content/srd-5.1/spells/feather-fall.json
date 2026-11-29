@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:feather-fall",
+  "name": "Feather Fall",
+  "text": {
+    "file": "text/spells/feather-fall.md"
+  },
+  "level": 1,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "reaction",
+    "reactionTrigger": "which you take when you or a creature within 60 feet of you falls"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "material": {
+      "text": "a small feather or piece of down"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

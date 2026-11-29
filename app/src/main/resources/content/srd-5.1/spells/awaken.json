@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:awaken",
+  "name": "Awaken",
+  "text": {
+    "file": "text/spells/awaken.md"
+  },
+  "level": 5,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "hours",
+    "amount": 8
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "an agate worth at least 1,000 gp, which the spell consumes",
+      "cost": 100000,
+      "consumed": true,
+      "itemKeys": ["srd-5.1:components-awaken"]
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

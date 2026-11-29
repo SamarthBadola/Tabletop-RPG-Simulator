@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:magic-mouth",
+  "name": "Magic Mouth",
+  "text": {
+    "file": "text/spells/magic-mouth.md"
+  },
+  "level": 2,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small bit of honeycomb and jade dust worth at least 10 gp, which the spell consumes",
+      "cost": 1000,
+      "consumed": true,
+      "itemKeys": ["srd-5.1:components-magic-mouth"]
+    }
+  },
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

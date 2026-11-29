@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:freedom-of-movement",
+  "name": "Freedom of Movement",
+  "text": {
+    "file": "text/spells/freedom-of-movement.md"
+  },
+  "level": 4,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a leather strap, bound around the arm or a similar appendage"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0
+}

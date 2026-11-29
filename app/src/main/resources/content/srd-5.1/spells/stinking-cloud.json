@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:stinking-cloud",
+  "name": "Stinking Cloud",
+  "text": {
+    "file": "text/spells/stinking-cloud.md"
+  },
+  "level": 3,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 90
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a rotten egg or several skunk cabbage leaves"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

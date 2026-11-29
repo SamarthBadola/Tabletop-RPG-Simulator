@@ -45,6 +45,19 @@ public final class BundledPacksFixture {
     return new PackLoader().load(files, true, List.of());
   }
 
+  public static ContentPack fourthLevelSlot() throws IOException {
+    var files = BundledContent.resources();
+    var manifest = (ObjectNode) PackJson.MAPPER.readTree(files.get("manifest.json"));
+    manifest.put("version", "99.10.0");
+    files.put("manifest.json", PackJson.MAPPER.writeValueAsBytes(manifest));
+    String path = "tables/full-caster-slots.json";
+    var slots = (ObjectNode) PackJson.MAPPER.readTree(files.get(path));
+    for (var row : slots.path("rows"))
+      if (row.path("level").asInt() == 5) ((ObjectNode) row).put("slot4", 1);
+    files.put(path, PackJson.MAPPER.writeValueAsBytes(slots));
+    return new PackLoader().load(files, true, List.of());
+  }
+
   public static ContentPack stepFive() throws IOException {
     return new PackLoader()
         .load(

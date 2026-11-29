@@ -1,0 +1,50 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:fear",
+  "name": "Fear",
+  "text": {
+    "file": "text/spells/fear.md"
+  },
+  "level": 3,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a white feather or the heart of a hen"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "save",
+      "ability": "wis"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:frightened",
+      "repeatSave": "end_turn"
+    }
+  ],
+  "area": {
+    "shape": "cone",
+    "size": 30
+  }
+}

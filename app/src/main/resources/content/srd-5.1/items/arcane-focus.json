@@ -1,0 +1,12 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:arcane-focus",
+  "name": "Arcane Focus",
+  "text": {
+    "file": "text/items/arcane-focus.md"
+  },
+  "cost": 1000,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear"
+}

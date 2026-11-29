@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-planar-binding",
+  "name": "Components for Planar Binding",
+  "text": "a jewel worth at least 1,000 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 100000,
+  "weight": 0,
+  "tier": 0
+}

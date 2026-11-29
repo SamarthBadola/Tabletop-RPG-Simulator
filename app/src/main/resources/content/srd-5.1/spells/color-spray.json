@@ -1,0 +1,40 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:color-spray",
+  "name": "Color Spray",
+  "text": {
+    "file": "text/spells/color-spray.md"
+  },
+  "level": 1,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pinch of powder or sand that is colored red, yellow, and blue"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 6
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, roll an additional 2d10 for each slot level above 1st.",
+  "rolls": [
+    {
+      "label": "Hit point pool",
+      "roll": "(2*slot_level+4)d10"
+    }
+  ]
+}

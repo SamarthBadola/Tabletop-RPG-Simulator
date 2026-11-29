@@ -1,0 +1,44 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:shield-of-faith",
+  "name": "Shield of Faith",
+  "text": {
+    "file": "text/spells/shield-of-faith.md"
+  },
+  "level": 1,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small parchment with a bit of holy text written on it"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:faith-armor"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

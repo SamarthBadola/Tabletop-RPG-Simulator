@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-legend-lore",
+  "name": "Components for Legend Lore",
+  "text": "incense worth at least 250 gp, which the spell consumes, and four ivory strips worth at least 50 gp each",
+  "category": "gear",
+  "cost": 30000,
+  "weight": 0,
+  "tier": 0
+}

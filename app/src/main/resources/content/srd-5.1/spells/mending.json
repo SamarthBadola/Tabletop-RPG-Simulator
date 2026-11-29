@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:mending",
+  "name": "Mending",
+  "text": {
+    "file": "text/spells/mending.md"
+  },
+  "level": 0,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "two lodestones"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

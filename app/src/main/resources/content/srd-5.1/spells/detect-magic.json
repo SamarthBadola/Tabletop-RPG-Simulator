@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:detect-magic",
+  "name": "Detect Magic",
+  "text": {
+    "file": "text/spells/detect-magic.md"
+  },
+  "level": 1,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin",
+    "srd-5.1:ranger",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

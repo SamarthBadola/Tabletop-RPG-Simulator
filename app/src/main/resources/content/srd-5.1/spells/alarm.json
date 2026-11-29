@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:alarm",
+  "name": "Alarm",
+  "text": {
+    "file": "text/spells/alarm.md"
+  },
+  "level": 1,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a tiny bell and a piece of fine silver wire"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:ranger",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

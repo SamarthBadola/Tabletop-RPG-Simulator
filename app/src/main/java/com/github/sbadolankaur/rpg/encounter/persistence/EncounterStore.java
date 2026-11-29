@@ -58,6 +58,39 @@ public class EncounterStore {
         .optional();
   }
 
+  public Long timeOfDeath(UUID encounter, UUID combatant) {
+    return jdbc.sql(
+            """
+        SELECT game_time_seconds FROM combat_event
+        WHERE encounter_id = ? AND type = 'CreatureDied' AND payload->>'combatantId' = ?
+        ORDER BY seq DESC LIMIT 1
+        """)
+        .params(encounter, combatant.toString())
+        .query(Long.class)
+        .optional()
+        .orElse(null);
+  }
+
+  public Long characterTimeOfDeath(UUID campaign, UUID character) {
+    return jdbc.sql(
+            """
+        SELECT max(death) FROM (
+            SELECT ce.game_time_seconds AS death
+            FROM combat_event ce JOIN combatant c ON c.encounter_id = ce.encounter_id
+            JOIN encounter e ON e.id = c.encounter_id
+            WHERE e.campaign_id = ? AND c.character_id = ? AND ce.type = 'CreatureDied'
+              AND ce.payload->>'combatantId' = c.id::text
+            UNION ALL
+            SELECT game_time_seconds FROM campaign_event
+            WHERE campaign_id = ? AND type = 'SceneSpellEvent' AND payload->>'eventType' = 'CreatureDied'
+              AND payload->'data'->>'combatantId' = ?
+        ) deaths
+        """)
+        .params(campaign, character, campaign, character.toString())
+        .query(Long.class)
+        .single();
+  }
+
   public boolean hasRunning(UUID campaign) {
     return jdbc.sql(
             """
@@ -312,6 +345,33 @@ public class EncounterStore {
         .params(encounter, event)
         .query(Boolean.class)
         .single();
+  }
+
+  public Optional<JsonNode> unusedSpellRoll(UUID encounter, UUID rollId, UUID targetId) {
+    return jdbc.sql(
+            """
+        SELECT roll.payload FROM combat_event roll
+        WHERE roll.encounter_id = ? AND roll.id = ? AND roll.type = 'SpellEffectRolled'
+        AND NOT EXISTS (
+          SELECT 1 FROM combat_event origin
+          JOIN combat_event undone ON undone.encounter_id = origin.encounter_id
+            AND undone.type IN ('ActionUndone', 'CorrectionUndone')
+            AND undone.payload->>'entryId' = origin.id::text
+          WHERE origin.encounter_id = roll.encounter_id AND origin.action_id = roll.action_id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM combat_event applied
+          WHERE applied.encounter_id = roll.encounter_id AND applied.type = 'SpellRollApplied'
+            AND applied.payload->>'rollId' = roll.id::text AND applied.payload->>'targetId' = ?
+            AND NOT EXISTS (
+              SELECT 1 FROM combat_event undone WHERE undone.encounter_id = applied.encounter_id
+                AND undone.type = 'ActionUndone' AND undone.payload->>'entryId' = applied.id::text
+            )
+        )
+        """)
+        .params(encounter, rollId, targetId.toString())
+        .query((row, index) -> json.readTree(row.getString(1)))
+        .optional();
   }
 
   public Optional<Event> latestReversible(UUID encounter) {

@@ -91,12 +91,17 @@ final class CuttingWords {
         .roll(random);
   }
 
+  static int lowerDamage(Context context, UUID roller, int damage) {
+    if (offers(context, roller, Step.DEFENDING_DAMAGE).isEmpty()) return Math.max(0, damage);
+    var base = new RollResult(List.of(), damage, null, RollMode.NORMAL);
+    return Math.max(
+        0, lowerRoll(context, roller, Point.AFTER_DAMAGE_ROLL, base, roll -> null).total());
+  }
+
   static void lowerDamage(Context context, UUID roller, Map<String, Integer> damage) {
-    if (offers(context, roller, Step.DEFENDING_DAMAGE).isEmpty()) return;
     int total = damage.values().stream().mapToInt(value -> Math.max(0, value)).sum();
-    var base = new RollResult(List.of(), total, null, RollMode.NORMAL);
-    int reduction =
-        total - lowerRoll(context, roller, Point.AFTER_DAMAGE_ROLL, base, roll -> null).total();
+    int reduction = total - lowerDamage(context, roller, total);
+    if (reduction == 0) return;
     for (var entry : damage.entrySet()) {
       int applied = Math.min(reduction, Math.max(0, entry.getValue()));
       entry.setValue(entry.getValue() - applied);

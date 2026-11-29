@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:darkvision",
+  "name": "Darkvision",
+  "text": {
+    "file": "text/spells/darkvision.md"
+  },
+  "level": 2,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "either a pinch of dried carrot or an agate"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:ranger",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

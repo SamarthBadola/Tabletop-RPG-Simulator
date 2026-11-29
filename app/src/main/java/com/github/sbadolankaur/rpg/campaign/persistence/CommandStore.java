@@ -80,28 +80,55 @@ public class CommandStore {
       String audience,
       String payload,
       OffsetDateTime now) {
+    addEvent(campaign, sequence, id, type, seconds, audience, payload, now, null);
+  }
+
+  public void addEvent(
+      UUID campaign,
+      long sequence,
+      UUID id,
+      String type,
+      long seconds,
+      String audience,
+      String payload,
+      OffsetDateTime now,
+      UUID recipient) {
     jdbc.sql(
             """
-        INSERT INTO campaign_event (campaign_id, seq, action_id, type, game_time_seconds, audience, payload, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?)
+        INSERT INTO campaign_event (campaign_id, seq, action_id, type, game_time_seconds, audience, payload, created_at, player_ids)
+        VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?,
+          CASE WHEN CAST(? AS uuid) IS NULL THEN '{}'::uuid[] ELSE ARRAY[CAST(? AS uuid)] END)
         """)
-        .params(campaign, sequence, id, type, seconds, audience, payload, now)
+        .params(campaign, sequence, id, type, seconds, audience, payload, now, recipient, recipient)
         .update();
   }
 
   public List<EventSummary> recentEvents(UUID campaign, UUID actor, boolean dm) {
     return jdbc.sql(
             """
-        SELECT type, game_time_seconds FROM campaign_event
+        SELECT type, game_time_seconds, COALESCE(payload->'data'->>'text', payload->>'material') FROM campaign_event
         WHERE campaign_id = ? AND (? OR audience = 'ALL' OR (audience = 'PLAYERS' AND ? = ANY(player_ids)))
         ORDER BY seq DESC LIMIT 10
         """)
         .params(campaign, dm, actor)
-        .query((r, i) -> new EventSummary(r.getString(1), r.getLong(2)))
+        .query((r, i) -> new EventSummary(r.getString(1), r.getLong(2), r.getString(3)))
+        .list();
+  }
+
+  public List<String> sceneSpellResults(UUID campaign, UUID scene) {
+    return jdbc.sql(
+            """
+        SELECT payload::text FROM campaign_event
+        WHERE campaign_id = ? AND audience = 'DM' AND type = 'SceneSpellResolved'
+          AND payload->>'sceneId' = ?
+        ORDER BY seq DESC LIMIT 12
+        """)
+        .params(campaign, scene.toString())
+        .query(String.class)
         .list();
   }
 
   public record SavedAction(UUID actor, byte[] hash, String result) {}
 
-  public record EventSummary(String type, long gameSeconds) {}
+  public record EventSummary(String type, long gameSeconds, String text) {}
 }

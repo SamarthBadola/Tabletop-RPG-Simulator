@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:goodberry",
+  "name": "Goodberry",
+  "text": {
+    "file": "text/spells/goodberry.md"
+  },
+  "level": 1,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a sprig of mistletoe"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0
+}

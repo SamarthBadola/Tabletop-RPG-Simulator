@@ -1,10 +1,56 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
-<head><meta charset="utf-8"><title>Scene rolls</title></head>
+<head><meta charset="utf-8"><title>Scene rolls</title><script defer th:src="@{/js/spell-targets.js}"></script></head>
 <body><main th:fragment="workspace">
     <h1 th:text="${view.name}"></h1>
     <div th:replace="~{demo-encounter :: reaction}"></div>
     <section th:unless="${reaction != null}">
+        <form th:each="caster : ${view.subjects}" th:unless="${caster.spells.isEmpty()}"
+              th:action="@{${commandPath + '/spells'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <input type="hidden" name="casterId" th:value="${caster.id}">
+            <fieldset>
+                <legend th:text="|Cast a spell as ${caster.name}|"></legend>
+                <label>Spell <select name="spellKey" required>
+                    <option th:each="spell : ${caster.spells}" th:value="${spell.key}" th:text="${spell.name}"></option>
+                </select></label>
+                <label>Slot level <input type="number" name="slotLevel" min="0" max="9"></label>
+                <fieldset>
+                    <legend>Targets</legend>
+                    <div th:each="target : ${view.subjects}">
+                        <label><input type="checkbox" name="targetIds" th:value="${target.id}">
+                            <span th:text="${target.name}"></span></label>
+                        <label>Distance (feet)<input type="number" min="0" max="1000"
+                            th:name="|targetDistanceFeet[${target.id}]|"></label>
+                        <label>Cover <select th:name="|targetCover[${target.id}]|">
+                            <option value="">None</option><option value="half">Half</option>
+                            <option value="three_quarters">Three-quarters</option><option value="total">Total</option>
+                        </select></label>
+                    </div>
+                </fieldset>
+                <label>Ailment to remove <select name="conditionKey">
+                    <option value="">Choose a condition</option>
+                    <optgroup th:each="target : ${view.subjects}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
+                        <option th:each="condition : ${target.conditions}"
+                                th:if="${#lists.contains({'srd-5.1:blinded', 'srd-5.1:deafened', 'srd-5.1:paralyzed', 'srd-5.1:poisoned'}, condition)}"
+                                th:value="${condition}" th:text="${condition.substring(8)}"></option>
+                    </optgroup>
+                </select></label>
+                <label>Effect to end <select name="effectId">
+                    <option value="">Choose an effect</option>
+                    <optgroup th:each="target : ${view.subjects}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
+                        <option th:each="effect : ${target.effects}" th:value="${effect.id}" th:text="${effect.name}"></option>
+                    </optgroup>
+                </select></label>
+                <label th:unless="${caster.materials.isEmpty()}">Priced material
+                    <select name="materialItemId">
+                        <option value="">DM confirms the material</option>
+                        <option th:each="item : ${caster.materials}" th:value="${item.id}" th:text="${item.name}"></option>
+                    </select>
+                </label>
+                <button type="submit">Cast</button>
+            </fieldset>
+        </form>
         <form th:action="@{${commandPath + '/ability-checks'}}" method="post">
             <th:block th:replace="~{demo-encounter :: command}"></th:block>
             <label>Ability <select name="ability"><option th:each="ability : ${abilities}" th:text="${ability}"></option></select></label>
@@ -27,6 +73,12 @@
     <section id="result" th:if="${result != null and reaction == null}" aria-live="polite">
         <h2>Result</h2>
         <pre th:text="${result.toPrettyString()}"></pre>
+    </section>
+    <section th:unless="${view.spellResults.isEmpty()}">
+        <h2>Spell log</h2>
+        <ol><li th:each="cast : ${view.spellResults}">
+            <pre th:text="${cast.toPrettyString()}"></pre>
+        </li></ol>
     </section>
 </main><footer th:replace="~{demo-footer :: help}"></footer></body>
 </html>

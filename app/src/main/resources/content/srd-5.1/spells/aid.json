@@ -1,0 +1,45 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:aid",
+  "name": "Aid",
+  "text": {
+    "file": "text/spells/aid.md"
+  },
+  "level": 2,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a tiny strip of white cloth"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 3rd level or higher, a target's hit points increase by an additional 5 for each slot level above 2nd.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:aided"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 3
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-magic-mouth",
+  "name": "Components for Magic Mouth",
+  "text": "a small bit of honeycomb and jade dust worth at least 10 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 1000,
+  "weight": 0,
+  "tier": 0
+}

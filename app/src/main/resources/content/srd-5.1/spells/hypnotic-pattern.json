@@ -1,0 +1,60 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:hypnotic-pattern",
+  "name": "Hypnotic Pattern",
+  "text": {
+    "file": "text/spells/hypnotic-pattern.md"
+  },
+  "level": 3,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "somatic": true,
+    "material": {
+      "text": "a glowing stick of incense or a crystal vial filled with phosphorescent material"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "save",
+      "ability": "wis"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:incapacitated",
+      "endsOn": "damage"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:charmed",
+      "endsOn": "damage"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:hypnotized",
+      "endsOn": "damage"
+    }
+  ],
+  "area": {
+    "shape": "cube",
+    "size": 30
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-identify",
+  "name": "Components for Identify",
+  "text": "a pearl worth at least 100 gp and an owl feather",
+  "category": "gear",
+  "cost": 10000,
+  "weight": 0,
+  "tier": 0
+}

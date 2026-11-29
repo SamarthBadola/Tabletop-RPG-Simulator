@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:arcane-eye",
+  "name": "Arcane Eye",
+  "text": {
+    "file": "text/spells/arcane-eye.md"
+  },
+  "level": 4,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a bit of bat fur"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

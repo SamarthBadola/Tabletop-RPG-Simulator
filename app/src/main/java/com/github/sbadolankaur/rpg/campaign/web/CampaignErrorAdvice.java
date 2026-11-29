@@ -48,7 +48,8 @@ class CampaignErrorAdvice {
           case NOT_FOUND -> HttpStatus.NOT_FOUND;
           case FORBIDDEN, INVITE_INVALID, CSRF_INVALID, REACTION_NOT_PERMITTED ->
               HttpStatus.FORBIDDEN;
-          case VALIDATION_FAILED -> HttpStatus.BAD_REQUEST;
+          case VALIDATION_FAILED ->
+              failure.ruleRefusal() ? HttpStatus.UNPROCESSABLE_CONTENT : HttpStatus.BAD_REQUEST;
           case IDEMPOTENCY_KEY_CONFLICT,
               CAMPAIGN_VERSION_CONFLICT,
               SESSION_NOT_ACTIVE,
@@ -67,6 +68,11 @@ class CampaignErrorAdvice {
               NOT_YOUR_TURN,
               NO_ACTIONS_LEFT,
               TARGET_OUT_OF_RANGE,
+              CAST_TIME_TOO_LONG,
+              CAST_ARMOR_NOT_PROFICIENT,
+              CAST_NO_CLEAR_PATH,
+              CAST_COMPONENTS_MISSING,
+              SPELL_BONUS_ACTION_RULE,
               TOTAL_COVER,
               INVALID_TARGET,
               REACTION_OPTION_INVALID,
@@ -109,6 +115,13 @@ class CampaignErrorAdvice {
           case NOT_YOUR_TURN -> "Choose the creature whose turn it is.";
           case NO_ACTIONS_LEFT -> "This creature has no action left for that.";
           case TARGET_OUT_OF_RANGE -> "This target is out of range.";
+          case CAST_TIME_TOO_LONG -> "Cast this spell outside the encounter.";
+          case CAST_ARMOR_NOT_PROFICIENT ->
+              "The caster lacks proficiency with their equipped armor or shield.";
+          case CAST_NO_CLEAR_PATH -> "This spell needs a clear path to its target.";
+          case CAST_COMPONENTS_MISSING -> "The caster cannot provide the spell's components.";
+          case SPELL_BONUS_ACTION_RULE ->
+              "This spell cannot be combined with the caster's other spell this turn.";
           case TOTAL_COVER -> "This target is behind total cover.";
           case INVALID_TARGET -> "Choose an eligible target.";
           case REST_NOT_ALLOWED -> "A selected character cannot rest in their current state.";

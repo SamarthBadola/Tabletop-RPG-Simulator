@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:irresistible-dance",
+  "name": "Irresistible Dance",
+  "text": {
+    "file": "text/spells/irresistible-dance.md"
+  },
+  "level": 6,
+  "school": "enchantment",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

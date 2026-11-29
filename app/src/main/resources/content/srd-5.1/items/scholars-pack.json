@@ -1,0 +1,12 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:scholars-pack",
+  "name": "Scholar's Pack",
+  "text": {
+    "file": "text/items/scholars-pack.md"
+  },
+  "cost": 4000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear"
+}

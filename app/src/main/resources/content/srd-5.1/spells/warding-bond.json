@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:warding-bond",
+  "name": "Warding Bond",
+  "text": {
+    "file": "text/spells/warding-bond.md"
+  },
+  "level": 2,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pair of platinum rings worth at least 50 gp each, which you and the target must wear for the duration",
+      "cost": 5000
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0
+}

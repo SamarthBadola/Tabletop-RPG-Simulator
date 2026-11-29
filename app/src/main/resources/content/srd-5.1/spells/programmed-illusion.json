@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:programmed-illusion",
+  "name": "Programmed Illusion",
+  "text": {
+    "file": "text/spells/programmed-illusion.md"
+  },
+  "level": 6,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a bit of fleece and jade dust worth at least 25 gp",
+      "cost": 2500,
+      "itemKeys": ["srd-5.1:components-programmed-illusion"]
+    }
+  },
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

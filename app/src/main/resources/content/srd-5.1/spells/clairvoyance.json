@@ -1,0 +1,39 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:clairvoyance",
+  "name": "Clairvoyance",
+  "text": {
+    "file": "text/spells/clairvoyance.md"
+  },
+  "level": 3,
+  "school": "divination",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 10
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 5280
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a focus worth at least 100 gp, either a jeweled horn for hearing or a glass eye for seeing",
+      "cost": 10000,
+      "itemKeys": ["srd-5.1:components-clairvoyance"]
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:purify-food-and-drink",
+  "name": "Purify Food and Drink",
+  "text": {
+    "file": "text/spells/purify-food-and-drink.md"
+  },
+  "level": 1,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 10
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin"
+  ],
+  "tier": 0,
+  "ritual": true
+}

@@ -1,0 +1,49 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:ray-of-frost",
+  "name": "Ray of Frost",
+  "text": {
+    "file": "text/spells/ray-of-frost.md"
+  },
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "UNTIL_TURN_START",
+    "creature": "caster"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "spell_attack"
+    },
+    {
+      "type": "damage",
+      "amount": "(cantrip_dice)d8",
+      "damageType": "cold",
+      "halfOnSave": false
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:frosted"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

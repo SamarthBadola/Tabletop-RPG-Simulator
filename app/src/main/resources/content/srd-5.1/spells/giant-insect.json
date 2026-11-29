@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:giant-insect",
+  "name": "Giant Insect",
+  "text": {
+    "file": "text/spells/giant-insect.md"
+  },
+  "level": 4,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

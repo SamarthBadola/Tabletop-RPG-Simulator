@@ -712,6 +712,21 @@ public final class RestResolver {
           switch (expiry.kind()) {
             case CONDITION -> {
               effects.remove(expiry.effect());
+              if (expiry
+                  .effect()
+                  .key()
+                  .equals(com.github.sbadolankaur.rpg.engine.spell.SpellHealth.HEROISM_TEMP_HP))
+                health =
+                    com.github.sbadolankaur.rpg.engine.spell.SpellHealth.clearTemporary(health);
+              if (expiry
+                  .effect()
+                  .key()
+                  .equals(com.github.sbadolankaur.rpg.engine.spell.SpellHealth.AIDED))
+                health =
+                    com.github.sbadolankaur.rpg.engine.spell.SpellHealth.adjust(
+                        health,
+                        com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
+                            initial.baseMaximumHp(), exhaustion, effects));
               yield Map.of("effect", expiry.effect().key());
             }
             case INSPIRATION -> {

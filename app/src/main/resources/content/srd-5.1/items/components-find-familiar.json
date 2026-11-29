@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-find-familiar",
+  "name": "Components for Find Familiar",
+  "text": "10 gp worth of charcoal, incense, and herbs that must be consumed by fire in a brass brazier",
+  "category": "gear",
+  "cost": 1000,
+  "weight": 0,
+  "tier": 0
+}

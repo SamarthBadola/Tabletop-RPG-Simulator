@@ -89,13 +89,20 @@ public class CombatActions {
     if (sourced(attacker, "srd-5.1:charmed", target.entry().id()))
       throw new CampaignException(Code.INVALID_TARGET);
     if (!Encounters.ties(context.entries.values()).isEmpty()) throw invalid();
-    if (!opportunity) {
+    if (Boolean.TRUE.equals(request.hasteAction())) {
+      if (weapon.offHand() || opportunity) throw invalidHasteAction();
+      spendHasteAction(context, attacker, "attack_one_weapon", weapon.light());
+    } else if (!opportunity) {
       spend(
           context,
           budget ->
               weapon.offHand()
                   ? budget.offHand()
-                  : budget.attack(attacker.attacksPerAction(), weapon.light()));
+                  : budget.attack(
+                      attacker.conditions().contains(SpellConditions.SLOWED)
+                          ? 1
+                          : attacker.attacksPerAction(),
+                      weapon.light()));
     }
 
     boolean seeTarget =
@@ -143,9 +150,14 @@ public class CombatActions {
     var penalties = new ArrayList<>(sources.disadvantages());
     penalties.addAll(opponentSources.disadvantages());
     penalties.addAll(ownSources.disadvantages());
+    if (SpellConditions.chilledUndeadAttacksCaster(attacker, target)) penalties.add("Chill Touch");
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
     if (Exhaustion.disadvantagesAttacksAndSaves(attacker.vitals().exhaustion()))
       penalties.add("Exhaustion");
+    if (attacker.conditions().contains(SpellConditions.MOCKED)) penalties.add("Vicious Mockery");
+    if (target.conditions().contains(SpellConditions.BLURRED)) penalties.add("Blur");
+    if (target.conditions().contains(SpellConditions.ILLUMINATED) && seeTarget)
+      advantages.add("Faerie Fire");
     var preflight = new ArrayList<String>();
     if (hasDamageDice(weapon)) preflight.add("criticalDiceMode");
     if (attacker.vitals().inspiration() != null
@@ -172,13 +184,20 @@ public class CombatActions {
     var attack =
         CombatRolls.attack(
             weapon.bonus() + (sacred ? Math.max(1, attacker.abilities().get(Ability.CHA)) : 0),
-            target.armor(),
+            SpellReactions.armor(target),
             request.cover(),
             weapon.criticalOn(),
             CombatConditions.automaticCritical(target.conditions(), request.distance()),
             mode,
             context.random());
+    attack =
+        CombatRolls.attackOutcome(
+            SpellConditions.rollBonus(context, attacker, attack.roll()),
+            attack.target(),
+            weapon.criticalOn(),
+            CombatConditions.automaticCritical(target.conditions(), request.distance()));
     context.dice("Attack", request.actor(), attack.roll());
+    SpellConditions.endOnAttackRoll(context, request.actor());
     if (attacker.vitals().inspiration() != null) {
       boolean criticalOnHit =
           CombatConditions.automaticCritical(target.conditions(), request.distance());
@@ -230,7 +249,10 @@ public class CombatActions {
           helper.tactics(
               flags.flags(flags.dodging(), flags.hidden(), null, null, flags.readied())));
     }
-    boolean hit = attack.hit();
+    boolean hit =
+        attack.hit()
+            && SpellReactions.defendHit(
+                context, request.target(), attack, request.actor(), weapon.criticalOn());
     context.result("actorId", request.actor());
     context.result("action", "attack");
     context.result("outcome", hit ? (attack.critical() ? "critical-hit" : "hit") : "miss");
@@ -275,12 +297,15 @@ public class CombatActions {
         context.dice("Sneak Attack", request.actor(), roll);
         damage.merge(weapon.damage().getFirst().type(), roll.total(), Math::addExact);
       }
+      boolean spellRider =
+          SpellConditions.weaponRider(
+              context, request.actor(), request.target(), attack.critical(), damage);
       CuttingWords.lowerDamage(context, request.actor(), damage);
       var applied = new LinkedHashMap<String, Integer>();
       int total = 0;
       for (var value : damage.entrySet()) {
         String type = value.getKey();
-        boolean magical = magicalWeapon || smite != null && "radiant".equals(type);
+        boolean magical = magicalWeapon || (smite != null || spellRider) && "radiant".equals(type);
         boolean resistant =
             defense(target, "resistance", type, magical)
                 || target.conditions().contains("srd-5.1:petrified");
@@ -310,6 +335,8 @@ public class CombatActions {
               request.target(),
               "magical",
               magicalWeapon,
+              "damageInstanceId",
+              context.nextDamageInstance(),
               "damage",
               applied,
               "absorbed",
@@ -321,6 +348,8 @@ public class CombatActions {
       if (after.hitPointsLost() > 0)
         context.dm(
             "HitPointsLost", Map.of("targetId", request.target(), "amount", after.hitPointsLost()));
+      SpellConditions.afterDamage(context, request.target(), total);
+      SpellFocus.afterDamage(context, request.target(), total);
       context.result("hitPointsAfter", after.health());
       context.result("damage", applied);
       if (target.owner() != null)
@@ -329,6 +358,7 @@ public class CombatActions {
             target.owner(),
             target.name() + " now has " + after.health().current() + " hit points.");
     }
+    SpellConditions.endOnCast(context, request.actor());
     context.dm(
         "AttackResolved",
         Map.of(
@@ -550,6 +580,7 @@ public class CombatActions {
             false,
             List.of(),
             null,
+            null,
             null);
     context
         .reactions()
@@ -612,8 +643,10 @@ public class CombatActions {
 
   static boolean canReact(Creature creature) {
     var tactics = creature.entry().tactics();
-    return CombatConditions.canReact(
-        creature.conditions(), tactics.reactionAvailable(), tactics.surprised());
+    return !creature.conditions().contains(SpellConditions.DISRUPTED)
+        && !creature.conditions().contains(SpellConditions.SLOWED)
+        && CombatConditions.canReact(
+            creature.conditions(), tactics.reactionAvailable(), tactics.surprised());
   }
 
   public Reply hide(UUID campaign, UUID id, UUID actor, Envelope envelope, Hide form) {
@@ -628,9 +661,14 @@ public class CombatActions {
         context -> {
           if (context.table.phase() == EncounterState.Phase.ACTIVE) {
             var creature = context.canAct(form.actor());
-            spendRogueAction(context, creature, form.bonusAction(), "srd-5.1:cunning-action");
+            if (Boolean.TRUE.equals(form.hasteAction())) {
+              if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
+              spendHasteAction(context, creature, "hide", false);
+            } else
+              spendRogueAction(context, creature, form.bonusAction(), "srd-5.1:cunning-action");
           } else if (context.table.phase() != EncounterState.Phase.SETUP
-              || Boolean.TRUE.equals(form.bonusAction())) throw invalid();
+              || Boolean.TRUE.equals(form.bonusAction())
+              || Boolean.TRUE.equals(form.hasteAction())) throw invalid();
           CombatStealth.hide(
               context,
               target(context, form.actor()),
@@ -673,7 +711,8 @@ public class CombatActions {
       UUID actor,
       List<UUID> obscuredFrom,
       List<UUID> opponents,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction) {
     public Hide {
       obscuredFrom = List.copyOf(obscuredFrom);
       opponents = List.copyOf(opponents);
@@ -693,20 +732,32 @@ public class CombatActions {
       Envelope envelope,
       UUID creature,
       Simple action,
-      boolean bonus) {
+      boolean bonus,
+      Boolean haste) {
     return commands.run(
         campaign,
         id,
         actor,
         envelope,
         action.name(),
-        bonus ? Map.of("actor", creature, "bonusAction", true) : creature,
+        Boolean.TRUE.equals(haste)
+            ? Map.of("actor", creature, "bonusAction", bonus, "hasteAction", true)
+            : bonus ? Map.of("actor", creature, "bonusAction", true) : creature,
         true,
         context -> {
           var acting = context.canAct(creature, action == Simple.DASH || action == Simple.DODGE);
           if (bonus
               && ((action != Simple.DASH && action != Simple.DISENGAGE)
                   || !acting.features().contains("srd-5.1:cunning-action"))) throw invalid();
+          if (Boolean.TRUE.equals(haste)) {
+            if (bonus || (action != Simple.DASH && action != Simple.DISENGAGE))
+              throw invalidHasteAction();
+            spendHasteAction(context, acting, action == Simple.DASH ? "dash" : "disengage", false);
+            context.dm(
+                "TurnActionResolved",
+                Map.of("combatantId", creature, "action", action.name(), "hasteAction", true));
+            return;
+          }
           var flags = acting.entry().tactics();
           switch (action) {
             case DASH -> spend(context, budget -> budget.dash(bonus));
@@ -819,7 +870,10 @@ public class CombatActions {
         context -> {
           var acting = context.canAct(form.actor());
           if (form.note() == null || form.note().length() > 200) throw invalid();
-          if (Boolean.TRUE.equals(form.bonusAction()))
+          if (Boolean.TRUE.equals(form.hasteAction())) {
+            if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
+            spendHasteAction(context, acting, "use_object", false);
+          } else if (Boolean.TRUE.equals(form.bonusAction()))
             spendRogueAction(context, acting, true, "srd-5.1:fast-hands");
           else spend(context, budget -> budget.interact(form.usesAction()));
           context.dm("ObjectUsed", Map.of("combatantId", form.actor(), "note", form.note()));
@@ -933,13 +987,42 @@ public class CombatActions {
   }
 
   static List<Map<String, Object>> resolveCheck(Context context, Check form) {
+    return resolveCheck(context, form, false);
+  }
+
+  static List<Map<String, Object>> resolveCheck(Context context, Check form, boolean internal) {
+    return resolveCheck(context, form, internal, RollMode.NORMAL);
+  }
+
+  static List<Map<String, Object>> resolveCheck(
+      Context context, Check form, boolean internal, RollMode selectedMode) {
+    return resolveCheck(context, form, internal, selectedMode, java.util.Set.of());
+  }
+
+  static List<Map<String, Object>> resolveCheck(
+      Context context,
+      Check form,
+      boolean internal,
+      RollMode selectedMode,
+      java.util.Set<UUID> automaticSuccess) {
+    return resolveCheck(
+        context, form, internal, selectedMode, automaticSuccess, java.util.Set.of());
+  }
+
+  static List<Map<String, Object>> resolveCheck(
+      Context context,
+      Check form,
+      boolean internal,
+      RollMode selectedMode,
+      java.util.Set<UUID> automaticSuccess,
+      java.util.Set<UUID> disadvantaged) {
     context.acting(form.actor());
     if (form.ability() == null
         || form.combatants().isEmpty()
         || form.combatants().size() > 30
         || new HashSet<>(form.combatants()).size() != form.combatants().size()
         || (form.dc() == null && form.save())
-        || (form.dc() != null && (form.dc() < 1 || form.dc() > 40))) throw invalid();
+        || (form.dc() != null && (form.dc() < 1 || !internal && form.dc() > 40))) throw invalid();
     if (!form.combatants().containsAll(form.cover().keySet())
         || !form.cover().isEmpty() && (!form.save() || form.ability() != Ability.DEX))
       throw invalid();
@@ -964,6 +1047,7 @@ public class CombatActions {
     var rolling =
         form.combatants().stream()
             .map(id -> target(context, id))
+            .filter(subject -> !automaticSuccess.contains(subject.entry().id()))
             .filter(subject -> !forcedFailure(form, subject))
             .toList();
     var decisions = new ArrayList<String>();
@@ -985,9 +1069,16 @@ public class CombatActions {
     var outcome = new ArrayList<Map<String, Object>>();
     for (UUID subject : form.combatants()) {
       var creature = target(context, subject);
-      boolean forced = forcedFailure(form, creature);
       Map<String, Object> result = new LinkedHashMap<>();
       result.put("combatantId", subject);
+      if (automaticSuccess.contains(subject)) {
+        result.put("automaticFailure", false);
+        result.put("automaticSuccess", true);
+        result.put("success", true);
+        outcome.add(result);
+        continue;
+      }
+      boolean forced = forcedFailure(form, creature);
       result.put("automaticFailure", forced);
       if (!forced) {
         int bonus =
@@ -1012,6 +1103,11 @@ public class CombatActions {
         var saveAdvantages = new ArrayList<>(authored.advantages());
         var savePenalties = new ArrayList<>(authored.disadvantages());
         if (dodge) saveAdvantages.add("Dodge");
+        if (selectedMode == RollMode.ADVANTAGE) saveAdvantages.add("Spell");
+        if (selectedMode == RollMode.DISADVANTAGE || disadvantaged.contains(subject))
+          savePenalties.add("Spell");
+        if (form.ability() == Ability.DEX && creature.conditions().contains(SpellFocus.HASTED))
+          saveAdvantages.add("Haste");
         if (restraint) savePenalties.add("Restrained");
         if (Exhaustion.disadvantagesAttacksAndSaves(creature.vitals().exhaustion()))
           savePenalties.add("Exhaustion");
@@ -1021,6 +1117,16 @@ public class CombatActions {
                 : assistedCheck(context, creature, form.skill(), form.fearSourceVisible());
         Cover cover = form.cover().getOrDefault(subject, Cover.NONE);
         var roll = CombatRolls.coveredSave(bonus, cover, sources.mode(), context.random());
+        if (form.save()
+            && form.ability() == Ability.DEX
+            && creature.conditions().contains(SpellConditions.SLOWED))
+          roll =
+              roll.withBonus(
+                  com.github.sbadolankaur.rpg.engine.dice.RollPlan.builder()
+                      .fixed("Slow", "srd-5.1:slow", -2)
+                      .build()
+                      .roll(context.random()));
+        if (form.save()) roll = SpellConditions.rollBonus(context, creature, roll);
         context.dice(form.save() ? "Saving throw" : "Ability check", subject, roll);
         Boolean success =
             form.dc() == null
@@ -1157,19 +1263,45 @@ public class CombatActions {
     return new AdvantageSources(authored.advantages(), penalties);
   }
 
-  private static boolean defense(Creature target, String kind, String type, boolean magical) {
+  static boolean defense(Creature target, String kind, String type, boolean magical) {
     return target.defenses().stream()
         .anyMatch(defense -> defense.kind().equals(kind) && defense.applies(type, magical));
+  }
+
+  private static CampaignException invalidHasteAction() {
+    return CombatSpellcasting.invalid("hasteAction", "INCORRECT");
+  }
+
+  private static void spendHasteAction(
+      Context context, Creature actor, String action, boolean lightAttack) {
+    if (!SpellFocus.hasteActions(context.content, actor.conditions()).contains(action)
+        || context.table.budget().hasteActionSpent()) throw invalidHasteAction();
+    spend(
+        context,
+        budget ->
+            budget.hasteAction(lightAttack, action.equals("dash"), action.equals("disengage")));
+    context.dm("HasteActionUsed", Map.of("combatantId", actor.entry().id(), "action", action));
   }
 
   static void spend(Context context, UnaryOperator<TurnBudget> spend) {
     var table = context.table;
     try {
-      context.table =
-          table.position(table.phase(), table.round(), table.acting(), spend.apply(table.budget()));
+      var next = spend.apply(table.budget());
+      validateSlowBudget(context, next);
+      context.table = table.position(table.phase(), table.round(), table.acting(), next);
     } catch (IllegalStateException spent) {
       throw new CampaignException(Code.NO_ACTIONS_LEFT);
     }
+  }
+
+  static void validateSlowBudget(Context context, TurnBudget next) {
+    UUID actor = context.table.acting();
+    if (actor == null || !context.creature(actor).conditions().contains(SpellConditions.SLOWED))
+      return;
+    var before = context.table.budget();
+    if (next.actions() < before.actions() && !before.bonusAvailable()
+        || before.bonusAvailable() && !next.bonusAvailable() && before.actions() == 0)
+      throw new CampaignException(Code.NO_ACTIONS_LEFT);
   }
 
   record AttackUndo(
@@ -1211,7 +1343,8 @@ public class CombatActions {
       boolean targetAbsent,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> protectingAllyIds,
       @JsonInclude(JsonInclude.Include.NON_NULL) Integer smiteSlotLevel,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean enemyNearTarget) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean enemyNearTarget,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction) {
     public Attack {
       if (smiteSlotLevel != null && (smiteSlotLevel < 1 || smiteSlotLevel > 9)) throw invalid();
       protectingAllyIds =
@@ -1260,5 +1393,6 @@ public class CombatActions {
       UUID actor,
       String note,
       boolean usesAction,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction) {}
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction) {}
 }

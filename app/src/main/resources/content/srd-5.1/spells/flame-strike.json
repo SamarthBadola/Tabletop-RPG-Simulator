@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:flame-strike",
+  "name": "Flame Strike",
+  "text": {
+    "file": "text/spells/flame-strike.md"
+  },
+  "level": 5,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "pinch of sulfur"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 6th level or higher, the fire damage or the radiant damage (your choice) increases by 1d6 for each slot level above 5th."
+}

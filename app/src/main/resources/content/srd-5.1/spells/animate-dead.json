@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:animate-dead",
+  "name": "Animate Dead",
+  "text": {
+    "file": "text/spells/animate-dead.md"
+  },
+  "level": 3,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 10
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a drop of blood, a piece of flesh, and a pinch of bone dust"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, you animate or reassert control over two additional undead creatures for each slot level above 3rd. Each of the creatures must come from a different corpse or pile of bones."
+}

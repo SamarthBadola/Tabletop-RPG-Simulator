@@ -1,0 +1,29 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:create-food-and-water",
+  "name": "Create Food and Water",
+  "text": {
+    "file": "text/spells/create-food-and-water.md"
+  },
+  "level": 3,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 0
+}

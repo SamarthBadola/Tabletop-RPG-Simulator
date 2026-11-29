@@ -7,6 +7,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.campaign.web.CommandForm;
+import com.github.sbadolankaur.rpg.character.application.CharacterSpellChoices;
 import com.github.sbadolankaur.rpg.character.application.Characters;
 import com.github.sbadolankaur.rpg.character.application.Characters.Advancement;
 import com.github.sbadolankaur.rpg.character.application.Characters.Creation;
@@ -124,7 +125,8 @@ class CharacterController {
               List.of(),
               List.of(),
               null,
-              List.of());
+              List.of(),
+              CharacterSpellChoices.Form.EMPTY);
       view = characters.wizard(id, actor, form);
     }
     model.addAttribute("wizard", view);
@@ -211,7 +213,17 @@ class CharacterController {
         actor,
         characterId,
         "class",
-        new Advancement(null, null, null, Map.of(), null, false, null, List.of(), List.of()),
+        new Advancement(
+            null,
+            null,
+            null,
+            Map.of(),
+            null,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            CharacterSpellChoices.Form.EMPTY),
         model);
   }
 
@@ -349,7 +361,13 @@ class CharacterController {
           many("languageChoices"),
           many("equipmentChoices"),
           optional("name"),
-          many("expertiseChoices"));
+          many("expertiseChoices"),
+          spells());
+    }
+
+    private CharacterSpellChoices.Form spells() {
+      return new CharacterSpellChoices.Form(
+          many("cantripKeys"), many("learnedSpellKeys"), many("preparedSpellKeys"));
     }
 
     Advancement advancement() {
@@ -371,7 +389,8 @@ class CharacterController {
           flag("acknowledgeLoss"),
           optional("fightingStyleKey"),
           many("expertiseChoices"),
-          many("bonusSkills"));
+          many("bonusSkills"),
+          spells());
     }
 
     Edit edit() {

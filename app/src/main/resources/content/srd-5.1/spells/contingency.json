@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:contingency",
+  "name": "Contingency",
+  "text": {
+    "file": "text/spells/contingency.md"
+  },
+  "level": 6,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 10
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a statuette of yourself carved from ivory and decorated with gems worth at least 1,500 gp",
+      "cost": 150000,
+      "itemKeys": ["srd-5.1:components-contingency"]
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "10",
+    "seconds": 86400
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

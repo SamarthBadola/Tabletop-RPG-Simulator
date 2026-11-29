@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:tiny-hut",
+  "name": "Tiny Hut",
+  "text": {
+    "file": "text/spells/tiny-hut.md"
+  },
+  "level": 3,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small crystal bead"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

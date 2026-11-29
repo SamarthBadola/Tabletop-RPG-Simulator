@@ -1,0 +1,51 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:thunderwave",
+  "name": "Thunderwave",
+  "text": {
+    "file": "text/spells/thunderwave.md"
+  },
+  "level": 1,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d8 for each slot level above 1st.",
+  "effects": [
+    {
+      "type": "save",
+      "ability": "con"
+    },
+    {
+      "type": "damage",
+      "amount": "(slot_level+1)d8",
+      "damageType": "thunder",
+      "halfOnSave": true
+    },
+    {
+      "type": "forced_movement",
+      "distanceFeet": 10
+    }
+  ],
+  "area": {
+    "shape": "cube",
+    "size": 15
+  }
+}
