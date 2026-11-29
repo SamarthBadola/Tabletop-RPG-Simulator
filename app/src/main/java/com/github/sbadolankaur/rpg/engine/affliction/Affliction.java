@@ -2,8 +2,34 @@ package com.github.sbadolankaur.rpg.engine.affliction;
 
 import java.util.UUID;
 
+/**
+ * A tracked affliction on one creature (RS-MAD-001). The times are seconds on the game clock.
+ * {@code endsAt} is empty for indefinite madness and for diseases. A suppressed instance keeps
+ * counting, so {@code endsAt} never moves (RS-MAD-010).
+ *
+ * @param endReason EXPIRED, CURED, DAMAGED or DM_ENDED once the instance has ended
+ * @param definitionKey the table result or disease that names its effects, or null
+ * @param progress the counter of a disease (RS-MAD-012)
+ * @param causedBy the instance that started this one, or null
+ */
 public record Affliction(
-    UUID id, Kind kind, State state, Long endsAt, Long endedAt, String endReason) {
+    UUID id,
+    Kind kind,
+    State state,
+    Long endsAt,
+    Long endedAt,
+    String endReason,
+    UUID creature,
+    UUID source,
+    String definitionKey,
+    long startedAt,
+    int progress,
+    UUID causedBy) {
+  public static final String EXPIRED = "EXPIRED";
+  public static final String CURED = "CURED";
+  public static final String DAMAGED = "DAMAGED";
+  public static final String DM_ENDED = "DM_ENDED";
+
   public enum Kind {
     MADNESS_SHORT,
     MADNESS_LONG,
@@ -18,6 +44,20 @@ public record Affliction(
     ENDED
   }
 
+  /** An affliction with only the fields the Paladin's Lay on Hands needs. */
+  public Affliction(UUID id, Kind kind, State state, Long endsAt, Long endedAt, String endReason) {
+    this(id, kind, state, endsAt, endedAt, endReason, null, null, null, 0L, 0, null);
+  }
+
+  public Affliction {
+    if (id == null || kind == null || state == null) {
+      throw new IllegalArgumentException("An affliction needs an id, a kind and a state");
+    }
+    if (startedAt < 0 || progress < 0) {
+      throw new IllegalArgumentException("A time and a progress are not negative");
+    }
+  }
+
   public boolean canLayOnHandsCure(long now) {
     return state == State.ACTIVE
         && (endsAt == null || now < endsAt)
@@ -25,6 +65,46 @@ public record Affliction(
   }
 
   public Affliction cure(long now) {
-    return new Affliction(id, kind, State.ENDED, endsAt, now, "CURED");
+    return ended(now, CURED);
+  }
+
+  /** Whether the instance still counts: ACTIVE or SUPPRESSED. */
+  public boolean live() {
+    return state != State.ENDED;
+  }
+
+  /** The instance ended at the given time for the given reason. Ending twice does nothing. */
+  public Affliction ended(long at, String reason) {
+    if (state == State.ENDED) return this;
+    return with(State.ENDED, at, reason);
+  }
+
+  public Affliction suppressed() {
+    return state == State.ACTIVE ? with(State.SUPPRESSED, endedAt, endReason) : this;
+  }
+
+  public Affliction resumed() {
+    return state == State.SUPPRESSED ? with(State.ACTIVE, endedAt, endReason) : this;
+  }
+
+  /** Seconds left for the player's sheet, or null when there is no end time. */
+  public Long timeLeft(long now) {
+    return endsAt == null ? null : Math.max(0L, endsAt - now);
+  }
+
+  private Affliction with(State next, Long end, String reason) {
+    return new Affliction(
+        id,
+        kind,
+        next,
+        endsAt,
+        end,
+        reason,
+        creature,
+        source,
+        definitionKey,
+        startedAt,
+        progress,
+        causedBy);
   }
 }
