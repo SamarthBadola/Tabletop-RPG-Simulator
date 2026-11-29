@@ -125,7 +125,7 @@ final class LegendaryActions {
     var current = context.entries.get(id);
     context.update(
         current.state(current.state().legendaryPoints(current.state().legendaryPoints() - cost)));
-    var ran = MonsterActions.perform(context, id, fields, option, List.of(), targets);
+    var ran = MonsterActions.perform(context, id, fields, option, List.of(), targets, null);
     context.dm(
         "LegendaryActionUsed",
         Map.of(

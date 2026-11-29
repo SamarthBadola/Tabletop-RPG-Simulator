@@ -31,6 +31,11 @@ public final class MonsterActions {
   private MonsterActions() {}
 
   static AttackOption attack(String key, Map<?, ?> action, int bonus) {
+    return attack(key, action, bonus, false);
+  }
+
+  /** A swarm bites for less once it has half its hit points or fewer (RS-MON-023). */
+  static AttackOption attack(String key, Map<?, ?> action, int bonus, boolean bloodied) {
     var attack = object(action.get("attack"));
     String kind = text(attack, "kind");
     boolean ranged = kind.startsWith("ranged");
@@ -40,7 +45,10 @@ public final class MonsterActions {
     int normal = distances.containsKey(primary) ? number(distances, primary) : 5;
     int longRange = ranged && range.containsKey("long") ? number(range, "long") : normal;
     var damage =
-        ((List<?>) attack.get("hits"))
+        ((List<?>)
+                (bloodied && attack.get("bloodiedHits") instanceof List<?> lower
+                    ? lower
+                    : attack.get("hits")))
             .stream()
                 .map(
                     value -> {
@@ -63,6 +71,15 @@ public final class MonsterActions {
   }
 
   static void execute(Context context, Creature source, Map<?, ?> action, List<UUID> targets) {
+    execute(context, source, action, targets, null);
+  }
+
+  /**
+   * {@code allyNear} is the DM's answer to whether an ally of the attacker is within 5 feet of the
+   * target and able to act (RS-MON-018). Without a grid the answer is theirs and is recorded.
+   */
+  static void execute(
+      Context context, Creature source, Map<?, ?> action, List<UUID> targets, Boolean allyNear) {
     if (!targets.stream().allMatch(context.entries::containsKey))
       throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
     targets.forEach(target -> CombatActions.target(context, target));
@@ -73,9 +90,34 @@ public final class MonsterActions {
     if (!attack.isEmpty()) {
       int bonus =
           CombatSpellcasting.formula(context, name, actor, text(attack, "bonus"), variables);
-      var option = attack(source.entry().monster() + ":action:" + name, action, bonus);
+      var health = source.vitals().health();
+      var base =
+          attack(
+              source.entry().monster() + ":action:" + name,
+              action,
+              bonus,
+              health.current() * 2 <= health.maximum());
+      RollMode mode = traitMode(context, source, allyNear);
       var hitTargets = new ArrayList<UUID>();
       for (UUID target : targets) {
+        var extra = extraDamage(context, source, target, allyNear, base);
+        var option =
+            extra == null
+                ? base
+                : new AttackOption(
+                    base.key(),
+                    base.label(),
+                    base.bonus(),
+                    base.criticalOn(),
+                    base.ranged(),
+                    base.normalRange(),
+                    base.longRange(),
+                    base.light(),
+                    base.offHand(),
+                    base.magical(),
+                    java.util.stream.Stream.concat(
+                            base.damage().stream(), java.util.stream.Stream.of(extra))
+                        .toList());
         var request =
             new CombatActions.Attack(
                 actor,
@@ -83,7 +125,7 @@ public final class MonsterActions {
                 option.key(),
                 option.ranged() ? Math.min(10, option.normalRange()) : option.normalRange(),
                 Cover.NONE,
-                RollMode.NORMAL,
+                mode,
                 false,
                 false,
                 false,
@@ -94,8 +136,26 @@ public final class MonsterActions {
                 null,
                 null,
                 null);
+        var before = context.creature(target).vitals().health();
         if (CombatActions.resolveMonsterAttack(context, request, source, option)) {
           hitTargets.add(target);
+          if (extra != null) {
+            var current = context.entries.get(actor);
+            context.update(current.state(current.state().spent(ONCE_PER_TURN, 1)));
+          }
+          var after = context.creature(target).vitals().health();
+          if (!option.ranged()
+              && before.state() == State.ALIVE
+              && after.state() != State.ALIVE
+              && !MonsterTraits.effects(context, source.entry(), "grant_bonus_action_option")
+                  .stream()
+                  .filter(effect -> Boolean.TRUE.equals(effect.get("afterMeleeKill")))
+                  .toList()
+                  .isEmpty()) {
+            var current = context.entries.get(actor);
+            context.update(current.state(current.state().spent(RAMPAGE, 1)));
+            context.dm("RampageOffered", Map.of("creatureId", actor, "targetId", target));
+          }
         }
       }
       targets = hitTargets;
@@ -214,7 +274,17 @@ public final class MonsterActions {
 
   /** One stat-block action named by the DM (RS-MON-008): Multiattack expands into its attacks. */
   public record Use(
-      UUID actorId, String actionName, List<String> attackNames, List<UUID> targetIds) {
+      UUID actorId,
+      String actionName,
+      List<String> attackNames,
+      List<UUID> targetIds,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Boolean allyNearTarget) {
+    public Use(UUID actorId, String actionName, List<String> attackNames, List<UUID> targetIds) {
+      this(actorId, actionName, attackNames, targetIds, null);
+    }
+
     public Use {
       if (actorId == null) throw invalid("actorId");
       if (actionName == null || actionName.isBlank() || actionName.length() > 120)
@@ -238,6 +308,10 @@ public final class MonsterActions {
     var entry = source.entry();
     if (entry.monster() == null) throw invalid("actorId");
     var fields = MonsterTraits.definition(context, entry);
+    if ("Rampage".equals(use.actionName())) {
+      rampage(context, use, fields);
+      return;
+    }
     var action = find(fields, "actions", use.actionName());
     boolean bonus = false;
     if (action == null) {
@@ -251,7 +325,14 @@ public final class MonsterActions {
       throw invalid("targetIds");
     CombatActions.spend(context, bonus ? TurnBudget::bonusAction : TurnBudget::action);
     var labels =
-        perform(context, use.actorId(), fields, action, use.attackNames(), use.targetIds());
+        perform(
+            context,
+            use.actorId(),
+            fields,
+            action,
+            use.attackNames(),
+            use.targetIds(),
+            use.allyNearTarget());
     var next = context.entries.get(use.actorId());
     context.update(next.state(MonsterTraits.markUsed(next.state(), action)));
     context.dm(
@@ -274,7 +355,8 @@ public final class MonsterActions {
       Map<String, Object> fields,
       Map<?, ?> action,
       List<String> attackNames,
-      List<UUID> targetIds) {
+      List<UUID> targetIds,
+      Boolean allyNear) {
     var entry = context.entries.get(actor);
     var steps = new ArrayList<Map<?, ?>>();
     var labels = new ArrayList<String>();
@@ -303,7 +385,7 @@ public final class MonsterActions {
       boolean single = !object(step.get("attack")).isEmpty() && object(step.get("save")).isEmpty();
       if (single && targetIds.isEmpty()) throw invalid("targetIds");
       var targets = single ? List.of(targetIds.get(i % targetIds.size())) : targetIds;
-      execute(context, context.creature(actor), step, targets);
+      execute(context, context.creature(actor), step, targets, allyNear);
     }
     return labels;
   }
@@ -319,6 +401,62 @@ public final class MonsterActions {
 
   private static CampaignException refused(String field) {
     return CampaignException.ruleRefusal(new FieldError(field, "INCORRECT"));
+  }
+
+  /** Rampage (RS-MON-022): a bonus action after a melee kill, to bite once more. */
+  private static void rampage(Context context, Use use, Map<String, Object> fields) {
+    var entry = context.entries.get(use.actorId());
+    var effect =
+        MonsterTraits.effects(context, entry, "grant_bonus_action_option").stream()
+            .filter(candidate -> Boolean.TRUE.equals(candidate.get("afterMeleeKill")))
+            .findFirst()
+            .orElseThrow(() -> invalid("actionName"));
+    if (entry.state().spent(RAMPAGE) == 0 || use.targetIds().size() != 1)
+      throw refused("actionName");
+    var bite = find(fields, "actions", text(effect, "attack"));
+    CombatActions.spend(context, TurnBudget::bonusAction);
+    context.update(entry.state(entry.state().spent(RAMPAGE, 0)));
+    execute(context, context.creature(use.actorId()), bite, use.targetIds(), use.allyNearTarget());
+    context.dm(
+        "MonsterActionUsed",
+        Map.of(
+            "creatureId",
+            use.actorId(),
+            "actionName",
+            "Rampage",
+            "attacks",
+            List.of(text(effect, "attack")),
+            "targetIds",
+            use.targetIds()));
+  }
+
+  static final String ONCE_PER_TURN = "once-per-turn";
+  static final String RAMPAGE = "rampage";
+
+  private static RollMode traitMode(Context context, Creature source, Boolean allyNear) {
+    boolean advantage =
+        Boolean.TRUE.equals(allyNear)
+            && !MonsterTraits.effects(context, source.entry(), "advantage_near_ally").isEmpty();
+    boolean disadvantage =
+        source.entry().state().inSunlight()
+            && !MonsterTraits.effects(context, source.entry(), "sunlight_sensitivity").isEmpty();
+    if (advantage == disadvantage) return RollMode.NORMAL;
+    return advantage ? RollMode.ADVANTAGE : RollMode.DISADVANTAGE;
+  }
+
+  /** Martial Advantage once a turn, and Surprise Attack in the first round (RS-MON-020, 021). */
+  private static DamageDice extraDamage(
+      Context context, Creature source, UUID target, Boolean allyNear, AttackOption option) {
+    String type = option.damage().isEmpty() ? "bludgeoning" : option.damage().getFirst().type();
+    if (Boolean.TRUE.equals(allyNear) && source.entry().state().spent(ONCE_PER_TURN) == 0) {
+      for (var effect : MonsterTraits.effects(context, source.entry(), "extra_damage_near_ally"))
+        return new DamageDice(text(effect, "amount"), type);
+    }
+    if (context.table.round() == 1 && context.creature(target).entry().tactics().surprised()) {
+      for (var effect : MonsterTraits.effects(context, source.entry(), "surprise_attack_damage"))
+        return new DamageDice(text(effect, "amount"), type);
+    }
+    return null;
   }
 
   private static Map<String, Object> variables(Context context, Creature source) {

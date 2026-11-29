@@ -272,7 +272,13 @@ final class MonsterTraits {
       }
     }
     var current = context.entries.get(id);
-    var state = current.state().regenSuppressed(false).dyingByTrait(false);
+    var state =
+        current
+            .state()
+            .regenSuppressed(false)
+            .dyingByTrait(false)
+            .spent(MonsterActions.ONCE_PER_TURN, 0)
+            .spent(MonsterActions.RAMPAGE, 0);
     var fields = definition(context, current);
     if (fields.get("legendaryActions") instanceof Map<?, ?> pool)
       state = state.legendaryPoints(number(pool, "uses"));

@@ -1142,6 +1142,23 @@ public class EncounterCommands {
     private Vitals health(Creature current, CombatHealth next, int exhaustion) {
       remember(current.entry().id());
       var before = current.vitals();
+      if (!MonsterTraits.effects(this, current.entry(), "swarm").isEmpty()
+          && (next.current() > before.health().current()
+              || next.temporary() > before.health().temporary())) {
+        // A swarm cannot regain hit points or gain temporary hit points (RS-MON-023).
+        next =
+            new CombatHealth(
+                Math.min(next.current(), before.health().current()),
+                next.maximum(),
+                Math.min(next.temporary(), before.health().temporary()),
+                next.current() > before.health().current() ? before.health().state() : next.state(),
+                next.current() > before.health().current()
+                    ? before.health().successes()
+                    : next.successes(),
+                next.current() > before.health().current()
+                    ? before.health().failures()
+                    : next.failures());
+      }
       var conditions = new HashSet<>(before.conditions());
       Long recoveryAt = null;
       long recoveryOrder = 0;

@@ -140,6 +140,11 @@ public final class EncounterState {
           spent);
     }
 
+    public MonsterState created(boolean next, UUID by) {
+      return new MonsterState(
+          form, legendaryPoints, by, next, regenSuppressed, dyingByTrait, inSunlight, spent);
+    }
+
     public MonsterState legendaryPoints(int next) {
       return new MonsterState(
           form, next, controller, created, regenSuppressed, dyingByTrait, inSunlight, spent);

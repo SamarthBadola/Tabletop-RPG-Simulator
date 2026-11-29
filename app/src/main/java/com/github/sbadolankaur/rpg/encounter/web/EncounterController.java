@@ -153,7 +153,9 @@ class EncounterController {
                 form.flag("surprised"),
                 form.choice("deathMode", DeathMode.class, null),
                 form.ids("obscuredFromIds"),
-                form.ids("caughtOffGuardIds")));
+                form.ids("caughtOffGuardIds"),
+                form.flag("created"),
+                form.uuid("controllerId")));
     return updated(campaign, id, actor, request, model, result, "turn-order");
   }
 
@@ -238,7 +240,8 @@ class EncounterController {
             form.uuid("actorId"),
             form.optional("actionName"),
             java.util.Objects.requireNonNullElse(fields.get("attackNames"), List.<String>of()),
-            form.ids("targetIds"));
+            form.ids("targetIds"),
+            form.optional("allyNearTarget") == null ? null : form.flag("allyNearTarget"));
     return updated(
         campaign,
         id,

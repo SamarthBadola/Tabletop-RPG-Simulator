@@ -306,13 +306,18 @@ public class Encounters {
           if (existing != null && present(existing)) throw EncounterCommands.invalid();
 
           Integer shared = null;
-          if (active && form.monster() != null && form.count() > 1)
+          if (active && form.monster() != null && form.count() > 1 && !form.created())
             context.preflight(List.of("groupInitiative"));
+          if (form.created() && form.monster() == null) throw EncounterCommands.invalid();
+          if (form.controller() != null
+              && (!form.created() || !campaigns.isMember(campaign, form.controller())))
+            throw EncounterCommands.invalid();
+          // A group made at once rolls once and acts as one entry (RS-MON-039).
           boolean group =
               active
                   && form.monster() != null
                   && form.count() > 1
-                  && context.setting("groupInitiative", Boolean.class);
+                  && (form.created() || context.setting("groupInitiative", Boolean.class));
           var monster =
               form.monster() == null ? null : roster.monster(context.content, form.monster());
           var added = new ArrayList<UUID>();
@@ -360,11 +365,12 @@ public class Encounters {
                     monster == null
                         ? null
                         : MonsterTraits.initial(
-                            roster
-                                .content(campaign, actor)
-                                .find("monster", form.monster())
-                                .orElseThrow()
-                                .fields()));
+                                context
+                                    .content
+                                    .find("monster", form.monster())
+                                    .orElseThrow()
+                                    .fields())
+                            .created(form.created(), form.controller()));
             context.add(entry);
             var creature = context.creature(row);
             if (active) {
@@ -786,7 +792,37 @@ public class Encounters {
       boolean surprised,
       DeathMode deathMode,
       List<UUID> hiddenFrom,
-      List<UUID> caughtOffGuard) {
+      List<UUID> caughtOffGuard,
+      boolean created,
+      UUID controller) {
+    public Join(
+        UUID character,
+        String monster,
+        int count,
+        RollMode mode,
+        Integer fixed,
+        boolean nextRound,
+        String condition,
+        boolean surprised,
+        DeathMode deathMode,
+        List<UUID> hiddenFrom,
+        List<UUID> caughtOffGuard) {
+      this(
+          character,
+          monster,
+          count,
+          mode,
+          fixed,
+          nextRound,
+          condition,
+          surprised,
+          deathMode,
+          hiddenFrom,
+          caughtOffGuard,
+          false,
+          null);
+    }
+
     public Join {
       hiddenFrom = List.copyOf(hiddenFrom);
       caughtOffGuard = List.copyOf(caughtOffGuard);
