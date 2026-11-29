@@ -4824,6 +4824,7 @@ class ApplicationFlowIT {
     "range, 400, VALIDATION_FAILED",
     "total-cover, 422, CAST_NO_CLEAR_PATH",
     "armor, 422, CAST_ARMOR_NOT_PROFICIENT",
+    "verbal, 422, CAST_COMPONENTS_MISSING",
     "insufficient-slot, 400, VALIDATION_FAILED"
   })
   void failedSpellPreconditionsLeaveTheActionSlotAndLogUntouched(
@@ -4854,6 +4855,9 @@ class ApplicationFlowIT {
             UUID.randomUUID(),
             bout.left());
       }
+      case "verbal" ->
+          jdbcTemplate.update(
+              "INSERT INTO pc_condition VALUES (?, 'srd-5.1:silenced')", bout.left());
       case "insufficient-slot" -> cast.param("slotLevel", "2");
       default -> throw new AssertionError(cause);
     }
@@ -5116,6 +5120,69 @@ class ApplicationFlowIT {
                 Integer.class,
                 bout.campaign()))
         .isEqualTo(2);
+  }
+
+  @Test
+  void counterspellChainStopsAtTheSharedDepthLimit() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "mage-armor", "counterspell");
+    UUID second =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(second, "wizard", 5, "counterspell");
+    for (int index = 1; index <= 5; index++) {
+      String name = "counterspeller-" + index;
+      UUID player = characterAccount(name, false);
+      joinFixture(bout.campaign(), player);
+      UUID character =
+          createCombatFighter(
+              "/campaigns/" + bout.campaign() + "/characters", bout.campaign(), player, name);
+      makeCaster(character, "wizard", 5, "counterspell");
+    }
+    String scene = createSpellScene(bout);
+    forceCombatDice();
+    var state =
+        result(
+            mockMvc
+                .perform(
+                    action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                        .header("HX-Request", "true")
+                        .param("casterId", bout.left().toString())
+                        .param("spellKey", "srd-5.1:mage-armor")
+                        .param("targetIds", bout.left().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    int deepest = 0;
+    for (int answer = 0; answer < 7 && state.has("awaitingReaction"); answer++) {
+      var prompt = state.path("reaction").path("prompt");
+      deepest = Math.max(deepest, prompt.path("frames").size());
+      state =
+          result(
+              mockMvc
+                  .perform(
+                      action(
+                              reactionRoute(bout, state) + "/answers",
+                              "combat-dm",
+                              bout.campaign(),
+                              bout.dm())
+                          .header("HX-Request", "true")
+                          .param("deciderId", prompt.path("decider").asString())
+                          .param("choice", "use")
+                          .param("optionKey", "srd-5.1:counterspell/3"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+    }
+    assertThat(deepest).isEqualTo(6);
+    assertThat(state.has("awaitingReaction")).isFalse();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'point' FROM campaign_event WHERE campaign_id = ? AND type = 'SceneSpellEvent'
+        AND payload->>'eventType' = 'ReactionDepthLimit'
+        """,
+                String.class,
+                bout.campaign()))
+        .contains("ON_CAST");
   }
 
   @Test
