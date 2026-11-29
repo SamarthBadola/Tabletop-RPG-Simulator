@@ -7266,6 +7266,164 @@ class ApplicationFlowIT {
     assertThat(spentAbilities(dragon)).isEmpty();
   }
 
+  private tools.jackson.databind.JsonNode followUpCombatReaction(
+      CombatFixture bout, tools.jackson.databind.JsonNode waiting, UUID decider, String option)
+      throws Exception {
+    var answer =
+        reactionRequest(
+                reactionRoute(bout, waiting) + "/follow-ups",
+                commands.newActionId(),
+                combatVersion(bout.id()))
+            .param("deciderId", decider.toString())
+            .param("optionKey", option);
+    return result(mockMvc.perform(answer).andExpect(status().isOk()).andReturn());
+  }
+
+  private int legendaryPoints(UUID combatant) {
+    return jdbcTemplate.queryForObject(
+        "SELECT legendary_points FROM combatant WHERE id = ?", Integer.class, combatant);
+  }
+
+  private tools.jackson.databind.JsonNode endFixtureTurnForReaction(CombatFixture bout, UUID actor)
+      throws Exception {
+    return result(
+        mockMvc
+            .perform(
+                combatAction(bout.url() + "/end-turn", bout.id())
+                    .header("HX-Request", "true")
+                    .accept("application/problem+json")
+                    .param("actorId", actor.toString()))
+            .andExpect(status().isOk())
+            .andReturn());
+  }
+
+  @Test
+  void aLegendaryCreatureActsAtTheEndOfOtherTurnsSpendsPointsAndRefillsOnItsOwnTurn()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    forceCombatDice(18, 12, 2, 1, 20, 1, 1);
+    submitBout(bout, "/start");
+    assertThat(legendaryPoints(dragon)).isEqualTo(3);
+
+    var waiting = endFixtureTurnForReaction(bout, bout.first());
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_TURN_END");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT point FROM pending_reaction WHERE encounter_id = ?",
+                String.class,
+                bout.id()))
+        .isEqualTo("ON_TURN_END");
+    var target = decideCombatReaction(bout, waiting, dragon, "legendary:Tail Attack");
+    assertThat(target.path("reaction").path("prompt").path("followUp").asBoolean()).isTrue();
+    followUpCombatReaction(bout, target, dragon, bout.first().toString());
+    assertThat(legendaryPoints(dragon)).isEqualTo(2);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+
+    var second = endFixtureTurnForReaction(bout, bout.second());
+    var wing =
+        decideCombatReaction(bout, second, dragon, "legendary:Wing Attack (Costs 2 Actions)");
+    var more = followUpCombatReaction(bout, wing, dragon, bout.second().toString());
+    followUpCombatReaction(bout, more, dragon, "done");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT sum((payload->>'cost')::integer) FROM combat_event WHERE encounter_id = ? AND type = 'LegendaryActionUsed'",
+                Integer.class,
+                bout.id()))
+        .isEqualTo(3);
+    assertThat(lairView(bout).table().acting()).isEqualTo(dragon);
+    assertThat(legendaryPoints(dragon)).isEqualTo(3);
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'optionName' FROM combat_event WHERE encounter_id = ? AND type = 'LegendaryActionUsed' ORDER BY seq",
+                String.class,
+                bout.id()))
+        .containsExactly("Tail Attack", "Wing Attack (Costs 2 Actions)");
+
+    var own = endFixtureTurnForReaction(bout, dragon);
+    assertThat(own.has("reaction")).isFalse();
+  }
+
+  private tools.jackson.databind.JsonNode dragonSave(CombatFixture bout, UUID dragon)
+      throws Exception {
+    return result(
+        mockMvc
+            .perform(
+                combatAction(bout.url() + "/saving-throws", bout.id())
+                    .header("HX-Request", "true")
+                    .accept("application/problem+json")
+                    .param("actorId", bout.first().toString())
+                    .param("ability", "dexterity")
+                    .param("dc", "20")
+                    .param("targetIds", dragon.toString()))
+            .andExpect(status().isOk())
+            .andReturn());
+  }
+
+  @Test
+  void legendaryResistanceIsOfferedAfterAFailedSaveSpendsAUseAndReturnsOnALongRest()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    forceCombatDice(18, 12, 2, 1, 1, 1, 1, 1);
+    submitBout(bout, "/start");
+
+    var waiting = dragonSave(bout, dragon);
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("AFTER_SAVE_FAIL");
+    var saved = decideCombatReaction(bout, waiting, dragon, "legendary-resistance");
+    assertThat(saved.path("outcomes").get(0).path("success").asBoolean()).isTrue();
+    assertThat(spentAbilities(dragon)).containsEntry("Legendary Resistance (3/Day)", 1);
+
+    var again = dragonSave(bout, dragon);
+    var failed = decideCombatReaction(bout, again, dragon, null);
+    assertThat(failed.path("outcomes").get(0).path("success").asBoolean()).isFalse();
+    assertThat(spentAbilities(dragon)).containsEntry("Legendary Resistance (3/Day)", 1);
+  }
+
+  @Test
+  void anAutomaticFailureOffersLegendaryResistanceOnlyWhileTheSettingAllowsIt() throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "legendaryResistanceOverridesAutoFail",
+        "true");
+    forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(conditionCorrection(bout, dragon, "srd-5.1:stunned", dragon, "add-condition"))
+        .andExpect(status().isSeeOther());
+
+    var waiting = dragonSave(bout, dragon);
+    var saved = decideCombatReaction(bout, waiting, dragon, "legendary-resistance");
+    assertThat(saved.path("outcomes").get(0).path("automaticFailure").asBoolean()).isTrue();
+    assertThat(saved.path("outcomes").get(0).path("success").asBoolean()).isTrue();
+  }
+
+  @Test
+  void anAutomaticFailureStandsWhenTheSettingIsOff() throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "legendaryResistanceOverridesAutoFail",
+        "false");
+    forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(conditionCorrection(bout, dragon, "srd-5.1:stunned", dragon, "add-condition"))
+        .andExpect(status().isSeeOther());
+    var outcome = dragonSave(bout, dragon);
+    assertThat(outcome.has("reaction")).isFalse();
+    assertThat(outcome.path("outcomes").get(0).path("success").asBoolean()).isFalse();
+  }
+
   private void submitBout(CombatFixture bout, String route) throws Exception {
     mockMvc.perform(combatAction(bout.url() + route, bout.id())).andExpect(status().isSeeOther());
   }

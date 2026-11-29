@@ -587,6 +587,7 @@ public class Encounters {
     CombatSpellcasting.expireDelayed(context, combatant);
     CombatEffects.expire(context, combatant, Boundary.END);
     context.dm("TurnEnded", Map.of("combatantId", combatant));
+    LegendaryActions.afterTurnEnd(context, combatant);
     nextTurn(context);
   }
 

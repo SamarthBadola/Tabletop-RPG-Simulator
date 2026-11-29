@@ -206,6 +206,15 @@ public final class SettingsRegistry {
     add(
         all,
         toggle(
+            "legendaryResistanceOverridesAutoFail",
+            "Legendary Resistance and automatic failure",
+            true,
+            Tier.ASK_ON_FIRST_USE,
+            "Legendary Resistance can turn an automatic failure into a success.",
+            "An automatic failure stands."));
+    add(
+        all,
+        toggle(
             "temporaryHpAbsorbsDeathSaveFailure",
             "Temporary HP at zero HP",
             false,

@@ -195,37 +195,8 @@ public final class MonsterActions {
     if (!use.targetIds().stream().allMatch(context.entries::containsKey))
       throw invalid("targetIds");
     CombatActions.spend(context, bonus ? TurnBudget::bonusAction : TurnBudget::action);
-    var steps = new ArrayList<Map<?, ?>>();
-    var labels = new ArrayList<String>();
-    if (action.get("attacks") instanceof List<?> slots) {
-      var replacements =
-          action.get("replacements") instanceof List<?> list
-              ? list.stream().map(String::valueOf).toList()
-              : List.<String>of();
-      for (int i = 0; i < slots.size(); i++) {
-        var alternatives = List.of(String.valueOf(slots.get(i)).split("\\|"));
-        String chosen =
-            i < use.attackNames().size() ? use.attackNames().get(i) : alternatives.get(0);
-        if (!alternatives.contains(chosen) && !replacements.contains(chosen))
-          throw invalid("attackNames");
-        var step = find(fields, "actions", chosen);
-        if (step == null || !MonsterTraits.inForm(step, entry.state().form()))
-          throw invalid("attackNames");
-        steps.add(step);
-        labels.add(chosen);
-      }
-    } else {
-      steps.add(action);
-      labels.add(use.actionName());
-    }
-    for (int i = 0; i < steps.size(); i++) {
-      var step = steps.get(i);
-      boolean single = !object(step.get("attack")).isEmpty() && object(step.get("save")).isEmpty();
-      if (single && use.targetIds().isEmpty()) throw invalid("targetIds");
-      var targets =
-          single ? List.of(use.targetIds().get(i % use.targetIds().size())) : use.targetIds();
-      execute(context, context.creature(use.actorId()), step, targets);
-    }
+    var labels =
+        perform(context, use.actorId(), fields, action, use.attackNames(), use.targetIds());
     var next = context.entries.get(use.actorId());
     context.update(next.state(MonsterTraits.markUsed(next.state(), action)));
     context.dm(
@@ -241,7 +212,48 @@ public final class MonsterActions {
             use.targetIds()));
   }
 
-  private static Map<?, ?> find(Map<String, Object> fields, String list, String name) {
+  /** Runs one action, expanding a Multiattack into its attacks. Returns the names that ran. */
+  static List<String> perform(
+      Context context,
+      UUID actor,
+      Map<String, Object> fields,
+      Map<?, ?> action,
+      List<String> attackNames,
+      List<UUID> targetIds) {
+    var entry = context.entries.get(actor);
+    var steps = new ArrayList<Map<?, ?>>();
+    var labels = new ArrayList<String>();
+    if (action.get("attacks") instanceof List<?> slots) {
+      var replacements =
+          action.get("replacements") instanceof List<?> list
+              ? list.stream().map(String::valueOf).toList()
+              : List.<String>of();
+      for (int i = 0; i < slots.size(); i++) {
+        var alternatives = List.of(String.valueOf(slots.get(i)).split("\\|"));
+        String chosen = i < attackNames.size() ? attackNames.get(i) : alternatives.get(0);
+        if (!alternatives.contains(chosen) && !replacements.contains(chosen))
+          throw invalid("attackNames");
+        var step = find(fields, "actions", chosen);
+        if (step == null || !MonsterTraits.inForm(step, entry.state().form()))
+          throw invalid("attackNames");
+        steps.add(step);
+        labels.add(chosen);
+      }
+    } else {
+      steps.add(action);
+      labels.add(text(action, "name"));
+    }
+    for (int i = 0; i < steps.size(); i++) {
+      var step = steps.get(i);
+      boolean single = !object(step.get("attack")).isEmpty() && object(step.get("save")).isEmpty();
+      if (single && targetIds.isEmpty()) throw invalid("targetIds");
+      var targets = single ? List.of(targetIds.get(i % targetIds.size())) : targetIds;
+      execute(context, context.creature(actor), step, targets);
+    }
+    return labels;
+  }
+
+  static Map<?, ?> find(Map<String, Object> fields, String list, String name) {
     if (!(fields.get(list) instanceof List<?> entries)) return null;
     return entries.stream()
         .map(SpellDefinition::object)

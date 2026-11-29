@@ -1366,9 +1366,19 @@ public class CombatActions {
                   roll.total(),
                   form.noticedOnTie()));
         result.put("roll", roll);
-        if (form.dc() != null)
-          result.put("success", D20Test.resolve(roll, form.dc(), kind, naturalMode).success());
-      } else result.put("success", false);
+        if (form.dc() != null) {
+          boolean passed = D20Test.resolve(roll, form.dc(), kind, naturalMode).success();
+          if (!passed && form.save() && LegendaryActions.resistance(context, subject, false)) {
+            passed = true;
+            result.put("legendaryResistance", true);
+          }
+          result.put("success", passed);
+        }
+      } else {
+        boolean passed = form.save() && LegendaryActions.resistance(context, subject, true);
+        if (passed) result.put("legendaryResistance", true);
+        result.put("success", passed);
+      }
       outcome.add(result);
     }
     context.result("outcomes", outcome);
