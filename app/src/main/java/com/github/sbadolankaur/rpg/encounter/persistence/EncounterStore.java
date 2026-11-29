@@ -1,6 +1,7 @@
 package com.github.sbadolankaur.rpg.encounter.persistence;
 
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.MonsterState;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Tactics;
@@ -196,7 +197,9 @@ public class EncounterStore {
   public List<Entry> entries(UUID encounter) {
     return jdbc.sql(
             """
-        SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text
+        SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text,
+               form, legendary_points, controller_user_id, created, regen_suppressed, dying_by_trait, in_sunlight,
+               resources_spent::text
         FROM combatant WHERE encounter_id = ? ORDER BY ordinal
         """)
         .param(encounter)
@@ -211,7 +214,19 @@ public class EncounterStore {
                   row.getObject(5, Integer.class),
                   row.getObject(6, Integer.class),
                   json.readValue(row.getString(7), Tactics.class),
-                  vitals == null ? null : json.readValue(vitals, Vitals.class));
+                  vitals == null ? null : json.readValue(vitals, Vitals.class),
+                  new MonsterState(
+                      row.getString(9),
+                      row.getInt(10),
+                      row.getObject(11, UUID.class),
+                      row.getBoolean(12),
+                      row.getBoolean(13),
+                      row.getBoolean(14),
+                      row.getBoolean(15),
+                      json.readValue(
+                          row.getString(16),
+                          new tools.jackson.core.type.TypeReference<
+                              java.util.Map<String, Integer>>() {})));
             })
         .list();
   }
@@ -219,8 +234,9 @@ public class EncounterStore {
   public void add(UUID encounter, Entry entry) {
     jdbc.sql(
             """
-        INSERT INTO combatant (id,encounter_id,character_id,monster_key,ordinal,initiative,tie_order,tactics,npc_vitals)
-        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb))
+        INSERT INTO combatant (id,encounter_id,character_id,monster_key,ordinal,initiative,tie_order,tactics,npc_vitals,
+            form,legendary_points,controller_user_id,created,regen_suppressed,dying_by_trait,in_sunlight,resources_spent)
+        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,?,?,?,CAST(? AS jsonb))
         """)
         .params(
             entry.id(),
@@ -231,14 +247,23 @@ public class EncounterStore {
             entry.initiative(),
             entry.tie(),
             json.writeValueAsString(entry.tactics()),
-            entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()))
+            entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()),
+            entry.state().form(),
+            entry.state().legendaryPoints(),
+            entry.state().controller(),
+            entry.state().created(),
+            entry.state().regenSuppressed(),
+            entry.state().dyingByTrait(),
+            entry.state().inSunlight(),
+            json.writeValueAsString(entry.state().spent()))
         .update();
   }
 
   public void update(Entry entry) {
     jdbc.sql(
             """
-        UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb)
+        UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb),
+            form=?, legendary_points=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb)
         WHERE id=?
         """)
         .params(
@@ -246,6 +271,12 @@ public class EncounterStore {
             entry.tie(),
             json.writeValueAsString(entry.tactics()),
             entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()),
+            entry.state().form(),
+            entry.state().legendaryPoints(),
+            entry.state().regenSuppressed(),
+            entry.state().dyingByTrait(),
+            entry.state().inSunlight(),
+            json.writeValueAsString(entry.state().spent()),
             entry.id())
         .update();
   }
