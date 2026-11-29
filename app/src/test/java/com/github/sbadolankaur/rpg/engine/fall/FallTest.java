@@ -8,8 +8,14 @@ import org.junit.jupiter.api.Test;
 class FallTest {
   private static final int DEFAULT = 500;
 
+  private static long next;
+
+  private static UUID id() {
+    return new UUID(0, ++next);
+  }
+
   private static Fall fall(int feet) {
-    return Fall.pending(UUID.randomUUID(), UUID.randomUUID(), feet, "DM", null);
+    return Fall.pending(id(), id(), feet, "DM", null);
   }
 
   @Test
