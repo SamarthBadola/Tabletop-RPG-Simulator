@@ -135,14 +135,6 @@ final class ContentVocabulary {
         """,
             node -> new FeatureAmount(node.path("amount").asString())));
     entries.put(
-        "save",
-        new Entry(
-            """
-        {"type":"object","additionalProperties":false,"required":["type","ability"],
-        "properties":{"type":{"const":"save"},"ability":{"$ref":"#/$defs/ability"}}}
-        """,
-            node -> new FeatureAmount(node.path("ability").asString())));
-    entries.put(
         "hp_pool",
         new Entry(
             """
@@ -247,6 +239,33 @@ final class ContentVocabulary {
                   .formatted(name),
               node -> Boolean.TRUE));
     }
+    entries.put(
+        "save",
+        new Entry(
+            """
+            {"type":"object","additionalProperties":false,
+             "oneOf":[{"required":["type","ability"],"not":{"anyOf":[
+               {"required":["dc"]},{"required":["onSuccess"]},{"required":["effects"]}]}},
+               {"required":["type","ability","dc","onSuccess","effects"]}],
+             "properties":{"type":{"const":"save"},"ability":{"$ref":"#/$defs/ability"},
+              "dc":{"type":"integer","minimum":1,"maximum":40},
+              "onSuccess":{"enum":["none","half"]},
+              "effects":{"type":"array","minItems":1,"items":{"type":"object"}}}}
+            """,
+            node ->
+                new SaveEffect(
+                    node.path("ability").asString(),
+                    node.path("dc").asInt(),
+                    node.path("onSuccess").asString())));
+    entries.put(
+        "start_fall",
+        new Entry(
+            """
+            {"type":"object","additionalProperties":false,"required":["type","distanceFeet"],
+             "properties":{"type":{"const":"start_fall"},
+              "distanceFeet":{"type":"integer","minimum":0}}}
+            """,
+            node -> new StartFallEffect(node.path("distanceFeet").asInt())));
     return Map.copyOf(entries);
   }
 
@@ -395,6 +414,10 @@ final class ContentVocabulary {
                   }));
 
   private record FeatureAdvantage(String roll, String activeWhen) {}
+
+  private record SaveEffect(String ability, int dc, String onSuccess) {}
+
+  private record StartFallEffect(int distanceFeet) {}
 
   private ContentVocabulary() {}
 
