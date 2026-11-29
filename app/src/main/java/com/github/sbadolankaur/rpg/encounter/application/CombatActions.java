@@ -22,6 +22,7 @@ import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.dice.CriticalDiceMode;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.Cell;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources;
 import com.github.sbadolankaur.rpg.engine.kernel.CheckRules;
@@ -410,12 +411,30 @@ public class CombatActions {
         context -> resolveManualMove(context, move));
   }
 
+  /** Moves a creature to a square of the encounter map (Step 14). */
+  public Reply move(UUID campaign, UUID id, UUID actor, Envelope envelope, GridMove form) {
+    var request = new ManualMove(form.actorId(), 1, List.of(), new Cell(form.x(), form.y()));
+    return commands.run(
+        campaign,
+        id,
+        actor,
+        envelope,
+        "moves",
+        request,
+        true,
+        context -> resolveManualMove(context, request));
+  }
+
   static void resolveManualMove(Context context, ManualMove move) {
+    if (move.destination() != null) {
+      resolveMove(context, GridMoves.plan(context, move));
+      return;
+    }
     context.geometry.requireManualMovement();
     resolveMove(context, move);
   }
 
-  // Step 14 supplies reach exits from the map through this same movement resolver.
+  // A move on the map arrives here as the planned distance and the creatures whose reach it leaves.
   static void resolveMove(Context context, ManualMove move) {
     var mover = context.acting(move.actorId());
     if (mover.incapacitated() || mover.entry().tactics().surprised())
@@ -476,6 +495,7 @@ public class CombatActions {
     var after = context.creature(move.actorId());
     boolean applied = mayFinishMove(context, after, cost);
     if (applied) spend(context, budget -> budget.move(cost, after.speed()));
+    if (applied && move.destination() != null) context.place(move.actorId(), move.destination());
     var movement =
         Map.of(
             "actorId",
@@ -486,7 +506,7 @@ public class CombatActions {
             applied ? cost : 0);
     context.dm(applied ? "MovementResolved" : "MovementInterrupted", movement);
     context.result("actorId", move.actorId());
-    context.result("action", "manual-move");
+    context.result("action", move.destination() == null ? "manual-move" : "move");
     context.result("outcome", applied ? "moved" : "interrupted");
     context.result("movement", movement);
   }
@@ -1314,11 +1334,27 @@ public class CombatActions {
     }
   }
 
-  public record ManualMove(UUID actorId, int distanceFeet, List<UUID> leavesReachOf) {
+  /**
+   * A move. The destination is set for a move on the map, where the server works out the distance
+   * and the creatures whose reach is left, and is null for a move the DM reports by hand.
+   */
+  public record ManualMove(
+      UUID actorId, int distanceFeet, List<UUID> leavesReachOf, Cell destination) {
     public ManualMove {
       if (actorId == null || distanceFeet < 1 || distanceFeet > 1000 || leavesReachOf.size() > 30)
         throw invalid();
       leavesReachOf = leavesReachOf.stream().distinct().sorted().toList();
+    }
+
+    public ManualMove(UUID actorId, int distanceFeet, List<UUID> leavesReachOf) {
+      this(actorId, distanceFeet, leavesReachOf, null);
+    }
+  }
+
+  /** A creature and the square its movement ends on. */
+  public record GridMove(UUID actorId, int x, int y) {
+    public GridMove {
+      if (actorId == null || x < 0 || y < 0) throw invalid();
     }
   }
 

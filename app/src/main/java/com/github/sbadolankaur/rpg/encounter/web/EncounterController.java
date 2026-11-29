@@ -418,6 +418,29 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/moves")
+  Object move(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var move =
+        new CombatActions.GridMove(
+            form.uuid("actorId"), form.number("x", -1), form.number("y", -1));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        combat.move(campaign, id, actor, form.envelope(), move),
+        "workspace");
+  }
+
   @PostMapping("/{id}/manual-moves")
   Object manualMove(
       @PathVariable UUID campaign,

@@ -2119,6 +2119,108 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aMoveOnTheMapTakesTheCheapestPathSpendsItsCostAndSavesTheSquare() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(18, 12);
+    String twelve = "111111111111";
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/map-assignments", bout.id())
+                .param("rows", twelve, twelve, twelve))
+        .andExpect(status().isSeeOther());
+    placeOnMap(bout, bout.first(), 0, 0);
+    placeOnMap(bout, bout.second(), 11, 2);
+    submitBout(bout, "/start");
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/moves", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("x", "3")
+                .param("y", "0"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT x FROM combatant_position WHERE combatant_id = ?",
+                Integer.class,
+                bout.first()))
+        .isEqualTo(3);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (budget->>'movementSpent')::int FROM encounter", Integer.class))
+        .isEqualTo(15);
+    // Eight more squares are more than the movement that is left, and the creature stays put.
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/moves", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("x", "11")
+                .param("y", "0"))
+        .andExpect(status().isBadRequest());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT x FROM combatant_position WHERE combatant_id = ?",
+                Integer.class,
+                bout.first()))
+        .isEqualTo(3);
+  }
+
+  @Test
+  void leavingTheReachOfAnEnemyOnTheMapIsFoundByTheServer() throws Exception {
+    var bout = combatFixture(true);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "step7-test:training-creature"))
+        .andExpect(status().isSeeOther());
+    UUID monster =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND character_id IS NULL",
+            UUID.class,
+            bout.id());
+    forceCombatDice(18, 12, 3);
+    String row = "11111111";
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/map-assignments", bout.id()).param("rows", row, row, row))
+        .andExpect(status().isSeeOther());
+    placeOnMap(bout, bout.first(), 0, 0);
+    placeOnMap(bout, monster, 1, 0);
+    placeOnMap(bout, bout.second(), 7, 2);
+    submitBout(bout, "/start");
+
+    int status =
+        mockMvc
+            .perform(
+                combatAction(bout.url() + "/moves", bout.id())
+                    .param("actorId", bout.first().toString())
+                    .param("x", "4")
+                    .param("y", "0"))
+            .andReturn()
+            .getResponse()
+            .getStatus();
+    assertThat(status).isIn(200, 303);
+    // The server listed the enemy: it either gets an opportunity attack to answer or is told why
+    // it cannot make one.
+    long pending = jdbcTemplate.queryForObject("SELECT count(*) FROM pending_reaction", Long.class);
+    long skipped =
+        jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM combat_event WHERE type = 'OpportunityAttackSkipped'",
+            Long.class);
+    assertThat(pending + skipped).isPositive();
+  }
+
+  private void placeOnMap(CombatFixture bout, UUID combatant, int x, int y) throws Exception {
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placements", bout.id())
+                .param("combatantId", combatant.toString())
+                .param("x", String.valueOf(x))
+                .param("y", String.valueOf(y)))
+        .andExpect(status().isSeeOther());
+  }
+
+  @Test
   void opportunityAttackStopsMovementWhenItDropsTheMover() throws Exception {
     var bout = combatFixture(false);
     jdbcTemplate.update("UPDATE player_character SET hp_current = 1 WHERE id = ?", bout.left());

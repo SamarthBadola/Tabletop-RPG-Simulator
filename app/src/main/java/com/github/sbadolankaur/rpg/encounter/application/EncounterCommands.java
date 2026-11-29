@@ -34,6 +34,7 @@ import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.Cell;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay;
@@ -771,6 +772,14 @@ public class EncounterCommands {
     EncounterUndo undo(Table before, long elapsed) {
       boolean publicOutput = events.stream().anyMatch(event -> event.audience().equals("ALL"));
       return EncounterUndo.of(this, before, elapsed, originals, publicOutput, clockChanges);
+    }
+
+    MapStore maps() {
+      return maps;
+    }
+
+    void place(UUID id, Cell cell) {
+      write(() -> maps.place(id, cell));
     }
 
     void update(Entry entry) {
