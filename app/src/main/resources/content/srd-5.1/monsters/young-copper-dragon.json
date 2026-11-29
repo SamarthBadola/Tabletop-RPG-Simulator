@@ -1,0 +1,104 @@
+{
+  "kind": "monster",
+  "key": "srd-5.1:young-copper-dragon",
+  "name": "Young Copper Dragon",
+  "size": "large",
+  "type": "dragon",
+  "alignment": "chaotic_good",
+  "ac": {
+    "value": 17,
+    "source": "natural armor"
+  },
+  "hp": {
+    "dice": "14d10 + 42",
+    "average": 119
+  },
+  "speeds": {
+    "walk": 40,
+    "climb": 40,
+    "fly": 80
+  },
+  "abilities": {
+    "str": 19,
+    "dex": 12,
+    "con": 17,
+    "int": 16,
+    "wis": 13,
+    "cha": 15
+  },
+  "saves": {
+    "dex": 4,
+    "con": 6,
+    "wis": 4,
+    "cha": 5
+  },
+  "skills": {
+    "deception": 5,
+    "perception": 7,
+    "stealth": 4
+  },
+  "damageModifiers": [
+    {
+      "kind": "immunity",
+      "types": [
+        "acid"
+      ]
+    }
+  ],
+  "senses": {
+    "blindsight": 30,
+    "darkvision": 120,
+    "passivePerception": 17
+  },
+  "languages": "Common, Draconic",
+  "challenge": {
+    "cr": 7,
+    "xp": 2900,
+    "proficiencyBonus": 3
+  },
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The dragon makes three attacks: one with its bite and two with its claws."
+    },
+    {
+      "name": "Bite",
+      "text": "Melee Weapon Attack: +7 to hit, reach 10 ft., one target. Hit: 15 (2d10 + 4) piercing damage.",
+      "attack": {
+        "kind": "melee_weapon",
+        "bonus": "7",
+        "hits": [
+          {
+            "roll": "2d10 + 4",
+            "damageType": "piercing"
+          }
+        ],
+        "reach": 10
+      }
+    },
+    {
+      "name": "Claw",
+      "text": "Melee Weapon Attack: +7 to hit, reach 5 ft., one target. Hit: 11 (2d6 + 4) slashing damage.",
+      "attack": {
+        "kind": "melee_weapon",
+        "bonus": "7",
+        "hits": [
+          {
+            "roll": "2d6 + 4",
+            "damageType": "slashing"
+          }
+        ],
+        "reach": 5
+      }
+    },
+    {
+      "name": "Breath Weapons (Recharge 5–6)",
+      "text": "The dragon uses one of the following breath weapons.",
+      "recharge": {
+        "on": "START_OF_OWN_TURN",
+        "die": "1d6",
+        "threshold": 5
+      }
+    }
+  ]
+}

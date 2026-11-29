@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.content;
 
+import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet.Key;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -112,7 +113,9 @@ final class PackReferences {
       for (var field : references) {
         String kind = field.value();
         var target = new Key(kind, field.node().asString(""));
-        if (!own.containsKey(target) && !external.contains(target)) {
+        boolean engineCondition =
+            kind.equals("condition") && CombatConditions.isSrdCondition(target.key());
+        if (!own.containsKey(target) && !external.contains(target) && !engineCondition) {
           findings.add(
               new ContentFinding(
                   draft.file(),

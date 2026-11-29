@@ -760,6 +760,16 @@
           },
           "minItems": 0,
           "x-visibility": "dm"
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "minItems": 1,
+          "x-visibility": "dm"
         }
       },
       "required": [

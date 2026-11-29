@@ -53,6 +53,95 @@
           "additionalProperties": false,
           "x-visibility": "dm"
         },
+        "baseForm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "x-visibility": "dm"
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "x-visibility": "dm"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "x-visibility": "dm"
+              },
+              "ac": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-visibility": "dm"
+                  },
+                  "source": {
+                    "$ref": "common.schema.json#/$defs/text",
+                    "x-visibility": "dm"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false,
+                "x-visibility": "dm"
+              },
+              "speeds": {
+                "type": "object",
+                "properties": {
+                  "walk": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-visibility": "dm"
+                  },
+                  "fly": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-visibility": "dm"
+                  },
+                  "swim": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-visibility": "dm"
+                  },
+                  "climb": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-visibility": "dm"
+                  },
+                  "burrow": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-visibility": "dm"
+                  },
+                  "hover": {
+                    "type": "boolean",
+                    "x-visibility": "dm"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "x-visibility": "dm"
+              }
+            },
+            "required": [
+              "key",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "x-visibility": "dm"
+        },
         "hp": {
           "type": "object",
           "properties": {
