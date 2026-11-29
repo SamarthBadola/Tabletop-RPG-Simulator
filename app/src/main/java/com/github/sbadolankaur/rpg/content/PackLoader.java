@@ -30,6 +30,7 @@ public final class PackLoader {
     for (var draft : layout.definitions()) {
       schemas.checkDefinition(draft, errors, vocabularyErrors);
       PackValidation.text(draft, input.text(), errors);
+      PackValidation.lairOptions(draft, errors);
     }
     ContentInvalid.rejectIfPresent(errors);
     errors.addAll(vocabularyErrors);

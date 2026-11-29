@@ -365,6 +365,20 @@
           "$ref": "common.schema.json#/$defs/text",
           "x-visibility": "dm"
         },
+        "lairOptions": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/action",
+            "not": {
+              "anyOf": [
+                {"required": ["cost"]},
+                {"required": ["recharge"]},
+                {"required": ["limit"]}
+              ]
+            }
+          },
+          "x-visibility": "dm"
+        },
         "regionalEffects": {
           "$ref": "common.schema.json#/$defs/text",
           "x-visibility": "dm"

@@ -731,6 +731,11 @@
           "$ref": "common.schema.json#/$defs/limit",
           "x-visibility": "dm"
         },
+        "noRepeat": {
+          "type": "boolean",
+          "default": false,
+          "x-visibility": "dm"
+        },
         "cost": {
           "type": "integer",
           "minimum": 1,

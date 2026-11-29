@@ -638,7 +638,8 @@ Fields follow the stat block of the Ruleset (12.2).
 | `challenge` | object | Yes | `cr` (a value from the challenge rating list), `xp`, `proficiencyBonus` |
 | `traits`, `actions`, `bonusActions`, `reactions` | `ActionDef[]` | No |  |
 | `legendaryActions` | object | No | `uses` and `entries` (`ActionDef[]`, each with a `cost`) |
-| `lairActions`, `regionalEffects` | `Text` | No | Text only in version 1 |
+| `lairActions`, `regionalEffects` | `Text` | No | Printed descriptions. A monster with only lairActions can still have a DM-adjudicated lair turn (E-171). |
+| `lairOptions` | `ActionDef[]` | No | Executable lair options with unique names. Only these options accept `noRepeat` (boolean, default false). They refuse `cost`, `recharge` and `limit` (E-171). |
 
 An `ActionDef` has `name`, `text` (the printed description), and the structured part: `attack` (`kind`, `bonus`, `reach` or `range`, and `hits`, a list of `roll` and `damageType`), `save` (`Save`), `effects` (`Effect[]`), `recharge` (`on`, `die`, `threshold`), `limit` (`Limit`), `cost` (legendary action points) and, for a multiattack, `attacks` and `replacements`.
 

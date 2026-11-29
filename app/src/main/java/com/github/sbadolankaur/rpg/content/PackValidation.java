@@ -4,6 +4,7 @@ import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression.DiceGroup;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression.FixedValue;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
@@ -51,6 +52,34 @@ final class PackValidation {
                 "Referenced prose contains control or formatting characters");
           }
         });
+  }
+
+  static void lairOptions(PackLayout.Draft draft, List<ContentFinding> findings) {
+    if (draft.kind() != ContentKind.MONSTER) return;
+    PackLayout.walk(
+        draft.body(),
+        "",
+        entry -> {
+          if (entry.pointer().endsWith("/noRepeat") && !entry.pointer().startsWith("/lairOptions/"))
+            add(
+                findings,
+                draft,
+                entry.pointer(),
+                "CS-ENV-001",
+                "Only lair options may declare noRepeat");
+        });
+    var names = new HashSet<String>();
+    var options = draft.body().path("lairOptions");
+    for (int i = 0; i < options.size(); i++) {
+      String name = options.get(i).path("name").asString();
+      if (name.isBlank() || !names.add(name))
+        add(
+            findings,
+            draft,
+            "/lairOptions/" + i + "/name",
+            "CS-ENV-001",
+            "Each lair option needs a distinct name");
+    }
   }
 
   static boolean inlineProse(String pointer) {

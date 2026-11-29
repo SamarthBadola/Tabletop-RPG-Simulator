@@ -41,6 +41,50 @@ class PackConformanceTest {
   }
 
   @Test
+  void lairOptionsUseActionDefinitionsWithUniqueNamesAndNoResourceCosts() throws Exception {
+    var files =
+        new HashMap<>(
+            PackInput.readFolder(Path.of("src/test/resources/content-fixtures/sample-v1")));
+    String path = "monsters/monster.json";
+    var monster = (ObjectNode) PackJson.MAPPER.readTree(files.get(path));
+    monster.put("lairActions", "Printed text.");
+    var options = monster.putArray("lairOptions");
+    var option =
+        options
+            .addObject()
+            .put("name", "Tremor")
+            .put("text", "The ground shakes.")
+            .put("noRepeat", true);
+    files.put(path, PackJson.MAPPER.writeValueAsBytes(monster));
+    assertThat(
+            loader.load(files, false, List.of()).definitions().stream()
+                .filter(definition -> definition.kind().equals("monster"))
+                .findFirst()
+                .orElseThrow()
+                .fields())
+        .containsKeys("lairActions", "lairOptions");
+    for (String field : List.of("cost", "recharge", "limit")) {
+      if (field.equals("cost")) option.put(field, 1);
+      else option.putObject(field);
+      files.put(path, PackJson.MAPPER.writeValueAsBytes(monster));
+      expectRule(files, "CS-ENV-001");
+      option.remove(field);
+    }
+    options.addObject().put("name", "Tremor").put("text", "A duplicate.");
+    files.put(path, PackJson.MAPPER.writeValueAsBytes(monster));
+    expectRule(files, "CS-ENV-001");
+    options.remove(1);
+    monster
+        .putArray("bonusActions")
+        .addObject()
+        .put("name", "Step")
+        .put("text", "A bonus action.")
+        .put("noRepeat", false);
+    files.put(path, PackJson.MAPPER.writeValueAsBytes(monster));
+    expectRule(files, "CS-ENV-001");
+  }
+
+  @Test
   void poisonAfflictionsRequireASaveAndLeavePoisonDefinitionsIntact() throws Exception {
     var files = PackInput.readFolder(Path.of("src/test/resources/content-fixtures/sample-v1"));
     String path = "afflictions/affliction.json";
