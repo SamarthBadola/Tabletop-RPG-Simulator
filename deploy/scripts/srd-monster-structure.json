@@ -441,5 +441,45 @@
         ]
       }
     }
+  },
+  "mage": {
+    "traits": {
+      "Spellcasting": {
+        "effects": [
+          {
+            "type": "spellcasting",
+            "ability": "int",
+            "level": 9,
+            "saveDc": 14,
+            "attackBonus": 6,
+            "slots": {
+              "1": 4,
+              "2": 3,
+              "3": 3,
+              "4": 3,
+              "5": 1
+            },
+            "spells": [
+              "srd-5.1:fire-bolt",
+              "srd-5.1:light",
+              "srd-5.1:mage-hand",
+              "srd-5.1:prestidigitation",
+              "srd-5.1:detect-magic",
+              "srd-5.1:mage-armor",
+              "srd-5.1:magic-missile",
+              "srd-5.1:shield",
+              "srd-5.1:misty-step",
+              "srd-5.1:suggestion",
+              "srd-5.1:counterspell",
+              "srd-5.1:fireball",
+              "srd-5.1:fly",
+              "srd-5.1:greater-invisibility",
+              "srd-5.1:ice-storm",
+              "srd-5.1:cone-of-cold"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

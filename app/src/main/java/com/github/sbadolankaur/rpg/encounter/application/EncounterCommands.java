@@ -1342,7 +1342,7 @@ public class EncounterCommands {
                 roster.spentSlots(caster), baseline.spellTurn(), baseline.reactionAvailable());
           });
       if (level > 0) spellSlot(caster, level, count);
-      update(caster.entry().tactics(tactics));
+      update(entries.get(id).tactics(tactics));
       paidSpells.put(
           id,
           new SpellPayment(spellSlots(caster), tactics.spellTurn(), tactics.reactionAvailable()));
@@ -1500,10 +1500,14 @@ public class EncounterCommands {
             .slots()
             .forEach(
                 (level, used) -> {
-                  if (used != baseline.getOrDefault(level, 0))
+                  if (used != baseline.getOrDefault(level, 0)
+                      && creature.entry().character() != null)
                     roster.spellSlot(creature, level, used);
                 });
         var stored = storedEntries.get(id);
+        if (stored.character() == null)
+          for (var slot : payment.slots().entrySet())
+            stored = MonsterSpellcasting.withSlot(stored, slot.getKey(), slot.getValue());
         if (!scene)
           store.update(
               stored.tactics(
@@ -1553,7 +1557,9 @@ public class EncounterCommands {
         else slots.put(level, used);
         pendingSlots.put(id, Map.copyOf(slots));
       }
-      write(() -> roster.spellSlot(creature, level, used));
+      if (creature.entry().character() == null)
+        update(MonsterSpellcasting.withSlot(entries.get(id), level, used));
+      else write(() -> roster.spellSlot(creature, level, used));
     }
 
     boolean alwaysPass(Creature creature, String feature) {

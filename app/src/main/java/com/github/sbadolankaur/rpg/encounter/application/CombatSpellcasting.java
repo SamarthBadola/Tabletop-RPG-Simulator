@@ -331,7 +331,8 @@ public class CombatSpellcasting {
         SpellMaterials.select(
             context.content, context.inventory(caster), spell, request.materialItemId());
     if (itemCast == null) {
-      if (!componentsAvailable(context, caster, spell, casting.classKey(), material.item()))
+      if (caster.entry().monster() == null
+          && !componentsAvailable(context, caster, spell, casting.classKey(), material.item()))
         throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
       if (!context.proficientArmor(caster))
         throw new CampaignException(Code.CAST_ARMOR_NOT_PROFICIENT);
@@ -536,6 +537,8 @@ public class CombatSpellcasting {
   }
 
   static Caster known(Context context, Creature creature, SpellDefinition spell) {
+    if (creature.entry().monster() != null)
+      return MonsterSpellcasting.profile(context, creature, spell);
     for (var spellSelection : context.spells(creature)) {
       if (!spellSelection.castable() || !spellSelection.spellKey().equals(spell.key())) continue;
       String cls = spellSelection.classKey();

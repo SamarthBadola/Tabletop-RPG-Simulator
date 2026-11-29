@@ -45,6 +45,21 @@ class MonsterRosterTest {
   }
 
   @Test
+  void everySpellAMonsterCastsIsAShippedSpell() throws Exception {
+    var pack = new PackLoader().load(BundledContent.resources(), true, List.of());
+    var spells =
+        pack.definitions().stream()
+            .filter(d -> d.kind().equals("spell"))
+            .map(Definition::key)
+            .collect(Collectors.toSet());
+    var mage =
+        monsters.stream().filter(d -> d.key().equals("srd-5.1:mage")).findFirst().orElseThrow();
+    var trait = (java.util.Map<?, ?>) ((List<?>) mage.fields().get("traits")).getFirst();
+    var effect = (java.util.Map<?, ?>) ((List<?>) trait.get("effects")).getFirst();
+    assertThat((List<?>) effect.get("spells")).isNotEmpty().allMatch(spells::contains);
+  }
+
+  @Test
   void theNamedBeyondSrdCreaturesAreNotShipped() {
     var names = monsters.stream().map(Definition::name).collect(Collectors.toSet());
     assertThat(names).doesNotContain("Beholder", "Mind Flayer", "Displacer Beast");

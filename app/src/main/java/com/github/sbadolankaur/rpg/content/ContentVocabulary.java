@@ -270,6 +270,17 @@ final class ContentVocabulary {
         "conditions":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":120}},
         "durationSeconds":{"type":"integer","minimum":1,"maximum":864000}
         """);
+    monster(
+        entries,
+        "spellcasting",
+        "\"ability\",\"level\",\"slots\",\"spells\"",
+        """
+        "ability":{"$ref":"#/$defs/ability"},"level":{"type":"integer","minimum":1,"maximum":20},
+        "saveDc":{"type":"integer","minimum":1,"maximum":30},"attackBonus":{"type":"integer","minimum":-5,"maximum":30},
+        "slots":{"type":"object","additionalProperties":false,
+         "patternProperties":{"^[1-9]$":{"type":"integer","minimum":1,"maximum":9}}},
+        "spells":{"type":"array","uniqueItems":true,"minItems":1,"items":{"$ref":"common.schema.json#/$defs/key"}}
+        """);
     monster(entries, "legendary_resistance", "", "");
     monster(entries, "grapple_advantage", "", "");
     monster(entries, "advantage_near_ally", "\"roll\"", "\"roll\":{\"$ref\":\"#/$defs/rollKind\"}");

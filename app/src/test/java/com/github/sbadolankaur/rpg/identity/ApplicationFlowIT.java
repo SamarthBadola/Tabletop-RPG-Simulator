@@ -7998,6 +7998,35 @@ class ApplicationFlowIT {
     assertThat(wolf).isNotNull();
   }
 
+  @Test
+  void aMageCastsThroughPartEWithItsOwnNumbersAndSpendsItsOwnSlots() throws Exception {
+    var bout = combatFixture(false);
+    UUID mage = addLairMonster(bout, "srd-5.1:mage");
+    forceCombatDice(2, 1, 18, 1, 1, 1);
+    submitBout(bout, "/start");
+    var cast =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", mage.toString())
+                        .param("spellKey", "srd-5.1:magic-missile")
+                        .param("targetIds", bout.first().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(cast.path("outcome").asString()).isEqualTo("resolved");
+    assertThat(spentAbilities(mage)).containsEntry("slot:1", 1);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .accept("application/problem+json")
+                .param("actorId", mage.toString())
+                .param("spellKey", "srd-5.1:bless")
+                .param("targetIds", bout.first().toString()))
+        .andExpect(status().is4xxClientError());
+  }
+
   private void submitBout(CombatFixture bout, String route) throws Exception {
     mockMvc.perform(combatAction(bout.url() + route, bout.id())).andExpect(status().isSeeOther());
   }

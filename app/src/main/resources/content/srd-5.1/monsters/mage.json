@@ -48,7 +48,41 @@
   "traits": [
     {
       "name": "Spellcasting",
-      "text": "The mage is a 9th-level spellcaster. Its spellcasting ability is Intelligence (spell save DC 14, +6 to hit with spell attacks). The mage has the following wizard spells prepared: Cantrips (at will): fire bolt, light, mage hand, prestidigitation 1st level (4 slots): detect magic, mage armor, magic missile, shield 2nd level (3 slots): misty step, suggestion 3rd level (3 slots): counterspell, fireball, fly 4th level (3 slots): greater invisibility, ice storm 5th level (1 slot): cone of cold"
+      "text": "The mage is a 9th-level spellcaster. Its spellcasting ability is Intelligence (spell save DC 14, +6 to hit with spell attacks). The mage has the following wizard spells prepared: Cantrips (at will): fire bolt, light, mage hand, prestidigitation 1st level (4 slots): detect magic, mage armor, magic missile, shield 2nd level (3 slots): misty step, suggestion 3rd level (3 slots): counterspell, fireball, fly 4th level (3 slots): greater invisibility, ice storm 5th level (1 slot): cone of cold",
+      "effects": [
+        {
+          "type": "spellcasting",
+          "ability": "int",
+          "level": 9,
+          "saveDc": 14,
+          "attackBonus": 6,
+          "slots": {
+            "1": 4,
+            "2": 3,
+            "3": 3,
+            "4": 3,
+            "5": 1
+          },
+          "spells": [
+            "srd-5.1:fire-bolt",
+            "srd-5.1:light",
+            "srd-5.1:mage-hand",
+            "srd-5.1:prestidigitation",
+            "srd-5.1:detect-magic",
+            "srd-5.1:mage-armor",
+            "srd-5.1:magic-missile",
+            "srd-5.1:shield",
+            "srd-5.1:misty-step",
+            "srd-5.1:suggestion",
+            "srd-5.1:counterspell",
+            "srd-5.1:fireball",
+            "srd-5.1:fly",
+            "srd-5.1:greater-invisibility",
+            "srd-5.1:ice-storm",
+            "srd-5.1:cone-of-cold"
+          ]
+        }
+      ]
     }
   ],
   "actions": [

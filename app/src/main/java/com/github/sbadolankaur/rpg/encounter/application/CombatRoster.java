@@ -634,7 +634,7 @@ class CombatRoster {
 
   Map<Integer, Integer> spentSlots(Creature creature) {
     return creature.entry().character() == null
-        ? Map.of()
+        ? MonsterSpellcasting.spent(creature.entry())
         : characterStore.spentSlots(creature.entry().character());
   }
 
