@@ -50,7 +50,19 @@
   "traits": [
     {
       "name": "Undead Fortitude",
-      "text": "If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead."
+      "text": "If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead.",
+      "effects": [
+        {
+          "type": "stay_up",
+          "ability": "con",
+          "dcBase": 5,
+          "exceptDamageTypes": [
+            "radiant"
+          ],
+          "exceptCritical": true,
+          "hitPoints": 1
+        }
+      ]
     }
   ],
   "actions": [

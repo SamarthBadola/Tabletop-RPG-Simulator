@@ -40,7 +40,14 @@
   "traits": [
     {
       "name": "Martial Advantage",
-      "text": "Once per turn, the hobgoblin can deal an extra 7 (2d6) damage to a creature it hits with a weapon attack if that creature is within 5 feet of an ally of the hobgoblin that isn’t incapacitated."
+      "text": "Once per turn, the hobgoblin can deal an extra 7 (2d6) damage to a creature it hits with a weapon attack if that creature is within 5 feet of an ally of the hobgoblin that isn’t incapacitated.",
+      "effects": [
+        {
+          "type": "extra_damage_near_ally",
+          "amount": "2d6",
+          "oncePerTurn": true
+        }
+      ]
     }
   ],
   "actions": [

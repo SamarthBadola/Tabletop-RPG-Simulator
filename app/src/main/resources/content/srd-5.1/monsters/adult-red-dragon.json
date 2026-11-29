@@ -62,13 +62,24 @@
       "limit": {
         "per": "long_rest",
         "uses": "3"
-      }
+      },
+      "effects": [
+        {
+          "type": "legendary_resistance"
+        }
+      ]
     }
   ],
   "actions": [
     {
       "name": "Multiattack",
-      "text": "The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws."
+      "text": "The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws.",
+      "attacks": [
+        "Frightful Presence",
+        "Bite",
+        "Claw",
+        "Claw"
+      ]
     },
     {
       "name": "Bite",
@@ -121,7 +132,19 @@
     },
     {
       "name": "Frightful Presence",
-      "text": "Each creature of the dragon’s choice that is within 120 feet of the dragon and aware of it must succeed on a DC 19 Wisdom saving throw or become frightened for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. If a creature’s saving throw is successful or the effect ends for it, the creature is immune to the dragon’s Frightful Presence for the next 24 hours."
+      "text": "Each creature of the dragon’s choice that is within 120 feet of the dragon and aware of it must succeed on a DC 19 Wisdom saving throw or become frightened for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. If a creature’s saving throw is successful or the effect ends for it, the creature is immune to the dragon’s Frightful Presence for the next 24 hours.",
+      "save": {
+        "ability": "wis",
+        "dc": "19",
+        "onSuccess": "none"
+      },
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "srd-5.1:frightened",
+          "repeatSave": "end_turn"
+        }
+      ]
     },
     {
       "name": "Fire Breath (Recharge 5–6)",
@@ -130,7 +153,19 @@
         "on": "START_OF_OWN_TURN",
         "die": "1d6",
         "threshold": 5
-      }
+      },
+      "save": {
+        "ability": "dex",
+        "dc": "21",
+        "onSuccess": "half"
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "amount": "18d6",
+          "damageType": "fire"
+        }
+      ]
     }
   ],
   "legendaryActions": {
@@ -142,12 +177,31 @@
       },
       {
         "name": "Tail Attack",
-        "text": "The dragon makes a tail attack."
+        "text": "The dragon makes a tail attack.",
+        "attacks": [
+          "Tail"
+        ]
       },
       {
         "name": "Wing Attack (Costs 2 Actions)",
         "text": "The dragon beats its wings. Each creature within 10 feet of the dragon must succeed on a DC 22 Dexterity saving throw or take 15 (2d6 + 8) bludgeoning damage and be knocked prone. The dragon can then fly up to half its flying speed.",
-        "cost": 2
+        "cost": 2,
+        "save": {
+          "ability": "dex",
+          "dc": "22",
+          "onSuccess": "none"
+        },
+        "effects": [
+          {
+            "type": "damage",
+            "amount": "2d6 + 8",
+            "damageType": "bludgeoning"
+          },
+          {
+            "type": "condition",
+            "condition": "srd-5.1:prone"
+          }
+        ]
       }
     ]
   }

@@ -67,7 +67,29 @@
           }
         ],
         "reach": 5
-      }
+      },
+      "save": {
+        "ability": "con",
+        "dc": "11",
+        "onSuccess": "half"
+      },
+      "effects": [
+        {
+          "type": "damage",
+          "amount": "2d8",
+          "damageType": "poison"
+        },
+        {
+          "type": "zero_hp_rider",
+          "damageType": "poison",
+          "stable": true,
+          "conditions": [
+            "srd-5.1:poisoned",
+            "srd-5.1:paralyzed"
+          ],
+          "durationSeconds": 3600
+        }
+      ]
     },
     {
       "name": "Web (Recharge 5–6)",
@@ -76,7 +98,13 @@
         "on": "START_OF_OWN_TURN",
         "die": "1d6",
         "threshold": 5
-      }
+      },
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "srd-5.1:restrained"
+        }
+      ]
     }
   ]
 }

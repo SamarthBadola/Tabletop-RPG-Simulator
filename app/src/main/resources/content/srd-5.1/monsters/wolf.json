@@ -40,11 +40,26 @@
   "traits": [
     {
       "name": "Keen Hearing and Smell",
-      "text": "The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell."
+      "text": "The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell.",
+      "effects": [
+        {
+          "type": "keen_senses",
+          "senses": [
+            "hearing",
+            "smell"
+          ]
+        }
+      ]
     },
     {
       "name": "Pack Tactics",
-      "text": "The wolf has advantage on attack rolls against a creature if at least one of the wolf’s allies is within 5 feet of the creature and the ally isn’t incapacitated."
+      "text": "The wolf has advantage on attack rolls against a creature if at least one of the wolf’s allies is within 5 feet of the creature and the ally isn’t incapacitated.",
+      "effects": [
+        {
+          "type": "advantage_near_ally",
+          "roll": "attack"
+        }
+      ]
     }
   ],
   "actions": [
@@ -61,7 +76,18 @@
           }
         ],
         "reach": 5
-      }
+      },
+      "save": {
+        "ability": "str",
+        "dc": "11",
+        "onSuccess": "none"
+      },
+      "effects": [
+        {
+          "type": "condition",
+          "condition": "srd-5.1:prone"
+        }
+      ]
     }
   ]
 }

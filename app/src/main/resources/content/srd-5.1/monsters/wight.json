@@ -68,13 +68,25 @@
   "traits": [
     {
       "name": "Sunlight Sensitivity",
-      "text": "While in sunlight, the wight has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
+      "text": "While in sunlight, the wight has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight.",
+      "effects": [
+        {
+          "type": "sunlight_sensitivity"
+        }
+      ]
     }
   ],
   "actions": [
     {
       "name": "Multiattack",
-      "text": "The wight makes two longsword attacks or two longbow attacks. It can use its Life Drain in place of one longsword attack."
+      "text": "The wight makes two longsword attacks or two longbow attacks. It can use its Life Drain in place of one longsword attack.",
+      "attacks": [
+        "Longsword|Longbow",
+        "Longsword|Longbow"
+      ],
+      "replacements": [
+        "Life Drain"
+      ]
     },
     {
       "name": "Life Drain",
@@ -89,7 +101,17 @@
           }
         ],
         "reach": 5
-      }
+      },
+      "save": {
+        "ability": "con",
+        "dc": "13",
+        "onSuccess": "none"
+      },
+      "effects": [
+        {
+          "type": "reduce_hp_max"
+        }
+      ]
     },
     {
       "name": "Longsword",

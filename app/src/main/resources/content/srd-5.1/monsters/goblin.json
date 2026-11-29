@@ -43,7 +43,16 @@
   "traits": [
     {
       "name": "Nimble Escape",
-      "text": "The goblin can take the Disengage or Hide action as a bonus action on each of its turns."
+      "text": "The goblin can take the Disengage or Hide action as a bonus action on each of its turns.",
+      "effects": [
+        {
+          "type": "grant_bonus_action_option",
+          "actions": [
+            "disengage",
+            "hide"
+          ]
+        }
+      ]
     }
   ],
   "actions": [

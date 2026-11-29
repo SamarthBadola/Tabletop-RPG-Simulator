@@ -40,17 +40,41 @@
   "traits": [
     {
       "name": "Keen Smell",
-      "text": "The troll has advantage on Wisdom (Perception) checks that rely on smell."
+      "text": "The troll has advantage on Wisdom (Perception) checks that rely on smell.",
+      "effects": [
+        {
+          "type": "keen_senses",
+          "senses": [
+            "smell"
+          ]
+        }
+      ]
     },
     {
       "name": "Regeneration",
-      "text": "The troll regains 10 hit points at the start of its turn. If the troll takes acid or fire damage, this trait doesn’t function at the start of the troll’s next turn. The troll dies only if it starts its turn with 0 hit points and doesn’t regenerate."
+      "text": "The troll regains 10 hit points at the start of its turn. If the troll takes acid or fire damage, this trait doesn’t function at the start of the troll’s next turn. The troll dies only if it starts its turn with 0 hit points and doesn’t regenerate.",
+      "effects": [
+        {
+          "type": "regeneration",
+          "amount": "10",
+          "suppressedBy": [
+            "acid",
+            "fire"
+          ],
+          "delaysDeath": true
+        }
+      ]
     }
   ],
   "actions": [
     {
       "name": "Multiattack",
-      "text": "The troll makes three attacks: one with its bite and two with its claws."
+      "text": "The troll makes three attacks: one with its bite and two with its claws.",
+      "attacks": [
+        "Bite",
+        "Claw",
+        "Claw"
+      ]
     },
     {
       "name": "Bite",

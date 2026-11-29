@@ -48,7 +48,13 @@
     },
     {
       "name": "Surprise Attack",
-      "text": "If the bugbear surprises a creature and hits it with an attack during the first round of combat, the target takes an extra 7 (2d6) damage from the attack."
+      "text": "If the bugbear surprises a creature and hits it with an attack during the first round of combat, the target takes an extra 7 (2d6) damage from the attack.",
+      "effects": [
+        {
+          "type": "surprise_attack_damage",
+          "amount": "2d6"
+        }
+      ]
     }
   ],
   "actions": [

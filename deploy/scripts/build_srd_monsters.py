@@ -567,6 +567,33 @@ def complete_forms(monster):
     monster["forms"] = forms
 
 
+def merge(target, patch):
+    for key, value in patch.items():
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            merge(target[key], value)
+        else:
+            target[key] = value
+
+
+def apply_structure(monsters):
+    """Add the engine-readable structure of the tier 1 and tier 2 stat blocks (Ruleset 12.10)."""
+    patches = json.loads((Path(__file__).parent / "srd-monster-structure.json").read_text())
+    by_slug = {monster["key"].split(":")[1]: monster for monster in monsters}
+    for slug_name, sections in patches.items():
+        monster = by_slug[slug_name]
+        for section, entries in sections.items():
+            target = (
+                monster["legendaryActions"]["entries"]
+                if section == "legendaryActions"
+                else monster[section]
+            )
+            for name, patch in entries.items():
+                entry = next((e for e in target if e["name"] == name), None)
+                if entry is None:
+                    raise ValueError(f"{slug_name}: no {section} entry named {name}")
+                merge(entry, patch)
+
+
 def build_all(pdf_path):
     lines = read_lines(pdf_path)
     out, seen = [], set()
@@ -576,6 +603,7 @@ def build_all(pdf_path):
             raise ValueError("duplicate key " + monster["key"])
         seen.add(monster["key"])
         out.append(monster)
+    apply_structure(out)
     return out
 
 

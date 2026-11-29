@@ -4,7 +4,7 @@
   "name": "System Reference Document 5.1",
   "version": "0.6.0",
   "ruleset": "srd-5.1",
-  "vocabulary": 2,
+  "vocabulary": 3,
   "license": {
     "id": "CC-BY-4.0",
     "url": "https://creativecommons.org/licenses/by/4.0/legalcode",

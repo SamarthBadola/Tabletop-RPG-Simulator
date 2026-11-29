@@ -59,11 +59,24 @@
   "traits": [
     {
       "name": "Keen Smell",
-      "text": "The swarm has advantage on Wisdom (Perception) checks that rely on smell."
+      "text": "The swarm has advantage on Wisdom (Perception) checks that rely on smell.",
+      "effects": [
+        {
+          "type": "keen_senses",
+          "senses": [
+            "smell"
+          ]
+        }
+      ]
     },
     {
       "name": "Swarm",
-      "text": "The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can’t regain hit points or gain temporary hit points."
+      "text": "The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can’t regain hit points or gain temporary hit points.",
+      "effects": [
+        {
+          "type": "swarm"
+        }
+      ]
     }
   ],
   "actions": [
@@ -79,7 +92,13 @@
             "damageType": "piercing"
           }
         ],
-        "reach": 0
+        "reach": 0,
+        "bloodiedHits": [
+          {
+            "roll": "1d6",
+            "damageType": "piercing"
+          }
+        ]
       }
     }
   ]

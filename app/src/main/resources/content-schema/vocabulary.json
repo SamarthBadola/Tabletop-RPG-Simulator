@@ -25,6 +25,19 @@
         }
       }
     },
+    "effect-advantage_near_ally" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "roll" ],
+      "properties" : {
+        "type" : {
+          "const" : "advantage_near_ally"
+        },
+        "roll" : {
+          "$ref" : "#/$defs/rollKind"
+        }
+      }
+    },
     "effect-condition" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -56,6 +69,37 @@
       "properties" : {
         "type" : {
           "const" : "condition_immunity"
+        }
+      }
+    },
+    "effect-corrode_item" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "corrode_item"
+        }
+      }
+    },
+    "effect-create_creature" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "monster" ],
+      "properties" : {
+        "type" : {
+          "const" : "create_creature"
+        },
+        "monster" : {
+          "$ref" : "common.schema.json#/$defs/key"
+        },
+        "count" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 20
+        },
+        "controller" : {
+          "enum" : [ "dm", "caster" ]
         }
       }
     },
@@ -142,6 +186,22 @@
         }
       }
     },
+    "effect-extra_damage_near_ally" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "amount" ],
+      "properties" : {
+        "type" : {
+          "const" : "extra_damage_near_ally"
+        },
+        "amount" : {
+          "$ref" : "common.schema.json#/$defs/roll"
+        },
+        "oncePerTurn" : {
+          "type" : "boolean"
+        }
+      }
+    },
     "effect-forced_movement" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -202,6 +262,22 @@
       "properties" : {
         "type" : {
           "const" : "grant_bonus_action_option"
+        },
+        "actions" : {
+          "type" : "array",
+          "minItems" : 1,
+          "uniqueItems" : true,
+          "items" : {
+            "enum" : [ "dash", "disengage", "hide", "move_and_attack" ]
+          }
+        },
+        "afterMeleeKill" : {
+          "type" : "boolean"
+        },
+        "attack" : {
+          "type" : "string",
+          "minLength" : 1,
+          "maxLength" : 120
         }
       }
     },
@@ -243,6 +319,34 @@
       "properties" : {
         "type" : {
           "const" : "identify"
+        }
+      }
+    },
+    "effect-keen_senses" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "senses" ],
+      "properties" : {
+        "type" : {
+          "const" : "keen_senses"
+        },
+        "senses" : {
+          "type" : "array",
+          "minItems" : 1,
+          "uniqueItems" : true,
+          "items" : {
+            "enum" : [ "hearing", "sight", "smell" ]
+          }
+        }
+      }
+    },
+    "effect-legendary_resistance" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "legendary_resistance"
         }
       }
     },
@@ -343,6 +447,39 @@
         }
       }
     },
+    "effect-reduce_hp_max" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "reduce_hp_max"
+        }
+      }
+    },
+    "effect-regeneration" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "amount" ],
+      "properties" : {
+        "type" : {
+          "const" : "regeneration"
+        },
+        "amount" : {
+          "$ref" : "common.schema.json#/$defs/roll"
+        },
+        "suppressedBy" : {
+          "type" : "array",
+          "uniqueItems" : true,
+          "items" : {
+            "$ref" : "#/$defs/damageType"
+          }
+        },
+        "delaysDeath" : {
+          "type" : "boolean"
+        }
+      }
+    },
     "effect-remove_condition" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -422,6 +559,16 @@
         }
       }
     },
+    "effect-rust_metal" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "rust_metal"
+        }
+      }
+    },
     "effect-save" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -465,6 +612,72 @@
         }
       }
     },
+    "effect-stay_up" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "ability", "dcBase" ],
+      "properties" : {
+        "type" : {
+          "const" : "stay_up"
+        },
+        "ability" : {
+          "$ref" : "#/$defs/ability"
+        },
+        "dcBase" : {
+          "type" : "integer",
+          "minimum" : 0,
+          "maximum" : 30
+        },
+        "exceptDamageTypes" : {
+          "type" : "array",
+          "uniqueItems" : true,
+          "items" : {
+            "$ref" : "#/$defs/damageType"
+          }
+        },
+        "exceptCritical" : {
+          "type" : "boolean"
+        },
+        "hitPoints" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 10
+        }
+      }
+    },
+    "effect-sunlight_sensitivity" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "sunlight_sensitivity"
+        }
+      }
+    },
+    "effect-surprise_attack_damage" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "amount" ],
+      "properties" : {
+        "type" : {
+          "const" : "surprise_attack_damage"
+        },
+        "amount" : {
+          "$ref" : "common.schema.json#/$defs/roll"
+        }
+      }
+    },
+    "effect-swarm" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "swarm"
+        }
+      }
+    },
     "effect-teleport" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -492,6 +705,36 @@
       "properties" : {
         "type" : {
           "const" : "two_weapon_fighting"
+        }
+      }
+    },
+    "effect-zero_hp_rider" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "damageType" ],
+      "properties" : {
+        "type" : {
+          "const" : "zero_hp_rider"
+        },
+        "damageType" : {
+          "$ref" : "#/$defs/damageType"
+        },
+        "stable" : {
+          "type" : "boolean"
+        },
+        "conditions" : {
+          "type" : "array",
+          "uniqueItems" : true,
+          "items" : {
+            "type" : "string",
+            "minLength" : 1,
+            "maxLength" : 120
+          }
+        },
+        "durationSeconds" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 864000
         }
       }
     },
@@ -577,5 +820,5 @@
   },
   "$id" : "https://schemas.tabletop-rpg.invalid/content/v1/vocabulary.json",
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "x-vocabularyVersion" : 2
+  "x-vocabularyVersion" : 3
 }

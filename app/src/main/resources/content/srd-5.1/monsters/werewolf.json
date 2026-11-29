@@ -58,7 +58,16 @@
     },
     {
       "name": "Keen Hearing and Smell",
-      "text": "The werewolf has advantage on Wisdom (Perception) checks that rely on hearing or smell."
+      "text": "The werewolf has advantage on Wisdom (Perception) checks that rely on hearing or smell.",
+      "effects": [
+        {
+          "type": "keen_senses",
+          "senses": [
+            "hearing",
+            "smell"
+          ]
+        }
+      ]
     }
   ],
   "actions": [
@@ -68,6 +77,10 @@
       "forms": [
         "humanoid",
         "hybrid"
+      ],
+      "attacks": [
+        "Bite (Wolf or Hybrid Form Only)",
+        "Claws (Hybrid Form Only)|Spear (Humanoid Form Only)"
       ]
     },
     {

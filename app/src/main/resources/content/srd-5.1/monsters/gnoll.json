@@ -40,7 +40,17 @@
   "traits": [
     {
       "name": "Rampage",
-      "text": "When the gnoll reduces a creature to 0 hit points with a melee attack on its turn, the gnoll can take a bonus action to move up to half its speed and make a bite attack."
+      "text": "When the gnoll reduces a creature to 0 hit points with a melee attack on its turn, the gnoll can take a bonus action to move up to half its speed and make a bite attack.",
+      "effects": [
+        {
+          "type": "grant_bonus_action_option",
+          "actions": [
+            "move_and_attack"
+          ],
+          "afterMeleeKill": true,
+          "attack": "Bite"
+        }
+      ]
     }
   ],
   "actions": [

@@ -40,13 +40,26 @@
   "traits": [
     {
       "name": "Keen Sight and Smell",
-      "text": "The owlbear has advantage on Wisdom (Perception) checks that rely on sight or smell."
+      "text": "The owlbear has advantage on Wisdom (Perception) checks that rely on sight or smell.",
+      "effects": [
+        {
+          "type": "keen_senses",
+          "senses": [
+            "sight",
+            "smell"
+          ]
+        }
+      ]
     }
   ],
   "actions": [
     {
       "name": "Multiattack",
-      "text": "The owlbear makes two attacks: one with its beak and one with its claws."
+      "text": "The owlbear makes two attacks: one with its beak and one with its claws.",
+      "attacks": [
+        "Beak",
+        "Claws"
+      ]
     },
     {
       "name": "Beak",
