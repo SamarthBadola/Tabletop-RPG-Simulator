@@ -1,0 +1,28 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:harm",
+  "name": "Harm",
+  "text": {
+    "file": "text/spells/harm.md"
+  },
+  "level": 6,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0
+}

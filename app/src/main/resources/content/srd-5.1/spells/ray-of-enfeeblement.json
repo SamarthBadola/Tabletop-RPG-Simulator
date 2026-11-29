@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:ray-of-enfeeblement",
+  "name": "Ray of Enfeeblement",
+  "text": {
+    "file": "text/spells/ray-of-enfeeblement.md"
+  },
+  "level": 2,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:wall-of-thorns",
+  "name": "Wall of Thorns",
+  "text": {
+    "file": "text/spells/wall-of-thorns.md"
+  },
+  "level": 6,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a handful of thorns"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 7th level or higher, both types of damage increase by 1d8 for each slot level above 6th."
+}

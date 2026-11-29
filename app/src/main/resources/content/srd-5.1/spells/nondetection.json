@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:nondetection",
+  "name": "Nondetection",
+  "text": {
+    "file": "text/spells/nondetection.md"
+  },
+  "level": 3,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pinch of diamond dust worth 25 gp sprinkled over the target, which the spell consumes",
+      "cost": 2500,
+      "consumed": true,
+      "item": "srd-5.1:components-nondetection"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:ranger",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

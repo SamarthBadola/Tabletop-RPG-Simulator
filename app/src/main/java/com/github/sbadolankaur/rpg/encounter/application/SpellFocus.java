@@ -1,0 +1,186 @@
+package com.github.sbadolankaur.rpg.encounter.application;
+
+import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
+import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.kernel.DurationKind;
+import com.github.sbadolankaur.rpg.engine.spell.ConcentrationRules;
+import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+final class SpellFocus {
+  static final String HASTE = "srd-5.1:haste";
+  static final String HASTED = "srd-5.1:hasted";
+  static final String LETHARGY = "srd-5.1:haste-lethargy";
+  private static final String MARKER = "concentration:";
+
+  private SpellFocus() {}
+
+  static void resolve(Context context, CombatSpellcasting.Concentration request) {
+    if (context.table.phase() != EncounterState.Phase.ACTIVE || request.caster() == null)
+      throw CombatSpellcasting.invalid("combatantId", "INCORRECT");
+    var caster = CombatActions.target(context, request.caster());
+    if (caster.vitals().effects().stream().noneMatch(SpellFocus::isMarker))
+      throw CombatSpellcasting.invalid("combatantId", "INCORRECT");
+    if (request.dc() == null) {
+      end(context, request.caster(), "VOLUNTARY");
+    } else {
+      if (request.dc() < 1 || request.dc() > 40)
+        throw CombatSpellcasting.invalid("dc", "OUT_OF_RANGE");
+      save(context, request.caster(), request.dc());
+    }
+  }
+
+  static void start(Context context, UUID caster, SpellDefinition spell, int slot) {
+    long deadline = Math.addExact(context.seconds, durationSeconds(spell, slot));
+    var end = new ConditionInstance.End(DurationKind.CONCENTRATION, null, deadline, null);
+    CombatEffects.add(
+        context,
+        context.creature(caster),
+        new ConditionInstance(MARKER + spell.key(), context.rootActionId, end)
+            .fromSpell(
+                new ConditionInstance.SpellTag(spell.key(), caster, slot, null, context.seconds)));
+    context.dm(
+        "ConcentrationStarted",
+        Map.of(
+            "combatantId",
+            caster,
+            "spellKey",
+            spell.key(),
+            "slotLevel",
+            slot,
+            "endsAtSeconds",
+            deadline));
+  }
+
+  static long durationSeconds(SpellDefinition spell, int slot) {
+    var duration = spell.section("duration");
+    var formula = SpellDefinition.text(duration, "max");
+    if (!formula.isEmpty()) {
+      var type = com.github.sbadolankaur.rpg.engine.content.ContentExpression.Type.INT;
+      return (Long)
+          com.github.sbadolankaur.rpg.engine.content.ContentExpression.parse(
+                  formula, Map.of("slot_level", type, "spell_level", type))
+              .evaluate(
+                  Map.of("slot_level", (long) slot, "spell_level", (long) spell.level()),
+                  bound -> {
+                    throw new IllegalStateException("Concentration duration may not roll dice");
+                  });
+    }
+    return 60;
+  }
+
+  static void haste(Context context, UUID caster, UUID target, int slot) {
+    var effect =
+        new ConditionInstance(
+                HASTED,
+                context.rootActionId,
+                new ConditionInstance.End(
+                    DurationKind.CONCENTRATION, null, Math.addExact(context.seconds, 60), null))
+            .fromSpell(new ConditionInstance.SpellTag(HASTE, caster, slot, null, context.seconds));
+    CombatEffects.add(context, context.creature(target), effect);
+  }
+
+  static void end(Context context, UUID caster, String reason) {
+    var marker =
+        context.creature(caster).vitals().effects().stream()
+            .filter(SpellFocus::isMarker)
+            .findFirst()
+            .orElse(null);
+    if (marker == null) return;
+    for (UUID target : context.entries.keySet()) {
+      var creature = context.creature(target);
+      boolean hasHaste =
+          creature.vitals().effects().stream()
+              .anyMatch(
+                  effect -> HASTED.equals(effect.key()) && marker.source().equals(effect.source()));
+      CombatEffects.removeAfflictionEffects(context, creature, marker.source());
+      if (hasHaste && context.table.phase() == EncounterState.Phase.ACTIVE) {
+        int next =
+            creature.entry().tactics().lastTurn() < context.table.round()
+                ? context.table.round()
+                : context.table.round() + 1;
+        CombatEffects.add(
+            context,
+            context.creature(target),
+            new ConditionInstance(
+                LETHARGY,
+                marker.source(),
+                ConditionInstance.End.turn(DurationKind.UNTIL_TURN_END, next, target)));
+      }
+    }
+    context.dm(
+        "ConcentrationEnded",
+        Map.of(
+            "combatantId",
+            caster,
+            "spellKey",
+            marker.key().substring(MARKER.length()),
+            "reason",
+            reason));
+  }
+
+  static boolean isMarker(ConditionInstance effect) {
+    return effect.concentrationRecord();
+  }
+
+  static void checkExpiry(Context context, UUID caster) {
+    var creature = context.creature(caster);
+    var marker =
+        creature.vitals().effects().stream().filter(SpellFocus::isMarker).findFirst().orElse(null);
+    if (marker == null) return;
+    if (creature.incapacitated()) end(context, caster, "INCAPACITATED");
+    else if (marker.end().seconds() <= context.seconds) end(context, caster, "DURATION");
+  }
+
+  static void afterDamage(Context context, UUID caster, int amount) {
+    var creature = context.creature(caster);
+    if (creature.vitals().effects().stream().noneMatch(SpellFocus::isMarker)) {
+      if (amount > 0 && context.concentrationFailed.contains(caster))
+        context.dm(
+            "ConcentrationSaveSkipped",
+            Map.of(
+                "combatantId",
+                caster,
+                "dc",
+                ConcentrationRules.afterDamage(amount, false).saveDc()));
+      return;
+    }
+    var check = ConcentrationRules.afterDamage(amount, creature.incapacitated());
+    if (check.endsImmediately()) {
+      end(
+          context,
+          caster,
+          creature.vitals().health().state().name().equals("DEAD") ? "DEAD" : "INCAPACITATED");
+    } else if (check.requiresSave()) {
+      save(context, caster, check.saveDc());
+    }
+  }
+
+  private static void save(Context context, UUID caster, int dc) {
+    var outcomes =
+        CombatActions.resolveCheck(
+            context,
+            new CombatActions.Check(
+                context.table.acting(),
+                List.of(caster),
+                Ability.CON,
+                null,
+                dc,
+                true,
+                Map.of(),
+                null,
+                null,
+                false,
+                false,
+                false,
+                null),
+            true);
+    if (!Boolean.TRUE.equals(outcomes.getFirst().get("success"))) {
+      context.concentrationFailed.add(caster);
+      end(context, caster, "SAVE_FAILED");
+    }
+  }
+}

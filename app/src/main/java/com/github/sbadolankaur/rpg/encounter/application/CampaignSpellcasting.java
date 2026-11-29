@@ -1,0 +1,479 @@
+package com.github.sbadolankaur.rpg.encounter.application;
+
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Audience;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Change;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Kind;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException.FieldError;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignTimeEffects;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState;
+import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.character.application.Characters;
+import com.github.sbadolankaur.rpg.character.persistence.CharacterStore;
+import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.ClassLevel;
+import com.github.sbadolankaur.rpg.character.persistence.SpellBooks;
+import com.github.sbadolankaur.rpg.character.persistence.SpellBooks.Source;
+import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.content.ContentSet;
+import com.github.sbadolankaur.rpg.engine.spell.SlotPool;
+import com.github.sbadolankaur.rpg.engine.spell.SpellBook;
+import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
+import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.ClassProfile;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CampaignSpellcasting {
+  private final Campaigns campaigns;
+  private final CampaignCommands commands;
+  private final CampaignTimeEffects time;
+  private final EncounterStore encounters;
+  private final CharacterStore characters;
+  private final Characters sheets;
+  private final SpellBooks books;
+  private final CampaignSettings settings;
+
+  CampaignSpellcasting(
+      Campaigns campaigns,
+      CampaignCommands commands,
+      CampaignTimeEffects time,
+      EncounterStore encounters,
+      CharacterStore characters,
+      Characters sheets,
+      SpellBooks books,
+      CampaignSettings settings) {
+    this.campaigns = campaigns;
+    this.commands = commands;
+    this.time = time;
+    this.encounters = encounters;
+    this.characters = characters;
+    this.sheets = sheets;
+    this.books = books;
+    this.settings = settings;
+  }
+
+  @Transactional(readOnly = true)
+  public Options options(UUID campaign, UUID actor, UUID character) {
+    campaigns.requireDm(campaign, actor);
+    var content = campaigns.contentFor(campaign, actor);
+    var casters = casters(campaign, character, content);
+    var selections = books.selections(character);
+    var definitions =
+        content.index().values().stream()
+            .filter(value -> value.kind().equals("spell"))
+            .map(SpellDefinition::new)
+            .sorted(
+                java.util.Comparator.comparingInt(SpellDefinition::level)
+                    .thenComparing(SpellDefinition::name))
+            .toList();
+    var preparation =
+        definitions.stream()
+            .filter(
+                spell ->
+                    spell.level() > 0
+                        && casters.stream()
+                            .anyMatch(
+                                caster ->
+                                    caster.profile().prepared()
+                                        && caster.slots().limits().containsKey(spell.level())
+                                        && preparationKeys(caster, List.of(spell), selections)
+                                            .contains(spell.key())))
+            .map(
+                spell ->
+                    new Option(
+                        spell.key(),
+                        spell.name(),
+                        spell.level(),
+                        selections.stream()
+                            .anyMatch(
+                                selection ->
+                                    selection.spellKey().equals(spell.key())
+                                        && selection.source() == Source.PREPARED)))
+            .toList();
+    var rituals =
+        definitions.stream()
+            .filter(
+                spell ->
+                    spell.ritual()
+                        && casters.stream()
+                            .anyMatch(
+                                caster ->
+                                    caster.profile().ritual()
+                                        && onRitualList(caster, spell, selections)))
+            .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+            .toList();
+    var known =
+        selections.stream()
+            .filter(SpellBooks.Selection::castable)
+            .map(SpellBooks.Selection::spellKey)
+            .collect(Collectors.toSet());
+    var longCasts =
+        definitions.stream()
+            .filter(spell -> longCasting(spell) && known.contains(spell.key()))
+            .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+            .toList();
+    var targets =
+        characters.list(campaign, actor, true).stream()
+            .map(characterRow -> new Target(characterRow.id(), characterRow.name()))
+            .toList();
+    return new Options(preparation, rituals, longCasts, targets);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Option> castOptions(UUID campaign, UUID dm, UUID encounter, UUID combatant) {
+    campaigns.requireDm(campaign, dm);
+    encounters
+        .find(campaign, encounter, false)
+        .orElseThrow(() -> new CampaignException(Code.NOT_FOUND));
+    var character =
+        encounters.entries(encounter).stream()
+            .filter(entry -> entry.id().equals(combatant))
+            .findFirst()
+            .orElseThrow(() -> new CampaignException(Code.NOT_FOUND))
+            .character();
+    if (character == null) return List.of();
+    var content = campaigns.contentFor(campaign, dm);
+    return books.selections(character).stream()
+        .filter(SpellBooks.Selection::castable)
+        .map(SpellBooks.Selection::spellKey)
+        .distinct()
+        .flatMap(key -> SpellDefinition.find(content, key).stream())
+        .filter(spell -> List.of("action", "bonus_action").contains(spell.castingKind()))
+        .sorted(
+            java.util.Comparator.comparingInt(SpellDefinition::level)
+                .thenComparing(SpellDefinition::name))
+        .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+        .toList();
+  }
+
+  public Reply prepare(
+      UUID campaign,
+      UUID actor,
+      UUID character,
+      Envelope envelope,
+      List<String> spellKeys,
+      boolean waiveTime) {
+    if (spellKeys.size() > 100) throw invalid("spellKeys", "OUT_OF_RANGE");
+    var selection = spellKeys.stream().sorted().toList();
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        Kind.PREPARE_SPELLS,
+        new Prepare(character, selection, waiveTime),
+        clock -> {
+          requireOutsideEncounter(campaign, actor);
+          ContentSet content = campaigns.contentFor(campaign, actor);
+          var all =
+              casters(campaign, character, content).stream()
+                  .filter(caster -> caster.profile().prepared())
+                  .toList();
+          var definitions =
+              selection.stream().map(key -> requiredSpell(content, key, "spellKeys")).toList();
+          var saved = books.selections(character);
+          var caster =
+              all.stream()
+                  .filter(
+                      candidate ->
+                          definitions.stream()
+                              .allMatch(
+                                  spell ->
+                                      preparationKeys(candidate, List.of(spell), saved)
+                                              .contains(spell.key())
+                                          || alwaysPrepared(candidate, saved)
+                                              .contains(spell.key())))
+                  .findFirst()
+                  .orElseThrow(() -> invalid("spellKeys", "INCORRECT"));
+          int ability =
+              sheets
+                  .sheet(campaign, actor, character)
+                  .abilities()
+                  .get(caster.profile().ability())
+                  .modifier();
+          int limit =
+              SpellBook.preparationLimit(
+                  caster.level().level(), ability, caster.profile().halfCaster());
+          Long rest = characters.lastLongRest(character);
+          SpellBook.Preparation plan;
+          try {
+            plan =
+                SpellBook.prepare(
+                    definitions.stream().map(SpellDefinition::entry).toList(),
+                    preparationKeys(caster, definitions, saved),
+                    alwaysPrepared(caster, saved),
+                    limit,
+                    caster.slots(),
+                    rest,
+                    books.preparedAfterRest(character, caster.level().key()),
+                    waiveTime);
+          } catch (SpellBook.Rejected rejected) {
+            throw invalid("spellKeys", rejected.reason().name());
+          }
+          var advance = time.advance(campaign, actor, clock.gameSeconds(), plan.seconds());
+          books.prepare(character, caster.level().key(), plan.spellKeys(), rest);
+          var payload =
+              Map.of(
+                  "characterId",
+                  character,
+                  "classKey",
+                  caster.level().key(),
+                  "spellKeys",
+                  plan.spellKeys(),
+                  "timeSpentSeconds",
+                  plan.seconds());
+          return new Change(
+              advance.gameSeconds(),
+              "SpellsPrepared",
+              Audience.DM,
+              payload,
+              payload,
+              advance.settingsRead(),
+              advance.events());
+        });
+  }
+
+  public Reply ritual(
+      UUID campaign,
+      UUID actor,
+      UUID character,
+      Envelope envelope,
+      String spellKey,
+      List<UUID> targets,
+      boolean interrupted) {
+    return outsideCast(
+        campaign,
+        actor,
+        envelope,
+        new OutsideCast(character, spellKey, List.copyOf(targets), interrupted, null, true));
+  }
+
+  public Reply castLong(
+      UUID campaign,
+      UUID actor,
+      UUID character,
+      Envelope envelope,
+      String spellKey,
+      List<UUID> targets,
+      Integer slot,
+      boolean interrupted) {
+    return outsideCast(
+        campaign,
+        actor,
+        envelope,
+        new OutsideCast(character, spellKey, List.copyOf(targets), interrupted, slot, false));
+  }
+
+  private Reply outsideCast(UUID campaign, UUID actor, Envelope envelope, OutsideCast request) {
+    UUID character = request.character();
+    var targets = request.targets();
+    if (targets.size() > 30) throw invalid("targetIds", "OUT_OF_RANGE");
+    if (Set.copyOf(targets).size() != targets.size()) throw invalid("targetIds", "INCORRECT");
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        request.ritual() ? Kind.RITUAL_CAST : Kind.TIMED_SPELL_CAST,
+        request,
+        clock -> {
+          requireOutsideEncounter(campaign, actor);
+          var content = campaigns.contentFor(campaign, actor);
+          var spell = requiredSpell(content, request.spellKey(), "spellKey");
+          if (request.ritual() ? !spell.ritual() : !longCasting(spell))
+            throw invalid("spellKey", "INCORRECT");
+          int slot = request.slot() == null ? spell.level() : request.slot();
+          var selections = books.selections(character);
+          var caster =
+              casters(campaign, character, content).stream()
+                  .filter(
+                      candidate ->
+                          request.ritual()
+                              ? candidate.profile().ritual()
+                                  && onRitualList(candidate, spell, selections)
+                              : knows(candidate, spell, selections))
+                  .findFirst()
+                  .orElseThrow(() -> invalid("spellKey", "INCORRECT"));
+          if (!request.ritual() && !caster.slots().canSpend(spell.level(), slot))
+            throw invalid("slotLevel", "OUT_OF_RANGE");
+          for (var target : targets)
+            if (characters.find(campaign, target).isEmpty())
+              throw invalid("targetIds", "INCORRECT");
+
+          var state = characters.read(characters.find(campaign, character).orElseThrow());
+          var conditions = new java.util.HashSet<>(state.conditions());
+          state.combat().effects().stream()
+              .filter(
+                  effect ->
+                      !effect
+                          .end()
+                          .expired(clock.gameSeconds(), 0, null, ConditionInstance.Boundary.CLOCK))
+              .forEach(effect -> conditions.add(effect.key()));
+          String enforcement =
+              settings.effective(campaign, actor).get("componentEnforcement", String.class);
+          if (!CombatRoster.proficientArmor(state, content))
+            throw new CampaignException(Code.CAST_ARMOR_NOT_PROFICIENT);
+          if (!CombatSpellcasting.componentsAvailable(
+              enforcement, conditions, state.inventory(), spell, caster.level().key()))
+            throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
+
+          long elapsed =
+              request.ritual()
+                  ? SpellBook.ritual(true, true, spell.castingSeconds(), request.interrupted())
+                      .seconds()
+                  : spell.castingSeconds();
+          var advance = time.advance(campaign, actor, clock.gameSeconds(), elapsed);
+          if (!request.interrupted()) {
+            if (!request.ritual() && slot > 0)
+              characters.spellSlot(
+                  character, slot, caster.slots().spend(spell.level(), slot).used().get(slot));
+            var material = SpellDefinition.object(spell.section("components").get("material"));
+            if (!enforcement.equals("OFF") && Boolean.TRUE.equals(material.get("consumed"))) {
+              var supplied =
+                  state.inventory().stream()
+                      .filter(item -> item.key().equals(material.get("item")))
+                      .findFirst()
+                      .orElseThrow();
+              characters.inventoryQuantity(character, supplied, supplied.quantity() - 1);
+            }
+          }
+          var payload = new java.util.LinkedHashMap<String, Object>();
+          payload.put("characterId", character);
+          payload.put("classKey", caster.level().key());
+          payload.put("spellKey", spell.key());
+          payload.put("targetIds", targets);
+          payload.put("interrupted", request.interrupted());
+          payload.put("timeSpentSeconds", elapsed);
+          if (!request.ritual()) payload.put("slotLevel", slot);
+          if (!request.interrupted())
+            payload.put("manualEffectText", spell.definition().fields().get("text"));
+          var events = new java.util.ArrayList<>(advance.events());
+          String event =
+              request.ritual()
+                  ? (request.interrupted() ? "RitualInterrupted" : "RitualCast")
+                  : (request.interrupted() ? "TimedSpellInterrupted" : "TimedSpellCast");
+          events.add(
+              new CampaignCommands.Event(event, advance.gameSeconds(), Audience.DM, payload));
+          return new Change(
+              advance.gameSeconds(),
+              null,
+              Audience.DM,
+              Map.of(),
+              payload,
+              withEnforcement(advance.settingsRead(), enforcement),
+              events);
+        });
+  }
+
+  private static boolean knows(
+      Caster caster, SpellDefinition spell, List<SpellBooks.Selection> selections) {
+    return selections.stream()
+        .anyMatch(
+            selection ->
+                selection.castable()
+                    && selection.classKey().equals(caster.level().key())
+                    && selection.spellKey().equals(spell.key()));
+  }
+
+  private static Map<String, Object> withEnforcement(
+      Map<String, Object> existing, String enforcement) {
+    var reads = new java.util.LinkedHashMap<>(existing);
+    reads.put("componentEnforcement", enforcement);
+    return reads;
+  }
+
+  private List<Caster> casters(UUID campaign, UUID character, ContentSet content) {
+    var header =
+        characters
+            .find(campaign, character)
+            .orElseThrow(() -> new CampaignException(Code.NOT_FOUND));
+    var state = characters.read(header);
+    var slotsSpent = characters.spentSlots(character);
+    return state.classes().stream()
+        .flatMap(
+            level ->
+                SpellDefinition.profile(content, level.key()).stream()
+                    .flatMap(
+                        profile ->
+                            SlotPool.forClass(content, level.key(), level.level(), slotsSpent)
+                                .stream()
+                                .map(slots -> new Caster(level, profile, slots))))
+        .toList();
+  }
+
+  private static Set<String> preparationKeys(
+      Caster caster, List<SpellDefinition> spells, List<SpellBooks.Selection> stored) {
+    if (!caster.profile().halfCaster()) return keys(caster, stored, Source.SPELLBOOK);
+    return spells.stream()
+        .filter(spell -> spell.classes().contains(caster.level().key()))
+        .map(SpellDefinition::key)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  private static Set<String> alwaysPrepared(Caster caster, List<SpellBooks.Selection> stored) {
+    return keys(caster, stored, Source.ALWAYS_PREPARED);
+  }
+
+  private static boolean onRitualList(
+      Caster caster, SpellDefinition spell, List<SpellBooks.Selection> selections) {
+    Source source = caster.profile().prepared() ? Source.SPELLBOOK : Source.KNOWN;
+    return keys(caster, selections, source).contains(spell.key());
+  }
+
+  private static Set<String> keys(
+      Caster caster, List<SpellBooks.Selection> selections, Source source) {
+    return selections.stream()
+        .filter(value -> value.classKey().equals(caster.level().key()) && value.source() == source)
+        .map(SpellBooks.Selection::spellKey)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  private void requireOutsideEncounter(UUID campaign, UUID actor) {
+    if (encounters.hasRunning(campaign)) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
+    if (campaigns.requireDm(campaign, actor).sessionState() != SessionState.ACTIVE)
+      throw new CampaignException(Code.SESSION_NOT_ACTIVE);
+  }
+
+  private static SpellDefinition requiredSpell(ContentSet content, String key, String field) {
+    return SpellDefinition.find(content, key).orElseThrow(() -> invalid(field, "INCORRECT"));
+  }
+
+  private static CampaignException invalid(String field, String code) {
+    return new CampaignException(new FieldError(field, code));
+  }
+
+  private static boolean longCasting(SpellDefinition spell) {
+    return spell.castingKind().equals("minutes") || spell.castingKind().equals("hours");
+  }
+
+  public record Target(UUID id, String name) {}
+
+  public record Options(
+      List<Option> preparation,
+      List<Option> rituals,
+      List<Option> longCasts,
+      List<Target> targets) {}
+
+  public record Option(String key, String name, int level, boolean selected) {}
+
+  private record Caster(ClassLevel level, ClassProfile profile, SlotPool slots) {}
+
+  private record Prepare(UUID character, List<String> spellKeys, boolean waiveTime) {}
+
+  private record OutsideCast(
+      UUID character,
+      String spellKey,
+      List<UUID> targets,
+      boolean interrupted,
+      Integer slot,
+      boolean ritual) {}
+}

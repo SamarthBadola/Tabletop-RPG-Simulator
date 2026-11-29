@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:protection-from-poison",
+  "name": "Protection from Poison",
+  "text": {
+    "file": "text/spells/protection-from-poison.md"
+  },
+  "level": 2,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0
+}

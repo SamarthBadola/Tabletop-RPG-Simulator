@@ -73,6 +73,7 @@
     </section>
     <nav><a th:href="@{/campaigns/{id}/characters(id=${campaign.id})}">Characters</a></nav>
     <nav th:if="${isDm}">
+        <a th:href="@{/campaigns/{id}/rules/spells(id=${campaign.id})}">Spell reference</a>
         <a th:href="@{/campaigns/{id}/encounters(id=${campaign.id})}">Encounters</a>
         <a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id})}">Party rest</a>
         <a th:href="@{/campaigns/{id}/packs(id=${campaign.id})}">Content packs</a>

@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:longstrider",
+  "name": "Longstrider",
+  "text": {
+    "file": "text/spells/longstrider.md"
+  },
+  "level": 1,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pinch of dirt"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid",
+    "srd-5.1:ranger",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, you can target one additional creature for each slot level above 1st."
+}

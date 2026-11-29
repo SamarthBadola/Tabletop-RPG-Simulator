@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-true-seeing",
+  "name": "Components for True Seeing",
+  "text": "an ointment for the eyes that costs 25 gp; is made from mushroom powder, saffron, and fat; and is consumed by the spell",
+  "category": "gear",
+  "cost": 2500,
+  "weight": 0,
+  "tier": 0
+}

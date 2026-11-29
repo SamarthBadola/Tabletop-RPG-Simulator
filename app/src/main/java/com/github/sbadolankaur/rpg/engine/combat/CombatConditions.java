@@ -28,11 +28,31 @@ public final class CombatConditions {
           Map.entry("srd-5.1:petrified", "Petrified"),
           Map.entry("srd-5.1:poisoned", "Poisoned"),
           Map.entry("srd-5.1:restrained", "Restrained"),
-          Map.entry("srd-5.1:stunned", "Stunned"));
+          Map.entry("srd-5.1:stunned", "Stunned"),
+          Map.entry("srd-5.1:spell-shield", "Shield"),
+          Map.entry("srd-5.1:hasted", "Haste"),
+          Map.entry("srd-5.1:haste-lethargy", "Haste lethargy"),
+          Map.entry("srd-5.1:mocked", "Vicious Mockery"),
+          Map.entry("srd-5.1:frosted", "Ray of Frost"),
+          Map.entry("srd-5.1:reactions-blocked", "Shocking Grasp"),
+          Map.entry("srd-5.1:healing-blocked", "Chill Touch"),
+          Map.entry("srd-5.1:faith-armor", "Shield of Faith"),
+          Map.entry("srd-5.1:mage-armored", "Mage Armor"),
+          Map.entry("srd-5.1:blurred", "Blur"),
+          Map.entry("srd-5.1:glowing", "Faerie Fire"),
+          Map.entry("srd-5.1:blessed", "Bless"),
+          Map.entry("srd-5.1:baned", "Bane"),
+          Map.entry("srd-5.1:heroic", "Heroism"),
+          Map.entry("srd-5.1:branded", "Branding Smite"),
+          Map.entry("srd-5.1:aided", "Aid"),
+          Map.entry("srd-5.1:slowed", "Slow"),
+          Map.entry("srd-5.1:web-exposed", "In a web"),
+          Map.entry("srd-5.1:hypnotized", "Hypnotic Pattern"));
   private static final Set<String> INCAPACITATING =
       Set.of(
           UNCONSCIOUS,
           "srd-5.1:incapacitated",
+          "srd-5.1:haste-lethargy",
           "srd-5.1:paralyzed",
           "srd-5.1:petrified",
           "srd-5.1:stunned");
@@ -50,6 +70,7 @@ public final class CombatConditions {
       Set.of(
           UNCONSCIOUS,
           GRAPPLED,
+          "srd-5.1:hypnotized",
           "srd-5.1:paralyzed",
           "srd-5.1:petrified",
           "srd-5.1:restrained",
@@ -96,7 +117,9 @@ public final class CombatConditions {
   public static boolean canSee(Set<String> viewer, Set<String> target, boolean obscured) {
     return !obscured
         && !viewer.contains("srd-5.1:blinded")
-        && !target.contains("srd-5.1:invisible");
+        && (!target.contains("srd-5.1:invisible")
+            || target.contains("srd-5.1:glowing")
+            || target.contains("srd-5.1:branded"));
   }
 
   public static AdvantageSources attack(

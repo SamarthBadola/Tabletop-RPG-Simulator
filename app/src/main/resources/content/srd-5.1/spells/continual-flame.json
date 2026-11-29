@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:continual-flame",
+  "name": "Continual Flame",
+  "text": {
+    "file": "text/spells/continual-flame.md"
+  },
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "ruby dust worth 50 gp, which the spell consumes",
+      "cost": 5000,
+      "consumed": true,
+      "item": "srd-5.1:components-continual-flame"
+    }
+  },
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

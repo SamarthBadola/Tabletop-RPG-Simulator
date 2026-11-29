@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:reincarnate",
+  "name": "Reincarnate",
+  "text": {
+    "file": "text/spells/reincarnate.md"
+  },
+  "level": 5,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "hours",
+    "amount": 1
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "rare oils and unguents worth at least 1,000 gp, which the spell consumes",
+      "cost": 100000,
+      "consumed": true
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

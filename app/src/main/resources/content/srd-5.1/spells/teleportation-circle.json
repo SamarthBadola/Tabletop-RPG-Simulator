@@ -1,0 +1,38 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:teleportation-circle",
+  "name": "Teleportation Circle",
+  "text": {
+    "file": "text/spells/teleportation-circle.md"
+  },
+  "level": 5,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 10
+  },
+  "components": {
+    "verbal": true,
+    "material": {
+      "text": "rare chalks and inks infused with precious gems with 50 gp, which the spell consumes",
+      "cost": 5000,
+      "consumed": true,
+      "item": "srd-5.1:components-teleportation-circle"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 6
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

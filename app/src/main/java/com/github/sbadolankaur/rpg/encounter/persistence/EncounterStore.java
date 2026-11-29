@@ -58,6 +58,19 @@ public class EncounterStore {
         .optional();
   }
 
+  public Long timeOfDeath(UUID encounter, UUID combatant) {
+    return jdbc.sql(
+            """
+        SELECT game_time_seconds FROM combat_event
+        WHERE encounter_id = ? AND type = 'CreatureDied' AND payload->>'combatantId' = ?
+        ORDER BY seq DESC LIMIT 1
+        """)
+        .params(encounter, combatant.toString())
+        .query(Long.class)
+        .optional()
+        .orElse(null);
+  }
+
   public boolean hasRunning(UUID campaign) {
     return jdbc.sql(
             """

@@ -152,6 +152,7 @@
                     <span th:text="${creature.name}"></span>
                 </label>
             </fieldset>
+            <th:block th:replace="~{demo-encounter :: haste-action}"></th:block>
             <button type="submit">Roll Stealth</button>
             <button th:if="${acting != null and acting.features.contains('srd-5.1:cunning-action')}"
                     type="submit" name="bonusAction" value="true">Hide as a bonus action</button>
@@ -214,7 +215,43 @@
             <label th:if="${smitePredeclare}">
                 Declared Divine Smite slot <input type="number" name="smiteSlotLevel" min="1" max="9">
             </label>
+            <th:block th:replace="~{demo-encounter :: haste-action}"></th:block>
             <button type="submit">Attack</button>
+        </form>
+        <form th:unless="${castOptions.isEmpty()}" th:action="@{${commandPath + '/spells'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <fieldset>
+                <legend>Cast a spell</legend>
+                <label>Spell
+                    <select name="spellKey" required>
+                        <option value="">Choose a spell</option>
+                        <option th:each="spell : ${castOptions}" th:value="${spell.key}" th:text="${spell.name}"></option>
+                    </select>
+                </label>
+                <label>Slot level <input type="number" name="slotLevel" min="0" max="9"></label>
+                <fieldset>
+                    <legend>Targets</legend>
+                    <div th:each="creature : ${fight.combatants}">
+                        <label><input type="checkbox" name="targetIds" th:value="${creature.id}">
+                            <span th:text="${creature.name}"></span>
+                        </label>
+                        <label>Distance (feet)
+                            <input type="number" min="0" th:name="|targetDistanceFeet[${creature.id}]|">
+                        </label>
+                        <label>Cover
+                            <select th:name="|targetCover[${creature.id}]|">
+                                <option value="">None</option>
+                                <option value="half">Half</option>
+                                <option value="three-quarters">Three-quarters</option>
+                                <option value="total">Total</option>
+                            </select>
+                        </label>
+                    </div>
+                </fieldset>
+                <label>Ailment for Lesser Restoration <input name="conditionKey"></label>
+                <label>Effect ID for Dispel Magic <input name="effectId"></label>
+                <button type="submit">Cast</button>
+            </fieldset>
         </form>
         <form th:action="@{${commandPath + '/manual-moves'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
@@ -288,14 +325,18 @@
         </form>
         <form th:action="@{${commandPath + '/dashes'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <th:block th:replace="~{demo-encounter :: haste-action}"></th:block>
             <button type="submit">Dash</button>
-            <button type="submit" th:formaction="@{${commandPath + '/dodges'}}">Dodge</button>
             <button type="submit" th:formaction="@{${commandPath + '/disengages'}}">Disengage</button>
             <th:block th:if="${acting.features.contains('srd-5.1:cunning-action')}">
                 <button type="submit" name="bonusAction" value="true">Dash as a bonus action</button>
                 <button type="submit" name="bonusAction" value="true"
                         th:formaction="@{${commandPath + '/disengages'}}">Disengage as a bonus action</button>
             </th:block>
+        </form>
+        <form th:action="@{${commandPath + '/dodges'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <button type="submit">Dodge</button>
             <button type="submit" th:formaction="@{${commandPath + '/stands'}}">Stand</button>
             <button type="submit" th:formaction="@{${commandPath + '/drops-prone'}}">Drop prone</button>
         </form>
@@ -336,9 +377,35 @@
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
             <label>Object use <input name="note" maxlength="200"></label>
             <label><input type="checkbox" name="usesAction" value="true">Object requires an action</label>
+            <th:block th:replace="~{demo-encounter :: haste-action}"></th:block>
             <button type="submit">Use object</button>
             <button th:if="${acting.features.contains('srd-5.1:fast-hands')}"
                     type="submit" name="bonusAction" value="true">Use object as a bonus action</button>
+        </form>
+        <form th:if="${acting.webRestrained}" th:action="@{${commandPath + '/web-escapes'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <button type="submit">Escape the web</button>
+        </form>
+        <form th:if="${fight.combatants.?[canWake].size() > 0}" th:action="@{${commandPath + '/wake-ups'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <label>Creature to wake
+                <select name="targetId" required>
+                    <option th:each="creature : ${fight.combatants}" th:if="${creature.canWake and creature.id != acting.id}"
+                            th:value="${creature.id}" th:text="${creature.name}"></option>
+                </select>
+            </label>
+            <button type="submit">Shake awake</button>
+        </form>
+        <form th:each="creature : ${fight.combatants}" th:if="${creature.concentrating}"
+              th:action="@{${commandPath + '/overrides'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <input type="hidden" name="combatantId" th:value="${creature.id}">
+            <fieldset>
+                <legend th:text="|Concentration for ${creature.name}|"></legend>
+                <label>Difficulty class <input type="number" name="dc" min="1" max="40" value="10"></label>
+                <button type="submit" name="kind" value="concentration-save">Roll Constitution save</button>
+                <button type="submit" name="kind" value="end-concentration">End concentration</button>
+            </fieldset>
         </form>
         <form th:action="@{${commandPath + '/saving-throws'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
@@ -469,6 +536,9 @@
     <input type="hidden" name="actionId" th:value="${actionId}">
     <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
 </th:block>
+<label th:fragment="haste-action" th:if="${hasteActionAvailable}">
+    <input type="checkbox" name="hasteAction" value="true">Use the Haste action
+</label>
 <th:block th:fragment="turn-command" th:if="${acting != null}">
     <th:block th:replace="~{demo-encounter :: command}"></th:block>
     <input type="hidden" name="actorId" th:value="${acting.id}">

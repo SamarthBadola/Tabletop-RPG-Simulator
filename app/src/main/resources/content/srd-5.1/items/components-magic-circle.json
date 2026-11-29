@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-magic-circle",
+  "name": "Components for Magic Circle",
+  "text": "holy water or powdered silver and iron worth at least 100 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 10000,
+  "weight": 0,
+  "tier": 0
+}

@@ -25,6 +25,30 @@
         }
       }
     },
+    "effect-condition" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "condition" ],
+      "properties" : {
+        "type" : {
+          "const" : "condition"
+        },
+        "condition" : {
+          "type" : "string",
+          "minLength" : 1,
+          "maxLength" : 120
+        },
+        "repeatSave" : {
+          "enum" : [ "end_turn", "end_turn_or_damage" ]
+        },
+        "endsOn" : {
+          "enum" : [ "attack_or_cast", "attack_roll", "damage" ]
+        },
+        "creature" : {
+          "enum" : [ "target", "caster" ]
+        }
+      }
+    },
     "effect-condition_immunity" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -32,6 +56,25 @@
       "properties" : {
         "type" : {
           "const" : "condition_immunity"
+        }
+      }
+    },
+    "effect-damage" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "amount", "damageType" ],
+      "properties" : {
+        "type" : {
+          "const" : "damage"
+        },
+        "amount" : {
+          "$ref" : "common.schema.json#/$defs/roll"
+        },
+        "damageType" : {
+          "$ref" : "#/$defs/damageType"
+        },
+        "halfOnSave" : {
+          "type" : "boolean"
         }
       }
     },
@@ -47,6 +90,41 @@
           "type" : "integer",
           "minimum" : 1,
           "maximum" : 100
+        }
+      }
+    },
+    "effect-dispel" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "dispel"
+        }
+      }
+    },
+    "effect-evocation_savant" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "evocation_savant"
+        }
+      }
+    },
+    "effect-forced_movement" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "distanceFeet" ],
+      "properties" : {
+        "type" : {
+          "const" : "forced_movement"
+        },
+        "distanceFeet" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 1000
         }
       }
     },
@@ -103,6 +181,24 @@
         }
       }
     },
+    "effect-hp_pool" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "amount", "condition" ],
+      "properties" : {
+        "type" : {
+          "const" : "hp_pool"
+        },
+        "amount" : {
+          "$ref" : "common.schema.json#/$defs/roll"
+        },
+        "condition" : {
+          "type" : "string",
+          "minLength" : 1,
+          "maxLength" : 120
+        }
+      }
+    },
     "effect-modifier" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -135,6 +231,25 @@
         },
         "duration" : {
           "$ref" : "common.schema.json#/$defs/duration"
+        }
+      }
+    },
+    "effect-next_hit_rider" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "amount", "damageType" ],
+      "properties" : {
+        "type" : {
+          "const" : "next_hit_rider"
+        },
+        "amount" : {
+          "$ref" : "common.schema.json#/$defs/roll"
+        },
+        "damageType" : {
+          "$ref" : "#/$defs/damageType"
+        },
+        "once" : {
+          "type" : "boolean"
         }
       }
     },
@@ -181,6 +296,16 @@
         }
       }
     },
+    "effect-remove_condition" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "remove_condition"
+        }
+      }
+    },
     "effect-rest_option" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -188,6 +313,16 @@
       "properties" : {
         "type" : {
           "const" : "rest_option"
+        }
+      }
+    },
+    "effect-revive" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "revive"
         }
       }
     },
@@ -211,6 +346,39 @@
         }
       }
     },
+    "effect-save" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "ability" ],
+      "properties" : {
+        "type" : {
+          "const" : "save"
+        },
+        "ability" : {
+          "$ref" : "#/$defs/ability"
+        }
+      }
+    },
+    "effect-sculpt_spells" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "sculpt_spells"
+        }
+      }
+    },
+    "effect-spell_attack" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "spell_attack"
+        }
+      }
+    },
     "effect-spend_resource" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -218,6 +386,16 @@
       "properties" : {
         "type" : {
           "const" : "spend_resource"
+        }
+      }
+    },
+    "effect-teleport" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "teleport"
         }
       }
     },

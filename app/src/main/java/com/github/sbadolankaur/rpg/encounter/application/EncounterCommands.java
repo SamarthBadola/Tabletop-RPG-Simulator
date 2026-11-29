@@ -13,6 +13,7 @@ import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.persistence.CommandStore;
 import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore;
 import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore.Window;
+import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item;
 import com.github.sbadolankaur.rpg.content.ContentPacks;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions.Attack;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions.Check;
@@ -53,6 +54,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
@@ -178,6 +180,9 @@ public class EncounterCommands {
     if (request instanceof Attack
         || request instanceof ManualMove
         || request instanceof Check
+        || request instanceof CombatSpellcasting.Cast
+        || request instanceof CombatSpellcasting.Concentration
+        || request instanceof CombatSpellcasting.Support
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -193,7 +198,11 @@ public class EncounterCommands {
               context.content.packHashes(),
               ReactionReplay.Continuation.empty(),
               0,
-              0);
+              0,
+              request instanceof CombatSpellcasting.Cast cast ? cast : null,
+              null,
+              request instanceof CombatSpellcasting.Concentration focus ? focus : null,
+              request instanceof CombatSpellcasting.Support support ? support : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -376,11 +385,13 @@ public class EncounterCommands {
       RecordedAction saved,
       Window window,
       String option) {
+    context.restoreSpellPaymentsForReplay(saved.spellPayments());
     Table table = context.table;
     long secondsBefore = context.seconds;
     var continuation =
         window == null ? saved.replay() : saved.replay().answer(window.prompt(), option);
     context.stage = true;
+    context.rootActionId = window == null ? envelope.actionId() : window.openedBy();
     context.resuming = window != null;
     var outcome =
         ReactionReplay.run(
@@ -435,7 +446,11 @@ public class EncounterCommands {
             saved.packHashes(),
             outcome.continuation(),
             audited,
-            context.criticalWarnings.size());
+            context.criticalWarnings.size(),
+            saved.cast(),
+            context.spellPayments(),
+            saved.concentration(),
+            saved.support());
     var next =
         new Window(
             id,
@@ -498,7 +513,7 @@ public class EncounterCommands {
                 next.prompt().frames().size())));
     if (window == null) reactions.open(next);
     else reactions.advance(window, next);
-    store.update(table, version);
+    store.update(context.persistSpellPayments(table), version);
     criticalWarnings(table.id(), context.criticalWarnings, saved.auditedWarnings());
     afterCommit(
         () -> {
@@ -532,8 +547,15 @@ public class EncounterCommands {
       List<String> packHashes,
       ReactionReplay.Continuation replay,
       int auditedEvents,
-      int auditedWarnings) {
+      int auditedWarnings,
+      CombatSpellcasting.Cast cast,
+      SpellPayments spellPayments,
+      CombatSpellcasting.Concentration concentration,
+      CombatSpellcasting.Support support) {
     String name() {
+      if (cast != null) return "spell";
+      if (concentration != null) return "concentration";
+      if (support != null) return "spell-support";
       if (action != null) return "attack";
       if (move != null) return "move";
       if (check != null) return check.save() ? "save" : "check";
@@ -542,7 +564,10 @@ public class EncounterCommands {
     }
 
     void resolve(Context context) {
-      if (action != null) CombatActions.resolveAttack(context, action);
+      if (cast != null) CombatSpellcasting.resolve(context, cast);
+      else if (concentration != null) SpellFocus.resolve(context, concentration);
+      else if (support != null) CombatSpellcasting.support(context, support);
+      else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
@@ -588,9 +613,23 @@ public class EncounterCommands {
     return new CampaignException(Code.VALIDATION_FAILED);
   }
 
+  private record SpellPayments(
+      com.github.sbadolankaur.rpg.engine.combat.TurnBudget turnBefore,
+      Map<UUID, SpellPayment> before,
+      Map<UUID, List<Item>> materialBefore,
+      Map<UUID, Vitals> focusBefore) {}
+
+  private record SpellPayment(
+      Map<Integer, Integer> slots,
+      com.github.sbadolankaur.rpg.engine.spell.SpellTurn history,
+      boolean reactionAvailable) {}
+
   final class Context {
     Table table;
     long seconds;
+    UUID rootActionId;
+    private int spellCasts;
+    private int damageInstances;
     final long clockVersion;
     private final Map<UUID, EncounterUndo.Snapshot> originals = new LinkedHashMap<>();
     private boolean captureUndo = true;
@@ -603,6 +642,15 @@ public class EncounterCommands {
     private final Map<UUID, Creature> profiles = new HashMap<>();
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
     private final Map<UUID, Map<Integer, Integer>> pendingSlots = new HashMap<>();
+    private final Map<UUID, SpellPayment> baseSpellPayments = new LinkedHashMap<>();
+    private final Map<UUID, SpellPayment> paidSpells = new LinkedHashMap<>();
+    private final Map<UUID, List<Item>> materialBefore = new LinkedHashMap<>();
+    private final Map<UUID, Vitals> focusBefore = new LinkedHashMap<>();
+    private final Map<UUID, List<ConditionInstance>> focusPaid = new LinkedHashMap<>();
+    private final Map<UUID, List<Item>> pendingInventory = new LinkedHashMap<>();
+    private final Map<UUID, Entry> storedEntries = new HashMap<>();
+    private com.github.sbadolankaur.rpg.engine.combat.TurnBudget spellTurnBefore;
+    private com.github.sbadolankaur.rpg.engine.combat.TurnBudget paidSpellTurn;
     private final Map<UUID, Map<String, Integer>> pendingResources = new HashMap<>();
     private final List<Runnable> writes = new ArrayList<>();
     private boolean stage;
@@ -612,6 +660,7 @@ public class EncounterCommands {
     private final List<PendingEvent> events = new ArrayList<>();
     private final List<Delta> clockChanges = new ArrayList<>();
     private final List<Warning> criticalWarnings = new ArrayList<>();
+    final Set<UUID> concentrationFailed = new HashSet<>();
     private final List<JsonNode> rolls = new ArrayList<>();
     private final Map<String, Object> result = new LinkedHashMap<>();
 
@@ -629,7 +678,11 @@ public class EncounterCommands {
       this.clockVersion = clockVersion;
       this.effective = effective;
       this.content = content;
-      entries.forEach(entry -> this.entries.put(entry.id(), entry));
+      entries.forEach(
+          entry -> {
+            this.entries.put(entry.id(), entry);
+            storedEntries.put(entry.id(), entry);
+          });
     }
 
     RandomSource random() {
@@ -655,6 +708,10 @@ public class EncounterCommands {
       writes.clear();
       pendingVitals.clear();
       pendingSlots.clear();
+      baseSpellPayments.clear();
+      materialBefore.clear();
+      focusBefore.clear();
+      pendingInventory.clear();
       pendingResources.clear();
       profiles.clear();
       stage = false;
@@ -673,10 +730,10 @@ public class EncounterCommands {
           profiles.computeIfAbsent(
               id, key -> roster.load(table.campaign(), actor, entry, content, effective));
       if (!stage) return profile;
+      var base = profile.vitals();
+      if (entry.character() != null && focusBefore.containsKey(id)) base = focusBefore.get(id);
       var vitals =
-          entry.character() == null
-              ? entry.npcVitals()
-              : pendingVitals.getOrDefault(id, profile.vitals());
+          entry.character() == null ? entry.npcVitals() : pendingVitals.getOrDefault(id, base);
       return profile.withState(
           entry, vitals, pendingResources.getOrDefault(id, profile.resources()));
     }
@@ -701,6 +758,7 @@ public class EncounterCommands {
     Creature canAct(UUID id, boolean turnedMayAct) {
       var creature = acting(id);
       if (creature.incapacitated()
+          || creature.conditions().contains(SpellFocus.LETHARGY)
           || creature.entry().tactics().surprised()
           || !turnedMayAct && creature.conditions().contains("srd-5.1:turned"))
         throw new CampaignException(Code.NO_ACTIONS_LEFT);
@@ -722,7 +780,8 @@ public class EncounterCommands {
           creature.resources(),
           equipment(creature),
           spellSlots(creature),
-          afflictions(id));
+          afflictions(id),
+          inventory(creature));
     }
 
     void disableUndo() {
@@ -797,7 +856,9 @@ public class EncounterCommands {
     void exhaustion(Creature current, int level) {
       if (level < 0 || level > 6) throw invalid();
       var old = current.vitals().health();
-      int max = Exhaustion.maximumHp(current.baseMaximumHp(), level);
+      int max =
+          com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
+              current.baseMaximumHp(), level, current.vitals().effects());
       int hp = HitPointRules.afterMaximumChange(old.current(), old.maximum(), max);
       var next =
           Exhaustion.dead(level)
@@ -840,7 +901,26 @@ public class EncounterCommands {
               before.inspiration(),
               recoveryOrder);
       vitals(current, vitals);
+      if (next.state() == State.DEAD && before.health().state() != State.DEAD)
+        dm("CreatureDied", Map.of("combatantId", current.entry().id()));
       return vitals;
+    }
+
+    UUID nextSpellInstance() {
+      if (spellCasts++ == 0) return rootActionId;
+      return UUID.nameUUIDFromBytes(
+          (rootActionId + ":spell:" + spellCasts)
+              .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    UUID nextDamageInstance() {
+      return UUID.nameUUIDFromBytes(
+          (rootActionId + ":damage:" + ++damageInstances)
+              .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    Long timeOfDeath(UUID combatant) {
+      return store.timeOfDeath(table.id(), combatant);
     }
 
     long nextEffectCreationOrder() {
@@ -849,11 +929,31 @@ public class EncounterCommands {
 
     void vitals(Creature current, Vitals next) {
       remember(current.entry().id());
+      if (com.github.sbadolankaur.rpg.engine.spell.SpellHealth.aidBonus(current.vitals().effects())
+          != com.github.sbadolankaur.rpg.engine.spell.SpellHealth.aidBonus(next.effects())) {
+        var health =
+            com.github.sbadolankaur.rpg.engine.spell.SpellHealth.adjust(
+                next.health(),
+                com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
+                    current.baseMaximumHp(), next.exhaustion(), next.effects()));
+        var keys = new HashSet<>(next.conditions());
+        if (health.current() > 0) keys.remove(CombatConditions.UNCONSCIOUS);
+        next =
+            new Vitals(
+                health,
+                next.recoveryAt(),
+                keys,
+                next.effects(),
+                next.exhaustion(),
+                next.inspiration(),
+                next.recoveryOrder());
+      }
+      var saved = next;
       if (current.entry().character() == null) update(current.entry().vitals(next));
       else {
         if (stage) pendingVitals.put(current.entry().id(), next);
         else profiles.remove(current.entry().id());
-        write(() -> roster.writePlayer(current, next));
+        write(() -> roster.writePlayer(current, saved));
       }
     }
 
@@ -910,9 +1010,207 @@ public class EncounterCommands {
       afflictions.update(combatant, affliction);
     }
 
+    List<com.github.sbadolankaur.rpg.character.persistence.SpellBooks.Selection> spells(
+        Creature creature) {
+      return roster.spells(creature);
+    }
+
+    boolean proficientArmor(Creature creature) {
+      return roster.proficientArmor(table.campaign(), creature, content);
+    }
+
     Map<Integer, Integer> spellSlots(Creature creature) {
-      var staged = pendingSlots.get(creature.entry().id());
-      return staged == null ? roster.spentSlots(creature) : staged;
+      UUID id = creature.entry().id();
+      var staged = pendingSlots.get(id);
+      if (staged != null) return staged;
+      var baseline = baseSpellPayments.get(id);
+      return baseline == null ? roster.spentSlots(creature) : baseline.slots();
+    }
+
+    void paySpellAction(com.github.sbadolankaur.rpg.engine.combat.TurnBudget after) {
+      if (spellTurnBefore == null) spellTurnBefore = table.budget();
+      paidSpellTurn = after;
+      table = table.position(table.phase(), table.round(), table.acting(), after);
+    }
+
+    void paySpell(Creature caster, int level, int count, EncounterState.Tactics tactics) {
+      UUID id = caster.entry().id();
+      baseSpellPayments.computeIfAbsent(
+          id,
+          ignored -> {
+            var baseline = storedEntries.get(id).tactics();
+            return new SpellPayment(
+                roster.spentSlots(caster), baseline.spellTurn(), baseline.reactionAvailable());
+          });
+      if (level > 0) spellSlot(caster, level, count);
+      update(caster.entry().tactics(tactics));
+      paidSpells.put(
+          id,
+          new SpellPayment(spellSlots(caster), tactics.spellTurn(), tactics.reactionAvailable()));
+    }
+
+    List<Item> inventory(Creature creature) {
+      UUID id = creature.entry().id();
+      var staged = pendingInventory.get(id);
+      if (staged != null) return staged;
+      var baseline = materialBefore.get(id);
+      return baseline == null ? roster.inventory(creature) : baseline;
+    }
+
+    void consumeMaterial(Creature creature, Item item) {
+      UUID id = creature.entry().id();
+      remember(id);
+      materialBefore.computeIfAbsent(id, ignored -> roster.inventory(creature));
+      var remaining = new ArrayList<>(inventory(creature));
+      remaining.replaceAll(
+          entry ->
+              entry.id().equals(item.id())
+                  ? new Item(entry.id(), entry.key(), entry.quantity() - 1, entry.slot())
+                  : entry);
+      remaining.removeIf(entry -> entry.quantity() == 0);
+      pendingInventory.put(id, List.copyOf(remaining));
+      write(() -> roster.itemQuantity(creature, item, item.quantity() - 1));
+    }
+
+    void restoreInventory(Creature creature, List<Item> desired) {
+      remember(creature.entry().id());
+      reviseInventory(creature, roster.inventory(creature), desired);
+    }
+
+    private void reviseInventory(Creature creature, List<Item> previous, List<Item> desired) {
+      var after =
+          desired.stream().collect(java.util.stream.Collectors.toMap(Item::id, Item::quantity));
+      var before =
+          previous.stream().collect(java.util.stream.Collectors.toMap(Item::id, Item::quantity));
+      for (var old : previous)
+        if (!after.containsKey(old.id())) roster.itemQuantity(creature, old, 0);
+      for (var item : desired)
+        if (item.quantity() != before.getOrDefault(item.id(), 0))
+          roster.itemQuantity(creature, item, item.quantity());
+    }
+
+    void endPreviousFocus(UUID caster) {
+      var marker =
+          creature(caster).vitals().effects().stream()
+              .filter(ConditionInstance::concentrationRecord)
+              .findFirst()
+              .orElse(null);
+      if (marker == null) return;
+      var affected = new ArrayList<UUID>();
+      for (var id : entries.keySet()) {
+        var vitals = creature(id).vitals();
+        if (vitals.effects().stream().anyMatch(effect -> marker.source().equals(effect.source()))) {
+          affected.add(id);
+          focusBefore.putIfAbsent(id, vitals);
+        }
+      }
+      SpellFocus.end(this, caster, "NEW_SPELL");
+      for (var id : affected) focusPaid.put(id, creature(id).vitals().effects());
+    }
+
+    private SpellPayments spellPayments() {
+      return new SpellPayments(
+          spellTurnBefore,
+          Map.copyOf(baseSpellPayments),
+          Map.copyOf(materialBefore),
+          Map.copyOf(focusBefore));
+    }
+
+    private void restoreSpellPaymentsForReplay(SpellPayments previous) {
+      if (previous == null) return;
+      spellTurnBefore = previous.turnBefore();
+      baseSpellPayments.putAll(previous.before());
+      if (previous.materialBefore() != null) materialBefore.putAll(previous.materialBefore());
+      if (previous.focusBefore() != null) {
+        focusBefore.putAll(previous.focusBefore());
+        focusBefore.forEach(
+            (id, vitals) -> {
+              var entry = entries.get(id);
+              if (entry.character() == null) entries.put(id, entry.vitals(vitals));
+            });
+      }
+      if (spellTurnBefore != null)
+        table = table.position(table.phase(), table.round(), table.acting(), spellTurnBefore);
+      previous
+          .before()
+          .forEach(
+              (id, baseline) -> {
+                var entry = entries.get(id);
+                entries.put(
+                    id,
+                    entry.tactics(
+                        entry
+                            .tactics()
+                            .spellPayment(baseline.history(), baseline.reactionAvailable())));
+              });
+    }
+
+    private Table persistSpellPayments(Table original) {
+      focusPaid.forEach(
+          (id, effects) -> {
+            var stored = storedEntries.get(id);
+            if (stored.character() == null) {
+              store.update(stored.vitals(focusPayment(stored.npcVitals(), effects)));
+            } else {
+              var before = roster.load(table.campaign(), actor, stored, content, effective);
+              roster.writePlayer(before, focusPayment(before.vitals(), effects));
+            }
+          });
+      pendingInventory.forEach(
+          (id, next) -> {
+            var caster = creature(id);
+            reviseInventory(caster, roster.inventory(caster), next);
+          });
+      for (var entry : paidSpells.entrySet()) {
+        UUID id = entry.getKey();
+        var payment = entry.getValue();
+        var creature = creature(id);
+        var baseline = baseSpellPayments.get(id).slots();
+        payment
+            .slots()
+            .forEach(
+                (level, used) -> {
+                  if (used != baseline.getOrDefault(level, 0))
+                    roster.spellSlot(creature, level, used);
+                });
+        var stored = storedEntries.get(id);
+        store.update(
+            stored.tactics(
+                stored.tactics().spellPayment(payment.history(), payment.reactionAvailable())));
+      }
+      return paidSpellTurn == null
+          ? original
+          : original.position(original.phase(), original.round(), original.acting(), paidSpellTurn);
+    }
+
+    private Vitals focusPayment(Vitals current, List<ConditionInstance> effects) {
+      var updated = current.effects(effects);
+      boolean lostHeroism =
+          current.effects().stream()
+                  .anyMatch(
+                      effect ->
+                          effect
+                              .key()
+                              .equals(
+                                  com.github.sbadolankaur.rpg.engine.spell.SpellHealth
+                                      .HEROISM_TEMP_HP))
+              && effects.stream()
+                  .noneMatch(
+                      effect ->
+                          effect
+                              .key()
+                              .equals(
+                                  com.github.sbadolankaur.rpg.engine.spell.SpellHealth
+                                      .HEROISM_TEMP_HP));
+      if (!lostHeroism) return updated;
+      return new Vitals(
+          com.github.sbadolankaur.rpg.engine.spell.SpellHealth.clearTemporary(updated.health()),
+          updated.recoveryAt(),
+          updated.conditions(),
+          updated.effects(),
+          updated.exhaustion(),
+          updated.inspiration(),
+          updated.recoveryOrder());
     }
 
     void spellSlot(Creature creature, int level, int used) {
@@ -1049,7 +1347,11 @@ public class EncounterCommands {
       long gameSeconds,
       int round) {
     boolean auditedDuringPause() {
-      return type.equals("DiceRolled") || type.equals("ReactionRollRevealed");
+      return type.equals("SpellCast")
+          || type.equals("DiceRolled")
+          || type.equals("ReactionRollRevealed")
+          || type.equals("CounterspellAlert")
+          || type.equals("ConcentrationEnded") && "NEW_SPELL".equals(payload.get("reason"));
     }
   }
 

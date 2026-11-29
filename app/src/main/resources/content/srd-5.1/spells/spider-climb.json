@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:spider-climb",
+  "name": "Spider Climb",
+  "text": {
+    "file": "text/spells/spider-climb.md"
+  },
+  "level": 2,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a drop of bitumen and a spider"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

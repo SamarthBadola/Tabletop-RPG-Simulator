@@ -4,6 +4,7 @@
 <body><main id="sheet" th:fragment="sheet" th:with="base=|/campaigns/${campaignId}/characters/${sheet.id}|">
     <a th:href="@{/campaigns/{id}/characters(id=${campaignId})}">Characters</a>
     <h1 th:text="${sheet.name}">Character sheet</h1>
+    <a th:if="${sheet.dm}" th:href="@{${base + '/spells'}}">Character spells</a>
     <p><span th:text="${sheet.species}"></span>
         <span th:each="classLine : ${sheet.classes}" th:text="|${classLine.name} ${classLine.level} ${classLine.subclass}|"></span>
         <span th:unless="${sheet.background.isEmpty()}" th:text="${sheet.background}"></span></p>

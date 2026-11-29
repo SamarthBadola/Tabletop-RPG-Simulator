@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:true-strike",
+  "name": "True Strike",
+  "text": {
+    "file": "text/spells/true-strike.md"
+  },
+  "level": 0,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "6"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

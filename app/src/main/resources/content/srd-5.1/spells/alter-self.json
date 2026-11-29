@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:alter-self",
+  "name": "Alter Self",
+  "text": {
+    "file": "text/spells/alter-self.md"
+  },
+  "level": 2,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

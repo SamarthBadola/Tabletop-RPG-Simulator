@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:raise-dead",
+  "name": "Raise Dead",
+  "text": {
+    "file": "text/spells/raise-dead.md"
+  },
+  "level": 5,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "hours",
+    "amount": 1
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a diamond worth at least 500 gp, which the spell consumes",
+      "cost": 50000,
+      "consumed": true,
+      "item": "srd-5.1:components-raise-dead"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 0
+}

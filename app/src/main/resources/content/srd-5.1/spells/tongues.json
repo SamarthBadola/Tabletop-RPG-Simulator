@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:tongues",
+  "name": "Tongues",
+  "text": {
+    "file": "text/spells/tongues.md"
+  },
+  "level": 3,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "material": {
+      "text": "a small clay model of a ziggurat"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

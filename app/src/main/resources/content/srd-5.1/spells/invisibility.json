@@ -1,0 +1,48 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:invisibility",
+  "name": "Invisibility",
+  "text": {
+    "file": "text/spells/invisibility.md"
+  },
+  "level": 2,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "an eyelash encased in gum arabic"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 3rd level or higher, you can target one additional creature for each slot level above 2nd.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:invisible",
+      "endsOn": "attack_or_cast"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1,
+    "extraPerSlot": 1
+  }
+}

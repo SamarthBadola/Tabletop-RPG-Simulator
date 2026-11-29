@@ -90,7 +90,12 @@ public class CampaignCommands {
       }
       return new Reply(clock.version(), json.readTree(action.result()), true);
     }
-    if ((kind == Kind.CLOCK_ADVANCE || kind == Kind.REST) && reactions.campaignHasWindow(campaign)
+    if ((kind == Kind.CLOCK_ADVANCE
+                || kind == Kind.REST
+                || kind == Kind.PREPARE_SPELLS
+                || kind == Kind.RITUAL_CAST
+                || kind == Kind.TIMED_SPELL_CAST)
+            && reactions.campaignHasWindow(campaign)
         || (kind == Kind.SCENE_ACTIVATE || kind == Kind.SESSION_END)
             && reactions.campaignHasSceneWindow(campaign)) {
       throw new CampaignException(CampaignException.Code.REACTION_PENDING);
@@ -153,6 +158,9 @@ public class CampaignCommands {
     SESSION_END,
     CLOCK_ADVANCE,
     REST,
+    PREPARE_SPELLS,
+    RITUAL_CAST,
+    TIMED_SPELL_CAST,
     INVITE_REVOKE,
     SCENE_CREATE,
     SCENE_EDIT,

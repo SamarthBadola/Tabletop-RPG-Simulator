@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:greater-invisibility",
+  "name": "Greater Invisibility",
+  "text": {
+    "file": "text/spells/greater-invisibility.md"
+  },
+  "level": 4,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

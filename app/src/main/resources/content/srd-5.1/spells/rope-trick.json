@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:rope-trick",
+  "name": "Rope Trick",
+  "text": {
+    "file": "text/spells/rope-trick.md"
+  },
+  "level": 2,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "powdered corn extract and a twisted loop of parchment"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

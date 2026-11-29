@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:enhance-ability",
+  "name": "Enhance Ability",
+  "text": {
+    "file": "text/spells/enhance-ability.md"
+  },
+  "level": 2,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "fur or a feather from a beast"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 3rd level or higher, you can target one additional creature for each slot level above 2nd."
+}

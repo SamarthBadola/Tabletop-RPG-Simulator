@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:blur",
+  "name": "Blur",
+  "text": {
+    "file": "text/spells/blur.md"
+  },
+  "level": 2,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:blurred"
+    }
+  ]
+}

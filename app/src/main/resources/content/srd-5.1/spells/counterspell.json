@@ -1,0 +1,43 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:counterspell",
+  "name": "Counterspell",
+  "text": {
+    "file": "text/spells/counterspell.md"
+  },
+  "level": 3,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "reaction",
+    "reactionTrigger": "which you take when you see a creature within 60 feet of you casting a spell"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, the interrupted spell has no effect if its level is less than or equal to the level of the spell slot you used.",
+  "effects": [
+    {
+      "type": "reaction_option",
+      "point": "ON_CAST"
+    }
+  ],
+  "reaction": {
+    "point": "ON_CAST",
+    "cost": {
+      "action": "reaction"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:sunbeam",
+  "name": "Sunbeam",
+  "text": {
+    "file": "text/spells/sunbeam.md"
+  },
+  "level": 6,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a magnifying glass"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "rolls": [
+    {
+      "label": "Radiant damage",
+      "roll": "6d8"
+    }
+  ]
+}

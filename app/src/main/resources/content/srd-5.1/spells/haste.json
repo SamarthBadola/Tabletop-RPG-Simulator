@@ -1,0 +1,46 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:haste",
+  "name": "Haste",
+  "text": {
+    "file": "text/spells/haste.md"
+  },
+  "level": 3,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a shaving of licorice root"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "modifier",
+      "stat": "ac",
+      "operation": "ADD",
+      "value": 2
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

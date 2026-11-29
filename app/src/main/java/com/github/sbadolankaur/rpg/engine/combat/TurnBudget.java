@@ -11,8 +11,10 @@ public record TurnBudget(
     boolean disengaged,
     boolean mainHandLightAttack,
     boolean actionSurged,
-    java.util.Set<java.util.UUID> sneakAttackUsed) {
+    java.util.Set<java.util.UUID> sneakAttackUsed,
+    Boolean hasteActionSpent) {
   public TurnBudget {
+    if (hasteActionSpent == null) hasteActionSpent = false;
     sneakAttackUsed =
         sneakAttackUsed == null
             ? java.util.Set.of()
@@ -20,7 +22,23 @@ public record TurnBudget(
   }
 
   public static TurnBudget start() {
-    return new TurnBudget(1, 0, true, true, 0, 0, false, false, false, java.util.Set.of());
+    return new TurnBudget(1, 0, true, true, 0, 0, false, false, false, java.util.Set.of(), false);
+  }
+
+  public TurnBudget hasteAction(boolean attackWithLightWeapon, boolean dash, boolean disengage) {
+    if (hasteActionSpent) throw new IllegalStateException("Haste action already used");
+    return new TurnBudget(
+        actions,
+        attacksLeft,
+        bonusAvailable,
+        interactionAvailable,
+        movementSpent,
+        dash ? dashes + 1 : dashes,
+        this.disengaged || disengage,
+        mainHandLightAttack || attackWithLightWeapon,
+        actionSurged,
+        sneakAttackUsed,
+        true);
   }
 
   public TurnBudget attack(int attacksPerAction, boolean lightMainHand) {
@@ -37,7 +55,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack || lightMainHand,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public TurnBudget offHand() {
@@ -53,7 +72,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public TurnBudget action() {
@@ -68,7 +88,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public TurnBudget sneakAttack(java.util.UUID attacker) {
@@ -86,7 +107,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         actionSurged,
-        used);
+        used,
+        hasteActionSpent);
   }
 
   public TurnBudget surge() {
@@ -101,7 +123,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         true,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public TurnBudget bonusAction() {
@@ -116,7 +139,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public TurnBudget dash() {
@@ -135,7 +159,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public TurnBudget disengage() {
@@ -154,7 +179,8 @@ public record TurnBudget(
         true,
         mainHandLightAttack,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public TurnBudget interact(boolean usesAction) {
@@ -169,7 +195,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public int movementRemaining(int speed) {
@@ -189,7 +216,8 @@ public record TurnBudget(
         disengaged,
         mainHandLightAttack,
         actionSurged,
-        sneakAttackUsed);
+        sneakAttackUsed,
+        hasteActionSpent);
   }
 
   public static int movementCost(int feet, boolean difficult, boolean crawling, boolean squeezing) {

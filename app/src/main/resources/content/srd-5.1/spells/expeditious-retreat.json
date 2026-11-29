@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:expeditious-retreat",
+  "name": "Expeditious Retreat",
+  "text": {
+    "file": "text/spells/expeditious-retreat.md"
+  },
+  "level": 1,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

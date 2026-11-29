@@ -1,0 +1,47 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:sleep",
+  "name": "Sleep",
+  "text": {
+    "file": "text/spells/sleep.md"
+  },
+  "level": 1,
+  "school": "enchantment",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 90
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pinch of fine sand, rose petals, or a cricket"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, roll an additional 2d8 for each slot level above 1st.",
+  "area": {
+    "shape": "sphere",
+    "size": 20
+  },
+  "effects": [
+    {
+      "type": "hp_pool",
+      "amount": "(2*slot_level+3)d8",
+      "condition": "srd-5.1:unconscious"
+    }
+  ]
+}

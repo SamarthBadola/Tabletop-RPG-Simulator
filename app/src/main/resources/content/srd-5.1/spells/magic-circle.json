@@ -1,0 +1,41 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:magic-circle",
+  "name": "Magic Circle",
+  "text": {
+    "file": "text/spells/magic-circle.md"
+  },
+  "level": 3,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 10
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "holy water or powdered silver and iron worth at least 100 gp, which the spell consumes",
+      "cost": 10000,
+      "consumed": true,
+      "item": "srd-5.1:components-magic-circle"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, the duration increases by 1 hour for each slot level above 3rd."
+}

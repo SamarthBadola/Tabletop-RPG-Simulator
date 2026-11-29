@@ -258,14 +258,96 @@
               "x-visibility": "dm"
             }
           }
+        },
+        "playable": {
+          "type": "boolean",
+          "default": true,
+          "x-visibility": "dm"
+        },
+        "spellList": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,79}$",
+          "x-visibility": "dm"
         }
       },
-      "required": [
-        "text",
-        "hitDie",
-        "savingThrows",
-        "levels"
-      ]
+      "if": {
+        "properties": {
+          "playable": {
+            "const": false,
+            "x-visibility": "dm"
+          }
+        },
+        "required": [
+          "playable"
+        ]
+      },
+      "then": {
+        "required": [
+          "spellList"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "advancement"
+              ]
+            },
+            {
+              "required": [
+                "hitDie"
+              ]
+            },
+            {
+              "required": [
+                "levels"
+              ]
+            },
+            {
+              "required": [
+                "proficiencies"
+              ]
+            },
+            {
+              "required": [
+                "resources"
+              ]
+            },
+            {
+              "required": [
+                "savingThrows"
+              ]
+            },
+            {
+              "required": [
+                "spellcasting"
+              ]
+            },
+            {
+              "required": [
+                "startingEquipment"
+              ]
+            },
+            {
+              "required": [
+                "startingGold"
+              ]
+            },
+            {
+              "required": [
+                "text"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "text",
+          "hitDie",
+          "savingThrows",
+          "levels"
+        ]
+      }
     }
   ],
   "unevaluatedProperties": false

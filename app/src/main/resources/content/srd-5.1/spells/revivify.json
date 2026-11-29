@@ -1,0 +1,43 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:revivify",
+  "name": "Revivify",
+  "text": {
+    "file": "text/spells/revivify.md"
+  },
+  "level": 3,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "diamonds worth 300 gp, which the spell consumes",
+      "cost": 30000,
+      "consumed": true,
+      "item": "srd-5.1:components-revivify"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "revive"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

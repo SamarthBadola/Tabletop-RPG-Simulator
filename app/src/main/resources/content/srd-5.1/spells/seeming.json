@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:seeming",
+  "name": "Seeming",
+  "text": {
+    "file": "text/spells/seeming.md"
+  },
+  "level": 5,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

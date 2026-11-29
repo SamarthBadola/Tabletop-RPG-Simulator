@@ -6,6 +6,16 @@
     "file": "text/subclasses/oath-of-devotion.md"
   },
   "class": "srd-5.1:paladin",
+  "alwaysPrepared": [
+    {
+      "level": 3,
+      "spellKeys": ["srd-5.1:protection-from-evil-and-good", "srd-5.1:sanctuary"]
+    },
+    {
+      "level": 5,
+      "spellKeys": ["srd-5.1:lesser-restoration", "srd-5.1:zone-of-truth"]
+    }
+  ],
   "levels": [
     {
       "level": 3,

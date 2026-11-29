@@ -1,0 +1,38 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:cone-of-cold",
+  "name": "Cone of Cold",
+  "text": {
+    "file": "text/spells/cone-of-cold.md"
+  },
+  "level": 5,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small crystal or glass cone"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 6th level or higher, the damage increases by 1d8 for each slot level above 5th.",
+  "rolls": [
+    {
+      "label": "Cold damage",
+      "roll": "(slot_level+3)d8"
+    }
+  ]
+}

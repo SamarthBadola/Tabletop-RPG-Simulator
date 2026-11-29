@@ -1,0 +1,28 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:inflict-wounds",
+  "name": "Inflict Wounds",
+  "text": {
+    "file": "text/spells/inflict-wounds.md"
+  },
+  "level": 1,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d10 for each slot level above 1st."
+}

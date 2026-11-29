@@ -1,0 +1,41 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:heat-metal",
+  "name": "Heat Metal",
+  "text": {
+    "file": "text/spells/heat-metal.md"
+  },
+  "level": 2,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a piece of iron and a flame"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d8 for each slot level above 2nd.",
+  "rolls": [
+    {
+      "label": "Fire damage",
+      "roll": "(slot_level)d8"
+    }
+  ]
+}

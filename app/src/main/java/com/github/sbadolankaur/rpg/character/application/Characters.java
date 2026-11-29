@@ -18,6 +18,7 @@ import com.github.sbadolankaur.rpg.character.persistence.CharacterStore;
 import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.ClassLevel;
 import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Header;
 import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.State;
+import com.github.sbadolankaur.rpg.character.persistence.SpellBooks;
 import com.github.sbadolankaur.rpg.engine.character.AbilityGeneration;
 import com.github.sbadolankaur.rpg.engine.character.CharacterRules;
 import com.github.sbadolankaur.rpg.engine.content.ContentExpression;
@@ -27,6 +28,7 @@ import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AbilityScores;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
+import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -47,6 +49,7 @@ public class Characters {
   private final CampaignCommands commands;
   private final CampaignSettings settings;
   private final CharacterStore store;
+  private final SpellBooks books;
   private final ReactionStore reactions;
   private final SecureRandom random = new SecureRandom();
 
@@ -55,11 +58,13 @@ public class Characters {
       CampaignCommands commands,
       CampaignSettings settings,
       CharacterStore store,
-      ReactionStore reactions) {
+      ReactionStore reactions,
+      SpellBooks books) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.settings = settings;
     this.store = store;
+    this.books = books;
     this.reactions = reactions;
   }
 
@@ -139,7 +144,8 @@ public class Characters {
         rolled.map(CharacterStore.Rolled::values).orElseGet(List::of),
         dm,
         CharacterSheets.SKILLS.keySet().stream().sorted().toList(),
-        "srd-5.1:rogue".equals(form.classKey()));
+        "srd-5.1:rogue".equals(form.classKey()),
+        CharacterSpellChoices.options(catalog.content(), form.classKey(), 1, List.of()));
   }
 
   public void validateCreation(UUID campaign, UUID actor, Creation form, Step through) {
@@ -247,6 +253,15 @@ public class Characters {
               proficiencies,
               inventory(catalog, starter.items()),
               catalog.resources(form.classKey(), 1));
+          var options =
+              CharacterSpellChoices.options(catalog.content(), form.classKey(), 1, List.of());
+          int castingModifier =
+              SpellDefinition.profile(catalog.content(), form.classKey())
+                  .map(profile -> Math.floorDiv(scores.score(profile.ability()) - 10, 2))
+                  .orElse(0);
+          for (var spell :
+              CharacterSpellChoices.validate(
+                  form.classKey(), options, form.spells(), castingModifier)) books.add(id, spell);
           if (form.abilityMethod().rolled()) store.consumeRoll(campaign, actor);
           return Change.at(
                   clock,
@@ -512,6 +527,19 @@ public class Characters {
               catalog.resources(previous.key(), plan.level(), subclass));
           if (form.fightingStyleKey() != null) store.fightingStyle(id, form.fightingStyleKey());
           store.addProficiencies(id, additions);
+          if (subclass != null) {
+            for (var row : catalog.require("subclass", subclass).rows("alwaysPrepared")) {
+              if (row.number("level") <= plan.level())
+                for (var key : row.strings("spellKeys"))
+                  books.add(
+                      id,
+                      new SpellBooks.Selection(
+                          previous.key(), key, SpellBooks.Source.ALWAYS_PREPARED));
+            }
+          }
+          for (var spell :
+              CharacterSpellChoices.validate(previous.key(), plan.spells(), form.spells(), 0))
+            books.add(id, spell);
           return Change.at(
                   clock,
                   "CharacterLeveledUp",
@@ -539,6 +567,7 @@ public class Characters {
 
   private LevelPlan plan(
       State state, CharacterCatalog catalog, SettingsView effective, Advancement form) {
+    if (form.classKey() != null) catalog.require("class", form.classKey());
     ClassLevel current = selectedClass(state, form.classKey());
     int next = current.level() + 1;
     var row = catalog.level(current.key(), next);
@@ -593,7 +622,9 @@ public class Characters {
                         .noneMatch(
                             entry -> "skill".equals(entry.kind()) && key.equals(entry.key())))
             .sorted()
-            .toList());
+            .toList(),
+        CharacterSpellChoices.options(
+            catalog.content(), current.key(), next, books.selections(state.header().id())));
   }
 
   private static boolean prerequisite(CharacterCatalog catalog, String feat, AbilityScores scores) {
@@ -818,7 +849,8 @@ public class Characters {
       List<String> languageChoices,
       List<String> equipmentChoices,
       String name,
-      List<String> expertiseChoices) {}
+      List<String> expertiseChoices,
+      CharacterSpellChoices.Form spells) {}
 
   public record Wizard(
       List<Choice> species,
@@ -832,7 +864,8 @@ public class Characters {
       List<Integer> rolled,
       boolean dm,
       List<String> replacements,
-      boolean rogueExpertise) {}
+      boolean rogueExpertise,
+      CharacterSpellChoices.Options spells) {}
 
   public record Advancement(
       String classKey,
@@ -843,7 +876,8 @@ public class Characters {
       boolean acknowledgeLoss,
       String fightingStyleKey,
       List<String> expertiseChoices,
-      List<String> bonusSkills) {}
+      List<String> bonusSkills,
+      CharacterSpellChoices.Form spells) {}
 
   public record LevelPlan(
       String classKey,
@@ -859,7 +893,8 @@ public class Characters {
       List<Choice> styles,
       boolean expertiseRequired,
       List<String> trainedSkills,
-      List<String> newSkills) {}
+      List<String> newSkills,
+      CharacterSpellChoices.Options spells) {}
 
   public record Edit(
       String section,

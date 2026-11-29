@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:polymorph",
+  "name": "Polymorph",
+  "text": {
+    "file": "text/spells/polymorph.md"
+  },
+  "level": 4,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a caterpillar cocoon"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

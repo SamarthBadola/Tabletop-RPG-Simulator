@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:dancing-lights",
+  "name": "Dancing Lights",
+  "text": {
+    "file": "text/spells/dancing-lights.md"
+  },
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a bit of phosphorus or wychwood, or a glowworm"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

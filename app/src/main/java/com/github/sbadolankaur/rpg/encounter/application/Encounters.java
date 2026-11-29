@@ -22,6 +22,7 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
+import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance.Boundary;
 import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
@@ -106,7 +107,11 @@ public class Encounters {
                           .map(option -> new Choice(option.key(), option.label()))
                           .toList(),
                       creature.resources(),
-                      creature.features());
+                      creature.features(),
+                      SpellConditions.canWake(creature),
+                      SpellConditions.canEscapeWeb(creature),
+                      creature.vitals().effects().stream()
+                          .anyMatch(ConditionInstance::concentrationRecord));
                 })
             .toList();
     var players =
@@ -467,6 +472,7 @@ public class Encounters {
     }
     var updated = context.entries.get(combatant);
     context.update(updated.tactics(updated.tactics().end().deathSave(false)));
+    SpellConditions.repeatAtEndOfTurn(context, combatant);
     CombatEffects.expire(context, combatant, Boundary.END);
     context.dm("TurnEnded", Map.of("combatantId", combatant));
     nextTurn(context);
@@ -569,6 +575,7 @@ public class Encounters {
     context.sweepRoundClock(previous);
     CombatEffects.expire(context, next.id(), Boundary.START);
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
+    SpellConditions.startTurn(context, next.id());
     var creature = context.creature(next.id());
     if (creature.vitals().health().state() == State.DYING) {
       context.update(creature.entry().tactics(creature.entry().tactics().deathSave(true)));
@@ -676,7 +683,10 @@ public class Encounters {
       List<String> conditions,
       List<Choice> attacks,
       Map<String, Integer> resources,
-      Set<String> features) {}
+      Set<String> features,
+      boolean canWake,
+      boolean webRestrained,
+      boolean concentrating) {}
 
   public record PlayerEvent(String type, String text, long gameSeconds, int round) {}
 }

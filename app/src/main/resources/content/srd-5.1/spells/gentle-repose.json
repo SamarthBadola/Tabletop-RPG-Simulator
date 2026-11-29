@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:gentle-repose",
+  "name": "Gentle Repose",
+  "text": {
+    "file": "text/spells/gentle-repose.md"
+  },
+  "level": 2,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pinch of salt and one copper piece placed on each of the corpse's eyes, which must remain there for the duration"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "10",
+    "seconds": 86400
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

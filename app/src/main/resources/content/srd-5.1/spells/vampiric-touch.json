@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:vampiric-touch",
+  "name": "Vampiric Touch",
+  "text": {
+    "file": "text/spells/vampiric-touch.md"
+  },
+  "level": 3,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d6 for each slot level above 3rd.",
+  "rolls": [
+    {
+      "label": "Necrotic damage",
+      "roll": "(slot_level)d6"
+    }
+  ]
+}

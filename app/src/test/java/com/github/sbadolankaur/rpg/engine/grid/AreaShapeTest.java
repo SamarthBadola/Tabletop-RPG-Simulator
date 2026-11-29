@@ -28,6 +28,59 @@ class AreaShapeTest {
   }
 
   @Test
+  void referenceSphereCentersAgreeWithIntegerBoundsOnHalfArea() {
+    var previous = java.util.Set.<Square>of();
+    for (int radius : new int[] {5, 10, 15, 20, 30}) {
+      var sphere = new Sphere(ORIGIN, radius);
+      var current = java.util.Set.copyOf(covered(sphere, HALF_ALL));
+      assertThat(current).containsAll(previous);
+      for (var square : candidates()) {
+        assertThat(current.contains(square))
+            .as("Radius %s at %s", radius, square)
+            .isEqualTo(halfArea(square, radius));
+      }
+      previous = current;
+    }
+  }
+
+  // Integer lower and upper area bounds from inscribed and intersecting subcells.
+  private static boolean halfArea(Square square, int feet) {
+    int n = 128;
+    long radius = (long) feet * n;
+    int inside = 0;
+    int overlap = 0;
+    for (int dx = 0; dx < n; dx++) {
+      long x = 5L * (square.column() * n + dx);
+      for (int dy = 0; dy < n; dy++) {
+        long y = 5L * (square.row() * n + dy);
+        long minX = Math.min(Math.abs(x), Math.abs(x + 5));
+        long minY = Math.min(Math.abs(y), Math.abs(y + 5));
+        long maxX = Math.max(Math.abs(x), Math.abs(x + 5));
+        long maxY = Math.max(Math.abs(y), Math.abs(y + 5));
+        if (maxX * maxX + maxY * maxY <= radius * radius) inside++;
+        if (minX * minX + minY * minY < radius * radius) overlap++;
+      }
+    }
+    if (inside * 2 >= n * n) return true;
+    assertThat(overlap * 2)
+        .as("Half-area bounds for %s at %s feet", square, feet)
+        .isLessThan(n * n);
+    return false;
+  }
+
+  @Test
+  void areaCodeUsesNoFloatingPointTypesOrTrigonometry() throws Exception {
+    var root = java.nio.file.Path.of("src/main/java/com/github/sbadolankaur/rpg/engine/grid");
+    var forbidden =
+        java.util.regex.Pattern.compile(
+            "\\b(?:float|double|Float|Double|floatValue|doubleValue)\\b|\\bMath\\s*\\.\\s*(?:sqrt|sin|cos|atan2|hypot)\\b");
+    for (String file : List.of("AreaShape.java", "AreaProjection.java")) {
+      var source = java.nio.file.Files.readString(root.resolve(file));
+      assertThat(forbidden.matcher(source).find()).as(file).isFalse();
+    }
+  }
+
+  @Test
   void positiveOverlapExcludesContactAlongAnEdge() {
     var line = new Line(ORIGIN, new Intersection(2, 0), 10, 10);
     for (var coverage : AreaShape.Coverage.values()) {
@@ -43,7 +96,17 @@ class AreaShapeTest {
   @Test
   void nonAxisDirectionsRotateAndReflectInBothCoverageModes() {
     for (var coverage : AreaShape.Coverage.values()) {
-      for (int[] direction : List.of(new int[] {2, 0}, new int[] {2, 2}, new int[] {6, 2})) {
+      for (int[] direction :
+          List.of(
+              new int[] {2, 0},
+              new int[] {2, 2},
+              new int[] {0, 2},
+              new int[] {-2, 2},
+              new int[] {-2, 0},
+              new int[] {-2, -2},
+              new int[] {0, -2},
+              new int[] {2, -2},
+              new int[] {6, 2})) {
         int x = direction[0];
         int y = direction[1];
         var original = new Intersection(x, y);

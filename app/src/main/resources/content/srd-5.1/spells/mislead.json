@@ -1,0 +1,29 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:mislead",
+  "name": "Mislead",
+  "text": {
+    "file": "text/spells/mislead.md"
+  },
+  "level": 5,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

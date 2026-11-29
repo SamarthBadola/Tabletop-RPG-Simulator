@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:dream",
+  "name": "Dream",
+  "text": {
+    "file": "text/spells/dream.md"
+  },
+  "level": 5,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "unlimited"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a handful of sand, a dab of ink, and a writing quill plucked from a sleeping bird"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:call-lightning",
+  "name": "Call Lightning",
+  "text": {
+    "file": "text/spells/call-lightning.md"
+  },
+  "level": 3,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th or higher level, the damage increases by 1d10 for each slot level above 3rd."
+}

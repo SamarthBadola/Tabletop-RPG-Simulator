@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:magic-jar",
+  "name": "Magic Jar",
+  "text": {
+    "file": "text/spells/magic-jar.md"
+  },
+  "level": 6,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a gem, crystal, reliquary, or some other ornamental container worth at least 500 gp",
+      "cost": 50000,
+      "item": "srd-5.1:components-magic-jar"
+    }
+  },
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:barkskin",
+  "name": "Barkskin",
+  "text": {
+    "file": "text/spells/barkskin.md"
+  },
+  "level": 2,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a handful of oak bark"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0
+}

@@ -1,0 +1,38 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:illusory-script",
+  "name": "Illusory Script",
+  "text": {
+    "file": "text/spells/illusory-script.md"
+  },
+  "level": 1,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "somatic": true,
+    "material": {
+      "text": "a lead--based ink worth at least 10 gp, which the spell consumes",
+      "cost": 1000,
+      "consumed": true,
+      "item": "srd-5.1:components-illusory-script"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "10",
+    "seconds": 86400
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

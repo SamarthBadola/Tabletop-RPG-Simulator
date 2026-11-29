@@ -1,0 +1,7 @@
+{
+  "kind": "class",
+  "key": "srd-5.1:ranger",
+  "name": "Ranger",
+  "playable": false,
+  "spellList": "ranger"
+}

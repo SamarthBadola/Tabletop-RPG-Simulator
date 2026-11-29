@@ -1,0 +1,38 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:blight",
+  "name": "Blight",
+  "text": {
+    "file": "text/spells/blight.md"
+  },
+  "level": 4,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 5th level or higher, the damage increases by 1d8 for each slot level above 4th.",
+  "rolls": [
+    {
+      "label": "Necrotic damage",
+      "roll": "(slot_level+4)d8"
+    }
+  ]
+}

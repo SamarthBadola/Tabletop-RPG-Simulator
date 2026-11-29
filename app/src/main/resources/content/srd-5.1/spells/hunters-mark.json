@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:hunters-mark",
+  "name": "Hunter’s Mark",
+  "text": {
+    "file": "text/spells/hunters-mark.md"
+  },
+  "level": 1,
+  "school": "divination",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 90
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:ranger"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 3rd or 4th level, you can maintain your concentration on the spell for up to 8 hours. When you use a spell slot of 5th level or higher, you can maintain your concentration on the spell for up to 24 hours."
+}

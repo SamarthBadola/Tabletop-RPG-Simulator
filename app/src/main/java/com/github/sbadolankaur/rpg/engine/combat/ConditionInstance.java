@@ -6,7 +6,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** One source of a condition. Its end is an absolute deadline or an event. */
-public record ConditionInstance(String key, UUID source, End end, Long creationOrder) {
+public record ConditionInstance(
+    String key, UUID source, End end, Long creationOrder, SpellTag spell) {
   public ConditionInstance {
     Objects.requireNonNull(key);
     if (end == null) end = End.untilDispelled();
@@ -14,15 +15,46 @@ public record ConditionInstance(String key, UUID source, End end, Long creationO
   }
 
   public ConditionInstance(String key, UUID source, End end) {
-    this(key, source, end, 0L);
+    this(key, source, end, 0L, null);
+  }
+
+  public ConditionInstance(String key, UUID source, End end, Long creationOrder) {
+    this(key, source, end, creationOrder, null);
   }
 
   public ConditionInstance created(long order) {
-    return new ConditionInstance(key, source, end, order);
+    return new ConditionInstance(key, source, end, order, spell);
+  }
+
+  public ConditionInstance fromSpell(SpellTag tag) {
+    return new ConditionInstance(key, source, end, creationOrder, tag);
+  }
+
+  public boolean internal() {
+    return concentrationRecord()
+        || key.equals(com.github.sbadolankaur.rpg.engine.spell.SpellHealth.HEROISM_TEMP_HP);
+  }
+
+  public boolean concentrationRecord() {
+    return key.startsWith("concentration:");
+  }
+
+  public record SpellTag(
+      String key,
+      UUID caster,
+      int slotLevel,
+      Integer saveDc,
+      long startedAt,
+      String endsOn,
+      String repeatSave,
+      com.github.sbadolankaur.rpg.engine.kernel.Ability repeatAbility) {
+    public SpellTag(String key, UUID caster, int slotLevel, Integer saveDc, long startedAt) {
+      this(key, caster, slotLevel, saveDc, startedAt, null, null, null);
+    }
   }
 
   public ConditionInstance until(End next) {
-    return new ConditionInstance(key, source, next, creationOrder);
+    return new ConditionInstance(key, source, next, creationOrder, spell);
   }
 
   public ConditionInstance(String key, UUID source) {

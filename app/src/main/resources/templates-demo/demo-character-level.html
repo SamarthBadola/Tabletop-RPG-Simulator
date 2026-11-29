@@ -11,6 +11,7 @@
         <input type="hidden" name="actionId" th:value="${actionId}">
         <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
         <th:block th:if="${levelStep != 'class'}">
+            <th:block th:replace="~{demo-spell-choices :: preserve(${form.spells})}"></th:block>
             <input type="hidden" name="subclassKey" th:value="${form.subclassKey}">
             <input type="hidden" name="fightingStyleKey" th:value="${form.fightingStyleKey}">
             <input th:each="skill : ${form.expertiseChoices}" type="hidden" name="expertiseChoices" th:value="${skill}">
@@ -19,6 +20,7 @@
         <input th:if="${levelStep == 'ability-scores' or levelStep == 'review'}" type="hidden" name="hitPointMethod" th:value="${form.hitPointMethod}">
         <fieldset th:if="${levelStep == 'class'}">
             <legend>Class and features</legend>
+            <th:block th:replace="~{demo-spell-choices :: choices(${plan.spells})}"></th:block>
             <ul><li th:each="feature : ${plan.features}" th:text="${feature.label}"></li></ul>
             <label th:if="${plan.subclassRequired}">Subclass
                 <select name="subclassKey" required><option th:each="choice : ${plan.subclasses}" th:value="${choice.key}" th:text="${choice.label}"></option></select>

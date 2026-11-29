@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:protection-from-evil-and-good",
+  "name": "Protection from Evil and Good",
+  "text": {
+    "file": "text/spells/protection-from-evil-and-good.md"
+  },
+  "level": 1,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "holy water or powdered silver and iron, which the spell consumes",
+      "consumed": true,
+      "item": "srd-5.1:components-protection-from-evil-and-good"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

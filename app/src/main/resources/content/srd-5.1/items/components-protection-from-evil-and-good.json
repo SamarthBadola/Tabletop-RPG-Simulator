@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-protection-from-evil-and-good",
+  "name": "Components for Protection from Evil and Good",
+  "text": "holy water or powdered silver and iron, which the spell consumes",
+  "category": "gear",
+  "cost": 0,
+  "weight": 0,
+  "tier": 0
+}

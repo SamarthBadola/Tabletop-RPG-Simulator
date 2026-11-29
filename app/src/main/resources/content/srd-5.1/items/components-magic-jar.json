@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-magic-jar",
+  "name": "Components for Magic Jar",
+  "text": "a gem, crystal, reliquary, or some other ornamental container worth at least 500 gp",
+  "category": "gear",
+  "cost": 50000,
+  "weight": 0,
+  "tier": 0
+}

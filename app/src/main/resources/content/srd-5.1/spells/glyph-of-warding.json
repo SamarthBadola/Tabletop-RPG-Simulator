@@ -1,0 +1,43 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:glyph-of-warding",
+  "name": "Glyph of Warding",
+  "text": {
+    "file": "text/spells/glyph-of-warding.md"
+  },
+  "level": 3,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "hours",
+    "amount": 1
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "incense and powdered diamond worth at least 200 gp, which the spell consumes",
+      "cost": 20000,
+      "consumed": true,
+      "item": "srd-5.1:components-glyph-of-warding"
+    }
+  },
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, the damage of an explosive runes glyph increases by 1d8 for each slot level above 3rd. If you create a spell glyph, you can store any spell of up to the same level as the slot you use for the glyph of warding.",
+  "rolls": [
+    {
+      "label": "Explosive runes damage",
+      "roll": "(slot_level+2)d8"
+    }
+  ]
+}

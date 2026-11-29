@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-programmed-illusion",
+  "name": "Components for Programmed Illusion",
+  "text": "a bit of fleece and jade dust worth at least 25 gp",
+  "category": "gear",
+  "cost": 2500,
+  "weight": 0,
+  "tier": 0
+}

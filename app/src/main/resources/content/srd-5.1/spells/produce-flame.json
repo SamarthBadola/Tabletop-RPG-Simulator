@@ -1,0 +1,29 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:produce-flame",
+  "name": "Produce Flame",
+  "text": {
+    "file": "text/spells/produce-flame.md"
+  },
+  "level": 0,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "10",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

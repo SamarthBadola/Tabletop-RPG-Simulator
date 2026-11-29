@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:sending",
+  "name": "Sending",
+  "text": {
+    "file": "text/spells/sending.md"
+  },
+  "level": 3,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "unlimited"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a short piece of fine copper wire"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 6
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

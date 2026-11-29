@@ -5,6 +5,7 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
+import com.github.sbadolankaur.rpg.engine.spell.SpellTurn;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -79,9 +80,11 @@ public final class EncounterState {
       String readied,
       List<Condition> conditions,
       DeathMode deathMode,
-      Stealth stealth) {
+      Stealth stealth,
+      SpellTurn spellTurn) {
     public Tactics {
       conditions = List.copyOf(conditions);
+      if (spellTurn == null) spellTurn = SpellTurn.start();
     }
 
     public static Tactics initial(int firstRound, boolean surprised, List<Condition> conditions) {
@@ -98,7 +101,8 @@ public final class EncounterState {
           null,
           conditions,
           null,
-          null);
+          null,
+          SpellTurn.start());
     }
 
     public Tactics start(int round) {
@@ -115,7 +119,8 @@ public final class EncounterState {
           null,
           conditions,
           deathMode,
-          stealth);
+          stealth,
+          SpellTurn.start());
     }
 
     public Tactics end() {
@@ -132,7 +137,8 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     public Tactics flags(
@@ -150,7 +156,8 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          hidden ? stealth : null);
+          hidden ? stealth : null,
+          spellTurn);
     }
 
     public Tactics assigned(int round) {
@@ -167,7 +174,8 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     public Tactics retainLastTurn(int previous) {
@@ -184,7 +192,8 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     public Tactics spendReaction() {
@@ -202,7 +211,8 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     public Tactics deathSave(boolean due) {
@@ -219,7 +229,8 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     public Tactics conditions(List<Condition> next) {
@@ -236,7 +247,8 @@ public final class EncounterState {
           readied,
           next,
           deathMode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     Tactics deathMode(DeathMode mode) {
@@ -253,7 +265,8 @@ public final class EncounterState {
           readied,
           conditions,
           mode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     Tactics surprise(boolean value) {
@@ -270,7 +283,8 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          stealth);
+          stealth,
+          spellTurn);
     }
 
     Tactics stealth(Stealth next) {
@@ -287,6 +301,43 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
+          next,
+          spellTurn);
+    }
+
+    Tactics spellPayment(SpellTurn next, boolean available) {
+      return new Tactics(
+          firstRound,
+          lastTurn,
+          surprised,
+          dodging,
+          hidden,
+          available,
+          deathSaveDue,
+          helping,
+          helpedTarget,
+          readied,
+          conditions,
+          deathMode,
+          stealth,
+          next);
+    }
+
+    Tactics spellTurn(SpellTurn next) {
+      return new Tactics(
+          firstRound,
+          lastTurn,
+          surprised,
+          dodging,
+          hidden,
+          reactionAvailable,
+          deathSaveDue,
+          helping,
+          helpedTarget,
+          readied,
+          conditions,
+          deathMode,
+          stealth,
           next);
     }
 

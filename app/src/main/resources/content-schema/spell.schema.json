@@ -88,6 +88,62 @@
           "$ref": "common.schema.json#/$defs/area",
           "x-visibility": "dm"
         },
+        "targeting": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30,
+              "x-visibility": "dm"
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "x-visibility": "dm"
+            },
+            "extraPerSlot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "x-visibility": "dm"
+            },
+            "includeTypes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "vocabulary.json#/$defs/creatureType"
+              },
+              "x-visibility": "dm"
+            },
+            "excludeTypes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "vocabulary.json#/$defs/creatureType"
+              },
+              "x-visibility": "dm"
+            },
+            "requiresSight": {
+              "type": "boolean",
+              "x-visibility": "dm"
+            },
+            "requiresHearing": {
+              "type": "boolean",
+              "x-visibility": "dm"
+            },
+            "unarmored": {
+              "type": "boolean",
+              "x-visibility": "dm"
+            }
+          },
+          "required": [
+            "max"
+          ],
+          "additionalProperties": false,
+          "x-visibility": "dm"
+        },
         "components": {
           "type": "object",
           "properties": {
@@ -105,6 +161,11 @@
                 "text": {
                   "$ref": "common.schema.json#/$defs/text",
                   "x-visibility": "public"
+                },
+                "item": {
+                  "$ref": "common.schema.json#/$defs/key",
+                  "x-reference": "item",
+                  "x-visibility": "dm"
                 },
                 "cost": {
                   "type": "integer",

@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:create-undead",
+  "name": "Create Undead",
+  "text": {
+    "file": "text/spells/create-undead.md"
+  },
+  "level": 6,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 10
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "one clay pot filled with grave dirt, one clay pot filled with brackish water, and one 150 gp black onyx stone for each corpse",
+      "cost": 15000,
+      "item": "srd-5.1:components-create-undead"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a 7th--level spell slot, you can animate or reassert control over four ghouls. When you cast this spell using an 8th--level spell slot, you can animate or reassert control over five ghouls or two ghasts or wights. When you cast this spell using a 9th--level spell slot, you can animate or reassert control over six ghouls, three ghasts or wights, or two mummies."
+}

@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:commune-with-nature",
+  "name": "Commune with Nature",
+  "text": {
+    "file": "text/spells/commune-with-nature.md"
+  },
+  "level": 5,
+  "school": "divination",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0,
+  "ritual": true
+}

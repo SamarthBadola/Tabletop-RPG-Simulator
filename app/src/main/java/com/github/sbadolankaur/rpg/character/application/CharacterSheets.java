@@ -258,6 +258,7 @@ public final class CharacterSheets {
                                     0,
                                     null,
                                     ConditionInstance.Boundary.CLOCK))
+                    .filter(effect -> !effect.internal())
                     .map(ConditionInstance::key))
             .distinct()
             .map(
@@ -279,7 +280,8 @@ public final class CharacterSheets {
         level,
         proficiency,
         header.hp(),
-        Exhaustion.maximumHp(baseMaximum, state.combat().exhaustion()),
+        com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
+            baseMaximum, state.combat().exhaustion(), state.combat().effects()),
         baseMaximum,
         header.temporaryHp(),
         armorClass,

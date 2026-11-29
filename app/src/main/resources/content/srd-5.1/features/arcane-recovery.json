@@ -1,0 +1,17 @@
+{
+  "kind": "feature",
+  "key": "srd-5.1:arcane-recovery",
+  "name": "Arcane Recovery",
+  "text": {
+    "file": "text/features/arcane-recovery.md"
+  },
+  "cost": {
+    "action": "none",
+    "resource": "srd-5.1:arcane-recovery-uses"
+  },
+  "effects": [
+    {
+      "type": "rest_option"
+    }
+  ]
+}

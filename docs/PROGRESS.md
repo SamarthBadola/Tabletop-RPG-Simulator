@@ -114,9 +114,13 @@ The Compose smoke test exercises both rest kinds and verifies Hit Dice, hit poin
 
 ## Step 10 spell implementation
 
-The spell rules share the existing spent-slot state with Divine Smite and rests. The first implementation adds the Part E settings, spell progression tables for Bard and Paladin, turn restrictions, concentration save DCs, cantrip scaling, and integer spell area geometry. The bundled pack is version 0.4.0 with class spellcasting metadata. Campaigns pinned to an earlier pack retain their Divine Smite slot limits.
+The spell rules share spent-slot state with Divine Smite and rests. SRD pack 0.4.1 adds Wizard through level five, all 268 SRD 5.1 spell definitions through spell level six, and five reference-only classes. Class references remain validated at import. Character creation and advancement accept playable classes, with a direct refusal for reference-only class keys. Campaigns pinned to an earlier pack retain their installed rules until the DM upgrades them.
 
-The owner confirmed the unmapped cast contract for this step. The DM supplies area targets and can optionally supply distance and cover per target. An area spell rolls damage once and resolves a separate save per target. Counterspell will use the existing reaction flow, with the DM confirming actual range and sight. A target cell requires a map. Mapped casts will compute distance, cover, and area membership in Step 14. The approved preparation and ritual routes are separate campaign commands under the character, with player proposals for their own character through the proposal flow. A ritual advances the clock by its casting time plus 10 minutes. An interrupted ritual applies no effects.
+The DM supplies unmapped area targets and can enter distance and cover per target. An area spell rolls damage once and resolves an independent save for each target. Counterspell uses the existing reaction window and leaves unmapped range confirmation to the DM. Map placement, line of effect, and automatic area membership come in Step 14. The character spellbook offers preparation, rituals, and longer timed casts. A ritual advances the clock by its casting time plus ten minutes. An interrupted ritual applies no effects. A timed cast spends a slot only when it completes.
+
+The cast form accepts an ailment for Lesser Restoration and an effect ID for Dispel Magic. A spell component can reference the exact inventory item required or consumed. Haste adds an explicit action choice for the five eligible forms. The turn budget tracks that action separately. Player proposals follow the later player-proposal milestone.
+
+The Ruleset's Sleep example lists a roll of 9 on a d8. The test uses 8, 7, 5, 4, and 3, preserving the stated pool of 27. T-40 through T-47 remain the acceptance criteria. Every curated spell also needs an exact-event scenario.
 
 ## CI status
 

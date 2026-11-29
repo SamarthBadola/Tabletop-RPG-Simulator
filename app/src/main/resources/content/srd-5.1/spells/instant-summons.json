@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:instant-summons",
+  "name": "Instant Summons",
+  "text": {
+    "file": "text/spells/instant-summons.md"
+  },
+  "level": 6,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a sapphire worth 1,000 gp",
+      "cost": 100000,
+      "item": "srd-5.1:components-instant-summons"
+    }
+  },
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

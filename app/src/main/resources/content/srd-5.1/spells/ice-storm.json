@@ -1,0 +1,44 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:ice-storm",
+  "name": "Ice Storm",
+  "text": {
+    "file": "text/spells/ice-storm.md"
+  },
+  "level": 4,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 300
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pinch of dust and a few drops of water"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 5th level or higher, the bludgeoning damage increases by 1d8 for each slot level above 4th.",
+  "rolls": [
+    {
+      "label": "Bludgeoning damage",
+      "roll": "(slot_level-2)d8"
+    },
+    {
+      "label": "Cold damage",
+      "roll": "4d6"
+    }
+  ]
+}

@@ -49,8 +49,15 @@ def verify(pdf_path):
         source = normalize(" ".join(parts))
         if hashlib.sha256(source.encode()).hexdigest() != span["sha256"]:
             raise ValueError(f"Source span changed for {span['key']}")
-        path = CONTENT / "srd-5.1" / span["textFile"]
-        authored = normalize(re.sub(r"(?m)^- ", "", path.read_text(encoding="utf-8")))
+        pack = CONTENT / "srd-5.1"
+        if "definitionFile" in span:
+            value = json.loads((pack / span["definitionFile"]).read_text(encoding="utf-8"))
+            for field in span["field"].split("/"):
+                value = value[field]
+            authored = normalize(value)
+        else:
+            path = pack / span["textFile"]
+            authored = normalize(re.sub(r"(?m)^- ", "", path.read_text(encoding="utf-8")))
         if authored != source:
             for expected, actual in zip(source.split(), authored.split()):
                 if actual != expected:

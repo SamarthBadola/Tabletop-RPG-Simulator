@@ -1,0 +1,7 @@
+{
+  "kind": "class",
+  "key": "srd-5.1:warlock",
+  "name": "Warlock",
+  "playable": false,
+  "spellList": "warlock"
+}

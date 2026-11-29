@@ -1,0 +1,12 @@
+{
+  "kind": "resource",
+  "key": "srd-5.1:arcane-recovery-uses",
+  "name": "Arcane Recovery",
+  "max": "1",
+  "recharge": [
+    {
+      "on": "LONG_REST",
+      "restore": "all"
+    }
+  ]
+}

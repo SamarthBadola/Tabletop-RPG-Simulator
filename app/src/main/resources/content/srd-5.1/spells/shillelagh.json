@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:shillelagh",
+  "name": "Shillelagh",
+  "text": {
+    "file": "text/spells/shillelagh.md"
+  },
+  "level": 0,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "mistletoe, a shamrock leaf, and a club or quarterstaff"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

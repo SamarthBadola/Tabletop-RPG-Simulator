@@ -1,0 +1,28 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:eldritch-blast",
+  "name": "Eldritch Blast",
+  "text": {
+    "file": "text/spells/eldritch-blast.md"
+  },
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:warlock"
+  ],
+  "tier": 0
+}

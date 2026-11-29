@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:flame-blade",
+  "name": "Flame Blade",
+  "text": {
+    "file": "text/spells/flame-blade.md"
+  },
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "leaf of sumac"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d6 for every two slot levels above 2nd."
+}
