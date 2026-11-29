@@ -37,6 +37,7 @@
   "rolls": [
     {
       "label": "Explosive runes damage",
+      "applyAs": "glyph_damage",
       "roll": "(slot_level+2)d8"
     }
   ]

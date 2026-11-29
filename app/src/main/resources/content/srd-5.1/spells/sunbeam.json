@@ -34,6 +34,7 @@
   "rolls": [
     {
       "label": "Radiant damage",
+      "applyAs": "radiant",
       "roll": "6d8"
     }
   ]

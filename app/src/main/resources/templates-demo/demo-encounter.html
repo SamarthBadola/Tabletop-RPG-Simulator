@@ -235,6 +235,10 @@
                         <label><input type="checkbox" name="targetIds" th:value="${creature.id}">
                             <span th:text="${creature.name}"></span>
                         </label>
+                        <label th:if="${acting.features.contains('srd-5.1:sculpt-spells') and creature.id != acting.id}">
+                            <input type="checkbox" name="sculptedTargetIds" th:value="${creature.id}">
+                            Protect with Sculpt Spells
+                        </label>
                         <label>Distance (feet)
                             <input type="number" min="0" th:name="|targetDistanceFeet[${creature.id}]|">
                         </label>
@@ -248,6 +252,9 @@
                         </label>
                     </div>
                 </fieldset>
+                <label><input type="checkbox" name="nearbyHostile" value="true">
+                    A hostile creature who can see the caster is within 5 feet and can act
+                </label>
                 <label>Ailment for Lesser Restoration <input name="conditionKey"></label>
                 <label>Effect ID for Dispel Magic <input name="effectId"></label>
                 <button type="submit">Cast</button>
@@ -526,6 +533,28 @@
             <pre th:text="${event.displayPayload().toPrettyString()}"></pre>
             <a th:if="${event.type == 'AttackResolved' and fight.table.phase.name() == 'ACTIVE'}"
                th:href="@{${commandPath + '/overrides/new'}(kind='set-hit-points',combatantId=${event.payload.path('targetId').asString()},entryId=${event.id})}">Correct this entry</a>
+            <th:block th:if="${event.type == 'SpellEffectRolled' and fight.table.phase.name() == 'ACTIVE'}">
+                <form th:each="target : ${event.payload.path('targets').valueStream().toList()}"
+                      th:action="@{${commandPath + '/spell-roll-applications'}}" method="post">
+                    <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                    <input type="hidden" name="rollId" th:value="${event.id}">
+                    <input type="hidden" name="targetId" th:value="${target.path('id').asString()}">
+                    <label>Amount
+                        <input type="number" name="amount" min="0" required
+                               th:max="${event.payload.path('total').asInt()}"
+                               th:value="${event.payload.path('total').asInt()}">
+                    </label>
+                    <label th:if="${event.payload.path('applyAs').asString() == 'glyph_damage'}">Damage type
+                        <select name="damageType" required>
+                            <option value="">Choose a type</option>
+                            <option value="acid">Acid</option><option value="cold">Cold</option>
+                            <option value="fire">Fire</option><option value="lightning">Lightning</option>
+                            <option value="thunder">Thunder</option>
+                        </select>
+                    </label>
+                    <button type="submit" th:text="|Apply to ${target.path('name').asString()}|"></button>
+                </form>
+            </th:block>
             <span th:if="${event.annotation != null}" th:text="${event.annotation}"></span>
             <a th:if="${event.id == fight.reversible}"
                 th:href="@{${commandPath + '/overrides/new'}(kind='undo-last',entryId=${event.id})}">Undo latest change</a>

@@ -183,6 +183,7 @@ public class EncounterCommands {
         || request instanceof CombatSpellcasting.Cast
         || request instanceof CombatSpellcasting.Concentration
         || request instanceof CombatSpellcasting.Support
+        || request instanceof CombatSpellcasting.ApplyRoll
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -202,7 +203,8 @@ public class EncounterCommands {
               request instanceof CombatSpellcasting.Cast cast ? cast : null,
               null,
               request instanceof CombatSpellcasting.Concentration focus ? focus : null,
-              request instanceof CombatSpellcasting.Support support ? support : null);
+              request instanceof CombatSpellcasting.Support support ? support : null,
+              request instanceof CombatSpellcasting.ApplyRoll application ? application : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -450,7 +452,8 @@ public class EncounterCommands {
             saved.cast(),
             context.spellPayments(),
             saved.concentration(),
-            saved.support());
+            saved.support(),
+            saved.applyRoll());
     var next =
         new Window(
             id,
@@ -551,11 +554,13 @@ public class EncounterCommands {
       CombatSpellcasting.Cast cast,
       SpellPayments spellPayments,
       CombatSpellcasting.Concentration concentration,
-      CombatSpellcasting.Support support) {
+      CombatSpellcasting.Support support,
+      CombatSpellcasting.ApplyRoll applyRoll) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
       if (support != null) return "spell-support";
+      if (applyRoll != null) return "spell-roll-applications";
       if (action != null) return "attack";
       if (move != null) return "move";
       if (check != null) return check.save() ? "save" : "check";
@@ -567,6 +572,7 @@ public class EncounterCommands {
       if (cast != null) CombatSpellcasting.resolve(context, cast);
       else if (concentration != null) SpellFocus.resolve(context, concentration);
       else if (support != null) CombatSpellcasting.support(context, support);
+      else if (applyRoll != null) CombatSpellcasting.applyRoll(context, applyRoll);
       else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
       else if (check != null) CombatActions.resolveCheck(context, check);
@@ -687,6 +693,12 @@ public class EncounterCommands {
 
     RandomSource random() {
       return replay == null ? random : replay.random();
+    }
+
+    java.util.Optional<JsonNode> spellRoll(UUID rollId, UUID targetId) {
+      if (rollId == null) throw CombatSpellcasting.invalid("rollId", "INCORRECT");
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "INCORRECT");
+      return store.unusedSpellRoll(table.id(), rollId, targetId);
     }
 
     ReactionReplay reactions() {

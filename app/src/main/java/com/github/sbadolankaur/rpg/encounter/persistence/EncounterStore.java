@@ -327,6 +327,33 @@ public class EncounterStore {
         .single();
   }
 
+  public Optional<JsonNode> unusedSpellRoll(UUID encounter, UUID rollId, UUID targetId) {
+    return jdbc.sql(
+            """
+        SELECT roll.payload FROM combat_event roll
+        WHERE roll.encounter_id = ? AND roll.id = ? AND roll.type = 'SpellEffectRolled'
+        AND NOT EXISTS (
+          SELECT 1 FROM combat_event origin
+          JOIN combat_event undone ON undone.encounter_id = origin.encounter_id
+            AND undone.type IN ('ActionUndone', 'CorrectionUndone')
+            AND undone.payload->>'entryId' = origin.id::text
+          WHERE origin.encounter_id = roll.encounter_id AND origin.action_id = roll.action_id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM combat_event applied
+          WHERE applied.encounter_id = roll.encounter_id AND applied.type = 'SpellRollApplied'
+            AND applied.payload->>'rollId' = roll.id::text AND applied.payload->>'targetId' = ?
+            AND NOT EXISTS (
+              SELECT 1 FROM combat_event undone WHERE undone.encounter_id = applied.encounter_id
+                AND undone.type = 'ActionUndone' AND undone.payload->>'entryId' = applied.id::text
+            )
+        )
+        """)
+        .params(encounter, rollId, targetId.toString())
+        .query((row, index) -> json.readTree(row.getString(1)))
+        .optional();
+  }
+
   public Optional<Event> latestReversible(UUID encounter) {
     return jdbc.sql(
             "SELECT "

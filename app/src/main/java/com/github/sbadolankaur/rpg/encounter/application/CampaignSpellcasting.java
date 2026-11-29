@@ -331,8 +331,25 @@ public class CampaignSpellcasting {
                   ? SpellBook.ritual(true, true, spell.castingSeconds(), request.interrupted())
                       .seconds()
                   : spell.castingSeconds();
+          var previousFocus =
+              state.combat().effects().stream()
+                  .filter(SpellFocus::isMarker)
+                  .filter(effect -> effect.end().seconds() > clock.gameSeconds())
+                  .findFirst();
+          previousFocus.ifPresent(
+              effect -> expireFocus(campaign, actor, effect.source(), clock.gameSeconds()));
           var advance = time.advance(campaign, actor, clock.gameSeconds(), elapsed);
+          ConditionInstance nextFocus = null;
           if (!request.interrupted()) {
+            if (spell.concentration()) {
+              nextFocus =
+                  SpellFocus.marker(
+                      character, spell, slot, advance.gameSeconds(), envelope.actionId());
+              var effects =
+                  new java.util.ArrayList<>(characters.combatMetadata(character).effects());
+              effects.add(nextFocus);
+              characters.setConditionEffects(character, effects);
+            }
             if (!request.ritual() && slot > 0)
               characters.spellSlot(
                   character, slot, caster.slots().spend(spell.level(), slot).used().get(slot));
@@ -353,6 +370,11 @@ public class CampaignSpellcasting {
           payload.put("targetIds", targets);
           payload.put("interrupted", request.interrupted());
           payload.put("timeSpentSeconds", elapsed);
+          if (nextFocus != null) payload.put("concentrationEndsAt", nextFocus.end().seconds());
+          previousFocus.ifPresent(
+              effect ->
+                  payload.put(
+                      "concentrationEnded", effect.key().substring("concentration:".length())));
           if (!request.ritual()) payload.put("slotLevel", slot);
           if (!request.interrupted())
             payload.put("manualEffectText", spell.definition().fields().get("text"));
@@ -372,6 +394,23 @@ public class CampaignSpellcasting {
               withEnforcement(advance.settingsRead(), enforcement),
               events);
         });
+  }
+
+  private void expireFocus(UUID campaign, UUID dm, UUID source, long now) {
+    for (var character : characters.list(campaign, dm, true)) {
+      var before = characters.combatMetadata(character.id()).effects();
+      if (before.stream().noneMatch(effect -> source.equals(effect.source()))) continue;
+      // Let the clock resolver expire every linked effect, including its derived hit points.
+      var after =
+          before.stream()
+              .map(
+                  effect ->
+                      source.equals(effect.source())
+                          ? effect.until(ConditionInstance.End.clock(now))
+                          : effect)
+              .toList();
+      characters.setConditionEffects(character.id(), after);
+    }
   }
 
   private static boolean knows(

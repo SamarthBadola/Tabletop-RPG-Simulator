@@ -33,6 +33,7 @@
   "rolls": [
     {
       "label": "Force damage",
+      "applyAs": "force",
       "roll": "(3*slot_level-8)d6+40"
     }
   ]

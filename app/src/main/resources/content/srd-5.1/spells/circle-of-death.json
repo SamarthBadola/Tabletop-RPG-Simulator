@@ -36,6 +36,7 @@
   "rolls": [
     {
       "label": "Necrotic damage",
+      "applyAs": "necrotic",
       "roll": "(2*slot_level-4)d6"
     }
   ]

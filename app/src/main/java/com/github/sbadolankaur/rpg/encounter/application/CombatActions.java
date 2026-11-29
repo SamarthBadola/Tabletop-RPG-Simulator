@@ -196,7 +196,7 @@ public class CombatActions {
             weapon.criticalOn(),
             CombatConditions.automaticCritical(target.conditions(), request.distance()));
     context.dice("Attack", request.actor(), attack.roll());
-    SpellConditions.endOnAttackOrCast(context, request.actor(), true);
+    SpellConditions.endOnAttackRoll(context, request.actor());
     if (attacker.vitals().inspiration() != null) {
       boolean criticalOnHit =
           CombatConditions.automaticCritical(target.conditions(), request.distance());
@@ -357,6 +357,7 @@ public class CombatActions {
             target.owner(),
             target.name() + " now has " + after.health().current() + " hit points.");
     }
+    SpellConditions.endOnCast(context, request.actor());
     context.dm(
         "AttackResolved",
         Map.of(
@@ -995,6 +996,15 @@ public class CombatActions {
 
   static List<Map<String, Object>> resolveCheck(
       Context context, Check form, boolean internal, RollMode selectedMode) {
+    return resolveCheck(context, form, internal, selectedMode, java.util.Set.of());
+  }
+
+  static List<Map<String, Object>> resolveCheck(
+      Context context,
+      Check form,
+      boolean internal,
+      RollMode selectedMode,
+      java.util.Set<UUID> automaticSuccess) {
     context.acting(form.actor());
     if (form.ability() == null
         || form.combatants().isEmpty()
@@ -1026,6 +1036,7 @@ public class CombatActions {
     var rolling =
         form.combatants().stream()
             .map(id -> target(context, id))
+            .filter(subject -> !automaticSuccess.contains(subject.entry().id()))
             .filter(subject -> !forcedFailure(form, subject))
             .toList();
     var decisions = new ArrayList<String>();
@@ -1047,9 +1058,16 @@ public class CombatActions {
     var outcome = new ArrayList<Map<String, Object>>();
     for (UUID subject : form.combatants()) {
       var creature = target(context, subject);
-      boolean forced = forcedFailure(form, creature);
       Map<String, Object> result = new LinkedHashMap<>();
       result.put("combatantId", subject);
+      if (automaticSuccess.contains(subject)) {
+        result.put("automaticFailure", false);
+        result.put("automaticSuccess", true);
+        result.put("success", true);
+        outcome.add(result);
+        continue;
+      }
+      boolean forced = forcedFailure(form, creature);
       result.put("automaticFailure", forced);
       if (!forced) {
         int bonus =

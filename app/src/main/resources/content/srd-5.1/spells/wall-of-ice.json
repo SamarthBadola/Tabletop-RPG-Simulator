@@ -34,10 +34,12 @@
   "rolls": [
     {
       "label": "Cold damage",
+      "applyAs": "cold",
       "roll": "(2*slot_level-2)d6"
     },
     {
       "label": "Frigid air damage",
+      "applyAs": "cold",
       "roll": "(slot_level-1)d6"
     }
   ]

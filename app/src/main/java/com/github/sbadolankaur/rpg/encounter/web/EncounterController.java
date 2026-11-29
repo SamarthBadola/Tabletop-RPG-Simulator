@@ -338,7 +338,9 @@ class EncounterController {
             distances,
             cover,
             form.optional("conditionKey"),
-            form.uuid("effectId"));
+            form.uuid("effectId"),
+            form.ids("sculptedTargetIds"),
+            form.flag("nearbyHostile"));
     return updated(
         campaign,
         id,
@@ -346,6 +348,32 @@ class EncounterController {
         request,
         model,
         spells.cast(campaign, id, actor, form.envelope(), cast),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/spell-roll-applications")
+  Object applySpellRoll(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var application =
+        new CombatSpellcasting.ApplyRoll(
+            form.uuid("rollId"),
+            form.uuid("targetId"),
+            form.integer("amount"),
+            form.optional("damageType"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        spells.applyRoll(campaign, id, actor, form.envelope(), application),
         "workspace");
   }
 

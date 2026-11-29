@@ -33,6 +33,7 @@
   "rolls": [
     {
       "label": "Lightning damage",
+      "applyAs": "lightning",
       "roll": "10d8"
     }
   ]

@@ -34,10 +34,12 @@
   "rolls": [
     {
       "label": "Bludgeoning damage",
+      "applyAs": "bludgeoning",
       "roll": "(slot_level-2)d8"
     },
     {
       "label": "Cold damage",
+      "applyAs": "cold",
       "roll": "4d6"
     }
   ]

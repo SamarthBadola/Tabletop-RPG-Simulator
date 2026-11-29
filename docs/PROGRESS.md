@@ -120,6 +120,10 @@ The DM supplies unmapped area targets and can enter distance and cover per targe
 
 The cast form accepts an ailment for Lesser Restoration and an effect ID for Dispel Magic. A spell component can reference the exact inventory item required or consumed. Haste adds an explicit action choice for the five eligible forms. The turn budget tracks that action separately. Player proposals follow the later player-proposal milestone.
 
+Sculpt Spells records the visible targets chosen on the cast form. Their saves succeed automatically, and protected targets take no damage from the spell's save-for-half effect. For an unmapped ranged spell attack, the DM can indicate an adjacent hostile using the same convention as a ranged weapon attack. Invisibility remains in effect until the attack or cast resolves.
+
+Tier 1 damage and healing rolls appear in the combat log. The DM can apply a roll to each selected target once, with an optional reduction for the adjudicated outcome. Damage uses the combat damage pipeline, including concentration. Tier 0 casts place the spell text in the DM log. Completing a concentration ritual starts its duration at completion. Starting another long cast ends the old concentration even if the new casting is interrupted.
+
 The Ruleset's Sleep example lists a roll of 9 on a d8. The test uses 8, 7, 5, 4, and 3, preserving the stated pool of 27. T-40 through T-47 remain the acceptance criteria. Every curated spell also needs an exact-event scenario.
 
 ## CI status

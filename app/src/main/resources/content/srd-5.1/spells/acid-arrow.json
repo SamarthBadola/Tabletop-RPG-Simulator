@@ -32,10 +32,12 @@
   "rolls": [
     {
       "label": "Initial acid damage",
+      "applyAs": "acid",
       "roll": "(slot_level+2)d4"
     },
     {
       "label": "Later acid damage",
+      "applyAs": "acid",
       "roll": "(slot_level)d4"
     }
   ]

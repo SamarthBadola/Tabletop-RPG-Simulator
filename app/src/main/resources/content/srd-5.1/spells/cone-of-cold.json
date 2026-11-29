@@ -32,6 +32,7 @@
   "rolls": [
     {
       "label": "Cold damage",
+      "applyAs": "cold",
       "roll": "(slot_level+3)d8"
     }
   ]

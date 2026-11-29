@@ -350,13 +350,17 @@ final class SpellConditions {
     }
   }
 
-  static void endOnAttackOrCast(Context context, UUID target, boolean attack) {
+  static void endOnCast(Context context, UUID caster) {
     removeTriggered(
         context,
-        target,
+        caster,
         effect ->
             "attack_or_cast".equals(effect.spell().endsOn())
-                || attack && "attack_roll".equals(effect.spell().endsOn()));
+                && !context.rootActionId.equals(effect.source()));
+  }
+
+  static void endOnAttackRoll(Context context, UUID attacker) {
+    removeTriggered(context, attacker, effect -> "attack_roll".equals(effect.spell().endsOn()));
   }
 
   private static boolean removeTriggered(

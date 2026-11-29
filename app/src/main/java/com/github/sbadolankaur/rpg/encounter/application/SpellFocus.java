@@ -34,14 +34,8 @@ final class SpellFocus {
   }
 
   static void start(Context context, UUID caster, SpellDefinition spell, int slot) {
-    long deadline = Math.addExact(context.seconds, durationSeconds(spell, slot));
-    var end = new ConditionInstance.End(DurationKind.CONCENTRATION, null, deadline, null);
-    CombatEffects.add(
-        context,
-        context.creature(caster),
-        new ConditionInstance(MARKER + spell.key(), context.rootActionId, end)
-            .fromSpell(
-                new ConditionInstance.SpellTag(spell.key(), caster, slot, null, context.seconds)));
+    var marker = marker(caster, spell, slot, context.seconds, context.rootActionId);
+    CombatEffects.add(context, context.creature(caster), marker);
     context.dm(
         "ConcentrationStarted",
         Map.of(
@@ -52,7 +46,15 @@ final class SpellFocus {
             "slotLevel",
             slot,
             "endsAtSeconds",
-            deadline));
+            marker.end().seconds()));
+  }
+
+  static ConditionInstance marker(
+      UUID caster, SpellDefinition spell, int slot, long startedAt, UUID source) {
+    long deadline = Math.addExact(startedAt, durationSeconds(spell, slot));
+    var end = new ConditionInstance.End(DurationKind.CONCENTRATION, null, deadline, null);
+    return new ConditionInstance(MARKER + spell.key(), source, end)
+        .fromSpell(new ConditionInstance.SpellTag(spell.key(), caster, slot, null, startedAt));
   }
 
   static long durationSeconds(SpellDefinition spell, int slot) {

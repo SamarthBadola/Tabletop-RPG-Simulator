@@ -31,6 +31,7 @@
   "rolls": [
     {
       "label": "Healing",
+      "applyAs": "healing",
       "roll": "(slot_level-2)d8 + spell_mod"
     }
   ]

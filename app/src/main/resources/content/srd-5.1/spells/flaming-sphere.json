@@ -35,6 +35,7 @@
   "rolls": [
     {
       "label": "Fire damage",
+      "applyAs": "fire",
       "roll": "(slot_level)d6"
     }
   ]

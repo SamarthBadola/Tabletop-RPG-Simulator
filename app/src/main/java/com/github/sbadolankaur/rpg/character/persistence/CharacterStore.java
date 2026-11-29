@@ -351,6 +351,12 @@ public class CharacterStore {
         .single();
   }
 
+  public void setConditionEffects(UUID id, List<ConditionInstance> effects) {
+    jdbc.sql("UPDATE player_character SET condition_effects=CAST(? AS jsonb) WHERE id=?")
+        .params(json.writeValueAsString(effects), id)
+        .update();
+  }
+
   public void combatVitals(
       UUID id,
       int hp,

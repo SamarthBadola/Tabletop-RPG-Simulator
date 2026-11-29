@@ -32,6 +32,13 @@ final class SpellReactions {
     return !counterOffers(context, caster.entry().id()).isEmpty();
   }
 
+  static boolean canShield(Context context, List<UUID> targets) {
+    return targets.stream()
+        .map(context::creature)
+        .anyMatch(
+            target -> !shielded(target) && !reactionSlots(context, target, SHIELD, 10).isEmpty());
+  }
+
   static boolean onCast(
       Context context, UUID caster, SpellDefinition spell, int slot, List<UUID> targets) {
     if (context.reactions() == null) return false;
@@ -165,9 +172,10 @@ final class SpellReactions {
     UUID instance =
         CombatSpellcasting.commit(
             context, reactor, spell, level, casting, SpellTurn.CastingTime.REACTION, List.of());
-    return context.reactions().nested(key, () -> onCast(context, decider, spell, level, List.of()))
-        ? null
-        : new ReactionCast(casting, instance);
+    boolean countered =
+        context.reactions().nested(key, () -> onCast(context, decider, spell, level, List.of()));
+    SpellConditions.endOnCast(context, decider);
+    return countered ? null : new ReactionCast(casting, instance);
   }
 
   private static List<Offer> counterOffers(Context context, UUID caster) {
