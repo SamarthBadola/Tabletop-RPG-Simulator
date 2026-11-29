@@ -28,6 +28,23 @@ class EncounterGeometryTest {
         .doesNotThrowAnyException();
   }
 
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+    "true, false, targetDistanceFeet",
+    "false, true, targetCover"
+  })
+  void mappedSpellCastsRefuseOverrides(boolean distance, boolean cover, String field) {
+    assertThatThrownBy(() -> EncounterGeometry.MAPPED.validateSpellOverrides(distance, cover))
+        .isInstanceOfSatisfying(
+            CampaignException.class,
+            violation -> {
+              assertThat(violation.code()).isEqualTo(Code.VALIDATION_FAILED);
+              assertThat(violation.fields()).containsExactly(new FieldError(field, "INCORRECT"));
+            });
+    assertThatCode(() -> EncounterGeometry.UNMAPPED.validateSpellOverrides(distance, cover))
+        .doesNotThrowAnyException();
+  }
+
   @Test
   void mappedEncountersRefuseManualMovement() {
     assertThatThrownBy(EncounterGeometry.MAPPED::requireManualMovement)

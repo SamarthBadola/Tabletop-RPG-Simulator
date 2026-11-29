@@ -1,0 +1,13 @@
+{
+  "kind": "monster",
+  "key": "step10-test:goblin",
+  "name": "Goblin test target",
+  "size": "small",
+  "type": "humanoid",
+  "alignment": "unaligned",
+  "ac": {"value": 10},
+  "hp": {"dice": "6d6", "average": 21},
+  "speeds": {"walk": 30},
+  "abilities": {"str": 10, "dex": 14, "con": 10, "int": 10, "wis": 10, "cha": 10},
+  "challenge": {"cr": 0, "xp": 0, "proficiencyBonus": 2}
+}

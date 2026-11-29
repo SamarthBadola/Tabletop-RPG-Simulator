@@ -613,13 +613,13 @@ public class CombatSpellcasting {
     if (spell.key().equals(SpellFocus.HASTE) && count != 1)
       throw invalid("targetIds", "OUT_OF_RANGE");
     if (request.targetCell() != null) throw invalid("targetCell", "INCORRECT");
-    boolean mapped = context.geometry == EncounterGeometry.MAPPED;
-    if (mapped && request.nearbyHostile()) throw invalid("nearbyHostile", "INCORRECT");
-    if (mapped && !request.targetDistanceFeet().isEmpty()
-        || !request.targetIds().containsAll(request.targetDistanceFeet().keySet()))
+    if (context.geometry == EncounterGeometry.MAPPED && request.nearbyHostile())
+      throw invalid("nearbyHostile", "INCORRECT");
+    context.geometry.validateSpellOverrides(
+        !request.targetDistanceFeet().isEmpty(), !request.targetCover().isEmpty());
+    if (!request.targetIds().containsAll(request.targetDistanceFeet().keySet()))
       throw invalid("targetDistanceFeet", "INCORRECT");
-    if (mapped && !request.targetCover().isEmpty()
-        || !request.targetIds().containsAll(request.targetCover().keySet()))
+    if (!request.targetIds().containsAll(request.targetCover().keySet()))
       throw invalid("targetCover", "INCORRECT");
     if (!spell.area() && request.targetCover().containsValue(Cover.TOTAL))
       throw new CampaignException(Code.CAST_NO_CLEAR_PATH);

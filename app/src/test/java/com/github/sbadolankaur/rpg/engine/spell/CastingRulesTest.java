@@ -3,15 +3,13 @@ package com.github.sbadolankaur.rpg.engine.spell;
 import static com.github.sbadolankaur.rpg.engine.spell.SpellTurn.CastingTime.ACTION;
 import static com.github.sbadolankaur.rpg.engine.spell.SpellTurn.CastingTime.BONUS_ACTION;
 import static com.github.sbadolankaur.rpg.engine.spell.SpellTurn.CastingTime.REACTION;
-import static com.github.sbadolankaur.rpg.engine.spell.SpellTurn.Rule.ANY_TURN;
-import static com.github.sbadolankaur.rpg.engine.spell.SpellTurn.Rule.OFF;
-import static com.github.sbadolankaur.rpg.engine.spell.SpellTurn.Rule.OWN_TURN;
-import static com.github.sbadolankaur.rpg.engine.spell.SpellTurn.Rule.REACTION_EXEMPT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CastingRulesTest {
   @Test
@@ -28,29 +26,32 @@ class CastingRulesTest {
     assertThatThrownBy(() -> slots.spend(1, 2)).isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test
-  void we3BonusActionLimitAppliesInBothOrders() {
+  @ParameterizedTest
+  @CsvSource({
+    "OWN_TURN, false, false, true",
+    "ANY_TURN, false, false, false",
+    "REACTION_EXEMPT, false, true, true",
+    "OFF, true, true, true"
+  })
+  void we3BonusActionLimitAppliesInBothOrders(
+      SpellTurn.Rule rule, boolean actionAllowed, boolean ownTurnReaction, boolean laterReaction) {
     var afterHealingWord = SpellTurn.start().record(BONUS_ACTION, 1, true);
-    assertThat(afterHealingWord.permits(OWN_TURN, ACTION, 1, true)).isFalse();
-    assertThat(afterHealingWord.permits(OWN_TURN, ACTION, 0, true)).isTrue();
-    var afterFireball = SpellTurn.start().record(ACTION, 3, true);
-    assertThat(afterFireball.permits(OWN_TURN, BONUS_ACTION, 2, true)).isFalse();
-    assertThat(afterFireball.permits(OWN_TURN, REACTION, 3, true)).isTrue();
-    assertThat(SpellTurn.start().record(ACTION, 0, true).permits(OWN_TURN, BONUS_ACTION, 0, true))
-        .isTrue();
-  }
+    assertThat(afterHealingWord.permits(rule, ACTION, 1, true)).isEqualTo(actionAllowed);
+    assertThat(afterHealingWord.permits(rule, ACTION, 0, true)).isTrue();
 
-  @Test
-  void reactionExceptionsRespectWhoseTurnItIsAndTheSelectedRule() {
+    var afterFireball = SpellTurn.start().record(ACTION, 3, true);
+    assertThat(afterFireball.permits(rule, BONUS_ACTION, 2, true)).isEqualTo(actionAllowed);
+    assertThat(afterFireball.permits(rule, REACTION, 3, true)).isTrue();
+    assertThat(SpellTurn.start().record(ACTION, 0, true).permits(rule, BONUS_ACTION, 1, true))
+        .isTrue();
+
     var afterMistyStep = SpellTurn.start().record(BONUS_ACTION, 2, true);
-    assertThat(afterMistyStep.permits(OWN_TURN, REACTION, 1, true)).isFalse();
-    assertThat(afterMistyStep.permits(OWN_TURN, REACTION, 1, false)).isTrue();
-    assertThat(afterMistyStep.permits(ANY_TURN, REACTION, 1, false)).isFalse();
-    assertThat(afterMistyStep.permits(REACTION_EXEMPT, REACTION, 1, true)).isTrue();
-    assertThat(afterMistyStep.permits(OFF, ACTION, 1, true)).isTrue();
-    var afterShield = SpellTurn.start().record(REACTION, 1, true);
-    assertThat(afterShield.permits(OWN_TURN, BONUS_ACTION, 2, true)).isFalse();
-    assertThat(afterShield.permits(REACTION_EXEMPT, BONUS_ACTION, 2, true)).isTrue();
+    assertThat(afterMistyStep.permits(rule, REACTION, 1, true)).isEqualTo(ownTurnReaction);
+    assertThat(afterMistyStep.permits(rule, REACTION, 1, false)).isEqualTo(laterReaction);
+    assertThat(SpellTurn.start().record(REACTION, 1, true).permits(rule, BONUS_ACTION, 2, true))
+        .isEqualTo(ownTurnReaction);
+    assertThat(SpellTurn.start().record(REACTION, 1, false).permits(rule, BONUS_ACTION, 2, true))
+        .isTrue();
   }
 
   @Test

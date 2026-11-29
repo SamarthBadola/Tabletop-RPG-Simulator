@@ -1242,6 +1242,7 @@ class EncounterController {
     Boolean hasteAction() {
       if (!values.containsKey("hasteAction")) return null;
       if (List.of("true").equals(values.get("hasteAction"))) return true;
+      if (List.of("false").equals(values.get("hasteAction"))) return false;
       throw new CampaignException(new CampaignException.FieldError("hasteAction", "INCORRECT"));
     }
 
