@@ -405,6 +405,7 @@ public class EncounterCommands {
         || request instanceof CombatSpellcasting.CompleteDelayed
         || request instanceof CombatSpellcasting.TriggerReadied
         || request instanceof MonsterLairs.Use
+        || request instanceof MonsterActions.Use
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -429,7 +430,8 @@ public class EncounterCommands {
               request instanceof CombatSpellcasting.CompleteDelayed completion ? completion : null,
               request instanceof CombatSpellcasting.TriggerReadied trigger ? trigger : null,
               endTurn && request == null,
-              request instanceof MonsterLairs.Use lair ? lair : null);
+              request instanceof MonsterLairs.Use lair ? lair : null,
+              request instanceof MonsterActions.Use monsterAction ? monsterAction : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -682,7 +684,8 @@ public class EncounterCommands {
             saved.completeDelayed(),
             saved.triggerReadied(),
             saved.lairEnd(),
-            saved.lair());
+            saved.lair(),
+            saved.monsterAction());
     var next =
         new Window(
             id,
@@ -788,7 +791,8 @@ public class EncounterCommands {
       CombatSpellcasting.CompleteDelayed completeDelayed,
       CombatSpellcasting.TriggerReadied triggerReadied,
       boolean lairEnd,
-      MonsterLairs.Use lair) {
+      MonsterLairs.Use lair,
+      MonsterActions.Use monsterAction) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -799,6 +803,7 @@ public class EncounterCommands {
       if (action != null) return "attack";
       if (move != null) return "move";
       if (lair != null) return "lair-actions";
+      if (monsterAction != null) return "monster-actions";
       if (check != null) return check.save() ? "save" : "check";
       if (feature != null) return "turn-unholy";
       return endTurn != null || lairEnd ? "end-turn" : "death-save";
@@ -815,6 +820,7 @@ public class EncounterCommands {
       else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
       else if (lair != null) MonsterLairs.execute(context, lair);
+      else if (monsterAction != null) MonsterActions.run(context, monsterAction);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
       else if (endTurn != null || lairEnd) Encounters.resolveEndTurn(context, endTurn);

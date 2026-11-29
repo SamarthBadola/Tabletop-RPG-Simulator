@@ -149,7 +149,18 @@ public class Encounters {
                               spell ->
                                   new Choice(
                                       spell.instance().toString(), spell.cast().readiedTrigger()))
-                          .toList());
+                          .toList(),
+                      entry.monster() == null
+                          ? List.of()
+                          : MonsterTraits.usableActions(
+                              content.find("monster", entry.monster()).orElseThrow().fields(),
+                              entry),
+                      entry.state().form(),
+                      entry.monster() == null
+                          ? List.of()
+                          : MonsterTraits.formKeys(
+                              content.find("monster", entry.monster()).orElseThrow().fields()),
+                      entry.state().legendaryPoints());
                 })
             .toList();
     var players =
@@ -319,7 +330,23 @@ public class Encounters {
             int ordinal =
                 context.entries.values().stream().mapToInt(Entry::ordinal).max().orElse(0) + 1;
             var entry =
-                new Entry(row, form.character(), form.monster(), ordinal, null, null, tactics, npc);
+                new Entry(
+                    row,
+                    form.character(),
+                    form.monster(),
+                    ordinal,
+                    null,
+                    null,
+                    tactics,
+                    npc,
+                    monster == null
+                        ? null
+                        : MonsterTraits.initial(
+                            roster
+                                .content(campaign, actor)
+                                .find("monster", form.monster())
+                                .orElseThrow()
+                                .fields()));
             context.add(entry);
             var creature = context.creature(row);
             if (active) {
@@ -507,6 +534,28 @@ public class Encounters {
         context -> MonsterLairs.execute(context, use));
   }
 
+  public Reply monsterAction(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, MonsterActions.Use use) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "monster-actions", use, true, context -> {});
+  }
+
+  public record FormChange(UUID actorId, String form) {}
+
+  /** Changing form takes an action (RS-MON-024). Nothing else about the stat block is swapped. */
+  public Reply formChange(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, FormChange change) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "form-changes",
+        change,
+        true,
+        context -> MonsterTraits.changeForm(context, change.actorId(), change.form()));
+  }
+
   public Reply endTurn(UUID cp, UUID id, UUID actor, Envelope envelope, UUID combatant) {
     return commands.run(
         cp,
@@ -650,8 +699,10 @@ public class Encounters {
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
     ThrownItems.atTurnStart(context, next.id());
     SpellConditions.startTurn(context, next.id());
+    MonsterTraits.startOfTurn(context, next.id());
     var creature = context.creature(next.id());
-    if (creature.vitals().health().state() == State.DYING) {
+    if (creature.vitals().health().state() == State.DYING
+        && !creature.entry().state().dyingByTrait()) {
       context.update(creature.entry().tactics(creature.entry().tactics().deathSave(true)));
     }
   }
@@ -775,7 +826,11 @@ public class Encounters {
       boolean concentrating,
       List<Choice> removableSpellEffects,
       List<Choice> delayedSpells,
-      List<Choice> readiedSpells) {}
+      List<Choice> readiedSpells,
+      List<String> monsterActions,
+      String form,
+      List<String> forms,
+      int legendaryPoints) {}
 
   public record PlayerEvent(String type, String text, long gameSeconds, int round) {}
 }

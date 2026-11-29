@@ -256,7 +256,7 @@ final class ContentVocabulary {
         "regeneration",
         "\"amount\"",
         """
-        "amount":{"$ref":"common.schema.json#/$defs/roll"},
+        "amount":{"type":"string","pattern":"^[0-9]{1,3}$"},
         "suppressedBy":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/damageType"}},
         "delaysDeath":{"type":"boolean"}
         """);

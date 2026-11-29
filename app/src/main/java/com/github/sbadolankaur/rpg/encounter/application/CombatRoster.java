@@ -547,13 +547,14 @@ class CombatRoster {
         .path("skills")
         .properties()
         .forEach(pair -> skills.put(pair.getKey(), pair.getValue().asInt()));
+    JsonNode form = formNode(monster, entry.state().form());
     return new Creature(
         entry,
         monster.path("name").asString(),
         null,
-        monster.path("ac").path("value").asInt(),
+        (form.path("ac").isMissingNode() ? monster : form).path("ac").path("value").asInt(),
         abilities.get(Ability.DEX),
-        monster.path("speeds").path("walk").asInt(),
+        (form.path("speeds").isMissingNode() ? monster : form).path("speeds").path("walk").asInt(),
         monster.path("hp").path("average").asInt(),
         true,
         false,
@@ -581,6 +582,12 @@ class CombatRoster {
         Set.of(),
         false,
         Map.of());
+  }
+
+  /** The form's own armor class and speeds replace the base ones; nothing else changes (E-124). */
+  private static JsonNode formNode(JsonNode monster, String key) {
+    for (var form : monster.path("forms")) if (form.path("key").asString().equals(key)) return form;
+    return tools.jackson.databind.node.MissingNode.getInstance();
   }
 
   void writePlayer(Creature current, Vitals next) {

@@ -1091,7 +1091,7 @@ public class CombatSpellcasting {
             && context.setting("temporaryHpAbsorbsDeathSaveFailure", Boolean.class);
     var after =
         creature.vitals().health().damage(amount, critical, creature.deathMode(), false, absorb);
-    context.health(creature, after.health());
+    MonsterTraits.applyDamage(context, creature, after, Map.of(type, amount), critical);
     context.dm(
         amount > 0 ? "DamageTaken" : "DamageBlocked",
         Map.of(

@@ -4,15 +4,19 @@ import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.number;
 import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.object;
 import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text;
 
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException.FieldError;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.AttackOption;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.DamageDice;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.DurationKind;
+import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,7 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-final class MonsterActions {
+public final class MonsterActions {
   private MonsterActions() {}
 
   static AttackOption attack(String key, Map<?, ?> action, int bonus) {
@@ -151,6 +155,103 @@ final class MonsterActions {
                 Map.of("creatureId", actor, "optionName", name, "effect", text(effect, "type")));
       }
     }
+  }
+
+  /** One stat-block action named by the DM (RS-MON-008): Multiattack expands into its attacks. */
+  public record Use(
+      UUID actorId, String actionName, List<String> attackNames, List<UUID> targetIds) {
+    public Use {
+      if (actorId == null) throw invalid("actorId");
+      if (actionName == null || actionName.isBlank() || actionName.length() > 120)
+        throw invalid("actionName");
+      if (attackNames == null || attackNames.size() > 12) throw invalid("attackNames");
+      if (targetIds == null
+          || targetIds.size() > 30
+          || new java.util.HashSet<>(targetIds).size() != targetIds.size())
+        throw invalid("targetIds");
+      attackNames = List.copyOf(attackNames);
+      targetIds = List.copyOf(targetIds);
+    }
+  }
+
+  private static CampaignException invalid(String field) {
+    return new CampaignException(new FieldError(field, "INCORRECT"));
+  }
+
+  static void run(Context context, Use use) {
+    var source = context.canAct(use.actorId());
+    var entry = source.entry();
+    if (entry.monster() == null) throw invalid("actorId");
+    var fields = MonsterTraits.definition(context, entry);
+    var action = find(fields, "actions", use.actionName());
+    boolean bonus = false;
+    if (action == null) {
+      action = find(fields, "bonusActions", use.actionName());
+      bonus = action != null;
+    }
+    if (action == null) throw invalid("actionName");
+    if (!MonsterTraits.inForm(action, entry.state().form())) throw refused("actionName");
+    MonsterTraits.requireAvailable(entry, action);
+    if (!use.targetIds().stream().allMatch(context.entries::containsKey))
+      throw invalid("targetIds");
+    CombatActions.spend(context, bonus ? TurnBudget::bonusAction : TurnBudget::action);
+    var steps = new ArrayList<Map<?, ?>>();
+    var labels = new ArrayList<String>();
+    if (action.get("attacks") instanceof List<?> slots) {
+      var replacements =
+          action.get("replacements") instanceof List<?> list
+              ? list.stream().map(String::valueOf).toList()
+              : List.<String>of();
+      for (int i = 0; i < slots.size(); i++) {
+        var alternatives = List.of(String.valueOf(slots.get(i)).split("\\|"));
+        String chosen =
+            i < use.attackNames().size() ? use.attackNames().get(i) : alternatives.get(0);
+        if (!alternatives.contains(chosen) && !replacements.contains(chosen))
+          throw invalid("attackNames");
+        var step = find(fields, "actions", chosen);
+        if (step == null || !MonsterTraits.inForm(step, entry.state().form()))
+          throw invalid("attackNames");
+        steps.add(step);
+        labels.add(chosen);
+      }
+    } else {
+      steps.add(action);
+      labels.add(use.actionName());
+    }
+    for (int i = 0; i < steps.size(); i++) {
+      var step = steps.get(i);
+      boolean single = !object(step.get("attack")).isEmpty() && object(step.get("save")).isEmpty();
+      if (single && use.targetIds().isEmpty()) throw invalid("targetIds");
+      var targets =
+          single ? List.of(use.targetIds().get(i % use.targetIds().size())) : use.targetIds();
+      execute(context, context.creature(use.actorId()), step, targets);
+    }
+    var next = context.entries.get(use.actorId());
+    context.update(next.state(MonsterTraits.markUsed(next.state(), action)));
+    context.dm(
+        "MonsterActionUsed",
+        Map.of(
+            "creatureId",
+            use.actorId(),
+            "actionName",
+            use.actionName(),
+            "attacks",
+            labels,
+            "targetIds",
+            use.targetIds()));
+  }
+
+  private static Map<?, ?> find(Map<String, Object> fields, String list, String name) {
+    if (!(fields.get(list) instanceof List<?> entries)) return null;
+    return entries.stream()
+        .map(SpellDefinition::object)
+        .filter(entry -> name.equals(entry.get("name")))
+        .findFirst()
+        .orElse(null);
+  }
+
+  private static CampaignException refused(String field) {
+    return CampaignException.ruleRefusal(new FieldError(field, "INCORRECT"));
   }
 
   private static Map<String, Object> variables(Context context, Creature source) {

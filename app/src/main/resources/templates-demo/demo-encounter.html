@@ -230,6 +230,21 @@
     <section id="acting-panel" th:fragment="acting-panel" th:if="${acting != null and reaction == null}">
         <h2 th:text="|${acting.name}'s turn|"></h2>
         <p th:text="|${fight.table.budget.actions} action(s), ${fight.table.budget.attacksLeft} follow-up attack(s), ${fight.table.budget.movementRemaining(acting.speed)} ft remaining|"></p>
+        <form th:unless="${acting.monsterActions.isEmpty()}" th:action="@{${commandPath + '/monster-actions'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <label>Stat block action <select name="actionName"><option th:each="name : ${acting.monsterActions}" th:value="${name}" th:text="${name}"></option></select></label>
+            <label>Attack for each Multiattack slot, in order <input type="text" name="attackNames" maxlength="120"></label>
+            <label>Targets <select name="targetIds" multiple>
+                <option th:each="target : ${fight.combatants}" th:value="${target.id}" th:text="${target.name}"></option>
+            </select></label>
+            <button type="submit">Use action</button>
+        </form>
+        <form th:unless="${acting.forms.isEmpty()}" th:action="@{${commandPath + '/form-changes'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <label>Form <select name="form"><option th:each="key : ${acting.forms}" th:value="${key}" th:text="${key}" th:selected="${key == acting.form}"></option></select></label>
+            <button type="submit">Change form</button>
+        </form>
+        <p th:if="${acting.legendaryPoints > 0}" th:text="|Legendary action points: ${acting.legendaryPoints}|"></p>
         <form th:unless="${acting.attacks.isEmpty()}" th:action="@{${commandPath + '/attacks'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
             <label>Attack <select name="attackKey"><option th:each="attack : ${acting.attacks}" th:value="${attack.key}" th:text="${attack.label}"></option></select></label>

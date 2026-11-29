@@ -466,7 +466,8 @@
           "const" : "regeneration"
         },
         "amount" : {
-          "$ref" : "common.schema.json#/$defs/roll"
+          "type" : "string",
+          "pattern" : "^[0-9]{1,3}$"
         },
         "suppressedBy" : {
           "type" : "array",
