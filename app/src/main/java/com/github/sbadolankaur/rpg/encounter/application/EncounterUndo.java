@@ -3,6 +3,7 @@ package com.github.sbadolankaur.rpg.encounter.application;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignTimeEffects.Delta;
+import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
@@ -39,7 +40,10 @@ record EncounterUndo(
       throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
     }
     for (Change change : changes) {
-      if (!Objects.equals(change.after(), context.snapshot(change.id()))) {
+      var actual = context.snapshot(change.id());
+      if (change.after() != null && change.after().inventory() == null && actual != null)
+        actual = actual.withoutInventory();
+      if (!Objects.equals(change.after(), actual)) {
         throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
       }
     }
@@ -64,6 +68,8 @@ record EncounterUndo(
       if (before.entry().character() == null) continue;
       if (!before.vitals().equals(after.vitals()))
         context.vitals(context.creature(change.id()), before.vitals());
+      if (before.inventory() != null && !before.inventory().equals(after.inventory()))
+        context.restoreInventory(context.creature(change.id()), before.inventory());
       if (!before.equipment().equals(after.equipment()))
         context.restoreEquipment(context.creature(change.id()), before.equipment());
       var levels = new java.util.TreeSet<>(before.slots().keySet());
@@ -128,6 +134,7 @@ record EncounterUndo(
               || !first.slots().equals(second.slots())
               || !first.afflictions().equals(second.afflictions())
               || !first.equipment().equals(second.equipment())
+              || !Objects.equals(first.inventory(), second.inventory())
               || first.vitals().exhaustion() != second.vitals().exhaustion())) {
         privateChanges.put(first.owner(), first.name());
       }
@@ -160,7 +167,13 @@ record EncounterUndo(
       Map<String, Integer> resources,
       Map<UUID, String> equipment,
       Map<Integer, Integer> slots,
-      Map<UUID, Affliction> afflictions) {
+      Map<UUID, Affliction> afflictions,
+      List<Item> inventory) {
+    Snapshot withoutInventory() {
+      return new Snapshot(
+          entry, name, owner, vitals, resources, equipment, slots, afflictions, null);
+    }
+
     Snapshot {
       slots = slots == null ? Map.of() : Map.copyOf(slots);
       afflictions = afflictions == null ? Map.of() : Map.copyOf(afflictions);

@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:contagion",
+  "name": "Contagion",
+  "text": {
+    "file": "text/spells/contagion.md"
+  },
+  "level": 5,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "7",
+    "seconds": 86400
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

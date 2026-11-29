@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:conjure-minor-elementals",
+  "name": "Conjure Minor Elementals",
+  "text": {
+    "file": "text/spells/conjure-minor-elementals.md"
+  },
+  "level": 4,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 90
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using certain higher--level spell slots, you choose one of the summoning options above, and more creatures appear: twice as many with a 6th--level slot and three times as many with an 8th--level slot."
+}

@@ -64,6 +64,8 @@ public class SceneRolls {
   private final PlayStore scenes;
   private final CharacterStore store;
   private final Characters characters;
+  private final EncounterCommands combat;
+  private final CampaignSpellcasting spellbook;
   private final EncounterStore encounters;
   private final ReactionStore reactions;
   private final CommandStore receipts;
@@ -78,6 +80,8 @@ public class SceneRolls {
       PlayStore scenes,
       CharacterStore store,
       Characters characters,
+      EncounterCommands combat,
+      CampaignSpellcasting spellbook,
       EncounterStore encounters,
       ReactionStore reactions,
       CommandStore receipts,
@@ -90,6 +94,8 @@ public class SceneRolls {
     this.scenes = scenes;
     this.store = store;
     this.characters = characters;
+    this.combat = combat;
+    this.spellbook = spellbook;
     this.encounters = encounters;
     this.reactions = reactions;
     this.receipts = receipts;
@@ -106,21 +112,7 @@ public class SceneRolls {
         Kind.SCENE_TEST,
         new SceneTest(scene, request),
         clock -> {
-          if (reactions.forScene(campaign, scene).isPresent())
-            throw new CampaignException(Code.REACTION_PENDING);
-          if (scenes.scenes(campaign).stream().noneMatch(item -> scene.equals(item.id())))
-            throw new CampaignException(Code.NOT_FOUND);
-          if (scenes
-              .latestSession(campaign)
-              .filter(session -> session.state() == CampaignView.SessionState.ACTIVE)
-              .isEmpty()) throw new CampaignException(Code.SESSION_NOT_ACTIVE);
-          if (encounters.list(campaign).stream()
-              .anyMatch(
-                  table ->
-                      switch (table.phase()) {
-                        case INITIATIVE, ACTIVE -> true;
-                        default -> false;
-                      })) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
+          requireScene(campaign, scene);
 
           var subjects =
               request.subjectIds().stream()
@@ -157,6 +149,41 @@ public class SceneRolls {
                   request, List.copyOf(frozen), subjects, read, Continuation.empty(), 0, bards);
           return resolve(campaign, scene, envelope, clock, saved, null, null);
         });
+  }
+
+  public Reply cast(
+      UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatSpellcasting.Cast cast) {
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        Kind.SCENE_SPELL,
+        new SceneCast(scene, cast),
+        clock -> {
+          requireScene(campaign, scene);
+          var participants =
+              store.list(campaign, actor, true).stream().map(CharacterStore.Header::id).toList();
+          return combat.startSceneSpell(
+              campaign, scene, actor, envelope, clock, participants, cast);
+        });
+  }
+
+  private void requireScene(UUID campaign, UUID scene) {
+    if (reactions.forScene(campaign, scene).isPresent())
+      throw new CampaignException(Code.REACTION_PENDING);
+    if (scenes.scenes(campaign).stream().noneMatch(item -> scene.equals(item.id())))
+      throw new CampaignException(Code.NOT_FOUND);
+    if (scenes
+        .latestSession(campaign)
+        .filter(session -> session.state() == CampaignView.SessionState.ACTIVE)
+        .isEmpty()) throw new CampaignException(Code.SESSION_NOT_ACTIVE);
+    if (encounters.list(campaign).stream()
+        .anyMatch(
+            table ->
+                switch (table.phase()) {
+                  case INITIATIVE, ACTIVE -> true;
+                  default -> false;
+                })) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
   }
 
   public boolean owns(UUID campaign, UUID window, UUID action) {
@@ -206,6 +233,9 @@ public class SceneRolls {
                 || prompt.followUp() != (answer.kind() == AnswerKind.FOLLOW_UP)
                 || !prompt.permits(answer.optionKey()))
               throw new CampaignException(Code.REACTION_OPTION_INVALID);
+            if (window.continuation().hasNonNull("cast"))
+              return combat.resumeSceneSpell(
+                  campaign, actor, envelope, clock, window, answer.optionKey());
             return resolve(
                 campaign,
                 window.scene(),
@@ -230,13 +260,58 @@ public class SceneRolls {
             .filter(item -> scene.equals(item.id()))
             .findFirst()
             .orElseThrow(() -> new CampaignException(Code.NOT_FOUND));
+    var clock = commands.readClock(campaign, actor);
+    var content = campaigns.contentFor(campaign, actor);
+    var participants =
+        characters.list(campaign, actor).stream()
+            .map(
+                sheet -> {
+                  var metadata = store.combatMetadata(sheet.id());
+                  var effects =
+                      metadata.effects().stream()
+                          .filter(
+                              effect ->
+                                  effect.spell() != null
+                                      && effect.source() != null
+                                      && !effect
+                                          .end()
+                                          .expired(
+                                              clock.gameSeconds(),
+                                              0,
+                                              null,
+                                              ConditionInstance.Boundary.CLOCK))
+                          .collect(
+                              java.util.stream.Collectors.toMap(
+                                  ConditionInstance::source,
+                                  effect ->
+                                      content
+                                          .find("spell", effect.spell().key())
+                                          .map(value -> value.name())
+                                          .orElse(effect.spell().key()),
+                                  (first, second) -> first,
+                                  java.util.TreeMap::new))
+                          .entrySet()
+                          .stream()
+                          .map(
+                              choice ->
+                                  new CampaignSpellcasting.Target(
+                                      choice.getKey(), choice.getValue()))
+                          .toList();
+                  return new Participant(
+                      sheet.id(),
+                      sheet.name(),
+                      spellbook.castOptions(content, sheet.id(), true),
+                      spellbook.materialOptions(content, sheet.id()),
+                      effects,
+                      conditions(sheet, metadata, clock.gameSeconds()));
+                })
+            .toList();
     return new SceneView(
         location.name(),
-        commands.readClock(campaign, actor).version(),
+        clock.version(),
         reactions.forScene(campaign, scene).map(ReactionView::of).orElse(null),
-        characters.list(campaign, actor).stream()
-            .map(sheet -> new Participant(sheet.id(), sheet.name()))
-            .toList());
+        participants,
+        receipts.sceneSpellResults(campaign, scene).stream().map(json::readTree).toList());
   }
 
   private Subject subject(UUID campaign, UUID actor, UUID id, Test request, long seconds) {
@@ -489,11 +564,23 @@ public class SceneRolls {
   }
 
   public record SceneView(
-      String name, long version, ReactionView reaction, List<Participant> subjects) {}
+      String name,
+      long version,
+      ReactionView reaction,
+      List<Participant> subjects,
+      List<tools.jackson.databind.JsonNode> spellResults) {}
 
-  public record Participant(UUID id, String name) {}
+  public record Participant(
+      UUID id,
+      String name,
+      List<CampaignSpellcasting.Option> spells,
+      List<CampaignSpellcasting.Target> materials,
+      List<CampaignSpellcasting.Target> effects,
+      Set<String> conditions) {}
 
   private record SceneTest(UUID sceneId, Test test) {}
+
+  private record SceneCast(UUID sceneId, CombatSpellcasting.Cast cast) {}
 
   private record SceneAnswer(UUID windowId, ReactionAnswer answer) {}
 

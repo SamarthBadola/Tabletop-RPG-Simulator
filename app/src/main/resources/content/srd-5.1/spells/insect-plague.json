@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:insect-plague",
+  "name": "Insect Plague",
+  "text": {
+    "file": "text/spells/insect-plague.md"
+  },
+  "level": 5,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 300
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a few grains of sugar, some kernels of grain, and a smear of fat"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 6th level or higher, the damage increases by 1d10 for each slot level above 5th."
+}

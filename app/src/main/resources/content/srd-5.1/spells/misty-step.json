@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:misty-step",
+  "name": "Misty Step",
+  "text": {
+    "file": "text/spells/misty-step.md"
+  },
+  "level": 2,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "teleport"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:commune",
+  "name": "Commune",
+  "text": {
+    "file": "text/spells/commune.md"
+  },
+  "level": 5,
+  "school": "divination",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "incense and a vial of holy or unholy water"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0,
+  "ritual": true
+}

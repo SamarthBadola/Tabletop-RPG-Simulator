@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:locate-creature",
+  "name": "Locate Creature",
+  "text": {
+    "file": "text/spells/locate-creature.md"
+  },
+  "level": 4,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a bit of fur from a bloodhound"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin",
+    "srd-5.1:ranger",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

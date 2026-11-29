@@ -1,0 +1,36 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:comprehend-languages",
+  "name": "Comprehend Languages",
+  "text": {
+    "file": "text/spells/comprehend-languages.md"
+  },
+  "level": 1,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a pinch of soot and salt"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

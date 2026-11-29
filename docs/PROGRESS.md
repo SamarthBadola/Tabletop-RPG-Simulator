@@ -112,6 +112,34 @@ E-33 clock expiries are ordered by deadline, then by the persisted creation orde
 
 The Compose smoke test exercises both rest kinds and verifies Hit Dice, hit points, and the elapsed clock. The PostgreSQL suite exercises the transactional rest and session resume paths. Player rest plans remain part of Step 16.
 
+## Step 10 spell implementation
+
+The spell rules share spent-slot state with Divine Smite and rests. SRD pack 0.4.1 adds Wizard through level five, all 268 SRD 5.1 spell definitions through spell level six, and five reference-only classes. Class references remain validated at import. Character creation and advancement accept playable classes, with a direct refusal for reference-only class keys. Campaigns pinned to an earlier pack retain their installed rules until the DM upgrades them.
+
+The DM supplies unmapped area targets and can enter distance and cover per target. An area spell rolls damage once and resolves an independent save for each target. Counterspell uses the existing reaction window and leaves unmapped range confirmation to the DM. Map placement, line of effect, and automatic area membership come in Step 14. The character spellbook offers preparation, rituals, and longer timed casts. A ritual advances the clock by its casting time plus ten minutes. An interrupted ritual applies no effects. A timed cast spends a slot only when it completes.
+
+The cast form accepts an ailment for Lesser Restoration and an effect ID for Dispel Magic. A priced component can list acceptable item keys. The DM can name one carried stack by materialItemId. The cast checks its key, value and quantity. Omitted stacks are recorded as untracked. Haste adds an explicit action choice for the five eligible forms. The turn budget tracks that action separately. Player proposals follow the later player-proposal milestone.
+
+Sculpt Spells records the visible targets chosen on the cast form. Their saves succeed automatically, and protected targets take no damage from the spell's save-for-half effect. For an unmapped ranged spell attack, the DM can indicate an adjacent hostile using the same convention as a ranged weapon attack. Invisibility remains in effect until the attack or cast resolves.
+
+Tier 1 damage and healing rolls appear in the combat log. The DM can apply a roll to each selected target once, with an optional reduction for the adjudicated outcome. Damage uses the combat damage pipeline, including concentration. Tier 0 casts place the spell text in the DM log. Completing a concentration ritual starts its duration at completion. Starting another long cast ends the old concentration even if the new casting is interrupted.
+
+A readied spell names its trigger and targets when cast. The cast spends its slot and requires concentration while held. The DM confirms the trigger, and the existing reaction flow releases the spell. A spell delayed by Slow can be completed by spending an action on the next turn. The original slot stands if the spell is released, lost, or left incomplete.
+
+Revivify belongs to the curated list and remains linked to Cleric and Paladin. Cleric is reference-only and Paladin gains third-level slots after the current level-five cap. The Revivify encounter test supplies a third-level slot in a fixture to verify range, material and revival rules independently of the later class levels.
+
+Ruleset WE-5 and its test use legal d8 faces of 8, 7, 5, 4 and 3, preserving the pool of 27. Preparation is a separate campaign command after a completed long rest. The area cast uses one shared damage roll and a separate save per creature.
+
+The DM casts spells at POST ~/scenes/{sceneId}/spells with the campaign version and a required casterId. Scenes share the slot pool, targeting and reaction replay. There is no turn budget, bonus-action restriction or Haste token in a scene. Casts advance the clock by their casting time only when the spell takes longer than one action. Before scene membership is modeled, the DM passes for any eligible Counterspell candidate who is absent, out of range or out of sight. Scene effects that end on a turn boundary use a six-second clock deadline. Only eligible owners receive Counterspell alerts, as controlled by counterspellInfo.
+
+The Step 10 acceptance tests cover both casting orders under all four bonus-action rules. They run WE-1 with a grid projection supplied as the DM's target selection and WE-4 with two damage instances in one encounter command. The tests also check Counterspell priority and undecided settings during replay, ritual eligibility and encounter refusals, and Haste token spending, renewal and removal. An explicit `hasteAction=false` spends the regular action.
+
+## Step 11 equipment implementation
+
+The equipment branch follows the Step 10 spellbook migration. Item instances and coin denominations use V22 and V23. The expanded SRD equipment catalog uses pack 0.5.0 so campaigns pinned to 0.4.1 keep their installed definitions.
+
+The character inventory shows the five coin denominations and uses the campaign command envelope for payments, attunement and DM identification. Unidentified items show their plain name to players and omit attunement controls and concealed attack details. The underlying item still contributes to rules resolution. The DM can search the campaign’s installed items from the rules reference.
+
 ## CI status
 
 The active \`.github/workflows/ci.yml\` defines \`repo-hygiene\`, \`unit\`, \`integration\`, \`secrets\`, and \`compose-smoke\`. All five jobs passed on [PR #12 run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260399502) and [post-merge run on `main`](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260733720). Compose smoke runs on pull requests and branch pushes after integration tests; it is not main-only. The live \`main-quality-gates\` ruleset requires all five jobs plus \`DCO\`.

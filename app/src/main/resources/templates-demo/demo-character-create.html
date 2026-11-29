@@ -91,6 +91,7 @@
         </fieldset>
         <fieldset th:if="${creationStep == 'review'}">
             <legend>Review character</legend>
+            <th:block th:replace="~{demo-spell-choices :: choices(${wizard.spells})}"></th:block>
             <p th:text="|${form.classKey} · ${form.fightingStyleKey}|"></p>
             <p th:text="${form.abilityScores}"></p>
             <label for="name">Character name</label>

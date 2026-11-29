@@ -1,0 +1,37 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:animal-messenger",
+  "name": "Animal Messenger",
+  "text": {
+    "file": "text/spells/animal-messenger.md"
+  },
+  "level": 2,
+  "school": "enchantment",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a morsel of food"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "24",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0,
+  "ritual": true,
+  "higherLevel": "At Higher Levels. If you cast this spell using a spell slot of 3nd level or higher, the duration of the spell increases by 48 hours for each slot level above 2nd."
+}

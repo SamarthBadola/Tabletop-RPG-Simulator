@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:fly",
+  "name": "Fly",
+  "text": {
+    "file": "text/spells/fly.md"
+  },
+  "level": 3,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a wing feather from any bird"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, you can target one additional creature for each slot level above 3rd."
+}

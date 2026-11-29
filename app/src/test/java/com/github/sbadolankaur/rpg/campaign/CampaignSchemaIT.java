@@ -54,6 +54,63 @@ class CampaignSchemaIT {
     }
   }
 
+  @Test
+  void equipmentMigrationsPreserveStepTenCoinsInventoryAndSpellbooks() throws SQLException {
+    flyway("equipment_upgrade").target("21").load().migrate();
+    try (var db = connect("equipment_upgrade");
+        var sql = db.createStatement()) {
+      sql.execute(
+          """
+          INSERT INTO app_user VALUES (
+            '00000000-0000-0000-0000-000000000001', 'wizard', 'existing-hash',
+            'Wizard', TRUE, CURRENT_TIMESTAMP);
+          INSERT INTO campaign (id, name, created_at)
+          VALUES ('00000000-0000-0000-0000-000000000002', 'Wizard table', CURRENT_TIMESTAMP);
+          INSERT INTO campaign_member VALUES (
+            '00000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000001', 'DM', CURRENT_TIMESTAMP);
+          INSERT INTO player_character (
+            id, campaign_id, owner_id, name, species_key, fighting_style_key, hp_current, copper
+          ) VALUES (
+            '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000001', 'Wizard', 'srd-5.1:human', 'none', 6, 157
+          );
+          INSERT INTO pc_class (player_character_id, class_key, level)
+          VALUES ('00000000-0000-0000-0000-000000000003', 'srd-5.1:wizard', 1);
+          INSERT INTO pc_spell (player_character_id, class_key, spell_key, sources, prepared)
+          VALUES ('00000000-0000-0000-0000-000000000003', 'srd-5.1:wizard',
+                  'srd-5.1:shield', ARRAY['SPELLBOOK','PREPARED'], TRUE);
+          INSERT INTO inventory_item VALUES (
+            '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003',
+            'srd-5.1:dagger', 1, 'MAIN_HAND'
+          )
+          """);
+    }
+
+    flyway("equipment_upgrade").load().migrate();
+    try (var db = connect("equipment_upgrade");
+        var sql = db.createStatement();
+        var row =
+            sql.executeQuery(
+                """
+            SELECT c.copper, c.silver, c.electrum, c.gold, c.platinum, i.identified,
+                   i.equipment_slot, s.spell_key, s.prepared, s.sources @> ARRAY['SPELLBOOK']
+            FROM player_character c
+            JOIN inventory_item i ON i.player_character_id = c.id
+            JOIN pc_spell s ON s.player_character_id = c.id
+            """)) {
+      assertThat(row.next()).isTrue();
+      assertThat(row.getLong(1)).isEqualTo(157);
+      for (int i = 2; i <= 5; i++) assertThat(row.getLong(i)).isZero();
+      assertThat(row.getBoolean(6)).isTrue();
+      assertThat(row.getString(7)).isEqualTo("MAIN_HAND");
+      assertThat(row.getString(8)).isEqualTo("srd-5.1:shield");
+      assertThat(row.getBoolean(9)).isTrue();
+      assertThat(row.getBoolean(10)).isTrue();
+      assertThat(row.next()).isFalse();
+    }
+  }
+
   private static long accountTableFileNode() throws SQLException {
     try (var db = connect("upgrade");
         var sql = db.createStatement();

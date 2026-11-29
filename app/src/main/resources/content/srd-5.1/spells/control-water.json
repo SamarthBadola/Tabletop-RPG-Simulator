@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:control-water",
+  "name": "Control Water",
+  "text": {
+    "file": "text/spells/control-water.md"
+  },
+  "level": 4,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 300
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a drop of water and a pinch of dust"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

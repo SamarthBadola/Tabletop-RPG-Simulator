@@ -1,0 +1,43 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:circle-of-death",
+  "name": "Circle of Death",
+  "text": {
+    "file": "text/spells/circle-of-death.md"
+  },
+  "level": 6,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 150
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "the powder of a crushed black pearl worth at least 500 gp",
+      "cost": 50000,
+      "itemKeys": ["srd-5.1:components-circle-of-death"]
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 7th level or higher, the damage increases by 2d6 for each slot level above 6th.",
+  "rolls": [
+    {
+      "label": "Necrotic damage",
+      "applyAs": "necrotic",
+      "roll": "(2*slot_level-4)d6"
+    }
+  ]
+}

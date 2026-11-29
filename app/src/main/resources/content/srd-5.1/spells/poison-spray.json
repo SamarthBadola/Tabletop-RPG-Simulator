@@ -1,0 +1,38 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:poison-spray",
+  "name": "Poison Spray",
+  "text": {
+    "file": "text/spells/poison-spray.md"
+  },
+  "level": 0,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 10
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "rolls": [
+    {
+      "label": "Poison damage",
+      "applyAs": "poison",
+      "roll": "(cantrip_dice)d12"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:arcanists-magic-aura",
+  "name": "Arcanist’s Magic Aura",
+  "text": {
+    "file": "text/spells/arcanists-magic-aura.md"
+  },
+  "level": 2,
+  "school": "illusion",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small square of silk"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "24",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

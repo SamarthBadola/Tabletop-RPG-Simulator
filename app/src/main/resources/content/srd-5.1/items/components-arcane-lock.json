@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-arcane-lock",
+  "name": "Components for Arcane Lock",
+  "text": "gold dust worth at least 25 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 2500,
+  "weight": 0,
+  "tier": 0
+}

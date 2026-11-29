@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:guidance",
+  "name": "Guidance",
+  "text": {
+    "file": "text/spells/guidance.md"
+  },
+  "level": 0,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

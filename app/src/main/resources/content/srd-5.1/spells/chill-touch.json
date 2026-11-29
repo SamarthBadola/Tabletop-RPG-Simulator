@@ -1,0 +1,50 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:chill-touch",
+  "name": "Chill Touch",
+  "text": {
+    "file": "text/spells/chill-touch.md"
+  },
+  "level": 0,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "UNTIL_TURN_START",
+    "creature": "caster"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "spell_attack"
+    },
+    {
+      "type": "damage",
+      "amount": "(cantrip_dice)d8",
+      "damageType": "necrotic",
+      "halfOnSave": false
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:healing-blocked"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1
+  }
+}

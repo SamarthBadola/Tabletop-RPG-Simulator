@@ -11,6 +11,7 @@
   "category": "armor",
   "armorData": {
     "baseAc": 16,
+    "metal": true,
     "dexterity": "none",
     "strengthRequired": 13,
     "stealthDisadvantage": true

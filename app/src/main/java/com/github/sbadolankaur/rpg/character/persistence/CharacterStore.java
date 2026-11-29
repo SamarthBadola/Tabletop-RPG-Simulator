@@ -21,8 +21,7 @@ public class CharacterStore {
   private static final String HEADER =
       """
         SELECT id, campaign_id, owner_id, name, species_key, background_key, fighting_style_key,
-               hp_current, hp_temp,
-               copper + silver * 10 + electrum * 50 + gold * 100 + platinum * 1000 AS copper, xp
+               hp_current, hp_temp, copper, silver, electrum, gold, platinum, xp
         FROM player_character
         """;
   private final JdbcClient jdbc;
@@ -102,28 +101,7 @@ public class CharacterStore {
                 (row, index) ->
                     new Proficiency(row.getString(1), row.getString(2), row.getString(3)))
             .list();
-    List<Item> inventory =
-        jdbc.sql(
-                """
-            SELECT id, item_key, quantity, equipment_slot, identified, silvered, corrosion,
-                   charges, attuned_to
-            FROM inventory_item
-            WHERE player_character_id = ? ORDER BY item_key, id
-            """)
-            .param(id)
-            .query(
-                (row, index) ->
-                    new Item(
-                        row.getObject(1, UUID.class),
-                        row.getString(2),
-                        row.getInt(3),
-                        row.getString(4),
-                        row.getBoolean(5),
-                        row.getBoolean(6),
-                        row.getInt(7),
-                        row.getObject(8) == null ? null : Integer.valueOf(row.getInt(8)),
-                        row.getObject(9, UUID.class)))
-            .list();
+    List<Item> inventory = inventory(id);
     List<Resource> resources =
         jdbc.sql(
                 """
@@ -176,8 +154,8 @@ public class CharacterStore {
     jdbc.sql(
             """
             INSERT INTO player_character (id,campaign_id,owner_id,name,species_key,background_key,
-                fighting_style_key,hp_current,copper)
-            VALUES (:id,:campaign,:owner,:name,:species,:background,:style,:hp,:money)
+                fighting_style_key,hp_current,copper,silver,electrum,gold,platinum)
+            VALUES (:id,:campaign,:owner,:name,:species,:background,:style,:hp,:copper,:silver,:electrum,:gold,:platinum)
             """)
         .param("id", character.id())
         .param("campaign", character.campaign())
@@ -187,7 +165,11 @@ public class CharacterStore {
         .param("background", character.background())
         .param("style", character.style())
         .param("hp", character.hp())
-        .param("money", character.copper())
+        .param("copper", character.coins().copper())
+        .param("silver", character.coins().silver())
+        .param("electrum", character.coins().electrum())
+        .param("gold", character.coins().gold())
+        .param("platinum", character.coins().platinum())
         .update();
     UUID id = character.id();
     scores.forEach(
@@ -373,6 +355,12 @@ public class CharacterStore {
         .single();
   }
 
+  public void setConditionEffects(UUID id, List<ConditionInstance> effects) {
+    jdbc.sql("UPDATE player_character SET condition_effects=CAST(? AS jsonb) WHERE id=?")
+        .params(json.writeValueAsString(effects), id)
+        .update();
+  }
+
   public void combatVitals(
       UUID id,
       int hp,
@@ -401,6 +389,48 @@ public class CharacterStore {
             inspiration == null ? null : json.writeValueAsString(inspiration),
             recoveryOrder,
             id)
+        .update();
+  }
+
+  public List<Item> inventory(UUID id) {
+    return jdbc.sql(
+            """
+            SELECT id, item_key, quantity, equipment_slot, identified, silvered, corrosion,
+                   charges, attuned_to
+            FROM inventory_item
+            WHERE player_character_id = ? ORDER BY item_key, id
+            """)
+        .param(id)
+        .query(
+            (row, index) ->
+                new Item(
+                    row.getObject(1, UUID.class),
+                    row.getString(2),
+                    row.getInt(3),
+                    row.getString(4),
+                    row.getBoolean(5),
+                    row.getBoolean(6),
+                    row.getInt(7),
+                    row.getObject(8) == null ? null : Integer.valueOf(row.getInt(8)),
+                    row.getObject(9, UUID.class)))
+        .list();
+  }
+
+  public void inventoryQuantity(UUID character, Item entry, int quantity) {
+    if (quantity == 0) {
+      jdbc.sql("DELETE FROM inventory_item WHERE id = ? AND player_character_id = ?")
+          .params(entry.id(), character)
+          .update();
+      return;
+    }
+    jdbc.sql(
+            """
+        INSERT INTO inventory_item (id, player_character_id, item_key, quantity)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET quantity = EXCLUDED.quantity
+        WHERE inventory_item.player_character_id = EXCLUDED.player_character_id
+        """)
+        .params(entry.id(), character, entry.key(), quantity)
         .update();
   }
 
@@ -550,14 +580,7 @@ public class CharacterStore {
             SELECT copper, silver, electrum, gold, platinum FROM player_character WHERE id = ?
             """)
         .param(id)
-        .query(
-            (row, index) ->
-                new Coins(
-                    row.getInt("copper"),
-                    row.getInt("silver"),
-                    row.getInt("electrum"),
-                    row.getInt("gold"),
-                    row.getInt("platinum")))
+        .query((row, index) -> readCoins(row))
         .single();
   }
 
@@ -600,8 +623,17 @@ public class CharacterStore {
         row.getString("fighting_style_key"),
         row.getInt("hp_current"),
         row.getInt("hp_temp"),
-        row.getLong("copper"),
+        readCoins(row),
         row.getLong("xp"));
+  }
+
+  private static Coins readCoins(ResultSet row) throws SQLException {
+    return new Coins(
+        row.getInt("copper"),
+        row.getInt("silver"),
+        row.getInt("electrum"),
+        row.getInt("gold"),
+        row.getInt("platinum"));
   }
 
   public record Header(
@@ -614,7 +646,7 @@ public class CharacterStore {
       String style,
       int hp,
       int temporaryHp,
-      long copper,
+      Coins coins,
       long xp) {}
 
   /** Coins by denomination. */

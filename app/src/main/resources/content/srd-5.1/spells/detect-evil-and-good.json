@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:detect-evil-and-good",
+  "name": "Detect Evil and Good",
+  "text": {
+    "file": "text/spells/detect-evil-and-good.md"
+  },
+  "level": 1,
+  "school": "divination",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 0
+}

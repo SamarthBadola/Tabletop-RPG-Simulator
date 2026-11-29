@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-circle-of-death",
+  "name": "Components for Circle of Death",
+  "text": "the powder of a crushed black pearl worth at least 500 gp",
+  "category": "gear",
+  "cost": 50000,
+  "weight": 0,
+  "tier": 0
+}

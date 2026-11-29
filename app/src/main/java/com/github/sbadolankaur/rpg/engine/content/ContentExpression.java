@@ -4,10 +4,13 @@ import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.DiceLimits;
 import com.github.sbadolankaur.rpg.engine.dice.DiceParseException;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
+import com.github.sbadolankaur.rpg.engine.dice.RollResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /** A compiled and typed content formula. No effects, I/O or ambient randomness. */
@@ -78,8 +81,27 @@ public final class ContentExpression {
   }
 
   public Object evaluate(Map<String, Object> variables, RandomSource random) {
+    return evaluate(variables, random, roll -> {});
+  }
+
+  public Object evaluate(
+      Map<String, Object> variables, RandomSource random, Consumer<RollResult> dice) {
+    return evaluateDice(
+        variables,
+        random,
+        expression -> {
+          var result = expression.roll(random);
+          dice.accept(result);
+          return result;
+        });
+  }
+
+  public Object evaluateDice(
+      Map<String, Object> variables,
+      RandomSource random,
+      Function<DiceExpression, RollResult> dice) {
     try {
-      return root.eval().read(new State(variables, random));
+      return root.eval().read(new State(variables, random, dice));
     } catch (ArithmeticException | DiceParseException e) {
       throw new IllegalArgumentException("EXPRESSION_ERROR", e);
     }
@@ -104,10 +126,15 @@ public final class ContentExpression {
     private final Map<String, Object> values;
     private final RandomSource random;
     private int dice;
+    private final Function<DiceExpression, RollResult> roller;
 
-    State(Map<String, Object> values, RandomSource random) {
+    State(
+        Map<String, Object> values,
+        RandomSource random,
+        Function<DiceExpression, RollResult> roller) {
       this.values = values;
       this.random = Objects.requireNonNull(random);
+      this.roller = Objects.requireNonNull(roller);
     }
 
     long roll(DiceExpression expression) {
@@ -115,7 +142,7 @@ public final class ContentExpression {
         if (term instanceof DiceExpression.DiceGroup group) dice += group.count();
         if (dice > DICE.maxTotalDice()) throw new ArithmeticException("Dice count limit");
       }
-      return expression.roll(random).total();
+      return roller.apply(expression).total();
     }
   }
 

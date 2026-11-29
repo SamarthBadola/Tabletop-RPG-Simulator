@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "step10-test",
+  "name": "Step 10 spell test pack",
+  "version": "1.0.0",
+  "ruleset": "srd-5.1",
+  "vocabulary": 2,
+  "license": {
+    "id": "custom",
+    "url": "https://example.invalid/test-license",
+    "attributionRequired": false
+  }
+}

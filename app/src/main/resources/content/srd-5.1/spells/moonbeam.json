@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:moonbeam",
+  "name": "Moonbeam",
+  "text": {
+    "file": "text/spells/moonbeam.md"
+  },
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "several seeds of any moonseed plant and a piece of opalescent feldspar"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:druid"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d10 for each slot level above 2nd."
+}

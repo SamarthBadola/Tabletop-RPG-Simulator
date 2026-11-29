@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-awaken",
+  "name": "Components for Awaken",
+  "text": "an agate worth at least 1,000 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 100000,
+  "weight": 0,
+  "tier": 0
+}

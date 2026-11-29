@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:geas",
+  "name": "Geas",
+  "text": {
+    "file": "text/spells/geas.md"
+  },
+  "level": 5,
+  "school": "enchantment",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "30",
+    "seconds": 86400
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 7th or 8th level, the duration is 1 year. When you cast this spell using a spell slot of 9th level, the spell lasts until it is ended by one of the spells mentioned above."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-continual-flame",
+  "name": "Components for Continual Flame",
+  "text": "ruby dust worth 50 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 5000,
+  "weight": 0,
+  "tier": 0
+}

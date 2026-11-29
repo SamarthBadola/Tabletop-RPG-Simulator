@@ -1,0 +1,29 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:thaumaturgy",
+  "name": "Thaumaturgy",
+  "text": {
+    "file": "text/spells/thaumaturgy.md"
+  },
+  "level": 0,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0
+}

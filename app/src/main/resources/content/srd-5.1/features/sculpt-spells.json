@@ -1,0 +1,13 @@
+{
+  "kind": "feature",
+  "key": "srd-5.1:sculpt-spells",
+  "name": "Sculpt Spells",
+  "text": {
+    "file": "text/features/sculpt-spells.md"
+  },
+  "effects": [
+    {
+      "type": "sculpt_spells"
+    }
+  ]
+}

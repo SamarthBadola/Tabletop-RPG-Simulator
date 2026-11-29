@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:blink",
+  "name": "Blink",
+  "text": {
+    "file": "text/spells/blink.md"
+  },
+  "level": 3,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

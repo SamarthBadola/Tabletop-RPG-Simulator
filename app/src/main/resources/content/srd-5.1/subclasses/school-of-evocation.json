@@ -1,0 +1,18 @@
+{
+  "kind": "subclass",
+  "key": "srd-5.1:school-of-evocation",
+  "name": "School of Evocation",
+  "text": {
+    "file": "text/subclasses/school-of-evocation.md"
+  },
+  "class": "srd-5.1:wizard",
+  "levels": [
+    {
+      "level": 2,
+      "features": [
+        "srd-5.1:evocation-savant",
+        "srd-5.1:sculpt-spells"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:dispel-evil-and-good",
+  "name": "Dispel Evil and Good",
+  "text": {
+    "file": "text/spells/dispel-evil-and-good.md"
+  },
+  "level": 5,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "holy water or powdered silver and iron"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:paladin"
+  ],
+  "tier": 0
+}

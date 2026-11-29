@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-greater-restoration",
+  "name": "Components for Greater Restoration",
+  "text": "diamond dust worth at least 100 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 10000,
+  "weight": 0,
+  "tier": 0
+}

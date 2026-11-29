@@ -8,6 +8,10 @@
     {
       "type": "object",
       "properties": {
+        "inorganic": {
+          "type": "boolean",
+          "x-visibility": "dm"
+        },
         "size": {
           "$ref": "vocabulary.json#/$defs/size",
           "x-visibility": "revealed"

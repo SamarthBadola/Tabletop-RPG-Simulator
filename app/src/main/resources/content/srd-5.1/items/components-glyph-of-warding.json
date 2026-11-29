@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-glyph-of-warding",
+  "name": "Components for Glyph of Warding",
+  "text": "incense and powdered diamond worth at least 200 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 20000,
+  "weight": 0,
+  "tier": 0
+}

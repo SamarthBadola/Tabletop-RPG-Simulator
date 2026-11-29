@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:gaseous-form",
+  "name": "Gaseous Form",
+  "text": {
+    "file": "text/spells/gaseous-form.md"
+  },
+  "level": 3,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a bit of gauze and a wisp of smoke"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "3600"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

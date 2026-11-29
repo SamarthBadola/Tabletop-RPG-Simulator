@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><title>Character spells</title></head>
+<body>
+<main>
+    <a th:href="@{/campaigns/{campaign}/characters/{character}(campaign=${campaignId},character=${characterId})}">Character sheet</a>
+    <h1>Character spells</h1>
+    <form th:unless="${spells.preparation.isEmpty()}"
+          method="post" th:action="@{/campaigns/{campaign}/characters/{character}/spell-preparations(campaign=${campaignId},character=${characterId})}">
+        <input type="hidden" name="actionId" th:value="${prepareActionId}">
+        <input type="hidden" name="expectedVersion" th:value="${version}">
+        <fieldset>
+            <legend>Prepare spells</legend>
+            <div th:each="spell : ${spells.preparation}">
+                <label><input type="checkbox" name="spellKeys" th:value="${spell.key}" th:checked="${spell.selected}">
+                    <span th:text="${spell.name}"></span>
+                </label>
+            </div>
+            <label><input type="checkbox" name="waiveTime" value="true">Waive preparation time</label>
+        </fieldset>
+        <button type="submit">Prepare spells</button>
+    </form>
+    <form th:unless="${spells.rituals.isEmpty()}"
+          method="post" th:action="@{/campaigns/{campaign}/characters/{character}/ritual-casts(campaign=${campaignId},character=${characterId})}">
+        <input type="hidden" name="actionId" th:value="${ritualActionId}">
+        <input type="hidden" name="expectedVersion" th:value="${version}">
+        <label>Ritual
+            <select name="spellKey" required>
+                <option value="">Choose a spell</option>
+                <option th:each="spell : ${spells.rituals}" th:value="${spell.key}" th:text="${spell.name}"></option>
+            </select>
+        </label>
+        <fieldset>
+            <legend>Targets</legend>
+            <div th:each="target : ${spells.targets}">
+                <label><input type="checkbox" name="targetIds" th:value="${target.id}">
+                    <span th:text="${target.name}"></span>
+                </label>
+                <label>Distance (feet)<input type="number" min="0" max="1000"
+                    th:name="|targetDistanceFeet[${target.id}]|"></label>
+                <label>Cover
+                    <select th:name="|targetCover[${target.id}]|">
+                        <option value="">None</option><option value="half">Half</option>
+                        <option value="three_quarters">Three-quarters</option><option value="total">Total</option>
+                    </select>
+                </label>
+            </div>
+        </fieldset>
+        <label th:unless="${spells.materials.isEmpty()}">Priced material
+            <select name="materialItemId">
+                <option value="">DM confirms the material</option>
+                <option th:each="stack : ${spells.materials}" th:value="${stack.id}" th:text="${stack.name}"></option>
+            </select>
+        </label>
+        <label><input type="checkbox" name="interrupted" value="true">Ritual was interrupted</label>
+        <button type="submit">Record ritual</button>
+    </form>
+    <form th:unless="${spells.longCasts.isEmpty()}"
+          method="post" th:action="@{/campaigns/{campaign}/characters/{character}/spell-casts(campaign=${campaignId},character=${characterId})}">
+        <input type="hidden" name="actionId" th:value="${timedActionId}">
+        <input type="hidden" name="expectedVersion" th:value="${version}">
+        <label>Spell with a longer casting time
+            <select name="spellKey" required>
+                <option value="">Choose a spell</option>
+                <option th:each="spell : ${spells.longCasts}" th:value="${spell.key}" th:text="${spell.name}"></option>
+            </select>
+        </label>
+        <label>Slot level <input type="number" name="slotLevel" min="0" max="9"></label>
+        <fieldset>
+            <legend>Targets</legend>
+            <div th:each="target : ${spells.targets}">
+                <label><input type="checkbox" name="targetIds" th:value="${target.id}">
+                    <span th:text="${target.name}"></span>
+                </label>
+                <label>Distance (feet)<input type="number" min="0" max="1000"
+                    th:name="|targetDistanceFeet[${target.id}]|"></label>
+                <label>Cover
+                    <select th:name="|targetCover[${target.id}]|">
+                        <option value="">None</option><option value="half">Half</option>
+                        <option value="three_quarters">Three-quarters</option><option value="total">Total</option>
+                    </select>
+                </label>
+            </div>
+        </fieldset>
+        <label th:unless="${spells.materials.isEmpty()}">Priced material
+            <select name="materialItemId">
+                <option value="">DM confirms the material</option>
+                <option th:each="stack : ${spells.materials}" th:value="${stack.id}" th:text="${stack.name}"></option>
+            </select>
+        </label>
+        <label><input type="checkbox" name="interrupted" value="true">Casting was interrupted</label>
+        <button type="submit">Record cast</button>
+    </form>
+    <p th:if="${spells.preparation.isEmpty() and spells.rituals.isEmpty() and spells.longCasts.isEmpty()}">No spell options are available.</p>
+</main>
+<footer th:replace="~{demo-footer :: help}"></footer>
+</body>
+</html>

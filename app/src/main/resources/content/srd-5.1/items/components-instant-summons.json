@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-instant-summons",
+  "name": "Components for Instant Summons",
+  "text": "a sapphire worth 1,000 gp",
+  "category": "gear",
+  "cost": 100000,
+  "weight": 0,
+  "tier": 0
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:contact-other-plane",
+  "name": "Contact Other Plane",
+  "text": {
+    "file": "text/spells/contact-other-plane.md"
+  },
+  "level": 5,
+  "school": "divination",
+  "castingTime": {
+    "kind": "minutes",
+    "amount": 1
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:warlock",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0,
+  "ritual": true
+}

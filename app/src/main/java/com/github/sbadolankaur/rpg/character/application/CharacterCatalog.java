@@ -20,9 +20,15 @@ public final class CharacterCatalog {
     this.content = content;
   }
 
+  ContentSet content() {
+    return content;
+  }
+
   List<Choice> choices(String kind) {
     return content.index().values().stream()
         .filter(value -> value.kind().equals(kind))
+        .filter(
+            value -> !kind.equals("class") || !Boolean.FALSE.equals(value.fields().get("playable")))
         .distinct()
         .map(value -> new Choice(value.key(), value.name()))
         .sorted(Comparator.comparing(Choice::label).thenComparing(Choice::key))
@@ -50,6 +56,8 @@ public final class CharacterCatalog {
       throw new CampaignException(
           choices(kind).isEmpty() ? Code.PACK_NOT_ENABLED : Code.VALIDATION_FAILED);
     }
+    if (kind.equals("class") && Boolean.FALSE.equals(value.get().fields().get("playable")))
+      throw new CampaignException(new CampaignException.FieldError("classKey", "UNKNOWN_VALUE"));
     return new Data(value.get().fields());
   }
 

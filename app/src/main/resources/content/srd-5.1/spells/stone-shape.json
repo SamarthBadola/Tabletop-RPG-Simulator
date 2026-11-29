@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:stone-shape",
+  "name": "Stone Shape",
+  "text": {
+    "file": "text/spells/stone-shape.md"
+  },
+  "level": 4,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "soft clay, which must be worked into roughly the desired shape of the stone object"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

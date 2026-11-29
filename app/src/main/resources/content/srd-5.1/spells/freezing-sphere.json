@@ -1,0 +1,39 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:freezing-sphere",
+  "name": "Freezing Sphere",
+  "text": {
+    "file": "text/spells/freezing-sphere.md"
+  },
+  "level": 6,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 300
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small crystal sphere"
+    }
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 1,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 7th level or higher, the damage increases by 1d6 for each slot level above 6th.",
+  "rolls": [
+    {
+      "label": "Cold damage",
+      "applyAs": "cold",
+      "roll": "(slot_level+4)d6"
+    }
+  ]
+}

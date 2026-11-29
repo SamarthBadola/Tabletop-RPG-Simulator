@@ -169,8 +169,13 @@ final class PackExpressions {
     }
     if (kind == ContentKind.SPELL) {
       for (String key :
-          List.of("spell_mod", "spell_dc", "spell_attack_bonus", "slot_level", "spell_level"))
-        available.put(key, Type.INT);
+          List.of(
+              "spell_mod",
+              "spell_dc",
+              "spell_attack_bonus",
+              "slot_level",
+              "spell_level",
+              "cantrip_dice")) available.put(key, Type.INT);
     }
     if (pointer.contains("attack") || kind == ContentKind.FEATURE || kind == ContentKind.ITEM) {
       for (String key :
@@ -258,6 +263,10 @@ final class PackExpressions {
       case "prof" -> proficiency;
       case "spell_mod" -> ability;
       case "spell_attack_bonus" -> ability + proficiency;
+      case "cantrip_dice" ->
+          (long)
+              com.github.sbadolankaur.rpg.engine.spell.SpellScaling.cantripDice(
+                  Math.toIntExact(level));
       case "spell_dc" -> 8 + ability + proficiency;
       case "hp_max" -> 10L * level;
       case "weapon_hands" -> score >= 10 ? 2 : 1;

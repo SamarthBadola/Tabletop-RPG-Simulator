@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:tree-stride",
+  "name": "Tree Stride",
+  "text": {
+    "file": "text/spells/tree-stride.md"
+  },
+  "level": 5,
+  "school": "conjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:ranger"
+  ],
+  "tier": 0
+}

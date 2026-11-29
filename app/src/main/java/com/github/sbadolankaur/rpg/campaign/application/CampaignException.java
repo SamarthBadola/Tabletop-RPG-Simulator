@@ -6,6 +6,7 @@ import java.util.Map;
 public final class CampaignException extends RuntimeException {
   private final Code code;
   private final long retryAfter;
+  private final boolean ruleRefusal;
   private final List<FieldError> fields;
   private final Map<String, ?> details;
 
@@ -27,11 +28,29 @@ public final class CampaignException extends RuntimeException {
 
   private CampaignException(
       Code code, long retryAfter, List<FieldError> fields, Map<String, ?> details) {
+    this(code, retryAfter, fields, details, false);
+  }
+
+  private CampaignException(
+      Code code,
+      long retryAfter,
+      List<FieldError> fields,
+      Map<String, ?> details,
+      boolean ruleRefusal) {
     super(code.name());
+    this.ruleRefusal = ruleRefusal;
     this.code = code;
     this.retryAfter = retryAfter;
     this.fields = fields;
     this.details = Map.copyOf(details);
+  }
+
+  public static CampaignException ruleRefusal(FieldError field) {
+    return new CampaignException(Code.VALIDATION_FAILED, 0, List.of(field), Map.of(), true);
+  }
+
+  public boolean ruleRefusal() {
+    return ruleRefusal;
   }
 
   public Code code() {
@@ -80,6 +99,11 @@ public final class CampaignException extends RuntimeException {
     NOT_YOUR_TURN,
     NO_ACTIONS_LEFT,
     TARGET_OUT_OF_RANGE,
+    CAST_TIME_TOO_LONG,
+    CAST_ARMOR_NOT_PROFICIENT,
+    CAST_NO_CLEAR_PATH,
+    CAST_COMPONENTS_MISSING,
+    SPELL_BONUS_ACTION_RULE,
     TOTAL_COVER,
     INVALID_TARGET,
     REST_NOT_ALLOWED,

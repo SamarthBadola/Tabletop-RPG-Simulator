@@ -62,8 +62,23 @@ final class CombatEffects {
     var vitals = creature.vitals();
     var effects =
         vitals.effects().stream().filter(effect -> !source.equals(effect.source())).toList();
-    if (!effects.equals(vitals.effects()))
-      context.vitals(context.creature(entry.id()), vitals.effects(effects));
+    if (!effects.equals(vitals.effects())) {
+      if (vitals.effects().stream()
+          .anyMatch(
+              effect ->
+                  source.equals(effect.source())
+                      && effect
+                          .key()
+                          .equals(
+                              com.github.sbadolankaur.rpg.engine.spell.SpellHealth
+                                  .HEROISM_TEMP_HP))) {
+        context.health(
+            context.creature(entry.id()),
+            com.github.sbadolankaur.rpg.engine.spell.SpellHealth.clearTemporary(vitals.health()));
+      }
+      var current = context.creature(entry.id());
+      context.vitals(current, current.vitals().effects(effects));
+    }
   }
 
   private static boolean matches(String key, UUID source, String selected, UUID selectedSource) {
@@ -74,6 +89,11 @@ final class CombatEffects {
   private record Timer(UUID combatant, ClockExpiry expiry) {}
 
   static List<Event> expireClock(Context context) {
+    context.entries.values().stream()
+        .filter(Encounters::present)
+        .map(EncounterState.Entry::id)
+        .toList()
+        .forEach(id -> SpellFocus.checkExpiry(context, id));
     var timers = new ArrayList<Timer>();
     for (var entry : context.entries.values()) {
       if (!Encounters.present(entry)
@@ -107,7 +127,16 @@ final class CombatEffects {
       case CONDITION -> {
         var remaining = new ArrayList<>(vitals.effects());
         remaining.remove(expiry.effect());
-        context.vitals(creature, vitals.effects(remaining));
+        if (expiry
+            .effect()
+            .key()
+            .equals(com.github.sbadolankaur.rpg.engine.spell.SpellHealth.HEROISM_TEMP_HP)) {
+          context.health(
+              creature,
+              com.github.sbadolankaur.rpg.engine.spell.SpellHealth.clearTemporary(vitals.health()));
+          creature = context.creature(id);
+        }
+        context.vitals(creature, creature.vitals().effects(remaining));
         type = "ConditionsExpired";
         payload = Map.of("combatantId", id, "conditions", List.of(expiry.effect().key()));
       }
@@ -149,6 +178,8 @@ final class CombatEffects {
                         flags.readied())));
         creature = context.creature(id);
       }
+      SpellFocus.checkExpiry(context, id);
+      creature = context.creature(id);
       var state = creature.vitals();
       var current = creature;
       var effects =

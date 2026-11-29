@@ -1,0 +1,12 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:component-pouch",
+  "name": "Component Pouch",
+  "text": {
+    "file": "text/items/component-pouch.md"
+  },
+  "cost": 2500,
+  "weight": 200,
+  "tier": 0,
+  "category": "gear"
+}

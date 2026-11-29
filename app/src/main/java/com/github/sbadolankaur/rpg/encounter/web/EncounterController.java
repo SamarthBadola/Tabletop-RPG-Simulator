@@ -8,9 +8,11 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
+import com.github.sbadolankaur.rpg.encounter.application.CampaignSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatFeatures;
 import com.github.sbadolankaur.rpg.encounter.application.CombatOverrides;
+import com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
@@ -45,6 +47,8 @@ class EncounterController {
   private final EncounterCommands commands;
   private final Encounters encounters;
   private final CombatActions combat;
+  private final CombatSpellcasting spells;
+  private final CampaignSpellcasting spellbook;
   private final CombatOverrides overrides;
   private final AccountDirectory accounts;
 
@@ -55,6 +59,8 @@ class EncounterController {
       EncounterCommands commands,
       Encounters encounters,
       CombatActions combat,
+      CombatSpellcasting spells,
+      CampaignSpellcasting spellbook,
       CombatOverrides overrides,
       AccountDirectory accounts) {
     this.campaigns = campaigns;
@@ -63,6 +69,8 @@ class EncounterController {
     this.commands = commands;
     this.encounters = encounters;
     this.combat = combat;
+    this.spells = spells;
+    this.spellbook = spellbook;
     this.overrides = overrides;
     this.accounts = accounts;
   }
@@ -298,8 +306,157 @@ class EncounterController {
                 form.flag("targetAbsent"),
                 form.ids("protectingAllyIds"),
                 form.integer("smiteSlotLevel"),
-                form.optionalFlag("enemyNearTarget")));
+                form.optionalFlag("enemyNearTarget"),
+                form.hasteAction()));
     return updated(campaign, id, actor, request, model, result, "workspace");
+  }
+
+  @PostMapping("/{id}/spells")
+  Object cast(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        spells.cast(campaign, id, actor, form.envelope(), spellCast(form, null)),
+        "workspace");
+  }
+
+  private static CombatSpellcasting.Cast spellCast(Fields form, String trigger) {
+    return spellCast(form, trigger, form.uuid("actorId"));
+  }
+
+  static CombatSpellcasting.Cast spellCast(Fields form, String trigger, UUID caster) {
+    if (form.has("hasteAction"))
+      throw new CampaignException(new CampaignException.FieldError("hasteAction", "INCORRECT"));
+    var distances = form.perTarget("targetDistanceFeet", Integer::parseInt);
+    var cover =
+        form.perTarget(
+            "targetCover",
+            value -> Cover.valueOf(value.toUpperCase(Locale.ROOT).replace('-', '_')));
+    return new CombatSpellcasting.Cast(
+        caster,
+        form.optional("spellKey"),
+        form.integer("slotLevel"),
+        form.ids("targetIds"),
+        form.optional("targetCell"),
+        distances,
+        cover,
+        form.optional("conditionKey"),
+        form.spellChoiceId("effectId"),
+        form.ids("sculptedTargetIds"),
+        form.flag("nearbyHostile"),
+        trigger,
+        form.spellChoiceId("materialItemId"));
+  }
+
+  @PostMapping("/{id}/readied-spell-triggers")
+  Object triggerReadiedSpell(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var trigger =
+        new CombatSpellcasting.TriggerReadied(form.uuid("actorId"), form.uuid("spellInstance"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        spells.triggerReadied(campaign, id, actor, form.envelope(), trigger),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/spell-completions")
+  Object completeDelayedSpell(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var completion =
+        new CombatSpellcasting.CompleteDelayed(form.uuid("actorId"), form.uuid("spellInstance"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        spells.completeDelayed(campaign, id, actor, form.envelope(), completion),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/spell-roll-applications")
+  Object applySpellRoll(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var application =
+        new CombatSpellcasting.ApplyRoll(
+            form.uuid("rollId"),
+            form.uuid("targetId"),
+            form.integer("amount"),
+            form.optional("damageType"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        spells.applyRoll(campaign, id, actor, form.envelope(), application),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/{operation:wake-ups|web-escapes}")
+  Object spellSupport(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @PathVariable String operation,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID dm = dm(campaign, principal);
+    var form = new Fields(fields);
+    UUID target = form.uuid("targetId");
+    boolean waking = operation.equals("wake-ups");
+    if (waking != (target != null))
+      throw new CampaignException(new CampaignException.FieldError("targetId", "INCORRECT"));
+    return updated(
+        campaign,
+        id,
+        dm,
+        request,
+        model,
+        spells.support(
+            campaign,
+            id,
+            dm,
+            form.envelope(),
+            new CombatSpellcasting.Support(form.uuid("actorId"), target)),
+        "workspace");
   }
 
   @PostMapping("/{id}/feature-uses")
@@ -450,7 +607,8 @@ class EncounterController {
                 form.uuid("actorId"),
                 form.ids("obscuredFromIds"),
                 form.ids("opponentIds"),
-                form.optionalFlag("bonusAction"))),
+                form.optionalFlag("bonusAction"),
+                form.hasteAction())),
         "workspace");
   }
 
@@ -511,6 +669,8 @@ class EncounterController {
       CombatActions.Simple action) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
+    if (action != CombatActions.Simple.DASH && action != CombatActions.Simple.DISENGAGE)
+      form.refuseHasteAction();
     return updated(
         campaign,
         id,
@@ -524,7 +684,8 @@ class EncounterController {
             form.envelope(),
             form.uuid("actorId"),
             action,
-            form.flag("bonusAction")),
+            form.flag("bonusAction"),
+            form.hasteAction()),
         "workspace");
   }
 
@@ -538,6 +699,7 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
+    form.refuseHasteAction();
     UUID recipient = form.uuid("recipientId");
     UUID target = form.uuid("targetId");
     var kind = form.optional("helpKind");
@@ -566,6 +728,20 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
+    form.refuseHasteAction();
+    if ("spell".equals(form.optional("actionKind"))) {
+      String trigger = form.optional("trigger");
+      if (trigger == null)
+        throw new CampaignException(new CampaignException.FieldError("trigger", "INCORRECT"));
+      return updated(
+          campaign,
+          id,
+          actor,
+          request,
+          model,
+          spells.cast(campaign, id, actor, form.envelope(), spellCast(form, trigger)),
+          "workspace");
+    }
     var result =
         combat.ready(
             campaign,
@@ -597,7 +773,8 @@ class EncounterController {
                 form.uuid("actorId"),
                 java.util.Objects.toString(form.optional("note"), ""),
                 form.flag("usesAction"),
-                form.optionalFlag("bonusAction")));
+                form.optionalFlag("bonusAction"),
+                form.hasteAction()));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 
@@ -680,6 +857,7 @@ class EncounterController {
       CombatActions.ContestKind kind) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
+    form.refuseHasteAction();
     return updated(
         campaign,
         id,
@@ -815,6 +993,23 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
+    String kind = form.optional("kind");
+    if ("end-concentration".equals(kind) || "concentration-save".equals(kind)) {
+      Integer dc = "concentration-save".equals(kind) ? form.number("dc", 10) : null;
+      return updated(
+          campaign,
+          id,
+          actor,
+          request,
+          model,
+          spells.concentration(
+              campaign,
+              id,
+              actor,
+              form.envelope(),
+              new CombatSpellcasting.Concentration(form.uuid("combatantId"), dc)),
+          "workspace");
+    }
     String visibility = form.optional("visibility");
     if (visibility != null && !Set.of("players", "quiet").contains(visibility)) throw invalid();
     var correction =
@@ -898,6 +1093,22 @@ class EncounterController {
             .orElse(null);
     model.addAttribute("acting", acting);
     model.addAttribute(
+        "hasteActionAvailable",
+        acting != null
+            && reaction == null
+            && acting.conditions().contains("srd-5.1:hasted")
+            && !view.table().budget().hasteActionSpent());
+    model.addAttribute(
+        "castOptions",
+        acting == null || reaction != null
+            ? List.of()
+            : spellbook.castOptions(campaign, actor, id, acting.id()));
+    model.addAttribute(
+        "spellMaterials",
+        acting == null
+            ? List.of()
+            : spellbook.encounterMaterials(campaign, actor, id, acting.id()));
+    model.addAttribute(
         "smitePredeclare",
         acting != null
             && acting.features().contains("srd-5.1:divine-smite")
@@ -944,8 +1155,25 @@ class EncounterController {
       return list.getFirst().isBlank() ? null : list.getFirst().strip();
     }
 
+    void refuseHasteAction() {
+      if (has("hasteAction"))
+        throw new CampaignException(new CampaignException.FieldError("hasteAction", "INCORRECT"));
+    }
+
+    boolean has(String key) {
+      return values.containsKey(key);
+    }
+
     UUID uuid(String key) {
       return parse(optional(key), UUID::fromString);
+    }
+
+    UUID spellChoiceId(String key) {
+      try {
+        return uuid(key);
+      } catch (CampaignException failure) {
+        throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      }
     }
 
     List<UUID> ids(String key) {
@@ -981,6 +1209,24 @@ class EncounterController {
           : parse(value.substring(0, 3), raw -> Ability.valueOf(raw.toUpperCase(Locale.ROOT)));
     }
 
+    <T> java.util.Map<UUID, T> perTarget(String field, Function<String, T> parser) {
+      var results = new java.util.TreeMap<UUID, T>();
+      String prefix = field + "[";
+      for (String key : values.keySet()) {
+        if (!key.startsWith(prefix)) continue;
+        try {
+          if (!key.endsWith("]")) throw new IllegalArgumentException();
+          UUID target = UUID.fromString(key.substring(prefix.length(), key.length() - 1));
+          String raw = optional(key);
+          if (raw != null && results.putIfAbsent(target, parser.apply(raw)) != null)
+            throw new IllegalArgumentException();
+        } catch (CampaignException | IllegalArgumentException invalidValue) {
+          throw new CampaignException(new CampaignException.FieldError(field, "INCORRECT"));
+        }
+      }
+      return results;
+    }
+
     java.util.Map<UUID, Cover> cover() {
       var cover = new java.util.TreeMap<UUID, Cover>();
       for (String key : values.keySet()) {
@@ -991,6 +1237,13 @@ class EncounterController {
         if (value != Cover.NONE && cover.putIfAbsent(target, value) != null) throw invalid();
       }
       return cover;
+    }
+
+    Boolean hasteAction() {
+      if (!values.containsKey("hasteAction")) return null;
+      if (List.of("true").equals(values.get("hasteAction"))) return true;
+      if (List.of("false").equals(values.get("hasteAction"))) return false;
+      throw new CampaignException(new CampaignException.FieldError("hasteAction", "INCORRECT"));
     }
 
     Boolean optionalFlag(String key) {

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-nondetection",
+  "name": "Components for Nondetection",
+  "text": "a pinch of diamond dust worth 25 gp sprinkled over the target, which the spell consumes",
+  "category": "gear",
+  "cost": 2500,
+  "weight": 0,
+  "tier": 0
+}

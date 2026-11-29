@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-contingency",
+  "name": "Components for Contingency",
+  "text": "a statuette of yourself carved from ivory and decorated with gems worth at least 1,500 gp",
+  "category": "gear",
+  "cost": 150000,
+  "weight": 0,
+  "tier": 0
+}

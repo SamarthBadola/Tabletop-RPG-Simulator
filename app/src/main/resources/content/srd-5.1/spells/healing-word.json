@@ -1,0 +1,41 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:healing-word",
+  "name": "Healing Word",
+  "text": {
+    "file": "text/spells/healing-word.md"
+  },
+  "level": 1,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:cleric",
+    "srd-5.1:druid"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 1d4 for each slot level above 1st.",
+  "effects": [
+    {
+      "type": "heal",
+      "amount": "(slot_level)d4 + spell_mod"
+    }
+  ],
+  "targeting": {
+    "min": 1,
+    "max": 1,
+    "requiresSight": true
+  }
+}

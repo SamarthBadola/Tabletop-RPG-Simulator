@@ -1,0 +1,52 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:slow",
+  "name": "Slow",
+  "text": {
+    "file": "text/spells/slow.md"
+  },
+  "level": 3,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a drop of molasses"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "save",
+      "ability": "wis"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:slowed",
+      "repeatSave": "end_turn"
+    }
+  ],
+  "area": {
+    "shape": "cube",
+    "size": 40
+  },
+  "targeting": {
+    "max": 6
+  }
+}

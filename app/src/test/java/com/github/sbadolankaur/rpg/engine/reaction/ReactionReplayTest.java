@@ -198,6 +198,62 @@ class ReactionReplayTest {
     assertThat(later.pending().options()).containsExactly(DODGE);
   }
 
+  @Test
+  void everyCounterspellIsResolvedBeforeOfferingShieldToTheSameCreature() {
+    UUID otherCaster = new UUID(1, 3);
+    var counterspell = new Option("counterspell", "Counterspell", true, "slot", 1);
+    var shield = new Option("shield", "Shield", true, "slot", 1);
+    java.util.function.Function<ReactionReplay, List<String>> cast =
+        replay -> {
+          var used = new ArrayList<String>();
+          replay.window(
+              Point.ON_CAST,
+              () ->
+                  used.contains("counterspell")
+                      ? List.of()
+                      : List.of(
+                          new ReactionReplay.Offer(Step.DEFENDING_RESULT, DEFENDER, 20, 10, shield),
+                          new ReactionReplay.Offer(
+                              Step.DEFENDING_RESULT, DEFENDER, 20, 0, counterspell),
+                          new ReactionReplay.Offer(
+                              Step.DEFENDING_RESULT, otherCaster, 10, 0, counterspell)),
+              null,
+              (decider, option) -> used.add(option));
+          return List.copyOf(used);
+        };
+
+    var first = ReactionReplay.run("Magic Missile", Continuation.empty(), new ForcedDice(), cast);
+    assertThat(first.pending().decider()).isEqualTo(DEFENDER);
+    assertThat(first.pending().options()).containsExactly(counterspell);
+
+    var second =
+        ReactionReplay.run(
+            "Magic Missile",
+            first.continuation().answer(first.pending(), null),
+            new ForcedDice(),
+            cast);
+    assertThat(second.pending().decider()).isEqualTo(otherCaster);
+    assertThat(second.pending().options()).containsExactly(counterspell);
+
+    var cancelled =
+        ReactionReplay.run(
+            "Magic Missile",
+            second.continuation().answer(second.pending(), "counterspell"),
+            new ForcedDice(),
+            cast);
+    assertThat(cancelled.completed()).containsExactly("counterspell");
+    assertThat(cancelled.pending()).isNull();
+
+    var softened =
+        ReactionReplay.run(
+            "Magic Missile",
+            second.continuation().answer(second.pending(), null),
+            new ForcedDice(),
+            cast);
+    assertThat(softened.pending().decider()).isEqualTo(DEFENDER);
+    assertThat(softened.pending().options()).containsExactly(shield);
+  }
+
   private int inspiredAttack(ReactionReplay replay) {
     int base = replay.random().nextInt(20) + 4;
     var option =

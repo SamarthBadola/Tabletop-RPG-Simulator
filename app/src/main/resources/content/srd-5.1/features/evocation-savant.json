@@ -1,0 +1,13 @@
+{
+  "kind": "feature",
+  "key": "srd-5.1:evocation-savant",
+  "name": "Evocation Savant",
+  "text": {
+    "file": "text/features/evocation-savant.md"
+  },
+  "effects": [
+    {
+      "type": "evocation_savant"
+    }
+  ]
+}

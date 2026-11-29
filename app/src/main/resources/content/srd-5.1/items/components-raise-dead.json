@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-raise-dead",
+  "name": "Components for Raise Dead",
+  "text": "a diamond worth at least 500 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 50000,
+  "weight": 0,
+  "tier": 0
+}

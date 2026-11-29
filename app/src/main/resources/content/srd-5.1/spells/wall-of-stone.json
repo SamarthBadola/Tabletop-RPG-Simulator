@@ -1,0 +1,35 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:wall-of-stone",
+  "name": "Wall of Stone",
+  "text": {
+    "file": "text/spells/wall-of-stone.md"
+  },
+  "level": 5,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 120
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small block of granite"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:druid",
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}

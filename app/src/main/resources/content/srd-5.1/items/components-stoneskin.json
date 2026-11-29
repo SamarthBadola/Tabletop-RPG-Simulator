@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-stoneskin",
+  "name": "Components for Stoneskin",
+  "text": "diamond dust worth 100 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 10000,
+  "weight": 0,
+  "tier": 0
+}

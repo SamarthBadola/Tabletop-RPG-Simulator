@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:resistance",
+  "name": "Resistance",
+  "text": {
+    "file": "text/spells/resistance.md"
+  },
+  "level": 0,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a miniature cloak"
+    }
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid"
+  ],
+  "tier": 0
+}

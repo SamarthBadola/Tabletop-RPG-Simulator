@@ -4,6 +4,7 @@
 <body><main id="sheet" th:fragment="sheet" th:with="base=|/campaigns/${campaignId}/characters/${sheet.id}|">
     <a th:href="@{/campaigns/{id}/characters(id=${campaignId})}">Characters</a>
     <h1 th:text="${sheet.name}">Character sheet</h1>
+    <a th:if="${sheet.dm}" th:href="@{${base + '/spells'}}">Character spells</a>
     <p><span th:text="${sheet.species}"></span>
         <span th:each="classLine : ${sheet.classes}" th:text="|${classLine.name} ${classLine.level} ${classLine.subclass}|"></span>
         <span th:unless="${sheet.background.isEmpty()}" th:text="${sheet.background}"></span></p>
@@ -15,7 +16,6 @@
         <dt>Initiative</dt><dd th:text="${sheet.initiative}"></dd>
         <dt>Speed</dt><dd th:text="|${sheet.speed} ft.|"></dd>
         <dt>Attacks per Attack action</dt><dd th:text="${sheet.attacksPerAction}"></dd>
-        <dt>Currency (copper pieces)</dt><dd th:text="${sheet.copper}"></dd>
         <dt>Hit Dice spent</dt><dd th:each="die : ${sheet.hitDice}" th:text="|${die.spent} / ${die.maximum} d${die.size}|"></dd>
         <dt>Experience points</dt><dd th:text="${sheet.xp}"></dd>
     </dl>
@@ -43,13 +43,26 @@
         <button type="submit">Save uses</button>
     </form>
     <h2>Inventory</h2>
+    <dl>
+        <dt>Coins</dt>
+        <dd th:text="|${sheet.coins.platinum} pp, ${sheet.coins.gold} gp, ${sheet.coins.electrum} ep, ${sheet.coins.silver} sp, ${sheet.coins.copper} cp|"></dd>
+    </dl>
+    <form th:action="@{${base + '/edits'}}" method="post">
+        <th:block th:replace="~{demo-character-sheet :: commandFields}"></th:block>
+        <input type="hidden" name="section" value="pay">
+        <label>Cost in copper pieces <input type="number" name="cost" min="1" max="2147483647" required></label>
+        <label><input type="checkbox" name="useElectrum" value="true"> Use electrum</label>
+        <button type="submit">Pay cost</button>
+    </form>
     <p th:if="${sheet.inventory.isEmpty()}">No items.</p>
     <form th:unless="${sheet.inventory.isEmpty()}" th:action="@{${base + '/edits'}}" method="post">
         <th:block th:replace="~{demo-character-sheet :: commandFields}"></th:block>
         <input type="hidden" name="section" value="inventory">
         <label th:each="item : ${sheet.inventory}">
             <span th:text="|${item.name} × ${item.quantity}|"></span>
-            <select name="equipment">
+            <input th:if="${item.concealed and item.slot != null}" type="hidden" name="equipment"
+                   th:value="|${item.id}=${item.slot}|">
+            <select th:unless="${item.concealed}" name="equipment">
                 <option th:value="|${item.id}=|" th:selected="${item.slot == null}">Carried</option>
                 <option th:if="${item.category == 'armor'}" th:value="|${item.id}=ARMOR|" th:selected="${item.slot == 'ARMOR'}">Worn</option>
                 <option th:if="${item.category == 'weapon'}" th:value="|${item.id}=MAIN_HAND|" th:selected="${item.slot == 'MAIN_HAND'}">Main hand</option>
@@ -59,6 +72,21 @@
         </label>
         <button type="submit">Equip items</button>
     </form>
+    <div th:each="item : ${sheet.inventory}" th:if="${item.canAttune or item.attuned or item.canIdentify}">
+        <p th:text="${item.name}"></p>
+        <form th:if="${item.canAttune or item.attuned}" th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{demo-character-sheet :: commandFields}"></th:block>
+            <input type="hidden" name="itemId" th:value="${item.id}">
+            <input type="hidden" name="section" th:value="${item.attuned ? 'unattune' : 'attune'}">
+            <button type="submit" th:text="${item.attuned ? 'End attunement' : 'Attune (1 hour)'}"></button>
+        </form>
+        <form th:if="${item.canIdentify}" th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{demo-character-sheet :: commandFields}"></th:block>
+            <input type="hidden" name="itemId" th:value="${item.id}">
+            <input type="hidden" name="section" value="identify">
+            <button type="submit">Identify item</button>
+        </form>
+    </div>
     <h2>Conditions</h2>
     <ul>
         <li th:each="condition : ${sheet.conditions}" th:text="${condition.label}"></li>

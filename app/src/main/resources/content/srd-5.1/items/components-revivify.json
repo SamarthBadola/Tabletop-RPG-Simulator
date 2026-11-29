@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-revivify",
+  "name": "Components for Revivify",
+  "text": "diamonds worth 300 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 30000,
+  "weight": 0,
+  "tier": 0
+}

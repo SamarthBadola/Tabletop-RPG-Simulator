@@ -2,6 +2,7 @@ package com.github.sbadolankaur.rpg.character.application;
 
 import com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice;
 import com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Data;
+import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Coins;
 import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.State;
 import com.github.sbadolankaur.rpg.engine.character.CharacterRules;
 import com.github.sbadolankaur.rpg.engine.character.CharacterRules.AttackLine;
@@ -23,8 +24,10 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public final class CharacterSheets {
   static final Map<String, Ability> SKILLS =
@@ -48,6 +51,13 @@ public final class CharacterSheets {
 
   static View derive(State state, CharacterCatalog catalog, SettingsView settings, boolean dm) {
     var header = state.header();
+    Set<UUID> concealed =
+        dm || !"HIDDEN".equals(settings.get("unidentifiedItems", String.class))
+            ? Set.of()
+            : state.inventory().stream()
+                .filter(item -> !item.identified())
+                .map(item -> item.id())
+                .collect(Collectors.toUnmodifiableSet());
     var scores = scores(state, catalog);
     int level = state.rawHealth().size();
     int proficiency = ProficiencyBonus.forLevel(level);
@@ -99,7 +109,11 @@ public final class CharacterSheets {
                       data.text("name"),
                       data.text("category"),
                       item.quantity(),
-                      item.slot());
+                      item.slot(),
+                      concealed.contains(item.id()),
+                      data.flag("requiresAttunement") && !header.id().equals(item.attunedTo()),
+                      header.id().equals(item.attunedTo()),
+                      dm && !item.identified());
                 })
             .toList();
     var armor =
@@ -190,7 +204,8 @@ public final class CharacterSheets {
             .count();
     for (var item : inventory) {
       if (!("MAIN_HAND".equals(item.slot()) || "BOTH_HANDS".equals(item.slot()))
-          || !item.category().equals("weapon")) continue;
+          || !item.category().equals("weapon")
+          || item.concealed()) continue;
       var data = catalog.require("item", item.key()).object("weaponData");
       boolean ranged = data.text("kind").equals("ranged");
       boolean twoHands = "BOTH_HANDS".equals(item.slot());
@@ -309,6 +324,7 @@ public final class CharacterSheets {
                                     0,
                                     null,
                                     ConditionInstance.Boundary.CLOCK))
+                    .filter(effect -> !effect.internal())
                     .map(ConditionInstance::key))
             .distinct()
             .map(
@@ -330,7 +346,8 @@ public final class CharacterSheets {
         level,
         proficiency,
         header.hp(),
-        Exhaustion.maximumHp(baseMaximum, state.combat().exhaustion()),
+        com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
+            baseMaximum, state.combat().exhaustion(), state.combat().effects()),
         baseMaximum,
         header.temporaryHp(),
         armorClass,
@@ -341,14 +358,14 @@ public final class CharacterSheets {
         speed,
         state.combat().exhaustion(),
         attacks,
-        header.copper(),
+        header.coins(),
         header.xp(),
         classes,
         Map.copyOf(abilities),
         Map.copyOf(skills),
         List.copyOf(featureLines),
         List.copyOf(attackLines),
-        shownInventory(inventory, state, catalog, settings, dm),
+        shownInventory(inventory, catalog),
         hitDice,
         resources,
         conditions,
@@ -363,19 +380,11 @@ public final class CharacterSheets {
    * it. The engine keeps using the real list, because the effects still apply.
    */
   private static List<InventoryLine> shownInventory(
-      List<InventoryLine> inventory,
-      State state,
-      CharacterCatalog catalog,
-      SettingsView settings,
-      boolean dm) {
-    boolean hide = "HIDDEN".equals(settings.get("unidentifiedItems", String.class));
-    var audience = dm ? PlayerViewFilter.Audience.DM : PlayerViewFilter.Audience.PLAYER;
-    var unidentified = new java.util.HashSet<UUID>();
-    for (var item : state.inventory()) if (!item.identified()) unidentified.add(item.id());
+      List<InventoryLine> inventory, CharacterCatalog catalog) {
     return inventory.stream()
         .map(
             line -> {
-              if (dm || !hide || !unidentified.contains(line.id())) return line;
+              if (!line.concealed()) return line;
               String plain =
                   catalog.require("item", line.key()).object("unidentified").text("name");
               var facts =
@@ -390,10 +399,14 @@ public final class CharacterSheets {
               return new InventoryLine(
                   line.id(),
                   "unidentified",
-                  PlayerViewFilter.view(facts, audience, true).name(),
+                  PlayerViewFilter.view(facts, PlayerViewFilter.Audience.PLAYER, true).name(),
                   "gear",
                   line.quantity(),
-                  line.slot());
+                  line.slot(),
+                  true,
+                  false,
+                  false,
+                  false);
             })
         .toList();
   }
@@ -439,7 +452,16 @@ public final class CharacterSheets {
   public record ClassLine(String key, String name, int level, String subclass) {}
 
   public record InventoryLine(
-      UUID id, String key, String name, String category, int quantity, String slot) {}
+      UUID id,
+      String key,
+      String name,
+      String category,
+      int quantity,
+      String slot,
+      boolean concealed,
+      boolean canAttune,
+      boolean attuned,
+      boolean canIdentify) {}
 
   public record HitDice(int size, int spent, int maximum) {}
 
@@ -462,7 +484,7 @@ public final class CharacterSheets {
       int baseSpeed,
       int exhaustion,
       int attacksPerAction,
-      long copper,
+      Coins coins,
       long xp,
       List<ClassLine> classes,
       Map<Ability, Score> abilities,

@@ -7,6 +7,7 @@ import com.github.sbadolankaur.rpg.character.application.CharacterSheets.View;
 import com.github.sbadolankaur.rpg.character.application.Characters;
 import com.github.sbadolankaur.rpg.character.application.ResourceRecharge;
 import com.github.sbadolankaur.rpg.character.persistence.CharacterStore;
+import com.github.sbadolankaur.rpg.character.persistence.SpellBooks;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
@@ -44,14 +45,59 @@ class CombatRoster {
   private final Campaigns campaigns;
   private final Characters characters;
   private final CharacterStore characterStore;
+  private final SpellBooks books;
   private final JsonMapper json;
 
   CombatRoster(
-      Campaigns campaigns, Characters characters, CharacterStore characterStore, JsonMapper json) {
+      Campaigns campaigns,
+      Characters characters,
+      CharacterStore characterStore,
+      JsonMapper json,
+      SpellBooks books) {
     this.campaigns = campaigns;
     this.characters = characters;
     this.characterStore = characterStore;
+    this.books = books;
     this.json = json;
+  }
+
+  List<SpellBooks.Selection> spells(Creature creature) {
+    var character = creature.entry().character();
+    return character == null ? List.of() : books.selections(character);
+  }
+
+  boolean proficientArmor(UUID campaign, Creature creature, ContentSet content) {
+    var character = creature.entry().character();
+    if (character == null) return true;
+    return proficientArmor(
+        characterStore.read(characterStore.find(campaign, character).orElseThrow()), content);
+  }
+
+  static boolean proficientArmor(CharacterStore.State state, ContentSet content) {
+    var trained =
+        state.proficiencies().stream()
+            .filter(proficiency -> "armor".equals(proficiency.kind()))
+            .map(CharacterStore.Proficiency::key)
+            .collect(Collectors.toSet());
+    return state.inventory().stream()
+        .filter(item -> item.slot() != null)
+        .map(item -> content.find("item", item.key()).orElseThrow().fields())
+        .allMatch(
+            item ->
+                switch ((String) item.get("category")) {
+                  case "shield" -> trained.contains("shield") || trained.contains("shields");
+                  case "armor" ->
+                      trained.contains(
+                          switch (com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text(
+                              com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.object(
+                                  item.get("armorData")),
+                              "dexterity")) {
+                            case "none" -> "heavy";
+                            case "capped" -> "medium";
+                            default -> "light";
+                          });
+                  default -> true;
+                });
   }
 
   ContentSet content(UUID campaign, UUID actor) {
@@ -429,6 +475,15 @@ class CombatRoster {
     characterStore.resource(creature.entry().character(), key, used);
   }
 
+  List<CharacterStore.Item> inventory(Creature creature) {
+    UUID character = creature.entry().character();
+    return character == null ? List.of() : characterStore.inventory(character);
+  }
+
+  void itemQuantity(Creature creature, CharacterStore.Item item, int quantity) {
+    characterStore.inventoryQuantity(creature.entry().character(), item, quantity);
+  }
+
   Map<UUID, String> equipment(Creature creature) {
     UUID character = creature.entry().character();
     return character == null ? Map.of() : characterStore.equippedSlots(character);
@@ -516,7 +571,9 @@ class CombatRoster {
     Set<String> conditions() {
       var keys = new HashSet<>(vitals.conditions());
       entry.tactics().conditions().forEach(condition -> keys.add(condition.key()));
-      vitals.effects().forEach(condition -> keys.add(condition.key()));
+      vitals.effects().stream()
+          .filter(effect -> !effect.internal())
+          .forEach(condition -> keys.add(condition.key()));
       if (vitals.health().state() != State.ALIVE) keys.add(CombatConditions.UNCONSCIOUS);
       return keys;
     }
@@ -529,7 +586,12 @@ class CombatRoster {
     }
 
     int speed() {
-      return CombatConditions.speed(Exhaustion.speed(baseSpeed, vitals.exhaustion()), conditions());
+      if (conditions().contains(SpellFocus.LETHARGY)) return 0;
+      int speed =
+          CombatConditions.speed(Exhaustion.speed(baseSpeed, vitals.exhaustion()), conditions());
+      if (conditions().contains(SpellConditions.FROSTED)) speed = Math.max(0, speed - 10);
+      if (conditions().contains(SpellConditions.SLOWED)) speed /= 2;
+      return conditions().contains(SpellFocus.HASTED) ? Math.multiplyExact(speed, 2) : speed;
     }
 
     boolean incapacitated() {

@@ -99,26 +99,40 @@ public final class ReactionReplay {
       return;
     }
     for (Step step : Step.values()) {
-      var answered = new HashSet<UUID>();
+      var used = new HashSet<UUID>();
+      var passed = new HashSet<OfferGroup>();
       while (true) {
         var offers =
             eligible.get().stream()
-                .filter(offer -> offer.step() == step && !answered.contains(offer.decider()))
+                .filter(
+                    offer ->
+                        offer.step() == step
+                            && !used.contains(offer.decider())
+                            && !passed.contains(new OfferGroup(offer.decider(), offer.priority())))
                 .sorted(OFFER_ORDER)
                 .toList();
         if (offers.isEmpty()) break;
-        var decider = offers.getFirst().decider();
+        var first = offers.getFirst();
+        var decider = first.decider();
         var options =
             offers.stream()
-                .filter(offer -> offer.decider().equals(decider))
+                .filter(
+                    offer ->
+                        offer.priority() == first.priority() && offer.decider().equals(decider))
                 .map(Offer::option)
                 .toList();
         String chosen = choose(point, step, decider, options, disclosure.get());
-        answered.add(decider);
-        if (chosen != null) use.accept(decider, chosen);
+        if (chosen == null) {
+          passed.add(new OfferGroup(decider, first.priority()));
+        } else {
+          used.add(decider);
+          use.accept(decider, chosen);
+        }
       }
     }
   }
+
+  private record OfferGroup(UUID decider, int priority) {}
 
   public String choose(
       Point point, Step step, UUID decider, List<Option> options, Disclosure disclosure) {

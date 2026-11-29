@@ -1,0 +1,45 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:burning-hands",
+  "name": "Burning Hands",
+  "text": {
+    "file": "text/spells/burning-hands.md"
+  },
+  "level": 1,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "classes": [
+    "srd-5.1:sorcerer",
+    "srd-5.1:wizard"
+  ],
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d6 for each slot level above 1st.",
+  "effects": [
+    {
+      "type": "save",
+      "ability": "dex"
+    },
+    {
+      "type": "damage",
+      "amount": "(slot_level+2)d6",
+      "damageType": "fire",
+      "halfOnSave": true
+    }
+  ],
+  "area": {
+    "shape": "cone",
+    "size": 15
+  }
+}

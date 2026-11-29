@@ -1,0 +1,31 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:meld-into-stone",
+  "name": "Meld into Stone",
+  "text": {
+    "file": "text/spells/meld-into-stone.md"
+  },
+  "level": 3,
+  "school": "transmutation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "touch"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "8",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid"
+  ],
+  "tier": 0,
+  "ritual": true
+}

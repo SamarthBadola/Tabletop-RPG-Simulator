@@ -85,7 +85,9 @@ final class ContentVocabulary {
           new Entry(
               """
               {"type":"object","additionalProperties":false,"required":["type","amount"],
-               "properties":{"type":{"const":"grant_action"},"amount":{"type":"integer","minimum":1}}}
+               "properties":{"type":{"const":"grant_action"},"amount":{"type":"integer","minimum":1},
+               "only":{"type":"array","uniqueItems":true,"minItems":1,
+                "items":{"enum":["attack_one_weapon","dash","disengage","hide","use_object"]}}}}
               """,
               node -> new FeatureAmount(node.path("amount").asString())),
           "damage_die_reroll",
@@ -123,6 +125,93 @@ final class ContentVocabulary {
 
   private static Map<String, Entry> effects() {
     var entries = new TreeMap<>(CORE_EFFECTS);
+    entries.put(
+        "damage",
+        new Entry(
+            """
+        {"type":"object","additionalProperties":false,"required":["type","amount","damageType"],
+        "properties":{"type":{"const":"damage"},"amount":{"$ref":"common.schema.json#/$defs/roll"},
+        "damageType":{"$ref":"#/$defs/damageType"},"halfOnSave":{"type":"boolean"}}}
+        """,
+            node -> new FeatureAmount(node.path("amount").asString())));
+    entries.put(
+        "save",
+        new Entry(
+            """
+        {"type":"object","additionalProperties":false,"required":["type","ability"],
+        "properties":{"type":{"const":"save"},"ability":{"$ref":"#/$defs/ability"}}}
+        """,
+            node -> new FeatureAmount(node.path("ability").asString())));
+    entries.put(
+        "hp_pool",
+        new Entry(
+            """
+        {"type":"object","additionalProperties":false,"required":["type","amount","condition"],
+        "properties":{"type":{"const":"hp_pool"},"amount":{"$ref":"common.schema.json#/$defs/roll"},
+        "condition":{"type":"string","minLength":1,"maxLength":120}}}
+        """,
+            node -> new FeatureAmount(node.path("amount").asString())));
+    entries.put(
+        "condition",
+        new Entry(
+            """
+        {"type":"object","additionalProperties":false,"required":["type","condition"],
+        "properties":{"type":{"const":"condition"},"condition":{"type":"string","minLength":1,"maxLength":120},
+        "repeatSave":{"enum":["end_turn","end_turn_or_damage"]},
+        "endsOn":{"enum":["attack_or_cast","attack_roll","damage"]},
+        "creature":{"enum":["target","caster"]}}}
+        """,
+            node -> new FeatureAmount(node.path("condition").asString())));
+    entries.put(
+        "forced_movement",
+        new Entry(
+            """
+        {"type":"object","additionalProperties":false,"required":["type","distanceFeet"],
+        "properties":{"type":{"const":"forced_movement"},"distanceFeet":{"type":"integer","minimum":1,"maximum":1000}}}
+        """,
+            node -> new FeatureAmount(node.path("distanceFeet").asString())));
+    for (String name : List.of("remove_condition", "dispel", "revive", "teleport")) {
+      entries.put(
+          name,
+          new Entry(
+              """
+          {"type":"object","additionalProperties":false,"required":["type"],
+          "properties":{"type":{"const":"%s"}%s}}
+          """
+                  .formatted(
+                      name,
+                      switch (name) {
+                        case "remove_condition", "dispel" ->
+                            """
+                        ,"choice":{"type":"object","additionalProperties":false,"required":["kind"],
+                         "properties":{"kind":{"enum":["condition","effect","condition_or_effect"]},
+                         "conditionKeys":{"type":"array","minItems":1,"uniqueItems":true,
+                          "items":{"$ref":"common.schema.json#/$defs/key"}},
+                         "afflictionKinds":{"type":"array","minItems":1,"uniqueItems":true,
+                          "items":{"enum":["DISEASE","POISON","MADNESS_SHORT","MADNESS_LONG","MADNESS_INDEFINITE"]}}}},
+                         "checkAbility":{"enum":["spellcasting","str","dex","con","int","wis","cha"]}
+                        """;
+                        default -> "";
+                      }),
+              node -> Boolean.TRUE));
+    }
+    entries.put(
+        "next_hit_rider",
+        new Entry(
+            """
+        {"type":"object","additionalProperties":false,"required":["type","amount","damageType"],
+        "properties":{"type":{"const":"next_hit_rider"},"amount":{"$ref":"common.schema.json#/$defs/roll"},
+        "damageType":{"$ref":"#/$defs/damageType"},"once":{"type":"boolean"}}}
+        """,
+            node -> new FeatureAmount(node.path("amount").asString())));
+    entries.put(
+        "spell_attack",
+        new Entry(
+            """
+        {"type":"object","additionalProperties":false,"required":["type"],
+        "properties":{"type":{"const":"spell_attack"}}}
+        """,
+            node -> Boolean.TRUE));
     for (String name :
         List.of(
             "add_damage_dice",
@@ -135,6 +224,8 @@ final class ContentVocabulary {
             "grant_bonus_action_option",
             "off_hand_ability_damage",
             "rest_option",
+            "evocation_savant",
+            "sculpt_spells",
             "spend_resource")) {
       entries.put(
           name,

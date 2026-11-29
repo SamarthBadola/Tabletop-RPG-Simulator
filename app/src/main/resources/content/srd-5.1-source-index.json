@@ -692,6 +692,5045 @@
           "flatEnd": 551
         }
       ]
+    },
+    {
+      "key": "srd-5.1:acid-arrow",
+      "textFile": "text/spells/acid-arrow.md",
+      "sha256": "e4bf82e1339b62401c5b00455f0b31d05f9be1ad85ff476cbb6e00343c57be48",
+      "pdfPage": 114,
+      "flatStart": 215,
+      "flatEnd": 592
+    },
+    {
+      "key": "srd-5.1:acid-splash",
+      "textFile": "text/spells/acid-splash.md",
+      "sha256": "6eb76d944faba3a0dd729759d987dd1a7dad28f1cc6208f57fb16c21051f5d73",
+      "pdfPage": 114,
+      "flatStart": 873,
+      "flatEnd": 1194
+    },
+    {
+      "key": "srd-5.1:aid",
+      "textFile": "text/spells/aid.md",
+      "sha256": "50afb6a06b13e8302570346bd00aad91785c1853d889e43bca923f40b72e53d8",
+      "pdfPage": 114,
+      "flatStart": 1327,
+      "flatEnd": 1517
+    },
+    {
+      "key": "srd-5.1:alarm",
+      "textFile": "text/spells/alarm.md",
+      "sha256": "b908acf491a3662afaeb7279ebf6338cdffd708acd68eb475e132ab21541ee45",
+      "pdfPage": 114,
+      "flatStart": 1845,
+      "flatEnd": 2454
+    },
+    {
+      "key": "srd-5.1:alter-self",
+      "textFile": "text/spells/alter-self.md",
+      "sha256": "2b12879cce5481fd5e21e821a0cecb0c140e61784cb26f04d2458ae2ab333221",
+      "segments": [
+        {
+          "pdfPage": 114,
+          "flatStart": 2581,
+          "flatEnd": 3543
+        },
+        {
+          "pdfPage": 115,
+          "flatStart": 34,
+          "flatEnd": 522
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:animal-friendship",
+      "textFile": "text/spells/animal-friendship.md",
+      "sha256": "9ed68bf1bf75c2a7c081d752dc7827808ecf0d05541c3453f8cea4b6ae24ae7b",
+      "pdfPage": 115,
+      "flatStart": 660,
+      "flatEnd": 1030
+    },
+    {
+      "key": "srd-5.1:animal-messenger",
+      "textFile": "text/spells/animal-messenger.md",
+      "sha256": "7d25812fc19193b3f9ef50bfe609018d5ec31c0253b097f42099cf53a24e2034",
+      "pdfPage": 115,
+      "flatStart": 1318,
+      "flatEnd": 2279
+    },
+    {
+      "key": "srd-5.1:animate-dead",
+      "textFile": "text/spells/animate-dead.md",
+      "sha256": "233a0fef677e12085d7b08a8606ad875aaaddba4ff2163bad16e1dcf55fdb456",
+      "segments": [
+        {
+          "pdfPage": 115,
+          "flatStart": 4020,
+          "flatEnd": 4281
+        },
+        {
+          "pdfPage": 116,
+          "flatStart": 34,
+          "flatEnd": 1129
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:animate-objects",
+      "textFile": "text/spells/animate-objects.md",
+      "sha256": "fb23446adfce0779970144957afccf1a3bd5f23c6bcb642d5784a7fd21985d50",
+      "pdfPage": 116,
+      "flatStart": 1528,
+      "flatEnd": 3795
+    },
+    {
+      "key": "srd-5.1:arcane-eye",
+      "textFile": "text/spells/arcane-eye.md",
+      "sha256": "55913c6bdb465c47ec5867bad4d874cdfedcd9bebcc4fc470054c65b1c836d94",
+      "pdfPage": 118,
+      "flatStart": 1181,
+      "flatEnd": 1709
+    },
+    {
+      "key": "srd-5.1:arcane-hand",
+      "textFile": "text/spells/arcane-hand.md",
+      "sha256": "ae84460727e0c9d63570b9d0e49db0043ea1d9da646f76fdd762402d347ee9d7",
+      "pdfPage": 118,
+      "flatStart": 1878,
+      "flatEnd": 4071
+    },
+    {
+      "key": "srd-5.1:arcane-lock",
+      "textFile": "text/spells/arcane-lock.md",
+      "sha256": "7f81628b818b03b835aa07300eb8ccfa2caeb90f7f28287a2ac12ce4aa5e4fea",
+      "pdfPage": 119,
+      "flatStart": 151,
+      "flatEnd": 757
+    },
+    {
+      "key": "srd-5.1:arcanists-magic-aura",
+      "textFile": "text/spells/arcanists-magic-aura.md",
+      "sha256": "11057339a6d180671661328793a3ba7a5082e1a30f4f852045e7855309b62980",
+      "pdfPage": 119,
+      "flatStart": 1568,
+      "flatEnd": 2811
+    },
+    {
+      "key": "srd-5.1:awaken",
+      "textFile": "text/spells/awaken.md",
+      "sha256": "2e0663bca896c36396c65fcfe87c4b434b117c6ca267ca2744c585eb18057d52",
+      "pdfPage": 120,
+      "flatStart": 2131,
+      "flatEnd": 2992
+    },
+    {
+      "key": "srd-5.1:bane",
+      "textFile": "text/spells/bane.md",
+      "sha256": "6e9f025b8d1873055ec2ebd4cb97d0e4f89759fb3f920ce793c1f322d800728b",
+      "pdfPage": 120,
+      "flatStart": 3137,
+      "flatEnd": 3442
+    },
+    {
+      "key": "srd-5.1:banishment",
+      "textFile": "text/spells/banishment.md",
+      "sha256": "e8149078024c24212d6fca1c7fc8411109255f0915ee7e83c59b9d9268e1004f",
+      "segments": [
+        {
+          "pdfPage": 120,
+          "flatStart": 3767,
+          "flatEnd": 3928
+        },
+        {
+          "pdfPage": 121,
+          "flatStart": 34,
+          "flatEnd": 699
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:bestow-curse",
+      "textFile": "text/spells/bestow-curse.md",
+      "sha256": "10e42a9127d35b122f42471ab39849ff66a54322a86e064de09f397af42129bc",
+      "pdfPage": 121,
+      "flatStart": 1720,
+      "flatEnd": 2608
+    },
+    {
+      "key": "srd-5.1:black-tentacles",
+      "textFile": "text/spells/black-tentacles.md",
+      "sha256": "6b30401ab6a3d14ec8202f4d4f5d598087a8713435b438eb3f162d0a8ceaa345",
+      "pdfPage": 121,
+      "flatStart": 3257,
+      "flatEnd": 3959
+    },
+    {
+      "key": "srd-5.1:bless",
+      "textFile": "text/spells/bless.md",
+      "sha256": "08e1a799b5634ca219d3da0179334f4076044d9e8383d071de34fbb566ea7056",
+      "pdfPage": 122,
+      "flatStart": 993,
+      "flatEnd": 1221
+    },
+    {
+      "key": "srd-5.1:blight",
+      "textFile": "text/spells/blight.md",
+      "sha256": "27b67bc926cf472b6218978656d9647e4d43abe4364de1b82414b07a27fe92ee",
+      "pdfPage": 122,
+      "flatStart": 1487,
+      "flatEnd": 2093
+    },
+    {
+      "key": "srd-5.1:blindness-deafness",
+      "textFile": "text/spells/blindness-deafness.md",
+      "sha256": "5371169cad615508490e3c685b881656a89c5d28ac2f199526fb117d25c4b3b8",
+      "pdfPage": 122,
+      "flatStart": 2352,
+      "flatEnd": 2668
+    },
+    {
+      "key": "srd-5.1:blink",
+      "textFile": "text/spells/blink.md",
+      "sha256": "9a2482b58381ca84fcb3513b8e3aef9db2127c084872edc56ff26727c4c447fa",
+      "segments": [
+        {
+          "pdfPage": 122,
+          "flatStart": 2928,
+          "flatEnd": 3840
+        },
+        {
+          "pdfPage": 123,
+          "flatStart": 34,
+          "flatEnd": 142
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:blur",
+      "textFile": "text/spells/blur.md",
+      "sha256": "6e6d45fd8f961c099e85c5f8d4aefc80e585e074b4355b9253b4dc3540db8fed",
+      "pdfPage": 123,
+      "flatStart": 257,
+      "flatEnd": 543
+    },
+    {
+      "key": "srd-5.1:branding-smite",
+      "textFile": "text/spells/branding-smite.md",
+      "sha256": "4d9ac883db7e83e78ad1fb6d14dc4e78e75e38630235cdbf2fccb8d3fc3f0e33",
+      "pdfPage": 123,
+      "flatStart": 675,
+      "flatEnd": 1010
+    },
+    {
+      "key": "srd-5.1:burning-hands",
+      "textFile": "text/spells/burning-hands.md",
+      "sha256": "811991feeb5157cddb453a6a3c81ba32a79a8a1ee42da2d1861013292c8d6f5d",
+      "pdfPage": 123,
+      "flatStart": 1292,
+      "flatEnd": 1679
+    },
+    {
+      "key": "srd-5.1:calm-emotions",
+      "textFile": "text/spells/calm-emotions.md",
+      "sha256": "83ce3ce83b5d7245e8a84362b7268ce31a7fbf33b35631484dd289add6d36ca0",
+      "segments": [
+        {
+          "pdfPage": 123,
+          "flatStart": 3230,
+          "flatEnd": 3946
+        },
+        {
+          "pdfPage": 124,
+          "flatStart": 34,
+          "flatEnd": 151
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:chain-lightning",
+      "textFile": "text/spells/chain-lightning.md",
+      "sha256": "30377f632a3d042cb1feaa10ec24b4f0b3b576b1983ec9fac9dea288736486d3",
+      "pdfPage": 124,
+      "flatStart": 353,
+      "flatEnd": 820
+    },
+    {
+      "key": "srd-5.1:charm-person",
+      "textFile": "text/spells/charm-person.md",
+      "sha256": "10b6055b58ba3096666eba78a539195a7cb3ca9123562e99c6ccf3d079edabcd",
+      "pdfPage": 124,
+      "flatStart": 1113,
+      "flatEnd": 1532
+    },
+    {
+      "key": "srd-5.1:chill-touch",
+      "textFile": "text/spells/chill-touch.md",
+      "sha256": "38b06357f3b082cdbf73ee92750d0441c37c0787e000127e224ae5cf6cb3c569",
+      "pdfPage": 124,
+      "flatStart": 1866,
+      "flatEnd": 2415
+    },
+    {
+      "key": "srd-5.1:circle-of-death",
+      "textFile": "text/spells/circle-of-death.md",
+      "sha256": "051713317f63a77d16a69db67fb95ae94c3d9e2b0996f35c9bea94631f058fdd",
+      "pdfPage": 124,
+      "flatStart": 2597,
+      "flatEnd": 2861
+    },
+    {
+      "key": "srd-5.1:clairvoyance",
+      "textFile": "text/spells/clairvoyance.md",
+      "sha256": "471566a5dacffa46c0aec40bf4a0297b473cbb1ed8d225a4e7d22d1597a6362f",
+      "segments": [
+        {
+          "pdfPage": 124,
+          "flatStart": 3237,
+          "flatEnd": 3763
+        },
+        {
+          "pdfPage": 125,
+          "flatStart": 34,
+          "flatEnd": 197
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:cloudkill",
+      "textFile": "text/spells/cloudkill.md",
+      "sha256": "917d2f76956634420fe66e0307d4d0e2f2c4a5a7ddd4adafc88c333c462ecee6",
+      "pdfPage": 125,
+      "flatStart": 1589,
+      "flatEnd": 2397
+    },
+    {
+      "key": "srd-5.1:color-spray",
+      "textFile": "text/spells/color-spray.md",
+      "sha256": "18034ade1a8944c938bf77dab9a7b6db2ba303762fd45439d106968c411bada6",
+      "pdfPage": 125,
+      "flatStart": 2733,
+      "flatEnd": 3418
+    },
+    {
+      "key": "srd-5.1:command",
+      "textFile": "text/spells/command.md",
+      "sha256": "a87dd623c11116b3a296c0c6515f579b27fd37737dc7519bfa15491213846fad",
+      "segments": [
+        {
+          "pdfPage": 125,
+          "flatStart": 3662,
+          "flatEnd": 4099
+        },
+        {
+          "pdfPage": 126,
+          "flatStart": 34,
+          "flatEnd": 656
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:comprehend-languages",
+      "textFile": "text/spells/comprehend-languages.md",
+      "sha256": "2c93bcbce50a913c1d40652e49e35e7e00586cbf6a510c6667af924f3b02d1a5",
+      "pdfPage": 126,
+      "flatStart": 2911,
+      "flatEnd": 3305
+    },
+    {
+      "key": "srd-5.1:compulsion",
+      "textFile": "text/spells/compulsion.md",
+      "sha256": "787964a2bd66a737942fd48705535b7cd656af4d441e518419355062699caf9d",
+      "segments": [
+        {
+          "pdfPage": 126,
+          "flatStart": 3435,
+          "flatEnd": 3794
+        },
+        {
+          "pdfPage": 127,
+          "flatStart": 34,
+          "flatEnd": 441
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:cone-of-cold",
+      "textFile": "text/spells/cone-of-cold.md",
+      "sha256": "9d3d96da950a0e9f3c3e57a194253c9142887c47c703ebb77937fb38d76238d2",
+      "pdfPage": 127,
+      "flatStart": 605,
+      "flatEnd": 890
+    },
+    {
+      "key": "srd-5.1:confusion",
+      "textFile": "text/spells/confusion.md",
+      "sha256": "01e420e0ec93ba0353a928b56ca41d5c0ffeaf34795585bcd4769c1ae00626b3",
+      "pdfPage": 127,
+      "flatStart": 1187,
+      "flatEnd": 2236
+    },
+    {
+      "key": "srd-5.1:conjure-elemental",
+      "textFile": "text/spells/conjure-elemental.md",
+      "sha256": "1795075408e598f335d3f708b3e3fc82526390ad75682a953d318e39ff782680",
+      "pdfPage": 128,
+      "flatStart": 1030,
+      "flatEnd": 2123
+    },
+    {
+      "key": "srd-5.1:conjure-minor-elementals",
+      "textFile": "text/spells/conjure-minor-elementals.md",
+      "sha256": "741a69a7de6c99c53234609974c73f8e8d804405497561e6df424fc8da929613",
+      "segments": [
+        {
+          "pdfPage": 128,
+          "flatStart": 3703,
+          "flatEnd": 4341
+        },
+        {
+          "pdfPage": 129,
+          "flatStart": 34,
+          "flatEnd": 219
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:contact-other-plane",
+      "textFile": "text/spells/contact-other-plane.md",
+      "sha256": "556b47dbfbc7d5d07b04b8c9900c18f76754225a55ec02e9f065d25e1c7672ee",
+      "pdfPage": 129,
+      "flatStart": 1849,
+      "flatEnd": 2766
+    },
+    {
+      "key": "srd-5.1:contingency",
+      "textFile": "text/spells/contingency.md",
+      "sha256": "4bd9c2572d8f60c81e2d92cd23ca170b560a0fc3fb8ce66230926f457f864ba8",
+      "pdfPage": 130,
+      "flatStart": 712,
+      "flatEnd": 1733
+    },
+    {
+      "key": "srd-5.1:continual-flame",
+      "textFile": "text/spells/continual-flame.md",
+      "sha256": "fd2b33e4d2ba95f749bf99b6c6b335d7635b0191a54e6af03fda07b3b044dcdc",
+      "pdfPage": 130,
+      "flatStart": 1903,
+      "flatEnd": 2155
+    },
+    {
+      "key": "srd-5.1:control-water",
+      "textFile": "text/spells/control-water.md",
+      "sha256": "3ed3c7c06c6e84914b03b1a0e432807006e6bc6d9122845209afdae7df15df26",
+      "segments": [
+        {
+          "pdfPage": 130,
+          "flatStart": 2334,
+          "flatEnd": 4323
+        },
+        {
+          "pdfPage": 131,
+          "flatStart": 34,
+          "flatEnd": 946
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:counterspell",
+      "textFile": "text/spells/counterspell.md",
+      "sha256": "521c828dc4654e8f410e679dd281e3b73c41dd8d5c629c92bc780dbac8f4cfb9",
+      "pdfPage": 131,
+      "flatStart": 2409,
+      "flatEnd": 2775
+    },
+    {
+      "key": "srd-5.1:create-food-and-water",
+      "textFile": "text/spells/create-food-and-water.md",
+      "sha256": "b16631535ff31a1e332ea6b5c4a35f791311baa4612e8f8b50765d973cdc36a5",
+      "pdfPage": 131,
+      "flatStart": 3099,
+      "flatEnd": 3379
+    },
+    {
+      "key": "srd-5.1:create-undead",
+      "textFile": "text/spells/create-undead.md",
+      "sha256": "3cf70744d24582dc30136bd0a0ffe952e3e3bff4bf1e22d7834de1fc9e4a0ea9",
+      "pdfPage": 132,
+      "flatStart": 1105,
+      "flatEnd": 2329
+    },
+    {
+      "key": "srd-5.1:creation",
+      "textFile": "text/spells/creation.md",
+      "sha256": "26a75c9c2adf490a3ae755c03be8bf2074c4a259f40b7314711a48376a8d534b",
+      "pdfPage": 132,
+      "flatStart": 2927,
+      "flatEnd": 3678
+    },
+    {
+      "key": "srd-5.1:cure-wounds",
+      "textFile": "text/spells/cure-wounds.md",
+      "sha256": "5b29e6b6119a5c6fa9b74429f684a1652a302513f78b977560478fff0915ab49",
+      "pdfPage": 133,
+      "flatStart": 34,
+      "flatEnd": 186
+    },
+    {
+      "key": "srd-5.1:dancing-lights",
+      "textFile": "text/spells/dancing-lights.md",
+      "sha256": "013f5861718efe968cc65fafe7d52f010d96e49aff7a9756a8b74d6868a892b4",
+      "pdfPage": 133,
+      "flatStart": 513,
+      "flatEnd": 1064
+    },
+    {
+      "key": "srd-5.1:darkness",
+      "textFile": "text/spells/darkness.md",
+      "sha256": "7ae605451313c8f7e6d8a3186c37ce6194a9e89cc54cb2efffc9f8bd0bf1a367",
+      "pdfPage": 133,
+      "flatStart": 1239,
+      "flatEnd": 1916
+    },
+    {
+      "key": "srd-5.1:darkvision",
+      "textFile": "text/spells/darkvision.md",
+      "sha256": "c6120f1115df57294a7b36f24a503518f11855a97ee49af7ae87198ed69dad67",
+      "pdfPage": 133,
+      "flatStart": 2072,
+      "flatEnd": 2220
+    },
+    {
+      "key": "srd-5.1:daylight",
+      "textFile": "text/spells/daylight.md",
+      "sha256": "7663bc60455e76a998149f6ecb74de2b62978a238e07f2734fe8ff7c8121f94f",
+      "pdfPage": 133,
+      "flatStart": 2323,
+      "flatEnd": 2891
+    },
+    {
+      "key": "srd-5.1:death-ward",
+      "textFile": "text/spells/death-ward.md",
+      "sha256": "326b9e1717af3b5029e16c95bee423e722f7c8ba61457aea0f4a46a81110a3c3",
+      "pdfPage": 133,
+      "flatStart": 2996,
+      "flatEnd": 3415
+    },
+    {
+      "key": "srd-5.1:detect-evil-and-good",
+      "textFile": "text/spells/detect-evil-and-good.md",
+      "sha256": "bea8b14eceb80798799c9eb4fb85e43921ba45d83c9464d80eb85e7f9fd179ff",
+      "pdfPage": 134,
+      "flatStart": 2493,
+      "flatEnd": 2930
+    },
+    {
+      "key": "srd-5.1:detect-magic",
+      "textFile": "text/spells/detect-magic.md",
+      "sha256": "b231ce12d61ec4117815e8036d4cc9a77d84b2d57de1f4e8f21653f3430d1af6",
+      "pdfPage": 134,
+      "flatStart": 3069,
+      "flatEnd": 3480
+    },
+    {
+      "key": "srd-5.1:detect-poison-and-disease",
+      "textFile": "text/spells/detect-poison-and-disease.md",
+      "sha256": "79a340ea8bff89a1391c99287e31b2d1b9e665268b8a081bac053daa95ec8e41",
+      "pdfPage": 134,
+      "flatStart": 3648,
+      "flatEnd": 4008
+    },
+    {
+      "key": "srd-5.1:detect-thoughts",
+      "textFile": "text/spells/detect-thoughts.md",
+      "sha256": "c13eb3fc5a88439ba5c5336e59ebe690954bd2f9857112fea23a205f2cd0325c",
+      "pdfPage": 135,
+      "flatStart": 185,
+      "flatEnd": 2112
+    },
+    {
+      "key": "srd-5.1:dimension-door",
+      "textFile": "text/spells/dimension-door.md",
+      "sha256": "ffc10d7e3ae4a13312ec9a68dd0b10d37d5d6b7d913ab6b0674202ba83031d04",
+      "pdfPage": 135,
+      "flatStart": 2228,
+      "flatEnd": 3015
+    },
+    {
+      "key": "srd-5.1:disguise-self",
+      "textFile": "text/spells/disguise-self.md",
+      "sha256": "d81caa882f76fb80b5ab218e3eebbff04247fdfe052d32e8add58a80f5c3a1f0",
+      "pdfPage": 135,
+      "flatStart": 3119,
+      "flatEnd": 4119
+    },
+    {
+      "key": "srd-5.1:disintegrate",
+      "textFile": "text/spells/disintegrate.md",
+      "sha256": "00a7f0b8616b6c38c86c3a6a05ce3edb014b38bfd105e1e4a86286834a54c4eb",
+      "pdfPage": 136,
+      "flatStart": 111,
+      "flatEnd": 1017
+    },
+    {
+      "key": "srd-5.1:dispel-evil-and-good",
+      "textFile": "text/spells/dispel-evil-and-good.md",
+      "sha256": "45c9fae7af85eb6cae683fd395f9302119f40606febd58c1214f0a25a7703d87",
+      "pdfPage": 136,
+      "flatStart": 1343,
+      "flatEnd": 2339
+    },
+    {
+      "key": "srd-5.1:dispel-magic",
+      "textFile": "text/spells/dispel-magic.md",
+      "sha256": "4b5af2b732f8d5bd061f078fdc83edea2a693915bd33146774bc2fa5a3c1e8e1",
+      "pdfPage": 136,
+      "flatStart": 2455,
+      "flatEnd": 2753
+    },
+    {
+      "key": "srd-5.1:divine-favor",
+      "textFile": "text/spells/divine-favor.md",
+      "sha256": "333b2e16e600ed0f269414574da1d83d53bd5cc49c077242e479928bd2ac62cd",
+      "pdfPage": 137,
+      "flatStart": 73,
+      "flatEnd": 206
+    },
+    {
+      "key": "srd-5.1:dominate-person",
+      "textFile": "text/spells/dominate-person.md",
+      "sha256": "0e037d2ea5848d51ae7a68607d2739450bda0e38c4f591f45a27b4fec518c861",
+      "pdfPage": 138,
+      "flatStart": 290,
+      "flatEnd": 1547
+    },
+    {
+      "key": "srd-5.1:dream",
+      "textFile": "text/spells/dream.md",
+      "sha256": "31a33925902358aef22e142c9396fc7ee38be417bc782b2821baca85fa72edc2",
+      "pdfPage": 138,
+      "flatStart": 2041,
+      "flatEnd": 3708
+    },
+    {
+      "key": "srd-5.1:enhance-ability",
+      "textFile": "text/spells/enhance-ability.md",
+      "sha256": "30a3250230c9d5419e23b5cd558871d97515d0a6d2fc1aeb5a64beb47522287f",
+      "pdfPage": 139,
+      "flatStart": 3279,
+      "flatEnd": 4005
+    },
+    {
+      "key": "srd-5.1:enlarge-reduce",
+      "textFile": "text/spells/enlarge-reduce.md",
+      "sha256": "4c5246ccd4a6ae1b210aa6d381684c92e2a3d4876906c8a95993bc105b2e974e",
+      "pdfPage": 140,
+      "flatStart": 200,
+      "flatEnd": 1683
+    },
+    {
+      "key": "srd-5.1:enthrall",
+      "textFile": "text/spells/enthrall.md",
+      "sha256": "278bd9aaf8718d613b6b76e0d58f79f9a84f1fcdf08b09e167b34f262b5273e9",
+      "pdfPage": 140,
+      "flatStart": 2451,
+      "flatEnd": 3024
+    },
+    {
+      "key": "srd-5.1:expeditious-retreat",
+      "textFile": "text/spells/expeditious-retreat.md",
+      "sha256": "5f61d16e2cffd96d8e636f40c1c77d8e97e11b566b666269b9d8f7a47358d70b",
+      "pdfPage": 141,
+      "flatStart": 910,
+      "flatEnd": 1091
+    },
+    {
+      "key": "srd-5.1:eyebite",
+      "textFile": "text/spells/eyebite.md",
+      "sha256": "3daf0ea2dacd5d088521b7b8e47cf80565c59994cdd1d3adbb1215dc60c68a0b",
+      "pdfPage": 141,
+      "flatStart": 1214,
+      "flatEnd": 2329
+    },
+    {
+      "key": "srd-5.1:fabricate",
+      "textFile": "text/spells/fabricate.md",
+      "sha256": "6cca646a8ca2a38426f9c6211e99dd0696e573382f1d7176df7aedf985e7d746",
+      "pdfPage": 141,
+      "flatStart": 2447,
+      "flatEnd": 3420
+    },
+    {
+      "key": "srd-5.1:faerie-fire",
+      "textFile": "text/spells/faerie-fire.md",
+      "sha256": "17cc3bf862a0c6c8fdbe6ca08f5da47d8f09f5ca8fbe52ffb27f6f5847bd72e9",
+      "pdfPage": 141,
+      "flatStart": 3546,
+      "flatEnd": 4020
+    },
+    {
+      "key": "srd-5.1:faithful-hound",
+      "textFile": "text/spells/faithful-hound.md",
+      "sha256": "006167e7d2b789627fb2fef8dcf888ad65cb023433be14679a7f7a7af9c099fc",
+      "pdfPage": 142,
+      "flatStart": 204,
+      "flatEnd": 1006
+    },
+    {
+      "key": "srd-5.1:false-life",
+      "textFile": "text/spells/false-life.md",
+      "sha256": "f4db08e1d06e85d0933b4278fcc4af26bb50de034f506c3032dcbff4f7153c78",
+      "pdfPage": 142,
+      "flatStart": 1161,
+      "flatEnd": 1275
+    },
+    {
+      "key": "srd-5.1:fear",
+      "textFile": "text/spells/fear.md",
+      "sha256": "5439c41380a57720fbd7b684af854dd3155968f469a8f0492e54c7f1b46c17f8",
+      "pdfPage": 142,
+      "flatStart": 1615,
+      "flatEnd": 2186
+    },
+    {
+      "key": "srd-5.1:feather-fall",
+      "textFile": "text/spells/feather-fall.md",
+      "sha256": "f064e18364853e6de417f4e6a12e1fb48e8f17a2ab728a61e8066f11a93a7b76",
+      "pdfPage": 142,
+      "flatStart": 2403,
+      "flatEnd": 2676
+    },
+    {
+      "key": "srd-5.1:find-familiar",
+      "textFile": "text/spells/find-familiar.md",
+      "sha256": "e116a6fb3dde62d893306fc475d6e8d8bf60c485d2aed76e545fa920c6e6e7cf",
+      "pdfPage": 143,
+      "flatStart": 256,
+      "flatEnd": 2194
+    },
+    {
+      "key": "srd-5.1:find-steed",
+      "textFile": "text/spells/find-steed.md",
+      "sha256": "79701d9c3ca758ae46107e8a1391c718e0478ce5d66c7ac15559a3391daf250c",
+      "pdfPage": 143,
+      "flatStart": 2310,
+      "flatEnd": 3720
+    },
+    {
+      "key": "srd-5.1:find-the-path",
+      "textFile": "text/spells/find-the-path.md",
+      "sha256": "2cfba79bb2c339bf178638c7909f9490d7e71c06dc0a29a4480e1aff7d8bb0a9",
+      "segments": [
+        {
+          "pdfPage": 143,
+          "flatStart": 3999,
+          "flatEnd": 4514
+        },
+        {
+          "pdfPage": 144,
+          "flatStart": 34,
+          "flatEnd": 252
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:fire-bolt",
+      "textFile": "text/spells/fire-bolt.md",
+      "sha256": "4605dd96c0850c2cdc326a0b97955e0470129b695d442d9f9fbc57d0e1544fc9",
+      "pdfPage": 144,
+      "flatStart": 2437,
+      "flatEnd": 2785
+    },
+    {
+      "key": "srd-5.1:fire-shield",
+      "textFile": "text/spells/fire-shield.md",
+      "sha256": "206e39b510fd5513ca841220ad0204fe1cf1b67a92bac2197edcc5426c52dd64",
+      "pdfPage": 144,
+      "flatStart": 2930,
+      "flatEnd": 3533
+    },
+    {
+      "key": "srd-5.1:fireball",
+      "textFile": "text/spells/fireball.md",
+      "sha256": "d4db8e951ca4cae384dffded1a76f696a97e9ee136271ce8365450e08e67892b",
+      "pdfPage": 144,
+      "flatStart": 1729,
+      "flatEnd": 2184
+    },
+    {
+      "key": "srd-5.1:flaming-sphere",
+      "textFile": "text/spells/flaming-sphere.md",
+      "sha256": "18c7f49699c675273d8a42215a6b778f0bf65ffcbce1f61a4262f5d2b614939a",
+      "pdfPage": 145,
+      "flatStart": 2354,
+      "flatEnd": 3153
+    },
+    {
+      "key": "srd-5.1:flesh-to-stone",
+      "textFile": "text/spells/flesh-to-stone.md",
+      "sha256": "874fa9d12ea3691b0b27cd140a6f379902e1dc81df3eb57a4e4e8eb97e5ac804",
+      "segments": [
+        {
+          "pdfPage": 145,
+          "flatStart": 3474,
+          "flatEnd": 3856
+        },
+        {
+          "pdfPage": 146,
+          "flatStart": 34,
+          "flatEnd": 627
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:floating-disk",
+      "textFile": "text/spells/floating-disk.md",
+      "sha256": "6a53f8d23d34f8f2b3a0b32847435ad1e0757382d9151e3592faf641e00d418c",
+      "pdfPage": 146,
+      "flatStart": 769,
+      "flatEnd": 1688
+    },
+    {
+      "key": "srd-5.1:fly",
+      "textFile": "text/spells/fly.md",
+      "sha256": "f8101fd8704e76eb3fcbcd125645ab5b336d0fbb9f74169a988b72b5d93c5494",
+      "pdfPage": 146,
+      "flatStart": 1847,
+      "flatEnd": 2027
+    },
+    {
+      "key": "srd-5.1:fog-cloud",
+      "textFile": "text/spells/fog-cloud.md",
+      "sha256": "140e34d49e0f73e6af3e479e21c3795da0c51c8e87decb018be9935dbd84fc70",
+      "pdfPage": 146,
+      "flatStart": 2312,
+      "flatEnd": 2577
+    },
+    {
+      "key": "srd-5.1:freedom-of-movement",
+      "textFile": "text/spells/freedom-of-movement.md",
+      "sha256": "1c4fb17aafdc5d441b778c72d0c29d4f8034a755438740958646a556ee870d8c",
+      "pdfPage": 147,
+      "flatStart": 2110,
+      "flatEnd": 2578
+    },
+    {
+      "key": "srd-5.1:freezing-sphere",
+      "textFile": "text/spells/freezing-sphere.md",
+      "sha256": "a5d7913c974eb7a07ef9d622cefbd48aff3050d0298f919313de711f6f69e62a",
+      "pdfPage": 147,
+      "flatStart": 2724,
+      "flatEnd": 3979
+    },
+    {
+      "key": "srd-5.1:gaseous-form",
+      "textFile": "text/spells/gaseous-form.md",
+      "sha256": "5cb37ecfd381b7d882092fbd430eaceb932fea479d31ffbcb7d1e1e4d6758928",
+      "pdfPage": 148,
+      "flatStart": 349,
+      "flatEnd": 1308
+    },
+    {
+      "key": "srd-5.1:geas",
+      "textFile": "text/spells/geas.md",
+      "sha256": "456a0e834fe0dc0dd3b6c3b733bfcf3fdde03ca6fdbad950d56ca563c16bf2a2",
+      "pdfPage": 148,
+      "flatStart": 2745,
+      "flatEnd": 3548
+    },
+    {
+      "key": "srd-5.1:gentle-repose",
+      "textFile": "text/spells/gentle-repose.md",
+      "sha256": "3c851ed3066216d6d2dac5ca48890bccb42dd1501fbbbea42b5f14fad57dd3f9",
+      "pdfPage": 149,
+      "flatStart": 51,
+      "flatEnd": 370
+    },
+    {
+      "key": "srd-5.1:globe-of-invulnerability",
+      "textFile": "text/spells/globe-of-invulnerability.md",
+      "sha256": "b1eb9fb94bb578ca64239cfb0c2196adfa74ca8913512e1113e2106d64fa4bfe",
+      "pdfPage": 149,
+      "flatStart": 1837,
+      "flatEnd": 2324
+    },
+    {
+      "key": "srd-5.1:glyph-of-warding",
+      "textFile": "text/spells/glyph-of-warding.md",
+      "sha256": "a96263c05ffc7731eb26630d78937c86d1af69553933bd9b1fb8b48937e334c9",
+      "segments": [
+        {
+          "pdfPage": 149,
+          "flatStart": 2700,
+          "flatEnd": 3932
+        },
+        {
+          "pdfPage": 150,
+          "flatStart": 34,
+          "flatEnd": 1543
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:grease",
+      "textFile": "text/spells/grease.md",
+      "sha256": "f002a882e4c2ec6ce4cc01ed02cf57e9986322b82dc768d744ebf42989fafc40",
+      "pdfPage": 150,
+      "flatStart": 2472,
+      "flatEnd": 2846
+    },
+    {
+      "key": "srd-5.1:greater-invisibility",
+      "textFile": "text/spells/greater-invisibility.md",
+      "sha256": "a51b70dab6cd3461af3844ae16edbce90ab0f19d8b84575f5d8eb3aca34dcd8b",
+      "pdfPage": 150,
+      "flatStart": 2981,
+      "flatEnd": 3147
+    },
+    {
+      "key": "srd-5.1:greater-restoration",
+      "textFile": "text/spells/greater-restoration.md",
+      "sha256": "9a55b3d6456ce14ac6544ad1373d01280405c6d0ed22d21eb942eb063019b4bf",
+      "pdfPage": 150,
+      "flatStart": 3333,
+      "flatEnd": 3748
+    },
+    {
+      "key": "srd-5.1:guards-and-wards",
+      "textFile": "text/spells/guards-and-wards.md",
+      "sha256": "cd2fca9ae0f7b7dd90352fb81d3ca0ad362e954e862d4218f7325eac8da0d5f9",
+      "pdfPage": 151,
+      "flatStart": 900,
+      "flatEnd": 3278
+    },
+    {
+      "key": "srd-5.1:gust-of-wind",
+      "textFile": "text/spells/gust-of-wind.md",
+      "sha256": "f98716518389fa93bdf8ca93ac806fb5739135fb08a8db65cb5d7c126b8d6643",
+      "pdfPage": 152,
+      "flatStart": 481,
+      "flatEnd": 1228
+    },
+    {
+      "key": "srd-5.1:hallucinatory-terrain",
+      "textFile": "text/spells/hallucinatory-terrain.md",
+      "sha256": "5519ccfb9d4a548ebe0dc09c2854387135a408813b761e8120d904e540bbb891",
+      "segments": [
+        {
+          "pdfPage": 152,
+          "flatStart": 3991,
+          "flatEnd": 4202
+        },
+        {
+          "pdfPage": 153,
+          "flatStart": 34,
+          "flatEnd": 717
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:haste",
+      "textFile": "text/spells/haste.md",
+      "sha256": "b93e9bfe30c6d6c55d46fa822ba830f08068a2ec9711a7505f34783b8b5c2568",
+      "pdfPage": 153,
+      "flatStart": 1511,
+      "flatEnd": 1996
+    },
+    {
+      "key": "srd-5.1:healing-word",
+      "textFile": "text/spells/healing-word.md",
+      "sha256": "39b58436d659c9b9a716f294a434a1c0c50cdb3667bdda45b701dfd29ed66b5c",
+      "pdfPage": 153,
+      "flatStart": 2647,
+      "flatEnd": 2823
+    },
+    {
+      "key": "srd-5.1:heat-metal",
+      "textFile": "text/spells/heat-metal.md",
+      "sha256": "e92eff3b217811e9f7632d00b5e363a79f9732e2f9d92c8349e94286a4d3b9fd",
+      "pdfPage": 153,
+      "flatStart": 3135,
+      "flatEnd": 3799
+    },
+    {
+      "key": "srd-5.1:heroism",
+      "textFile": "text/spells/heroism.md",
+      "sha256": "c502f12fe8557af9fe165594847cc5b154ac462a9c4102c2a0f5290c9dc4de36",
+      "pdfPage": 154,
+      "flatStart": 1703,
+      "flatEnd": 2021
+    },
+    {
+      "key": "srd-5.1:hideous-laughter",
+      "textFile": "text/spells/hideous-laughter.md",
+      "sha256": "ede2d729285ae93df7c1ed2510c607c2c1e175ce29e27f5452cb6673240f4403",
+      "pdfPage": 154,
+      "flatStart": 2369,
+      "flatEnd": 2938
+    },
+    {
+      "key": "srd-5.1:hold-monster",
+      "textFile": "text/spells/hold-monster.md",
+      "sha256": "b899ad4800d590ea11313095fd3768060f4cfd2dc4cb753a267ca7b91e7c0fb9",
+      "pdfPage": 154,
+      "flatStart": 3107,
+      "flatEnd": 3401
+    },
+    {
+      "key": "srd-5.1:hold-person",
+      "textFile": "text/spells/hold-person.md",
+      "sha256": "1ba91e896c9c504357728c9a027acf4d33453bc64a2c5f27cccb12874f87045e",
+      "pdfPage": 155,
+      "flatStart": 34,
+      "flatEnd": 291
+    },
+    {
+      "key": "srd-5.1:hypnotic-pattern",
+      "textFile": "text/spells/hypnotic-pattern.md",
+      "sha256": "ff270fed4641e1f6b088516f88ba96acae616aef2e51578862c65f1341fc2e10",
+      "pdfPage": 155,
+      "flatStart": 2415,
+      "flatEnd": 2934
+    },
+    {
+      "key": "srd-5.1:ice-storm",
+      "textFile": "text/spells/ice-storm.md",
+      "sha256": "4d819e88a4de358e86797123555565668194ddfa1c63c05eab8bbf814cc4a1ad",
+      "pdfPage": 155,
+      "flatStart": 3092,
+      "flatEnd": 3517
+    },
+    {
+      "key": "srd-5.1:identify",
+      "textFile": "text/spells/identify.md",
+      "sha256": "a3071ce882df546624d2987a24517e65d5c881af8242b7e1e277d5e9752bf29c",
+      "pdfPage": 156,
+      "flatStart": 34,
+      "flatEnd": 551
+    },
+    {
+      "key": "srd-5.1:illusory-script",
+      "textFile": "text/spells/illusory-script.md",
+      "sha256": "cb91aa3682b82c88dcd9f63eaf5a30a42761c7c465aa7182c4a90e14e9a73b4b",
+      "pdfPage": 156,
+      "flatStart": 737,
+      "flatEnd": 1479
+    },
+    {
+      "key": "srd-5.1:instant-summons",
+      "textFile": "text/spells/instant-summons.md",
+      "sha256": "5ba43d2f240d7932ed4fa446f65526e6edae5ece4aeaf6d3213fae9c14b9a035",
+      "pdfPage": 157,
+      "flatStart": 2708,
+      "flatEnd": 3541
+    },
+    {
+      "key": "srd-5.1:invisibility",
+      "textFile": "text/spells/invisibility.md",
+      "sha256": "130cb38cef2acd1ebaa8fa259bce607d84fe39d0202d9b335dc7b0b4652819de",
+      "segments": [
+        {
+          "pdfPage": 157,
+          "flatStart": 3704,
+          "flatEnd": 3854
+        },
+        {
+          "pdfPage": 158,
+          "flatStart": 34,
+          "flatEnd": 100
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:irresistible-dance",
+      "textFile": "text/spells/irresistible-dance.md",
+      "sha256": "3edadeabeebc8a24f01625b92205289ff872ef35f745ed2e9ffba1b8a841ce52",
+      "pdfPage": 158,
+      "flatStart": 392,
+      "flatEnd": 981
+    },
+    {
+      "key": "srd-5.1:jump",
+      "textFile": "text/spells/jump.md",
+      "sha256": "8b98f5d40120304fb5d048ce72c7a52f30ee2d8a30064b49eece8ed0076ec2df",
+      "pdfPage": 158,
+      "flatStart": 1114,
+      "flatEnd": 1199
+    },
+    {
+      "key": "srd-5.1:knock",
+      "textFile": "text/spells/knock.md",
+      "sha256": "164eb0aae6cc9284d070c0507af51d094a7a6db55284144f4ca4f2b0157577a6",
+      "pdfPage": 158,
+      "flatStart": 1307,
+      "flatEnd": 1957
+    },
+    {
+      "key": "srd-5.1:legend-lore",
+      "textFile": "text/spells/legend-lore.md",
+      "sha256": "b36ec3846065a8fb5445b5ba95282efee35351ad3c0b1cb02298375b29288e19",
+      "pdfPage": 158,
+      "flatStart": 2180,
+      "flatEnd": 3063
+    },
+    {
+      "key": "srd-5.1:lesser-restoration",
+      "textFile": "text/spells/lesser-restoration.md",
+      "sha256": "bbc079cbfc0c7aeb855d69fa29b3b75f7cee3b54d7efa8bafbf867f9e6785071",
+      "pdfPage": 158,
+      "flatStart": 3182,
+      "flatEnd": 3331
+    },
+    {
+      "key": "srd-5.1:levitate",
+      "textFile": "text/spells/levitate.md",
+      "sha256": "e0fa867c58e4ba13174164d9f0e6f9386a8c5c0e8a79415b10c469112005720a",
+      "pdfPage": 159,
+      "flatStart": 202,
+      "flatEnd": 1005
+    },
+    {
+      "key": "srd-5.1:light",
+      "textFile": "text/spells/light.md",
+      "sha256": "753dd2ed97cbcfead4abfe98807462ae2af5e7fcf1fc932de11adc183500aa50",
+      "pdfPage": 159,
+      "flatStart": 1133,
+      "flatEnd": 1628
+    },
+    {
+      "key": "srd-5.1:lightning-bolt",
+      "textFile": "text/spells/lightning-bolt.md",
+      "sha256": "02a90930d7f80a34ddc510a2ce5d98c754cb463700260939e236382f097a3809",
+      "pdfPage": 159,
+      "flatStart": 1816,
+      "flatEnd": 2179
+    },
+    {
+      "key": "srd-5.1:locate-animals-or-plants",
+      "textFile": "text/spells/locate-animals-or-plants.md",
+      "sha256": "f4ca254fa60bfdb36d85b0880a3188b4c28049d7f3191c58e38ce4363cca2f75",
+      "pdfPage": 159,
+      "flatStart": 2494,
+      "flatEnd": 2725
+    },
+    {
+      "key": "srd-5.1:locate-creature",
+      "textFile": "text/spells/locate-creature.md",
+      "sha256": "5e099616dbe67b8f32e2c3dbcb40725c2880c734a6d8886f00719caea1eb569b",
+      "pdfPage": 159,
+      "flatStart": 2890,
+      "flatEnd": 3609
+    },
+    {
+      "key": "srd-5.1:locate-object",
+      "textFile": "text/spells/locate-object.md",
+      "sha256": "3c6ae2010ae1ce47c3c45e2fc639178a1008148596fbecfd0901f6c4fcba9eb3",
+      "pdfPage": 160,
+      "flatStart": 34,
+      "flatEnd": 653
+    },
+    {
+      "key": "srd-5.1:longstrider",
+      "textFile": "text/spells/longstrider.md",
+      "sha256": "545ffe0e7bc571138d97745070b1e13129eecea321d757c689f2393bcf5c204c",
+      "pdfPage": 160,
+      "flatStart": 782,
+      "flatEnd": 866
+    },
+    {
+      "key": "srd-5.1:mage-armor",
+      "textFile": "text/spells/mage-armor.md",
+      "sha256": "48ec1a87755d28db45dfc95c4f52b32319934b915000565954a58fa9f5cafc88",
+      "pdfPage": 160,
+      "flatStart": 1158,
+      "flatEnd": 1419
+    },
+    {
+      "key": "srd-5.1:mage-hand",
+      "textFile": "text/spells/mage-hand.md",
+      "sha256": "fba80675ad817aa6ee68695083e8e5e0115a4ff00988e56e686e015f295164e6",
+      "pdfPage": 160,
+      "flatStart": 1522,
+      "flatEnd": 2105
+    },
+    {
+      "key": "srd-5.1:magic-circle",
+      "textFile": "text/spells/magic-circle.md",
+      "sha256": "95bd9f6eed5a1bb83c2c873b48502d2158799a27723c931d0d3b8cb62a24d10b",
+      "pdfPage": 160,
+      "flatStart": 2305,
+      "flatEnd": 3286
+    },
+    {
+      "key": "srd-5.1:magic-jar",
+      "textFile": "text/spells/magic-jar.md",
+      "sha256": "a8a93b23d65733db09cdfae23826ea7a2bc07e0b5d3db0c64cccc5a3ca0542e5",
+      "pdfPage": 161,
+      "flatStart": 34,
+      "flatEnd": 2276
+    },
+    {
+      "key": "srd-5.1:magic-missile",
+      "textFile": "text/spells/magic-missile.md",
+      "sha256": "d7e7f69313dd6388f8699c7e2114f77b176d7e6fa22ec0408d3b5e0a5d964640",
+      "pdfPage": 161,
+      "flatStart": 2392,
+      "flatEnd": 2655
+    },
+    {
+      "key": "srd-5.1:magic-mouth",
+      "textFile": "text/spells/magic-mouth.md",
+      "sha256": "92a014e0e8db6c6472d18464d54674d6f0ed0de9930c861dcb23b92cdae528d2",
+      "pdfPage": 161,
+      "flatStart": 3019,
+      "flatEnd": 4240
+    },
+    {
+      "key": "srd-5.1:magic-weapon",
+      "textFile": "text/spells/magic-weapon.md",
+      "sha256": "7c403263e0bc9bfa87723b61eea1351b38d9376ed1cecbb10ed829d415ce0438",
+      "pdfPage": 162,
+      "flatStart": 34,
+      "flatEnd": 171
+    },
+    {
+      "key": "srd-5.1:major-image",
+      "textFile": "text/spells/major-image.md",
+      "sha256": "357ac1e124f60d03582f8e77b1874413aad8b50dcc9d6cf4a03c3e2505a4f515",
+      "pdfPage": 162,
+      "flatStart": 2304,
+      "flatEnd": 3736
+    },
+    {
+      "key": "srd-5.1:mass-cure-wounds",
+      "textFile": "text/spells/mass-cure-wounds.md",
+      "sha256": "e9781960dcc0c692ebfda52ae85056c895b878fb435d5ab52c35edfa8948bbb8",
+      "pdfPage": 162,
+      "flatStart": 4012,
+      "flatEnd": 4306
+    },
+    {
+      "key": "srd-5.1:mass-suggestion",
+      "textFile": "text/spells/mass-suggestion.md",
+      "sha256": "89d42d920cfc7b6fa54e98d29b986424d7136dc9595e18ba94dd873ae4d5e731",
+      "pdfPage": 163,
+      "flatStart": 1176,
+      "flatEnd": 2413
+    },
+    {
+      "key": "srd-5.1:mending",
+      "textFile": "text/spells/mending.md",
+      "sha256": "89b5e2aab77c3c98906fa381e7a8e2f9e273350deec248253c2e29fdaf120afe",
+      "pdfPage": 164,
+      "flatStart": 868,
+      "flatEnd": 1266
+    },
+    {
+      "key": "srd-5.1:message",
+      "textFile": "text/spells/message.md",
+      "sha256": "9cd05308537d10ec1c0a30cfab7b326706d6937b0681cdfc0278968bfe613baf",
+      "pdfPage": 164,
+      "flatStart": 1403,
+      "flatEnd": 1922
+    },
+    {
+      "key": "srd-5.1:minor-illusion",
+      "textFile": "text/spells/minor-illusion.md",
+      "sha256": "1e6663d92fc33687a7ef3c7cd2762de5837bb7123e90d1b4a1cea003d4b6fa07",
+      "segments": [
+        {
+          "pdfPage": 164,
+          "flatStart": 3151,
+          "flatEnd": 3627
+        },
+        {
+          "pdfPage": 165,
+          "flatStart": 34,
+          "flatEnd": 629
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:mirror-image",
+      "textFile": "text/spells/mirror-image.md",
+      "sha256": "c922843ee687e0440cb0bb1d80ebc24e56cdbeba99876c4eb29eb86ac8928aef",
+      "pdfPage": 165,
+      "flatStart": 1979,
+      "flatEnd": 3057
+    },
+    {
+      "key": "srd-5.1:mislead",
+      "textFile": "text/spells/mislead.md",
+      "sha256": "0eae270ba1b4512a7467076c48ae54b164b07348967bdf0292e08ab7aad5efb0",
+      "pdfPage": 165,
+      "flatStart": 3173,
+      "flatEnd": 3810
+    },
+    {
+      "key": "srd-5.1:misty-step",
+      "textFile": "text/spells/misty-step.md",
+      "sha256": "056006b203b2725a010e7190569c88aec6b0ad9117b2e47cd0ae2acfb4190adc",
+      "pdfPage": 166,
+      "flatStart": 34,
+      "flatEnd": 138
+    },
+    {
+      "key": "srd-5.1:modify-memory",
+      "textFile": "text/spells/modify-memory.md",
+      "sha256": "4b38c9400655f3d19969c70cd88beb6f9e667c616d1c199acafbe13728001084",
+      "pdfPage": 166,
+      "flatStart": 271,
+      "flatEnd": 2046
+    },
+    {
+      "key": "srd-5.1:move-earth",
+      "textFile": "text/spells/move-earth.md",
+      "sha256": "1f34008684b2508533829b67ad37e36549556163e6a7ebd0f69b5706d79c4726",
+      "segments": [
+        {
+          "pdfPage": 166,
+          "flatStart": 3662,
+          "flatEnd": 4200
+        },
+        {
+          "pdfPage": 167,
+          "flatStart": 34,
+          "flatEnd": 661
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:nondetection",
+      "textFile": "text/spells/nondetection.md",
+      "sha256": "8b1f085aeb941c151ed35376a01b737616ef32e509f04f70823a62bb35a560cd",
+      "pdfPage": 167,
+      "flatStart": 861,
+      "flatEnd": 1137
+    },
+    {
+      "key": "srd-5.1:passwall",
+      "textFile": "text/spells/passwall.md",
+      "sha256": "86dbe00b36eace22cfb772d2e8a79e35dd52ffa974d19dd81174f105ecf88ed1",
+      "pdfPage": 167,
+      "flatStart": 1833,
+      "flatEnd": 2359
+    },
+    {
+      "key": "srd-5.1:phantasmal-killer",
+      "textFile": "text/spells/phantasmal-killer.md",
+      "sha256": "ea638b391f1c92cdfedff268e98e8fb67359b69bdc9b2ec5daaed7936e63956b",
+      "pdfPage": 167,
+      "flatStart": 2494,
+      "flatEnd": 2941
+    },
+    {
+      "key": "srd-5.1:phantom-steed",
+      "textFile": "text/spells/phantom-steed.md",
+      "sha256": "b957b9756d0e7aea49d9be8e74afc71265801532f925218c3b5b9aa23518e9e4",
+      "segments": [
+        {
+          "pdfPage": 167,
+          "flatStart": 3204,
+          "flatEnd": 3747
+        },
+        {
+          "pdfPage": 168,
+          "flatStart": 34,
+          "flatEnd": 211
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:planar-binding",
+      "textFile": "text/spells/planar-binding.md",
+      "sha256": "08e6a1f2dd71f97017c59e597ea45f3eda92368bf667469ab19a4a3d5e7def7a",
+      "pdfPage": 168,
+      "flatStart": 2730,
+      "flatEnd": 3941
+    },
+    {
+      "key": "srd-5.1:plant-growth",
+      "textFile": "text/spells/plant-growth.md",
+      "sha256": "4092dce535c47136908d911c74a0f8b778b4c4da2c313dc15a31f63a43214f95",
+      "pdfPage": 169,
+      "flatStart": 1428,
+      "flatEnd": 2153
+    },
+    {
+      "key": "srd-5.1:poison-spray",
+      "textFile": "text/spells/poison-spray.md",
+      "sha256": "ed99f377afc4e344bd0dfb40e8afcbe35c36d2d2412c76fce7151bd2c0c6c8c9",
+      "pdfPage": 169,
+      "flatStart": 2264,
+      "flatEnd": 2577
+    },
+    {
+      "key": "srd-5.1:polymorph",
+      "textFile": "text/spells/polymorph.md",
+      "sha256": "9962a5ac067ca2ad282f5423e0917f9f876d347299f0bf5faf8a423abcc5aaa8",
+      "pdfPage": 169,
+      "flatStart": 2732,
+      "flatEnd": 4064
+    },
+    {
+      "key": "srd-5.1:prestidigitation",
+      "textFile": "text/spells/prestidigitation.md",
+      "sha256": "cf1af8ee1355e07bd4dac81060f01dc2df0af1d5c718bd0f9b791b934b42ed18",
+      "pdfPage": 170,
+      "flatStart": 1390,
+      "flatEnd": 2294
+    },
+    {
+      "key": "srd-5.1:private-sanctum",
+      "textFile": "text/spells/private-sanctum.md",
+      "sha256": "3fe8cca54003e00c15565069ae110b3cb78bad8805dbfc4caa71d17fbec493d6",
+      "pdfPage": 172,
+      "flatStart": 34,
+      "flatEnd": 932
+    },
+    {
+      "key": "srd-5.1:programmed-illusion",
+      "textFile": "text/spells/programmed-illusion.md",
+      "sha256": "534e8dee6fc9e5f2a4c8dcdf4ecf1f7d5bc1d67b7c778ff5ef25c97af22ec9e7",
+      "pdfPage": 172,
+      "flatStart": 2150,
+      "flatEnd": 3584
+    },
+    {
+      "key": "srd-5.1:protection-from-energy",
+      "textFile": "text/spells/protection-from-energy.md",
+      "sha256": "7eb612d102253333c2514d02244cbfa5f995d18675b43982273bbc4998102469",
+      "pdfPage": 173,
+      "flatStart": 1048,
+      "flatEnd": 1189
+    },
+    {
+      "key": "srd-5.1:protection-from-evil-and-good",
+      "textFile": "text/spells/protection-from-evil-and-good.md",
+      "sha256": "19a41322735155eb80077212cb7eea790b0272091679ad9bf2f2d3e729dec7c3",
+      "pdfPage": 173,
+      "flatStart": 1406,
+      "flatEnd": 1915
+    },
+    {
+      "key": "srd-5.1:protection-from-poison",
+      "textFile": "text/spells/protection-from-poison.md",
+      "sha256": "0de42636bb5f3195c98d2dca23d5979018181fe35c8ccbea1baaf89d7a0ced16",
+      "pdfPage": 173,
+      "flatStart": 2031,
+      "flatEnd": 2354
+    },
+    {
+      "key": "srd-5.1:purify-food-and-drink",
+      "textFile": "text/spells/purify-food-and-drink.md",
+      "sha256": "64964180a35d9aedf81b50a831e295062e78907c4cd9be030b228c90cc62a88a",
+      "pdfPage": 173,
+      "flatStart": 2490,
+      "flatEnd": 2658
+    },
+    {
+      "key": "srd-5.1:raise-dead",
+      "textFile": "text/spells/raise-dead.md",
+      "sha256": "c920c98ed986446e579705657c732d051f2955fb44f02c05c18ff08dfa9b78d1",
+      "pdfPage": 173,
+      "flatStart": 2830,
+      "flatEnd": 3840
+    },
+    {
+      "key": "srd-5.1:ray-of-enfeeblement",
+      "textFile": "text/spells/ray-of-enfeeblement.md",
+      "sha256": "ca4396e45f7fff07cf50bfe50d19f637a561b4244f7e5c4b8878ad6f8491729c",
+      "pdfPage": 174,
+      "flatStart": 172,
+      "flatEnd": 546
+    },
+    {
+      "key": "srd-5.1:ray-of-frost",
+      "textFile": "text/spells/ray-of-frost.md",
+      "sha256": "fbd6982fde09ceb2aaa045205d1e8d6cde674101489a900d4c4eff52b4d5466c",
+      "pdfPage": 174,
+      "flatStart": 655,
+      "flatEnd": 995
+    },
+    {
+      "key": "srd-5.1:remove-curse",
+      "textFile": "text/spells/remove-curse.md",
+      "sha256": "490cf2c8481c5d9b8558d84e63b3ff043e34d5a1574c32a46ece4f0a7b1e6245",
+      "segments": [
+        {
+          "pdfPage": 174,
+          "flatStart": 2911,
+          "flatEnd": 3065
+        },
+        {
+          "pdfPage": 175,
+          "flatStart": 34,
+          "flatEnd": 94
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:resilient-sphere",
+      "textFile": "text/spells/resilient-sphere.md",
+      "sha256": "8c6e863e60ee683453ecef0bae479bdac3b2511b89e14a0f85dbf57ec4f5bf0b",
+      "pdfPage": 175,
+      "flatStart": 321,
+      "flatEnd": 1272
+    },
+    {
+      "key": "srd-5.1:revivify",
+      "textFile": "text/spells/revivify.md",
+      "sha256": "ebc7f49242763ebbd9d73e39e40480a20803b59ea160945bf8b4fdd403d86cbb",
+      "pdfPage": 176,
+      "flatStart": 34,
+      "flatEnd": 253
+    },
+    {
+      "key": "srd-5.1:rope-trick",
+      "textFile": "text/spells/rope-trick.md",
+      "sha256": "cdd91647a4132f1cdcb13ce51cd7dc15cb722e12c3896899e3d6494f0730da18",
+      "pdfPage": 176,
+      "flatStart": 419,
+      "flatEnd": 1211
+    },
+    {
+      "key": "srd-5.1:scorching-ray",
+      "textFile": "text/spells/scorching-ray.md",
+      "sha256": "3bd56721c971b7a2ccf661b51effcea94495d60d6a8e7928e9e4b9e198761a5f",
+      "pdfPage": 176,
+      "flatStart": 2387,
+      "flatEnd": 2585
+    },
+    {
+      "key": "srd-5.1:scrying",
+      "textFile": "text/spells/scrying.md",
+      "sha256": "fa6ec4d3688e124f06dd78d20f5e600322b843682a70485e83f8ee64df059ff2",
+      "segments": [
+        {
+          "pdfPage": 176,
+          "flatStart": 2972,
+          "flatEnd": 3607
+        },
+        {
+          "pdfPage": 177,
+          "flatStart": 34,
+          "flatEnd": 655
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:secret-chest",
+      "textFile": "text/spells/secret-chest.md",
+      "sha256": "a7d07f0ab717fa6effd0137a80c853216414c56548078b913275bb5ef9229d03",
+      "pdfPage": 177,
+      "flatStart": 948,
+      "flatEnd": 1825
+    },
+    {
+      "key": "srd-5.1:see-invisibility",
+      "textFile": "text/spells/see-invisibility.md",
+      "sha256": "32e81618120b8f8170f681b8d73e88a378be0f4d3c4b28c864229c4736a063bc",
+      "pdfPage": 177,
+      "flatStart": 1997,
+      "flatEnd": 2185
+    },
+    {
+      "key": "srd-5.1:seeming",
+      "textFile": "text/spells/seeming.md",
+      "sha256": "711a0e003003dcde9d21cd243655463eaa1f72cd2bb51a00753dca0dd771940b",
+      "pdfPage": 177,
+      "flatStart": 2287,
+      "flatEnd": 3607
+    },
+    {
+      "key": "srd-5.1:sending",
+      "textFile": "text/spells/sending.md",
+      "sha256": "758e4168d19417f0095f8437b0d14447a08143fb2735d4b41be5f23a01996c29",
+      "segments": [
+        {
+          "pdfPage": 177,
+          "flatStart": 3751,
+          "flatEnd": 4004
+        },
+        {
+          "pdfPage": 178,
+          "flatStart": 34,
+          "flatEnd": 323
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:shatter",
+      "textFile": "text/spells/shatter.md",
+      "sha256": "433405700f751a6f375722ce5e033b3f97df67e216b26ac2d298b43ace558632",
+      "segments": [
+        {
+          "pdfPage": 178,
+          "flatStart": 3967,
+          "flatEnd": 4324
+        },
+        {
+          "pdfPage": 179,
+          "flatStart": 34,
+          "flatEnd": 194
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:shield",
+      "textFile": "text/spells/shield.md",
+      "sha256": "f89d5c9628392b45ab23a1d3890d4afde1778dcd49896565db1ac3b1018611ec",
+      "pdfPage": 179,
+      "flatStart": 527,
+      "flatEnd": 738
+    },
+    {
+      "key": "srd-5.1:shield-of-faith",
+      "textFile": "text/spells/shield-of-faith.md",
+      "sha256": "5401683aa13c4b224765c5fd14e0d08934e65f5a86ec852f5bc986a0ad014732",
+      "pdfPage": 179,
+      "flatStart": 941,
+      "flatEnd": 1070
+    },
+    {
+      "key": "srd-5.1:shocking-grasp",
+      "textFile": "text/spells/shocking-grasp.md",
+      "sha256": "57a323c6d98780fb16555a61076c79405d920672d03ffa4b81ff5615a2a4d9d0",
+      "pdfPage": 179,
+      "flatStart": 1740,
+      "flatEnd": 2174
+    },
+    {
+      "key": "srd-5.1:silence",
+      "textFile": "text/spells/silence.md",
+      "sha256": "01a725a5731844fba957ccbc85dd7a437daa3ad2fcbf30286b8cd3d49c576909",
+      "pdfPage": 179,
+      "flatStart": 2310,
+      "flatEnd": 2653
+    },
+    {
+      "key": "srd-5.1:silent-image",
+      "textFile": "text/spells/silent-image.md",
+      "sha256": "1d68e08e2cd25c5d8424d009ef6d590fb21f7f4cb000408d988c82588630f9b7",
+      "segments": [
+        {
+          "pdfPage": 179,
+          "flatStart": 2805,
+          "flatEnd": 3398
+        },
+        {
+          "pdfPage": 180,
+          "flatStart": 34,
+          "flatEnd": 399
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:sleep",
+      "textFile": "text/spells/sleep.md",
+      "sha256": "0aee2437f3ffcc3fad7a6e0dfa3baa3287593ba7f18db1bdf436c552d7aafd66",
+      "pdfPage": 180,
+      "flatStart": 2137,
+      "flatEnd": 2954
+    },
+    {
+      "key": "srd-5.1:sleet-storm",
+      "textFile": "text/spells/sleet-storm.md",
+      "sha256": "964c9764c6d44df9c613c1cf764f1dde8accb403f8ec8bc9748e590e4fbade7d",
+      "pdfPage": 180,
+      "flatStart": 3273,
+      "flatEnd": 3912
+    },
+    {
+      "key": "srd-5.1:slow",
+      "textFile": "text/spells/slow.md",
+      "sha256": "98ec6fc127d7c641508f301015b23cd44b1a3381b478411dab6851dfb6f2f78f",
+      "pdfPage": 181,
+      "flatStart": 34,
+      "flatEnd": 952
+    },
+    {
+      "key": "srd-5.1:speak-with-animals",
+      "textFile": "text/spells/speak-with-animals.md",
+      "sha256": "a36462c2752c48ba8d238af6c9521a4b133b6abb82aed7b5d3bf9e3571d6ee50",
+      "pdfPage": 181,
+      "flatStart": 1318,
+      "flatEnd": 1743
+    },
+    {
+      "key": "srd-5.1:speak-with-dead",
+      "textFile": "text/spells/speak-with-dead.md",
+      "sha256": "9540c51dac0f64dc1ea5fbed6b03fb08b2add19f0fead9a381bb3d90537ba94d",
+      "pdfPage": 181,
+      "flatStart": 1879,
+      "flatEnd": 2709
+    },
+    {
+      "key": "srd-5.1:speak-with-plants",
+      "textFile": "text/spells/speak-with-plants.md",
+      "sha256": "08e3c81855a2839a7d7a69d46a31b299f660ad95e0e82abe53a03bfa6771bdc2",
+      "pdfPage": 181,
+      "flatStart": 2846,
+      "flatEnd": 3940
+    },
+    {
+      "key": "srd-5.1:spider-climb",
+      "textFile": "text/spells/spider-climb.md",
+      "sha256": "389fe5cb5cefc210661e00cb8e22bd80aac677027d5f8abe3f6e28c5c43b5023",
+      "pdfPage": 182,
+      "flatStart": 200,
+      "flatEnd": 448
+    },
+    {
+      "key": "srd-5.1:stinking-cloud",
+      "textFile": "text/spells/stinking-cloud.md",
+      "sha256": "a0b281edb36e223ca2bfef97a18669b4a8f621a6b54067852f18cf0dad133b1f",
+      "segments": [
+        {
+          "pdfPage": 182,
+          "flatStart": 3324,
+          "flatEnd": 3855
+        },
+        {
+          "pdfPage": 183,
+          "flatStart": 34,
+          "flatEnd": 186
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:stone-shape",
+      "textFile": "text/spells/stone-shape.md",
+      "sha256": "f77d9038b0a18c53d0f8281c1937d8c3666bc27528fc1fa222ae76070f851149",
+      "pdfPage": 183,
+      "flatStart": 389,
+      "flatEnd": 892
+    },
+    {
+      "key": "srd-5.1:stoneskin",
+      "textFile": "text/spells/stoneskin.md",
+      "sha256": "a4235aa21597fd92d98ea79946e07840fbd8c39361507f8dea9699584538a0bf",
+      "pdfPage": 183,
+      "flatStart": 1073,
+      "flatEnd": 1257
+    },
+    {
+      "key": "srd-5.1:suggestion",
+      "textFile": "text/spells/suggestion.md",
+      "sha256": "4f9aff61e7a9eb176da59f0a99dc80178166455eb2f5e912b9ebfeb04df61fd7",
+      "segments": [
+        {
+          "pdfPage": 183,
+          "flatStart": 3144,
+          "flatEnd": 3926
+        },
+        {
+          "pdfPage": 184,
+          "flatStart": 34,
+          "flatEnd": 369
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:sunbeam",
+      "textFile": "text/spells/sunbeam.md",
+      "sha256": "3f3d0abd06997102de9da342ba405031366c0c56502132307e3483aa3cf13967",
+      "pdfPage": 184,
+      "flatStart": 533,
+      "flatEnd": 1198
+    },
+    {
+      "key": "srd-5.1:telekinesis",
+      "textFile": "text/spells/telekinesis.md",
+      "sha256": "2b67aa2b9a25c23459f4d8ea25967db9379a71e760b6d835d5e5ad42aa02362f",
+      "pdfPage": 185,
+      "flatStart": 1655,
+      "flatEnd": 3382
+    },
+    {
+      "key": "srd-5.1:telepathic-bond",
+      "textFile": "text/spells/telepathic-bond.md",
+      "sha256": "3ee1fdc2587aa35ea4c5d2acc7b06a8c22537404718855f2c95288d5f328805a",
+      "pdfPage": 185,
+      "flatStart": 3564,
+      "flatEnd": 4035
+    },
+    {
+      "key": "srd-5.1:teleportation-circle",
+      "textFile": "text/spells/teleportation-circle.md",
+      "sha256": "6b05066f4590d66a8df2b24bb1a3c94081ea2a92dbc900229e93ab6ef1c0ac75",
+      "segments": [
+        {
+          "pdfPage": 186,
+          "flatStart": 3398,
+          "flatEnd": 4554
+        },
+        {
+          "pdfPage": 187,
+          "flatStart": 34,
+          "flatEnd": 121
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:thunderwave",
+      "textFile": "text/spells/thunderwave.md",
+      "sha256": "14e7f56b36acd7423b2e823f21de5cc1465aa1c955544b9f949068880728a2f7",
+      "pdfPage": 187,
+      "flatStart": 1154,
+      "flatEnd": 1677
+    },
+    {
+      "key": "srd-5.1:tiny-hut",
+      "textFile": "text/spells/tiny-hut.md",
+      "sha256": "54f0cfcdd546b6f5998fb109ee98bc61e3afdbc7c3e9fc922ffd59c0ca8aaedf",
+      "pdfPage": 187,
+      "flatStart": 2614,
+      "flatEnd": 3460
+    },
+    {
+      "key": "srd-5.1:tongues",
+      "textFile": "text/spells/tongues.md",
+      "sha256": "c30b1d9c9c77c7626a80ceb407eb63fa548e31c7417aaffea058a9dc00d510ba",
+      "segments": [
+        {
+          "pdfPage": 187,
+          "flatStart": 3596,
+          "flatEnd": 3703
+        },
+        {
+          "pdfPage": 188,
+          "flatStart": 34,
+          "flatEnd": 154
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:true-seeing",
+      "textFile": "text/spells/true-seeing.md",
+      "sha256": "828690c447400769a5b680ea169a26b44705f4f2201bf5e79ec0cd79969e3916",
+      "pdfPage": 189,
+      "flatStart": 1084,
+      "flatEnd": 1334
+    },
+    {
+      "key": "srd-5.1:true-strike",
+      "textFile": "text/spells/true-strike.md",
+      "sha256": "c842448c39f49eb81bf7c1b7f9a6b95e4ab6da43e2847c0ace73cc259bf7725c",
+      "pdfPage": 189,
+      "flatStart": 1455,
+      "flatEnd": 1707
+    },
+    {
+      "key": "srd-5.1:unseen-servant",
+      "textFile": "text/spells/unseen-servant.md",
+      "sha256": "98cc5fda5e0f297f00db8bb143e43c885171569878d214421737340c0f36e275",
+      "pdfPage": 189,
+      "flatStart": 1868,
+      "flatEnd": 2764
+    },
+    {
+      "key": "srd-5.1:vampiric-touch",
+      "textFile": "text/spells/vampiric-touch.md",
+      "sha256": "2af779514a6620cf989162b7073ed0bda3edc43ff6b9b68e9caebdb8f8e341e7",
+      "pdfPage": 189,
+      "flatStart": 2894,
+      "flatEnd": 3268
+    },
+    {
+      "key": "srd-5.1:vicious-mockery",
+      "textFile": "text/spells/vicious-mockery.md",
+      "sha256": "3ec843140ce57dcba6a8fa20e84d1a8c87a3c11061e6e01438a0e6880f782f77",
+      "pdfPage": 190,
+      "flatStart": 57,
+      "flatEnd": 490
+    },
+    {
+      "key": "srd-5.1:wall-of-fire",
+      "textFile": "text/spells/wall-of-fire.md",
+      "sha256": "525fabd83a5c466bff49c6216e26f7df922c95e94fff33358b245decbda4c547",
+      "pdfPage": 190,
+      "flatStart": 654,
+      "flatEnd": 1420
+    },
+    {
+      "key": "srd-5.1:wall-of-force",
+      "textFile": "text/spells/wall-of-force.md",
+      "sha256": "3c6453f0625bca125e91f41040ed6a7bfd66f900a2b9744fc2b4a0798645103b",
+      "pdfPage": 190,
+      "flatStart": 1757,
+      "flatEnd": 2685
+    },
+    {
+      "key": "srd-5.1:wall-of-ice",
+      "textFile": "text/spells/wall-of-ice.md",
+      "sha256": "d7b473dafdccfd4830bebf3a260b22bc6a8e431f3c44cbeea2de9e7ae43c8ce1",
+      "pdfPage": 190,
+      "flatStart": 2846,
+      "flatEnd": 3953
+    },
+    {
+      "key": "srd-5.1:wall-of-stone",
+      "textFile": "text/spells/wall-of-stone.md",
+      "sha256": "f47a01677a5f98314e77932adfe28080885151245a62741f29c98f244c95f667",
+      "pdfPage": 191,
+      "flatStart": 138,
+      "flatEnd": 1788
+    },
+    {
+      "key": "srd-5.1:water-breathing",
+      "textFile": "text/spells/water-breathing.md",
+      "sha256": "ccf13be286a59c7a5be8e4451e252a381c09b695f5d97b3ee7a0bfd3447078a8",
+      "pdfPage": 191,
+      "flatStart": 3969,
+      "flatEnd": 4162
+    },
+    {
+      "key": "srd-5.1:web",
+      "textFile": "text/spells/web.md",
+      "sha256": "72313184ad260ad601b195f6ab7a04b52f8756c466c5fe1b58ce363d58bf02a1",
+      "pdfPage": 192,
+      "flatStart": 697,
+      "flatEnd": 1718
+    },
+    {
+      "key": "srd-5.1:zone-of-truth",
+      "textFile": "text/spells/zone-of-truth.md",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "segments": []
+    },
+    {
+      "key": "srd-5.1:wizard",
+      "textFile": "text/classes/wizard.md",
+      "sha256": "cb45cd2f7a7051e78442684f692c600f0dfb9d0aa60e95b1f1f057b5b2c2bffc",
+      "pdfPage": 52,
+      "flatStart": 55,
+      "flatEnd": 781
+    },
+    {
+      "key": "srd-5.1:school-of-evocation",
+      "textFile": "text/subclasses/school-of-evocation.md",
+      "sha256": "7a80ec83140efd99312184c97af4901ae708c48333bc58792a5f79411fc8c2e1",
+      "pdfPage": 54,
+      "flatStart": 1423,
+      "flatEnd": 1821
+    },
+    {
+      "key": "srd-5.1:arcane-recovery",
+      "textFile": "text/features/arcane-recovery.md",
+      "sha256": "c23fc97f320f342c6e5a4c46e5a1001e74627d2596ad2de5c91cdf15ff5a968d",
+      "pdfPage": 53,
+      "flatStart": 2513,
+      "flatEnd": 3029
+    },
+    {
+      "key": "srd-5.1:evocation-savant",
+      "textFile": "text/features/evocation-savant.md",
+      "sha256": "013fed96415dac7a1a53137d37ae7ee00350f396f55f44f6d816b44ebf7ce7df",
+      "pdfPage": 54,
+      "flatStart": 1838,
+      "flatEnd": 1981
+    },
+    {
+      "key": "srd-5.1:sculpt-spells",
+      "textFile": "text/features/sculpt-spells.md",
+      "sha256": "f29051abd6e75533e83af93bc6e92d32641f8811db1c5a401449ad4fe1ea94a3",
+      "pdfPage": 54,
+      "flatStart": 1995,
+      "flatEnd": 2421
+    },
+    {
+      "key": "srd-5.1:component-pouch",
+      "textFile": "text/items/component-pouch.md",
+      "sha256": "b967f5f49a947ea964859496e0d4b01b562d065840af45c85d414c55cbc14fa2",
+      "pdfPage": 67,
+      "flatStart": 2122,
+      "flatEnd": 2389
+    },
+    {
+      "key": "srd-5.1:spellbook",
+      "textFile": "text/items/spellbook.md",
+      "sha256": "82310663650d8438896166a5c3ed099b90d85501b2701a2318fc7d89e9a6aee0",
+      "pdfPage": 68,
+      "flatStart": 4087,
+      "flatEnd": 4208
+    },
+    {
+      "key": "srd-5.1:scholars-pack",
+      "textFile": "text/items/scholars-pack.md",
+      "sha256": "027beb97fc3cd3194f37ced8f7ba790b68f306597eb426a62ed12d015157a30b",
+      "pdfPage": 70,
+      "flatStart": 1912,
+      "flatEnd": 2043
+    },
+    {
+      "key": "srd-5.1:quarterstaff",
+      "textFile": "text/items/quarterstaff.md",
+      "sha256": "25cd7ca67be2cdf8532dc565170557b219f9dec8b2850837ec140d206b414812",
+      "pdfPage": 66,
+      "flatStart": 406,
+      "flatEnd": 462
+    },
+    {
+      "key": "srd-5.1:arcane-focus",
+      "textFile": "text/items/arcane-focus.md",
+      "sha256": "552059afd18fffc3406d9a0b592410ad967a7b4b0d187f444458516dc5a9890d",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 3237,
+          "flatEnd": 3431
+        },
+        {
+          "pdfPage": 67,
+          "flatStart": 33,
+          "flatEnd": 107
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:acid-arrow",
+      "sha256": "82a775f232adc1b86521a1deb2aec43456e13a2d6d869183985e4151808bc943",
+      "pdfPage": 114,
+      "flatStart": 146,
+      "flatEnd": 190,
+      "definitionFile": "spells/acid-arrow.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:acid-arrow",
+      "sha256": "ac66ef399a8691039585d7595563500a854f7089ffa14714a8a56269b36d3c95",
+      "pdfPage": 114,
+      "flatStart": 593,
+      "flatEnd": 763,
+      "definitionFile": "spells/acid-arrow.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:aid",
+      "sha256": "b739bc699e801beb090337bda9874912a5690e8c1ad648141042025e336140ea",
+      "pdfPage": 114,
+      "flatStart": 1281,
+      "flatEnd": 1308,
+      "definitionFile": "spells/aid.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:aid",
+      "sha256": "281cfade7a45847bc80071dc6903cd892f56e89578e39a29a12abd3e7a4a7370",
+      "pdfPage": 114,
+      "flatStart": 1518,
+      "flatEnd": 1685,
+      "definitionFile": "spells/aid.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:alarm",
+      "sha256": "241a05de32c6a410236043ff4e40e01bbc482f05892dfb26e1c9a7213c5f5f76",
+      "pdfPage": 114,
+      "flatStart": 1783,
+      "flatEnd": 1826,
+      "definitionFile": "spells/alarm.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:animal-friendship",
+      "sha256": "903bd9c55031a41149846eca1cdb19945c6858a8ada2907a51d26b34b64b558c",
+      "pdfPage": 115,
+      "flatStart": 624,
+      "flatEnd": 640,
+      "definitionFile": "spells/animal-friendship.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:animal-friendship",
+      "sha256": "1ea969a02cf0d882216495c285c2527125d97f0e16f9c2da078a247b4d4d6a6c",
+      "pdfPage": 115,
+      "flatStart": 1031,
+      "flatEnd": 1172,
+      "definitionFile": "spells/animal-friendship.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:animal-messenger",
+      "sha256": "903bd9c55031a41149846eca1cdb19945c6858a8ada2907a51d26b34b64b558c",
+      "pdfPage": 115,
+      "flatStart": 1282,
+      "flatEnd": 1298,
+      "definitionFile": "spells/animal-messenger.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:animal-messenger",
+      "sha256": "d34d22d978274e3b9e463ed6b26e511c1b2da82b615dd2898d56c05ce93fa872",
+      "pdfPage": 115,
+      "flatStart": 2280,
+      "flatEnd": 2443,
+      "definitionFile": "spells/animal-messenger.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:animate-dead",
+      "sha256": "c8459ebb9d26d4b45197882630df43981781a9ff6990c9b16b67187fcb50b84a",
+      "pdfPage": 115,
+      "flatStart": 3936,
+      "flatEnd": 3995,
+      "definitionFile": "spells/animate-dead.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:animate-dead",
+      "sha256": "93cd452da1872d11a7fc6473ec0d4de32129b49739ff6f681cb17940d950501d",
+      "pdfPage": 116,
+      "flatStart": 1130,
+      "flatEnd": 1390,
+      "definitionFile": "spells/animate-dead.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:animate-objects",
+      "sha256": "447e6d7010ac38f5b7246cdd496c211c23e20333637b9e9a0fd92b438b445a7f",
+      "pdfPage": 116,
+      "flatStart": 3796,
+      "flatEnd": 3950,
+      "definitionFile": "spells/animate-objects.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:arcane-eye",
+      "sha256": "66196e0547d5e6d5fc41bd2df2a29b90b89b5a5b03e7a6fde877a6e87c1b53cd",
+      "pdfPage": 118,
+      "flatStart": 1126,
+      "flatEnd": 1142,
+      "definitionFile": "spells/arcane-eye.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:arcane-hand",
+      "sha256": "50028f9e0ef50c0758c108443fdf40d6a87dd1ee9b0a44930797b2c719043f08",
+      "pdfPage": 118,
+      "flatStart": 1804,
+      "flatEnd": 1837,
+      "definitionFile": "spells/arcane-hand.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:arcane-hand",
+      "sha256": "4d0ac0d3609b421b80e5d39b7cca0c2e135a9d0b7cd50c2d0fcc5e053485b30b",
+      "pdfPage": 118,
+      "flatStart": 4072,
+      "flatEnd": 4302,
+      "definitionFile": "spells/arcane-hand.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:arcane-lock",
+      "sha256": "19564aab5ce46af3dfe6d3cbf27c3b24e558c3e2366424f6e85d66c3eb2193d3",
+      "pdfPage": 119,
+      "flatStart": 68,
+      "flatEnd": 124,
+      "definitionFile": "spells/arcane-lock.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:arcanists-magic-aura",
+      "sha256": "796a6926fa0cfba5cee2dd9495e5c7c3c06d7dfff9b9720e4e3ef11d170558e5",
+      "pdfPage": 119,
+      "flatStart": 1526,
+      "flatEnd": 1548,
+      "definitionFile": "spells/arcanists-magic-aura.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:awaken",
+      "sha256": "e07e08a9aba69df83c2bab6ccd5990f9f8f17b4fcdbcc6f853c3e89c6cf3928a",
+      "pdfPage": 120,
+      "flatStart": 2048,
+      "flatEnd": 2106,
+      "definitionFile": "spells/awaken.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:bane",
+      "sha256": "a5079715f302faea41c3a3c25fbca5e22d5a23989da61c73d65e64212a423739",
+      "pdfPage": 120,
+      "flatStart": 3081,
+      "flatEnd": 3096,
+      "definitionFile": "spells/bane.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:bane",
+      "sha256": "8231214336c2efb6531cf711095b8270a156eeb50c63055877c3a3cac39a8b55",
+      "pdfPage": 120,
+      "flatStart": 3443,
+      "flatEnd": 3599,
+      "definitionFile": "spells/bane.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:banishment",
+      "sha256": "1c99a3ef244060a8fb19e4cd4cf3c214ce2df476111b9835b84c281d10b82b8c",
+      "pdfPage": 120,
+      "flatStart": 3693,
+      "flatEnd": 3726,
+      "definitionFile": "spells/banishment.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:banishment",
+      "sha256": "4376f345f7f8c9fce6b1a2ab9cc1ac8c39e0dc28d53e4b22bc4db9dcdaafb3f1",
+      "pdfPage": 121,
+      "flatStart": 700,
+      "flatEnd": 856,
+      "definitionFile": "spells/banishment.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:bestow-curse",
+      "sha256": "ccd9f9668d093c669ad26732908030b437058461c179ed12ee90e1091f8f66ca",
+      "pdfPage": 121,
+      "flatStart": 2609,
+      "flatEnd": 3059,
+      "definitionFile": "spells/bestow-curse.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:black-tentacles",
+      "sha256": "73ef3f06df3342b4e4aa48ce96137f3bab198c15d886995c2ad31c31b58ba048",
+      "pdfPage": 121,
+      "flatStart": 3159,
+      "flatEnd": 3216,
+      "definitionFile": "spells/black-tentacles.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:bless",
+      "sha256": "e48871115f92d2b5dbd7550c24fc756371f40e8dda9201cd4a49cc7f22504c41",
+      "pdfPage": 122,
+      "flatStart": 926,
+      "flatEnd": 952,
+      "definitionFile": "spells/bless.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:bless",
+      "sha256": "8231214336c2efb6531cf711095b8270a156eeb50c63055877c3a3cac39a8b55",
+      "pdfPage": 122,
+      "flatStart": 1222,
+      "flatEnd": 1378,
+      "definitionFile": "spells/bless.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:blight",
+      "sha256": "8ae7533cad1f1dfb362b631c52b9697ec90bfa617955f386ab6dceb1d2ef8d04",
+      "pdfPage": 122,
+      "flatStart": 2094,
+      "flatEnd": 2239,
+      "definitionFile": "spells/blight.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:blindness-deafness",
+      "sha256": "2bd96f78667c187d575c039f64bedca3f2f220ffa085c05e49a6cc0fe8d97784",
+      "pdfPage": 122,
+      "flatStart": 2669,
+      "flatEnd": 2825,
+      "definitionFile": "spells/blindness-deafness.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:branding-smite",
+      "sha256": "829567ff6340e4d2b458ba94427d51cc8ac9fa938425f41b41ea13c08d666369",
+      "pdfPage": 123,
+      "flatStart": 1011,
+      "flatEnd": 1162,
+      "definitionFile": "spells/branding-smite.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:burning-hands",
+      "sha256": "48c57a70ed6e13f71e48a664452db28c336544a1533d06a8cdd7f553f41e7528",
+      "pdfPage": 123,
+      "flatStart": 1680,
+      "flatEnd": 1825,
+      "definitionFile": "spells/burning-hands.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:chain-lightning",
+      "sha256": "a7b3f23849c15eaf5f14e808ba1885c923abc018cb80dce64c1d6ced01069fcf",
+      "pdfPage": 124,
+      "flatStart": 250,
+      "flatEnd": 328,
+      "definitionFile": "spells/chain-lightning.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:chain-lightning",
+      "sha256": "60f7891a7a24f0b0d09551f70f3dda2d0037a722c6fcb50674d18f0fba2970f5",
+      "pdfPage": 124,
+      "flatStart": 821,
+      "flatEnd": 1004,
+      "definitionFile": "spells/chain-lightning.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:charm-person",
+      "sha256": "122a3478139443dad3b1f2263c872205b08c3a29e3768516e288133876bd2192",
+      "pdfPage": 124,
+      "flatStart": 1533,
+      "flatEnd": 1762,
+      "definitionFile": "spells/charm-person.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:circle-of-death",
+      "sha256": "28e3627bec89d47c39f9d6400c6d24163f8a779b78717c6e7490b24eff7a84d5",
+      "pdfPage": 124,
+      "flatStart": 2515,
+      "flatEnd": 2572,
+      "definitionFile": "spells/circle-of-death.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:circle-of-death",
+      "sha256": "a440baef4359c2e14df0717aacc24e6e1dd8c8e87763c4a919297245523364fc",
+      "pdfPage": 124,
+      "flatStart": 2862,
+      "flatEnd": 3007,
+      "definitionFile": "spells/circle-of-death.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:clairvoyance",
+      "sha256": "18e0516377b9dba288f9fc4260f6d4c86b9c9cd59917f465913a9b53d7d6aee1",
+      "pdfPage": 124,
+      "flatStart": 3104,
+      "flatEnd": 3194,
+      "definitionFile": "spells/clairvoyance.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:cloudkill",
+      "sha256": "7f9062ced76d3bf694ab753c5f8f54127e0e2478e4253dbf69276bcfe6b7aeb4",
+      "pdfPage": 125,
+      "flatStart": 2398,
+      "flatEnd": 2543,
+      "definitionFile": "spells/cloudkill.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:color-spray",
+      "sha256": "eff927fe205f52afd1bab64139279b4baf017e35befe8a648e0ec47dbc505df3",
+      "pdfPage": 125,
+      "flatStart": 2651,
+      "flatEnd": 2714,
+      "definitionFile": "spells/color-spray.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:color-spray",
+      "sha256": "857ec241e198d4c822c597db53e7af15894160e6673809435efaac8ac3993cc0",
+      "pdfPage": 125,
+      "flatStart": 3419,
+      "flatEnd": 3560,
+      "definitionFile": "spells/color-spray.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:command",
+      "sha256": "bed75b36adfc5c8f4b8800624552ed38b1528600fda6832fc097e0a03159633e",
+      "pdfPage": 126,
+      "flatStart": 657,
+      "flatEnd": 886,
+      "definitionFile": "spells/command.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:comprehend-languages",
+      "sha256": "e3d88a56aa881cac9d72f84e25769af6b13ed05ef9cef8ef026a336b2463d94b",
+      "pdfPage": 126,
+      "flatStart": 2869,
+      "flatEnd": 2893,
+      "definitionFile": "spells/comprehend-languages.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:cone-of-cold",
+      "sha256": "09c9e2f967315211290a148aecb1a267caa722b189650d7ef773a7e7eb6ffaaf",
+      "pdfPage": 127,
+      "flatStart": 551,
+      "flatEnd": 580,
+      "definitionFile": "spells/cone-of-cold.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:cone-of-cold",
+      "sha256": "7f9062ced76d3bf694ab753c5f8f54127e0e2478e4253dbf69276bcfe6b7aeb4",
+      "pdfPage": 127,
+      "flatStart": 891,
+      "flatEnd": 1036,
+      "definitionFile": "spells/cone-of-cold.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:confusion",
+      "sha256": "ef7ef9bf39acb39656c0c7c1e6a4e15c02678ec21df5a8f00dd0a422ac4397df",
+      "pdfPage": 127,
+      "flatStart": 1130,
+      "flatEnd": 1146,
+      "definitionFile": "spells/confusion.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:confusion",
+      "sha256": "881ee2cc45dbf9b2bbb72f70d26349181229697d4c7f7626a12f14e607849159",
+      "pdfPage": 127,
+      "flatStart": 2237,
+      "flatEnd": 2399,
+      "definitionFile": "spells/confusion.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:conjure-elemental",
+      "sha256": "a9b5a40614b9b3db1ca3382c8ffcf1700d3b6b40226e115048a0f3656a454760",
+      "pdfPage": 128,
+      "flatStart": 886,
+      "flatEnd": 991,
+      "definitionFile": "spells/conjure-elemental.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:conjure-elemental",
+      "sha256": "39a0331fb157738ee7f4305e650f2460be486f8b0f4fb93c1c5e08032ec84ee9",
+      "pdfPage": 128,
+      "flatStart": 2124,
+      "flatEnd": 2277,
+      "definitionFile": "spells/conjure-elemental.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:conjure-minor-elementals",
+      "sha256": "6a48fd09eff1c11ea4c1bfe64ec3e72a6da1c4930b1fbaf183ff7f932e779fcc",
+      "pdfPage": 129,
+      "flatStart": 220,
+      "flatEnd": 470,
+      "definitionFile": "spells/conjure-minor-elementals.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:contingency",
+      "sha256": "f760255a9b83ff861bdb654eaf8b8c5e28d09348ee27f2cb282ded3f911db282",
+      "pdfPage": 130,
+      "flatStart": 604,
+      "flatEnd": 693,
+      "definitionFile": "spells/contingency.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:continual-flame",
+      "sha256": "733529664831f645176693b6801e1dd2f4b9ec8d9b69a2953e9e1de656967f23",
+      "pdfPage": 130,
+      "flatStart": 1829,
+      "flatEnd": 1876,
+      "definitionFile": "spells/continual-flame.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:control-water",
+      "sha256": "6b813e8ee1911145954ae00a717db884864c52391ca587da951f1f3b5dd840ec",
+      "pdfPage": 130,
+      "flatStart": 2256,
+      "flatEnd": 2291,
+      "definitionFile": "spells/control-water.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:counterspell",
+      "sha256": "82ee6dd84cf533ca3dd86d985645030f46eab689f6e995e7758afc0d7c4640ff",
+      "pdfPage": 131,
+      "flatStart": 2280,
+      "flatEnd": 2356,
+      "definitionFile": "spells/counterspell.json",
+      "field": "castingTime/reactionTrigger"
+    },
+    {
+      "key": "srd-5.1:counterspell",
+      "sha256": "1586f8017831b94dbfcd58da8123fe4fc0f4f819f2ae480087083f99efce83b5",
+      "pdfPage": 131,
+      "flatStart": 2776,
+      "flatEnd": 2974,
+      "definitionFile": "spells/counterspell.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:create-undead",
+      "sha256": "66f619a82028bda5983b08308c588cd42fdf23ede0b0b62ece026a9dcae0d753",
+      "pdfPage": 132,
+      "flatStart": 955,
+      "flatEnd": 1080,
+      "definitionFile": "spells/create-undead.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:create-undead",
+      "sha256": "35e3adce5ed8aa2502f52cde2312406afec2f63fc8a863fd899172b654e9b93d",
+      "pdfPage": 132,
+      "flatStart": 2330,
+      "flatEnd": 2748,
+      "definitionFile": "spells/create-undead.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:creation",
+      "sha256": "6fbc40ee501fa0464acd6d2bf48e5c55cce4f19f097eb04657aadb866ae4c77a",
+      "pdfPage": 132,
+      "flatStart": 2838,
+      "flatEnd": 2908,
+      "definitionFile": "spells/creation.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:creation",
+      "sha256": "d93eb690376ce2c5cef1a85a23b6fd4b800bb78c851894d7428577619efe9aa4",
+      "pdfPage": 132,
+      "flatStart": 3679,
+      "flatEnd": 3825,
+      "definitionFile": "spells/creation.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:cure-wounds",
+      "sha256": "f69d5fdd3a9d6f7aea2082c9dd814f7b2c5ba96367ff7ee8b086c57f1aa36fb6",
+      "pdfPage": 133,
+      "flatStart": 187,
+      "flatEnd": 333,
+      "definitionFile": "spells/cure-wounds.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:dancing-lights",
+      "sha256": "80fa52c5ec659d1aaa97cd734c41cf5ef76405f225a2ff7db3b3e067fba8f981",
+      "pdfPage": 133,
+      "flatStart": 426,
+      "flatEnd": 472,
+      "definitionFile": "spells/dancing-lights.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:darkness",
+      "sha256": "f556b2440161b7ba9fc41eb98253f344dda87cd44d7fab711a291b03898166a4",
+      "pdfPage": 133,
+      "flatStart": 1152,
+      "flatEnd": 1196,
+      "definitionFile": "spells/darkness.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:darkvision",
+      "sha256": "14ae786116392d40e65af59247c61d9953b4fb2c25ff5431dc7c5f5585e54b73",
+      "pdfPage": 133,
+      "flatStart": 2011,
+      "flatEnd": 2053,
+      "definitionFile": "spells/darkvision.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:detect-poison-and-disease",
+      "sha256": "925c08e9a1666de2397dccc87550e847c3ef761c4712b8e285368f1d2bc86e64",
+      "pdfPage": 134,
+      "flatStart": 3595,
+      "flatEnd": 3605,
+      "definitionFile": "spells/detect-poison-and-disease.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:detect-thoughts",
+      "sha256": "167a99f919f510b8886c98a5c66bd2d107977c3ed72ed78391824b86514bb6df",
+      "pdfPage": 135,
+      "flatStart": 130,
+      "flatEnd": 144,
+      "definitionFile": "spells/detect-thoughts.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:disintegrate",
+      "sha256": "961c47daa2bccaafb982fced0d4ad29c008f7fac1440a4de6225eb5b954d5cfa",
+      "pdfPage": 136,
+      "flatStart": 55,
+      "flatEnd": 86,
+      "definitionFile": "spells/disintegrate.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:disintegrate",
+      "sha256": "78c5b7f5b68642b3a4a39d4dc223d0d1b44c90556fb397fd83231dbcf6c17a44",
+      "pdfPage": 136,
+      "flatStart": 1018,
+      "flatEnd": 1163,
+      "definitionFile": "spells/disintegrate.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:dispel-evil-and-good",
+      "sha256": "71897ab7dcd35cc171e71086e04f3b1a74137fca3a52f12ecacd96e612088757",
+      "pdfPage": 136,
+      "flatStart": 1264,
+      "flatEnd": 1302,
+      "definitionFile": "spells/dispel-evil-and-good.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:dispel-magic",
+      "sha256": "88d1212cebe9700846f1bec0d5a541783340d79b5ebfc577386e9728c44b29ac",
+      "pdfPage": 136,
+      "flatStart": 2754,
+      "flatEnd": 2983,
+      "definitionFile": "spells/dispel-magic.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:dominate-person",
+      "sha256": "031435dffd46dd6738fa0461a0133df64f347a5461503ad2ed46c342ac6547c9",
+      "pdfPage": 138,
+      "flatStart": 1548,
+      "flatEnd": 1854,
+      "definitionFile": "spells/dominate-person.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:dream",
+      "sha256": "d85cc73dd6bdaa49f57f812fedde6b4e3d612957948fd4f546d1bb18213360d8",
+      "pdfPage": 138,
+      "flatStart": 1941,
+      "flatEnd": 2022,
+      "definitionFile": "spells/dream.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:enhance-ability",
+      "sha256": "434b952170a4b0ad0eaeef35fc85419ff3fe3e3cdebdb9484e8559cc1027a44a",
+      "pdfPage": 139,
+      "flatStart": 3211,
+      "flatEnd": 3240,
+      "definitionFile": "spells/enhance-ability.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:enhance-ability",
+      "sha256": "2bd96f78667c187d575c039f64bedca3f2f220ffa085c05e49a6cc0fe8d97784",
+      "pdfPage": 139,
+      "flatStart": 4006,
+      "flatEnd": 4161,
+      "definitionFile": "spells/enhance-ability.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:enlarge-reduce",
+      "sha256": "7867bfa60ca794f394028212a7db12974d1d2f73dead27648d8a3c669193926f",
+      "pdfPage": 140,
+      "flatStart": 135,
+      "flatEnd": 159,
+      "definitionFile": "spells/enlarge-reduce.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:faithful-hound",
+      "sha256": "df270f13329519d44076cd496d51d4a218049ef4d32df63a099ea53715aee2ad",
+      "pdfPage": 142,
+      "flatStart": 133,
+      "flatEnd": 185,
+      "definitionFile": "spells/faithful-hound.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:false-life",
+      "sha256": "f72a811366735683e69bfc7bc20d38f8ffebbc554c7c39b6a71bb15b82b5346a",
+      "pdfPage": 142,
+      "flatStart": 1097,
+      "flatEnd": 1143,
+      "definitionFile": "spells/false-life.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:false-life",
+      "sha256": "5f9473911f5bd600f31f19c73252af0138c1cd3ec9bd8d98af6833b836ec2b62",
+      "pdfPage": 142,
+      "flatStart": 1276,
+      "flatEnd": 1436,
+      "definitionFile": "spells/false-life.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:fear",
+      "sha256": "dacbc050c875eeebe6bcf86daa423eadf5ed51ccba749db647d737285d2ae795",
+      "pdfPage": 142,
+      "flatStart": 1537,
+      "flatEnd": 1574,
+      "definitionFile": "spells/fear.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:feather-fall",
+      "sha256": "abf2edc10f98528e209daf741425149bc3bd0f1eb91f5de81389440e25e32283",
+      "pdfPage": 142,
+      "flatStart": 2252,
+      "flatEnd": 2317,
+      "definitionFile": "spells/feather-fall.json",
+      "field": "castingTime/reactionTrigger"
+    },
+    {
+      "key": "srd-5.1:feather-fall",
+      "sha256": "c8a3dd45af347d66127c17cd5e5b74802ceb1f5ac0be82f9884126a2f0ca2422",
+      "pdfPage": 142,
+      "flatStart": 2351,
+      "flatEnd": 2383,
+      "definitionFile": "spells/feather-fall.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:find-familiar",
+      "sha256": "6fe0964d37c2f28445c62fa12186d2229ebf114f1e3fcc408b9d32c66b77cdbf",
+      "pdfPage": 143,
+      "flatStart": 139,
+      "flatEnd": 231,
+      "definitionFile": "spells/find-familiar.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:find-the-path",
+      "sha256": "82136693e6f187ad72914bb4186131008d2e5c839aff271067c9bd7a75114303",
+      "pdfPage": 143,
+      "flatStart": 3814,
+      "flatEnd": 3961,
+      "definitionFile": "spells/find-the-path.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:fire-shield",
+      "sha256": "2146e24291e97b1cb55402f9d1024b843bc889ddeed2a9574fe9bc51d463abff",
+      "pdfPage": 144,
+      "flatStart": 2876,
+      "flatEnd": 2908,
+      "definitionFile": "spells/fire-shield.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:fireball",
+      "sha256": "5310e07395c47523f72c3458566404293b4eaf28c16be40caf8386ec57e0d3f8",
+      "pdfPage": 144,
+      "flatStart": 1669,
+      "flatEnd": 1704,
+      "definitionFile": "spells/fireball.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:fireball",
+      "sha256": "f7e65f82d8d629b28a612328ee668111b0c392bab40d84d95dcef0d7c37f8cb4",
+      "pdfPage": 144,
+      "flatStart": 2185,
+      "flatEnd": 2330,
+      "definitionFile": "spells/fireball.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:flaming-sphere",
+      "sha256": "0fd0be3f7ab1f11e5c04bc4910ad96efabfb5e6b91d88ae1416f6d14fa8b3f13",
+      "pdfPage": 145,
+      "flatStart": 2244,
+      "flatEnd": 2313,
+      "definitionFile": "spells/flaming-sphere.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:flaming-sphere",
+      "sha256": "aabee7fcb124726abc566e7a465616e9abe1a4e66f4c7a0bb6f1fa678ec77f98",
+      "pdfPage": 145,
+      "flatStart": 3154,
+      "flatEnd": 3299,
+      "definitionFile": "spells/flaming-sphere.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:flesh-to-stone",
+      "sha256": "6eca4d235b2a7aaca14022368fe483e234148133fd58ba99618cb6b0e78c496b",
+      "pdfPage": 145,
+      "flatStart": 3400,
+      "flatEnd": 3433,
+      "definitionFile": "spells/flesh-to-stone.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:floating-disk",
+      "sha256": "95f975d45e41892c9f368c20795903745f4389953abbbdccc0685e6f54fe8e05",
+      "pdfPage": 146,
+      "flatStart": 734,
+      "flatEnd": 751,
+      "definitionFile": "spells/floating-disk.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:fly",
+      "sha256": "cf1a267f008ea0258d8d10774136a84241cd58355469ea2d68846c6437b7901f",
+      "pdfPage": 146,
+      "flatStart": 1776,
+      "flatEnd": 1804,
+      "definitionFile": "spells/fly.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:fly",
+      "sha256": "b8c5b52c73ca07d10a621300977cc2d65a5595fc6322bed7bdf254cf2bd46556",
+      "pdfPage": 146,
+      "flatStart": 2028,
+      "flatEnd": 2184,
+      "definitionFile": "spells/fly.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:fog-cloud",
+      "sha256": "9dff1a59027bd00f362ad0e69d1c6bc32d77f8f909c0490301a50fb6ac924e1c",
+      "pdfPage": 146,
+      "flatStart": 2578,
+      "flatEnd": 2738,
+      "definitionFile": "spells/fog-cloud.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:freedom-of-movement",
+      "sha256": "9d064be69ff6f6fb37f770cc5522ed32f7448550bdd8e358bce8535699ae7262",
+      "pdfPage": 147,
+      "flatStart": 2032,
+      "flatEnd": 2092,
+      "definitionFile": "spells/freedom-of-movement.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:freezing-sphere",
+      "sha256": "a5170fc62041f070c8024a03ea94e588fe1fd2720bcc8935a751036c49f00d1b",
+      "pdfPage": 147,
+      "flatStart": 2677,
+      "flatEnd": 2699,
+      "definitionFile": "spells/freezing-sphere.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:freezing-sphere",
+      "sha256": "7170b28324a83f052db01335a376c0dde135b2011b34c77da9e42ee5ef4f1bce",
+      "pdfPage": 148,
+      "flatStart": 34,
+      "flatEnd": 179,
+      "definitionFile": "spells/freezing-sphere.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:gaseous-form",
+      "sha256": "67884ec9299a9b63fc35f7a0de0a0893e71836ef8e006d59f94a40c3f546fa67",
+      "pdfPage": 148,
+      "flatStart": 276,
+      "flatEnd": 310,
+      "definitionFile": "spells/gaseous-form.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:geas",
+      "sha256": "1c48f343ca1770098352ecf2ddc5d32eead66ebefed9ede8c0792cf2cda0daed",
+      "pdfPage": 148,
+      "flatStart": 3549,
+      "flatEnd": 3786,
+      "definitionFile": "spells/geas.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:gentle-repose",
+      "sha256": "3fab9e0482bf95b3bf959727d9f60bd840d2e2be23609d88bff011219c5c8efa",
+      "pdfPage": 148,
+      "flatStart": 3890,
+      "flatEnd": 4004,
+      "definitionFile": "spells/gentle-repose.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:globe-of-invulnerability",
+      "sha256": "cdedf2e40b6125bb0368b005ad0940ac470b25c8a1b76b72f48607f9f0c8b23c",
+      "pdfPage": 149,
+      "flatStart": 1739,
+      "flatEnd": 1796,
+      "definitionFile": "spells/globe-of-invulnerability.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:globe-of-invulnerability",
+      "sha256": "a56e534882120822b1d2ccfa31ed07bb3b208124c80c733eb3c9a165b364144d",
+      "pdfPage": 149,
+      "flatStart": 2325,
+      "flatEnd": 2488,
+      "definitionFile": "spells/globe-of-invulnerability.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:glyph-of-warding",
+      "sha256": "0b90249183ac8f090c06ee3416f1ed246d5f227f085f7865206bddb4ce971062",
+      "pdfPage": 149,
+      "flatStart": 2584,
+      "flatEnd": 2660,
+      "definitionFile": "spells/glyph-of-warding.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:glyph-of-warding",
+      "sha256": "19fdad2444385b12b778c07a215f41d9872b8b6547c19102031cc772730b14f2",
+      "pdfPage": 150,
+      "flatStart": 1544,
+      "flatEnd": 1840,
+      "definitionFile": "spells/glyph-of-warding.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:grease",
+      "sha256": "98b9154adf7005eed6f1eb4d7367eebd4d53a1a3643d2374eb19d4eba519a1cf",
+      "pdfPage": 150,
+      "flatStart": 2424,
+      "flatEnd": 2452,
+      "definitionFile": "spells/grease.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:greater-restoration",
+      "sha256": "6282d08d5d9b6df47e4904ff6463e896d80f28c065c98eabc16a40f9de86c4b8",
+      "pdfPage": 150,
+      "flatStart": 3248,
+      "flatEnd": 3308,
+      "definitionFile": "spells/greater-restoration.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:guards-and-wards",
+      "sha256": "1f6268754d0a0e58293b576bdc3a3b9cf25ecd64b9c289e46450b6a37185f3f3",
+      "pdfPage": 151,
+      "flatStart": 728,
+      "flatEnd": 880,
+      "definitionFile": "spells/guards-and-wards.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:gust-of-wind",
+      "sha256": "30c6483b41621ce1a6f06558aef988290e644a680096a79fb89c8b9922e1868c",
+      "pdfPage": 152,
+      "flatStart": 427,
+      "flatEnd": 440,
+      "definitionFile": "spells/gust-of-wind.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:hallucinatory-terrain",
+      "sha256": "71b256549b37e6c0baac3d54b8b8be56c19731c360a5cd39956b78854c0f1465",
+      "pdfPage": 152,
+      "flatStart": 3930,
+      "flatEnd": 3971,
+      "definitionFile": "spells/hallucinatory-terrain.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:haste",
+      "sha256": "abfe136752e7dfd3f336742afc582a1f1b3591fad8fb164f7e1ed1a85e6d7964",
+      "pdfPage": 153,
+      "flatStart": 1444,
+      "flatEnd": 1470,
+      "definitionFile": "spells/haste.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:healing-word",
+      "sha256": "b39d8dfcafcd6b74c13853c9dbbe72a149075bbc4f3d7f1d7ec4f383c368dad0",
+      "pdfPage": 153,
+      "flatStart": 2824,
+      "flatEnd": 2970,
+      "definitionFile": "spells/healing-word.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:heat-metal",
+      "sha256": "3011a075c95ef7ecc6ade7c7c2373eb168a061b978805d33a1351c5d36c58c57",
+      "pdfPage": 153,
+      "flatStart": 3067,
+      "flatEnd": 3094,
+      "definitionFile": "spells/heat-metal.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:heat-metal",
+      "sha256": "2b0d2f6d3176937622de9aa0b7ecc663e5c6080a51f43197ac460da65f57f6c6",
+      "pdfPage": 154,
+      "flatStart": 34,
+      "flatEnd": 179,
+      "definitionFile": "spells/heat-metal.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:heroism",
+      "sha256": "8231214336c2efb6531cf711095b8270a156eeb50c63055877c3a3cac39a8b55",
+      "pdfPage": 154,
+      "flatStart": 2022,
+      "flatEnd": 2178,
+      "definitionFile": "spells/heroism.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:hideous-laughter",
+      "sha256": "38558d7c24dc8c32991fb7e99322d804cfe60c02c5981dff0f4c0355a47ef459",
+      "pdfPage": 154,
+      "flatStart": 2279,
+      "flatEnd": 2328,
+      "definitionFile": "spells/hideous-laughter.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:hold-monster",
+      "sha256": "9218d38994a15f4e42e05523fbcb6317617fe21b83a4eceb0cb80b641c5eace2",
+      "pdfPage": 154,
+      "flatStart": 3035,
+      "flatEnd": 3066,
+      "definitionFile": "spells/hold-monster.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:hold-monster",
+      "sha256": "d48f629c03d2c3e7667c828fe9e14950c42f522e0b61a26803b22e2881d0cdbf",
+      "pdfPage": 154,
+      "flatStart": 3402,
+      "flatEnd": 3631,
+      "definitionFile": "spells/hold-monster.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:hold-person",
+      "sha256": "9218d38994a15f4e42e05523fbcb6317617fe21b83a4eceb0cb80b641c5eace2",
+      "pdfPage": 154,
+      "flatStart": 3727,
+      "flatEnd": 3758,
+      "definitionFile": "spells/hold-person.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:hold-person",
+      "sha256": "cb001ba1836b8f174453c1cc97c262bfd740025c1cd777a09288daf3506c1583",
+      "pdfPage": 155,
+      "flatStart": 292,
+      "flatEnd": 521,
+      "definitionFile": "spells/hold-person.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:hypnotic-pattern",
+      "sha256": "03bec231ba25b95608674eaa8b1c0aede191a2e9e411d6d6f204e7c6f304c86e",
+      "pdfPage": 155,
+      "flatStart": 2294,
+      "flatEnd": 2374,
+      "definitionFile": "spells/hypnotic-pattern.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:ice-storm",
+      "sha256": "3e30345660d524523ee36f8fbfd03c79a287de74cceec8c2870bdb8ece56c0b7",
+      "pdfPage": 155,
+      "flatStart": 3027,
+      "flatEnd": 3067,
+      "definitionFile": "spells/ice-storm.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:ice-storm",
+      "sha256": "5f42b600ff3aceec207689e4f7d7558b3a98ddcb488d5751f526f8248b3dd70d",
+      "pdfPage": 155,
+      "flatStart": 3518,
+      "flatEnd": 3675,
+      "definitionFile": "spells/ice-storm.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:identify",
+      "sha256": "596ba0ac371dbeb7ed7cefd77cc2b603d493bfba77c8e6db62789819cf838d2d",
+      "pdfPage": 155,
+      "flatStart": 3774,
+      "flatEnd": 3822,
+      "definitionFile": "spells/identify.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:illusory-script",
+      "sha256": "4a827906337d207610ada5f973658b3f77b447d2dc36817b089aa6df33b8032b",
+      "pdfPage": 156,
+      "flatStart": 652,
+      "flatEnd": 718,
+      "definitionFile": "spells/illusory-script.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:instant-summons",
+      "sha256": "bf7b5336a05d4731ee50d067c5b4849e8e469f1bb8a9ddd0780c94eb896ab50e",
+      "pdfPage": 157,
+      "flatStart": 2656,
+      "flatEnd": 2681,
+      "definitionFile": "spells/instant-summons.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:invisibility",
+      "sha256": "666909b398311012db08c8700fb6bd22d39111d442679848a6e5993d92996c00",
+      "pdfPage": 157,
+      "flatStart": 3633,
+      "flatEnd": 3665,
+      "definitionFile": "spells/invisibility.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:invisibility",
+      "sha256": "2bd96f78667c187d575c039f64bedca3f2f220ffa085c05e49a6cc0fe8d97784",
+      "pdfPage": 158,
+      "flatStart": 101,
+      "flatEnd": 257,
+      "definitionFile": "spells/invisibility.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:jump",
+      "sha256": "d63203b89dda97feae4626a5d08483ef4cdc6f7df62187f75d83cbc057cac9e9",
+      "pdfPage": 158,
+      "flatStart": 1070,
+      "flatEnd": 1094,
+      "definitionFile": "spells/jump.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:legend-lore",
+      "sha256": "b235bd492ac8c0abece8638146026b3ef96acb73b1532b5cc1e6a5cb551276c5",
+      "pdfPage": 158,
+      "flatStart": 2051,
+      "flatEnd": 2155,
+      "definitionFile": "spells/legend-lore.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:levitate",
+      "sha256": "beb2009da6e9ee372963d16120557325328e4021b0e9be4001afb022279fc594",
+      "pdfPage": 159,
+      "flatStart": 55,
+      "flatEnd": 159,
+      "definitionFile": "spells/levitate.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:light",
+      "sha256": "f80a853f3122928cbe2dda7b8343476818fb1e7ded06f1148b3723877a8b965c",
+      "pdfPage": 159,
+      "flatStart": 1083,
+      "flatEnd": 1115,
+      "definitionFile": "spells/light.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:lightning-bolt",
+      "sha256": "bc83823201568a05f6caec4e383718bfc4322fe7323e5b139508aff65db336fb",
+      "pdfPage": 159,
+      "flatStart": 1741,
+      "flatEnd": 1791,
+      "definitionFile": "spells/lightning-bolt.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:lightning-bolt",
+      "sha256": "f7e65f82d8d629b28a612328ee668111b0c392bab40d84d95dcef0d7c37f8cb4",
+      "pdfPage": 159,
+      "flatStart": 2180,
+      "flatEnd": 2325,
+      "definitionFile": "spells/lightning-bolt.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:locate-animals-or-plants",
+      "sha256": "e3fe499c309bb35d10a396fde96943ac50d4758fb5d240d71f40a441fbf7eedf",
+      "pdfPage": 159,
+      "flatStart": 2439,
+      "flatEnd": 2469,
+      "definitionFile": "spells/locate-animals-or-plants.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:locate-creature",
+      "sha256": "e3fe499c309bb35d10a396fde96943ac50d4758fb5d240d71f40a441fbf7eedf",
+      "pdfPage": 159,
+      "flatStart": 2821,
+      "flatEnd": 2851,
+      "definitionFile": "spells/locate-creature.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:locate-object",
+      "sha256": "baed883451522018dfeb38cb4cc9a7dc224b590ae9e51aeb2f9818e2a11d2e3b",
+      "pdfPage": 159,
+      "flatStart": 3703,
+      "flatEnd": 3716,
+      "definitionFile": "spells/locate-object.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:longstrider",
+      "sha256": "2465e43696b5c6b110d41f1be86b573160b98aad60dba643d8ee2587a83e6533",
+      "pdfPage": 160,
+      "flatStart": 749,
+      "flatEnd": 764,
+      "definitionFile": "spells/longstrider.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:longstrider",
+      "sha256": "8231214336c2efb6531cf711095b8270a156eeb50c63055877c3a3cac39a8b55",
+      "pdfPage": 160,
+      "flatStart": 867,
+      "flatEnd": 1023,
+      "definitionFile": "spells/longstrider.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:mage-armor",
+      "sha256": "6da1156c79809dc311cb46bc065063f865e6b7e04182a42848abcde9df390744",
+      "pdfPage": 160,
+      "flatStart": 1115,
+      "flatEnd": 1139,
+      "definitionFile": "spells/mage-armor.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:magic-circle",
+      "sha256": "4771a37816d5d3688ac969da4040401799b8f218f3f30e216f2cb824216891a4",
+      "pdfPage": 160,
+      "flatStart": 2201,
+      "flatEnd": 2287,
+      "definitionFile": "spells/magic-circle.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:magic-circle",
+      "sha256": "0fd4e38aef65307782c7cb76c2029aa033bc30a1f9563450ed4a6cb9ed405e66",
+      "pdfPage": 160,
+      "flatStart": 3287,
+      "flatEnd": 3437,
+      "definitionFile": "spells/magic-circle.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:magic-jar",
+      "sha256": "6f16b004309970e65d922c663a05aa7d5a265b597415e17f2a1ad94ccec145ca",
+      "pdfPage": 160,
+      "flatStart": 3527,
+      "flatEnd": 3610,
+      "definitionFile": "spells/magic-jar.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:magic-missile",
+      "sha256": "4a17e7a61340fe765103c3f07267142f40ae081ded65847ecd617c75a58ed2eb",
+      "pdfPage": 161,
+      "flatStart": 2656,
+      "flatEnd": 2805,
+      "definitionFile": "spells/magic-missile.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:magic-mouth",
+      "sha256": "7994fb92063de748f123a6863dd0f215365582d2cc7d79f8e318c8abb02f26cb",
+      "pdfPage": 161,
+      "flatStart": 2907,
+      "flatEnd": 2992,
+      "definitionFile": "spells/magic-mouth.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:magic-weapon",
+      "sha256": "9e037752c43cf898defa76c0c3574bc36cda339bcfc367641c8422ccb1356204",
+      "pdfPage": 162,
+      "flatStart": 172,
+      "flatEnd": 362,
+      "definitionFile": "spells/magic-weapon.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:major-image",
+      "sha256": "79b367e65a89805a15a095b59afa0606b3d11ff2f5219a1964993a63537dd285",
+      "pdfPage": 162,
+      "flatStart": 2246,
+      "flatEnd": 2261,
+      "definitionFile": "spells/major-image.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:major-image",
+      "sha256": "fd8a4524ff4d751ce50004fa1f08db889eb6435e90c382c332637deaee02a079",
+      "pdfPage": 162,
+      "flatStart": 3737,
+      "flatEnd": 3894,
+      "definitionFile": "spells/major-image.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:mass-cure-wounds",
+      "sha256": "bd4f534a950299c05394558f3056b8448d84ff3d751971df2a8543922366e016",
+      "pdfPage": 162,
+      "flatStart": 4307,
+      "flatEnd": 4452,
+      "definitionFile": "spells/mass-cure-wounds.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:mass-suggestion",
+      "sha256": "152c3ee50ac8077f9c467142775d0e22d5f0f582cdd39e227cb46b822f178659",
+      "pdfPage": 163,
+      "flatStart": 1087,
+      "flatEnd": 1156,
+      "definitionFile": "spells/mass-suggestion.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:mass-suggestion",
+      "sha256": "4a8057c11fac523217b9f3f26324a7d341f3314fde307bd9053f72e52faff649",
+      "pdfPage": 163,
+      "flatStart": 2414,
+      "flatEnd": 2655,
+      "definitionFile": "spells/mass-suggestion.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:mending",
+      "sha256": "e8a7b31ce5be4fc216569fac4e5287baeba2b0164d456c31dde0afc4f0bd44a5",
+      "pdfPage": 164,
+      "flatStart": 829,
+      "flatEnd": 843,
+      "definitionFile": "spells/mending.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:message",
+      "sha256": "0c142375a6cf36c303ef1fb6515e5823b59099a5ea9da0b05912b78f4f060684",
+      "pdfPage": 164,
+      "flatStart": 1356,
+      "flatEnd": 1384,
+      "definitionFile": "spells/message.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:minor-illusion",
+      "sha256": "79b367e65a89805a15a095b59afa0606b3d11ff2f5219a1964993a63537dd285",
+      "pdfPage": 164,
+      "flatStart": 3116,
+      "flatEnd": 3131,
+      "definitionFile": "spells/minor-illusion.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:modify-memory",
+      "sha256": "4da68fba2a30339cb35b4b7c52d77f909417c841dd8df66762621016b41ff1f4",
+      "pdfPage": 166,
+      "flatStart": 2047,
+      "flatEnd": 2322,
+      "definitionFile": "spells/modify-memory.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:move-earth",
+      "sha256": "dc903d6ca745f6af32251299d85963b3cceb2c32a4cea8b875fd0e69cb13fc27",
+      "pdfPage": 166,
+      "flatStart": 3542,
+      "flatEnd": 3622,
+      "definitionFile": "spells/move-earth.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:nondetection",
+      "sha256": "eaf4126f12a1bef0d8ef7b59880359ca45b017f14408f855bf87f4aa68fe4b50",
+      "pdfPage": 167,
+      "flatStart": 755,
+      "flatEnd": 842,
+      "definitionFile": "spells/nondetection.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:passwall",
+      "sha256": "63d87c372e43a622134774b97f266e9027d2c025070f5a84a95651baae392ad3",
+      "pdfPage": 167,
+      "flatStart": 1792,
+      "flatEnd": 1815,
+      "definitionFile": "spells/passwall.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:phantasmal-killer",
+      "sha256": "a2269b28bfb7e7204025adbeb80589ef2b6b308a814f2bd813afb7d34cf63eac",
+      "pdfPage": 167,
+      "flatStart": 2942,
+      "flatEnd": 3088,
+      "definitionFile": "spells/phantasmal-killer.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:planar-binding",
+      "sha256": "8746526d7d00f9f77bf8987b6468d032991ff44e2c125d825786ddbede5c4ba5",
+      "pdfPage": 168,
+      "flatStart": 2653,
+      "flatEnd": 2710,
+      "definitionFile": "spells/planar-binding.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:planar-binding",
+      "sha256": "d436465767ac9584f2036a9a7216eab51cd6d052d2ade0155f931f0cb6fdf10d",
+      "pdfPage": 168,
+      "flatStart": 3942,
+      "flatEnd": 4216,
+      "definitionFile": "spells/planar-binding.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:polymorph",
+      "sha256": "846213a95cea0e5c99a35244a63cac2a3445dba7bcce9179d1ebda309f3c6c8f",
+      "pdfPage": 169,
+      "flatStart": 2673,
+      "flatEnd": 2693,
+      "definitionFile": "spells/polymorph.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:private-sanctum",
+      "sha256": "4801ea9566fe48ba1eab71baa23edd50b4925778efd058d0a036c8f78c7a6f11",
+      "pdfPage": 171,
+      "flatStart": 4554,
+      "flatEnd": 4650,
+      "definitionFile": "spells/private-sanctum.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:private-sanctum",
+      "sha256": "9d1a19c0bb30cb43c2858f09cdc0fba9ec8250facc549c2cada4c91caf744f46",
+      "pdfPage": 172,
+      "flatStart": 933,
+      "flatEnd": 1206,
+      "definitionFile": "spells/private-sanctum.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:programmed-illusion",
+      "sha256": "645b1278e0a2744664c615a6292fc909c3b2d161c0755742c82d031143e1bf0c",
+      "pdfPage": 172,
+      "flatStart": 2073,
+      "flatEnd": 2123,
+      "definitionFile": "spells/programmed-illusion.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:protection-from-evil-and-good",
+      "sha256": "9684903191f660a9bd658350d055f3e63643eca8f7637f5455a62bfddc53b91c",
+      "pdfPage": 173,
+      "flatStart": 1300,
+      "flatEnd": 1364,
+      "definitionFile": "spells/protection-from-evil-and-good.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:raise-dead",
+      "sha256": "dde9156dd59a62c04a71a71f50b16e1e5d1bfa5c124441922b4c16d45c02aed7",
+      "pdfPage": 173,
+      "flatStart": 2748,
+      "flatEnd": 2805,
+      "definitionFile": "spells/raise-dead.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:resilient-sphere",
+      "sha256": "214a24052a42e4d5e63b51fdf903fbef4a33a63ca3c8345f2b35c72991b30992",
+      "pdfPage": 175,
+      "flatStart": 193,
+      "flatEnd": 280,
+      "definitionFile": "spells/resilient-sphere.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:revivify",
+      "sha256": "c8b779d697d5f4025c62bc28b615fbabe85afff1d0a1611d8c8942bc23c0a508",
+      "pdfPage": 175,
+      "flatStart": 3860,
+      "flatEnd": 3907,
+      "definitionFile": "spells/revivify.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:rope-trick",
+      "sha256": "c6822a9db8d92f337d897a2494b0324c2875ddc40b319d4d08851c02fa0345ce",
+      "pdfPage": 176,
+      "flatStart": 348,
+      "flatEnd": 401,
+      "definitionFile": "spells/rope-trick.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:scorching-ray",
+      "sha256": "5a54d8389990a705844221cc9dd3fa287d44953b544310851b3f65073ec706fb",
+      "pdfPage": 176,
+      "flatStart": 2586,
+      "flatEnd": 2733,
+      "definitionFile": "spells/scorching-ray.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:scrying",
+      "sha256": "34b0c942463cb0401be50f0c29996514f9e663cbea19d6ba4c827cb270ede1a4",
+      "pdfPage": 176,
+      "flatStart": 2823,
+      "flatEnd": 2929,
+      "definitionFile": "spells/scrying.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:secret-chest",
+      "sha256": "a1149347c4d23d6c31157cf46c1bbcc0aba3a8006c46cd3a6ac8c616c56adf1a",
+      "pdfPage": 177,
+      "flatStart": 750,
+      "flatEnd": 923,
+      "definitionFile": "spells/secret-chest.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:see-invisibility",
+      "sha256": "d17ce0e56d15f9f74e688ae7da8340baede7be3b0a65d24bd3a24e81c0099382",
+      "pdfPage": 177,
+      "flatStart": 1922,
+      "flatEnd": 1979,
+      "definitionFile": "spells/see-invisibility.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:sending",
+      "sha256": "6fccd2cda2c72df866dbc4d14b7f5a984bbf7c867ccb3c89686f74477c9fd1f9",
+      "pdfPage": 177,
+      "flatStart": 3699,
+      "flatEnd": 3732,
+      "definitionFile": "spells/sending.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:shatter",
+      "sha256": "b1eb413494d2bcf6563a75bf185948bf0925a1046b5037cd7ea833a197d24346",
+      "pdfPage": 178,
+      "flatStart": 3928,
+      "flatEnd": 3942,
+      "definitionFile": "spells/shatter.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:shatter",
+      "sha256": "2b0d2f6d3176937622de9aa0b7ecc663e5c6080a51f43197ac460da65f57f6c6",
+      "pdfPage": 179,
+      "flatStart": 195,
+      "flatEnd": 340,
+      "definitionFile": "spells/shatter.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:shield",
+      "sha256": "02e5409b76c57e44077bd0956f21742ba3abbee4b20cf3549c61580169778141",
+      "pdfPage": 179,
+      "flatStart": 397,
+      "flatEnd": 480,
+      "definitionFile": "spells/shield.json",
+      "field": "castingTime/reactionTrigger"
+    },
+    {
+      "key": "srd-5.1:shield-of-faith",
+      "sha256": "f26eb8514249ebe7dca2de7575995ccb0a4fbba716cb88010c6767dc202639f2",
+      "pdfPage": 179,
+      "flatStart": 843,
+      "flatEnd": 898,
+      "definitionFile": "spells/shield-of-faith.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:silent-image",
+      "sha256": "79b367e65a89805a15a095b59afa0606b3d11ff2f5219a1964993a63537dd285",
+      "pdfPage": 179,
+      "flatStart": 2747,
+      "flatEnd": 2762,
+      "definitionFile": "spells/silent-image.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:sleep",
+      "sha256": "445ab4e5e9ba9a21c020ae64481fe35d763ec568f8f7d222b9918adf158eff8e",
+      "pdfPage": 180,
+      "flatStart": 2070,
+      "flatEnd": 2117,
+      "definitionFile": "spells/sleep.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:sleep",
+      "sha256": "8164196a4b45fbc6f79d9f3410b24f387ecc6f2ade8387929f1345a7ca1e3062",
+      "pdfPage": 180,
+      "flatStart": 2955,
+      "flatEnd": 3095,
+      "definitionFile": "spells/sleep.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:sleet-storm",
+      "sha256": "3e30345660d524523ee36f8fbfd03c79a287de74cceec8c2870bdb8ece56c0b7",
+      "pdfPage": 180,
+      "flatStart": 3192,
+      "flatEnd": 3232,
+      "definitionFile": "spells/sleet-storm.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:slow",
+      "sha256": "b42cad8b870c90c62a290ec7f9dd702316e1f8d4503ac2d0fe38ad7f8f9c3f2a",
+      "pdfPage": 180,
+      "flatStart": 4004,
+      "flatEnd": 4022,
+      "definitionFile": "spells/slow.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:speak-with-dead",
+      "sha256": "2b65b3606ce78a684bbc90ac46042da3842abc511e59f117bcb17e8f2d8fb3f6",
+      "pdfPage": 181,
+      "flatStart": 1842,
+      "flatEnd": 1857,
+      "definitionFile": "spells/speak-with-dead.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:spider-climb",
+      "sha256": "9dd5ec8992cfd50da8c60acc854e08f02c0b21e3cd6c8e6da4ce6d00755b65dd",
+      "pdfPage": 182,
+      "flatStart": 131,
+      "flatEnd": 161,
+      "definitionFile": "spells/spider-climb.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:stinking-cloud",
+      "sha256": "d29db743293aee635d7caebcfc2796d6236531d43adc5dd69b78144f10b25ad4",
+      "pdfPage": 182,
+      "flatStart": 3239,
+      "flatEnd": 3283,
+      "definitionFile": "spells/stinking-cloud.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:stone-shape",
+      "sha256": "de380e76a9f3df7925f531874e4dbf0a560e2728de1a54e041715a5e1f3c112b",
+      "pdfPage": 183,
+      "flatStart": 282,
+      "flatEnd": 364,
+      "definitionFile": "spells/stone-shape.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:stoneskin",
+      "sha256": "7f4c3106572abd3828151cc159c421f53307ca0322493c2a85b608a16c0c8bbb",
+      "pdfPage": 183,
+      "flatStart": 983,
+      "flatEnd": 1034,
+      "definitionFile": "spells/stoneskin.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:suggestion",
+      "sha256": "152c3ee50ac8077f9c467142775d0e22d5f0f582cdd39e227cb46b822f178659",
+      "pdfPage": 183,
+      "flatStart": 3035,
+      "flatEnd": 3104,
+      "definitionFile": "spells/suggestion.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:sunbeam",
+      "sha256": "8b46f58e84aef3a7eea469e23a6c3495eb2c4b08be3d81859753cbb92f9d2370",
+      "pdfPage": 184,
+      "flatStart": 474,
+      "flatEnd": 492,
+      "definitionFile": "spells/sunbeam.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:telepathic-bond",
+      "sha256": "22e29718e1daca60b821f4fc6401455a3aea864d66f5de5140ca3cb356dfd553",
+      "pdfPage": 185,
+      "flatStart": 3490,
+      "flatEnd": 3546,
+      "definitionFile": "spells/telepathic-bond.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:teleportation-circle",
+      "sha256": "fce325951e6aaf48f1331679999e0e1c10bcfefe1b80dda42c52bc1ab3e4aa0f",
+      "pdfPage": 186,
+      "flatStart": 3295,
+      "flatEnd": 3379,
+      "definitionFile": "spells/teleportation-circle.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:thunderwave",
+      "sha256": "81eabd77732514b34e7ad768a7904d437137362af6932348da2167f5d9ae4b12",
+      "pdfPage": 187,
+      "flatStart": 1678,
+      "flatEnd": 1823,
+      "definitionFile": "spells/thunderwave.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:tiny-hut",
+      "sha256": "faccb7da5d4d41eed3f6269a0540e7631f74263c154404f0f93a35beb5fb6e02",
+      "pdfPage": 187,
+      "flatStart": 2575,
+      "flatEnd": 2595,
+      "definitionFile": "spells/tiny-hut.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:tongues",
+      "sha256": "0eaa000104c1fdbd7873142514cb6bedb92fccf1bc6b20f6a1f7d1e5b10f9a89",
+      "pdfPage": 187,
+      "flatStart": 3546,
+      "flatEnd": 3578,
+      "definitionFile": "spells/tongues.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:true-seeing",
+      "sha256": "f109848b704689914081cede7737fc4fa5bba3d5e1c1779d86da2168d3ffffd7",
+      "pdfPage": 189,
+      "flatStart": 947,
+      "flatEnd": 1066,
+      "definitionFile": "spells/true-seeing.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:unseen-servant",
+      "sha256": "08e7eb176c55594794f60782201bd6f0ae7f17cc93d19d485f5796b84582b348",
+      "pdfPage": 189,
+      "flatStart": 1815,
+      "flatEnd": 1850,
+      "definitionFile": "spells/unseen-servant.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:vampiric-touch",
+      "sha256": "f7e65f82d8d629b28a612328ee668111b0c392bab40d84d95dcef0d7c37f8cb4",
+      "pdfPage": 189,
+      "flatStart": 3269,
+      "flatEnd": 3414,
+      "definitionFile": "spells/vampiric-touch.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:wall-of-fire",
+      "sha256": "bbca8611b2a131a6e129e8af94ee333be4c43435ea39a1dde94a1b03861197dc",
+      "pdfPage": 190,
+      "flatStart": 586,
+      "flatEnd": 613,
+      "definitionFile": "spells/wall-of-fire.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:wall-of-fire",
+      "sha256": "8ae7533cad1f1dfb362b631c52b9697ec90bfa617955f386ab6dceb1d2ef8d04",
+      "pdfPage": 190,
+      "flatStart": 1421,
+      "flatEnd": 1566,
+      "definitionFile": "spells/wall-of-fire.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:wall-of-force",
+      "sha256": "9a308986599006f76cb4e7ef0f74af727e3810924294fd04124099ddd16d50c7",
+      "pdfPage": 190,
+      "flatStart": 1663,
+      "flatEnd": 1714,
+      "definitionFile": "spells/wall-of-force.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:wall-of-ice",
+      "sha256": "4501ac1759839245be83262384e47815b6914ab43a1b08350e3881bfeeb0a824",
+      "pdfPage": 190,
+      "flatStart": 2780,
+      "flatEnd": 2803,
+      "definitionFile": "spells/wall-of-ice.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:wall-of-ice",
+      "sha256": "d420424c0df311af9cacde4301202c69b6f6593bca7aa50879cb9c9df78d9f9b",
+      "pdfPage": 190,
+      "flatStart": 3954,
+      "flatEnd": 4209,
+      "definitionFile": "spells/wall-of-ice.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:wall-of-stone",
+      "sha256": "adcc05f5d911d5ea6843f7584d23e63cfa1a469bb335c5afba0239dfe1d7fbb5",
+      "pdfPage": 191,
+      "flatStart": 71,
+      "flatEnd": 95,
+      "definitionFile": "spells/wall-of-stone.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:water-breathing",
+      "sha256": "9a501b11749aebf01a8914cc8ee0ff74b19d272696972b5c6231d283fab2acf0",
+      "pdfPage": 191,
+      "flatStart": 3919,
+      "flatEnd": 3949,
+      "definitionFile": "spells/water-breathing.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:web",
+      "sha256": "4a4e2942c8b2ab2b77248dcabe68eead121e92719452eda17a8440d260a075b7",
+      "pdfPage": 192,
+      "flatStart": 640,
+      "flatEnd": 658,
+      "definitionFile": "spells/web.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:components-arcane-lock",
+      "sha256": "19564aab5ce46af3dfe6d3cbf27c3b24e558c3e2366424f6e85d66c3eb2193d3",
+      "pdfPage": 119,
+      "flatStart": 68,
+      "flatEnd": 124,
+      "definitionFile": "items/components-arcane-lock.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-awaken",
+      "sha256": "e07e08a9aba69df83c2bab6ccd5990f9f8f17b4fcdbcc6f853c3e89c6cf3928a",
+      "pdfPage": 120,
+      "flatStart": 2048,
+      "flatEnd": 2106,
+      "definitionFile": "items/components-awaken.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-circle-of-death",
+      "sha256": "28e3627bec89d47c39f9d6400c6d24163f8a779b78717c6e7490b24eff7a84d5",
+      "pdfPage": 124,
+      "flatStart": 2515,
+      "flatEnd": 2572,
+      "definitionFile": "items/components-circle-of-death.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-clairvoyance",
+      "sha256": "18e0516377b9dba288f9fc4260f6d4c86b9c9cd59917f465913a9b53d7d6aee1",
+      "pdfPage": 124,
+      "flatStart": 3104,
+      "flatEnd": 3194,
+      "definitionFile": "items/components-clairvoyance.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-contingency",
+      "sha256": "f760255a9b83ff861bdb654eaf8b8c5e28d09348ee27f2cb282ded3f911db282",
+      "pdfPage": 130,
+      "flatStart": 604,
+      "flatEnd": 693,
+      "definitionFile": "items/components-contingency.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-continual-flame",
+      "sha256": "733529664831f645176693b6801e1dd2f4b9ec8d9b69a2953e9e1de656967f23",
+      "pdfPage": 130,
+      "flatStart": 1829,
+      "flatEnd": 1876,
+      "definitionFile": "items/components-continual-flame.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-create-undead",
+      "sha256": "66f619a82028bda5983b08308c588cd42fdf23ede0b0b62ece026a9dcae0d753",
+      "pdfPage": 132,
+      "flatStart": 955,
+      "flatEnd": 1080,
+      "definitionFile": "items/components-create-undead.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-find-familiar",
+      "sha256": "6fe0964d37c2f28445c62fa12186d2229ebf114f1e3fcc408b9d32c66b77cdbf",
+      "pdfPage": 143,
+      "flatStart": 139,
+      "flatEnd": 231,
+      "definitionFile": "items/components-find-familiar.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-find-the-path",
+      "sha256": "82136693e6f187ad72914bb4186131008d2e5c839aff271067c9bd7a75114303",
+      "pdfPage": 143,
+      "flatStart": 3814,
+      "flatEnd": 3961,
+      "definitionFile": "items/components-find-the-path.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-glyph-of-warding",
+      "sha256": "0b90249183ac8f090c06ee3416f1ed246d5f227f085f7865206bddb4ce971062",
+      "pdfPage": 149,
+      "flatStart": 2584,
+      "flatEnd": 2660,
+      "definitionFile": "items/components-glyph-of-warding.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-greater-restoration",
+      "sha256": "6282d08d5d9b6df47e4904ff6463e896d80f28c065c98eabc16a40f9de86c4b8",
+      "pdfPage": 150,
+      "flatStart": 3248,
+      "flatEnd": 3308,
+      "definitionFile": "items/components-greater-restoration.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-guards-and-wards",
+      "sha256": "1f6268754d0a0e58293b576bdc3a3b9cf25ecd64b9c289e46450b6a37185f3f3",
+      "pdfPage": 151,
+      "flatStart": 728,
+      "flatEnd": 880,
+      "definitionFile": "items/components-guards-and-wards.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-identify",
+      "sha256": "596ba0ac371dbeb7ed7cefd77cc2b603d493bfba77c8e6db62789819cf838d2d",
+      "pdfPage": 155,
+      "flatStart": 3774,
+      "flatEnd": 3822,
+      "definitionFile": "items/components-identify.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-illusory-script",
+      "sha256": "4a827906337d207610ada5f973658b3f77b447d2dc36817b089aa6df33b8032b",
+      "pdfPage": 156,
+      "flatStart": 652,
+      "flatEnd": 718,
+      "definitionFile": "items/components-illusory-script.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-instant-summons",
+      "sha256": "bf7b5336a05d4731ee50d067c5b4849e8e469f1bb8a9ddd0780c94eb896ab50e",
+      "pdfPage": 157,
+      "flatStart": 2656,
+      "flatEnd": 2681,
+      "definitionFile": "items/components-instant-summons.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-legend-lore",
+      "sha256": "b235bd492ac8c0abece8638146026b3ef96acb73b1532b5cc1e6a5cb551276c5",
+      "pdfPage": 158,
+      "flatStart": 2051,
+      "flatEnd": 2155,
+      "definitionFile": "items/components-legend-lore.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-magic-circle",
+      "sha256": "4771a37816d5d3688ac969da4040401799b8f218f3f30e216f2cb824216891a4",
+      "pdfPage": 160,
+      "flatStart": 2201,
+      "flatEnd": 2287,
+      "definitionFile": "items/components-magic-circle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-magic-jar",
+      "sha256": "6f16b004309970e65d922c663a05aa7d5a265b597415e17f2a1ad94ccec145ca",
+      "pdfPage": 160,
+      "flatStart": 3527,
+      "flatEnd": 3610,
+      "definitionFile": "items/components-magic-jar.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-magic-mouth",
+      "sha256": "7994fb92063de748f123a6863dd0f215365582d2cc7d79f8e318c8abb02f26cb",
+      "pdfPage": 161,
+      "flatStart": 2907,
+      "flatEnd": 2992,
+      "definitionFile": "items/components-magic-mouth.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-nondetection",
+      "sha256": "eaf4126f12a1bef0d8ef7b59880359ca45b017f14408f855bf87f4aa68fe4b50",
+      "pdfPage": 167,
+      "flatStart": 755,
+      "flatEnd": 842,
+      "definitionFile": "items/components-nondetection.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-planar-binding",
+      "sha256": "8746526d7d00f9f77bf8987b6468d032991ff44e2c125d825786ddbede5c4ba5",
+      "pdfPage": 168,
+      "flatStart": 2653,
+      "flatEnd": 2710,
+      "definitionFile": "items/components-planar-binding.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-programmed-illusion",
+      "sha256": "645b1278e0a2744664c615a6292fc909c3b2d161c0755742c82d031143e1bf0c",
+      "pdfPage": 172,
+      "flatStart": 2073,
+      "flatEnd": 2123,
+      "definitionFile": "items/components-programmed-illusion.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-protection-from-evil-and-good",
+      "sha256": "9684903191f660a9bd658350d055f3e63643eca8f7637f5455a62bfddc53b91c",
+      "pdfPage": 173,
+      "flatStart": 1300,
+      "flatEnd": 1364,
+      "definitionFile": "items/components-protection-from-evil-and-good.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-raise-dead",
+      "sha256": "dde9156dd59a62c04a71a71f50b16e1e5d1bfa5c124441922b4c16d45c02aed7",
+      "pdfPage": 173,
+      "flatStart": 2748,
+      "flatEnd": 2805,
+      "definitionFile": "items/components-raise-dead.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-revivify",
+      "sha256": "c8b779d697d5f4025c62bc28b615fbabe85afff1d0a1611d8c8942bc23c0a508",
+      "pdfPage": 175,
+      "flatStart": 3860,
+      "flatEnd": 3907,
+      "definitionFile": "items/components-revivify.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-scrying",
+      "sha256": "34b0c942463cb0401be50f0c29996514f9e663cbea19d6ba4c827cb270ede1a4",
+      "pdfPage": 176,
+      "flatStart": 2823,
+      "flatEnd": 2929,
+      "definitionFile": "items/components-scrying.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-secret-chest",
+      "sha256": "a1149347c4d23d6c31157cf46c1bbcc0aba3a8006c46cd3a6ac8c616c56adf1a",
+      "pdfPage": 177,
+      "flatStart": 750,
+      "flatEnd": 923,
+      "definitionFile": "items/components-secret-chest.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-stoneskin",
+      "sha256": "7f4c3106572abd3828151cc159c421f53307ca0322493c2a85b608a16c0c8bbb",
+      "pdfPage": 183,
+      "flatStart": 983,
+      "flatEnd": 1034,
+      "definitionFile": "items/components-stoneskin.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-teleportation-circle",
+      "sha256": "fce325951e6aaf48f1331679999e0e1c10bcfefe1b80dda42c52bc1ab3e4aa0f",
+      "pdfPage": 186,
+      "flatStart": 3295,
+      "flatEnd": 3379,
+      "definitionFile": "items/components-teleportation-circle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:components-true-seeing",
+      "sha256": "f109848b704689914081cede7737fc4fa5bba3d5e1c1779d86da2168d3ffffd7",
+      "pdfPage": 189,
+      "flatStart": 947,
+      "flatEnd": 1066,
+      "definitionFile": "items/components-true-seeing.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:antilife-shell",
+      "textFile": "text/spells/antilife-shell.md",
+      "sha256": "3d815d24c99d4b798eecda61ba6c407dfa8e723ff0653e96f5f406dbdf31133d",
+      "segments": [
+        {
+          "pdfPage": 116,
+          "flatStart": 4098,
+          "flatEnd": 4485
+        },
+        {
+          "pdfPage": 117,
+          "flatStart": 34,
+          "flatEnd": 130
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:augury",
+      "sha256": "00790dbf282b02226e105a927fdd599daf029d654e7d818f5fe8d975a9b8a316",
+      "pdfPage": 120,
+      "flatStart": 1006,
+      "flatEnd": 1076,
+      "definitionFile": "spells/augury.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:augury",
+      "textFile": "text/spells/augury.md",
+      "sha256": "f78560f97f4c66e10540b7db2f892f06147282f1692ef8b7f572784e4cce6d9b",
+      "pdfPage": 120,
+      "flatStart": 1101,
+      "flatEnd": 1958
+    },
+    {
+      "key": "srd-5.1:barkskin",
+      "sha256": "2ddbf79bf939126caba3ec50b513e040f8237bde1cab3ee828be932908a2b644",
+      "pdfPage": 121,
+      "flatStart": 949,
+      "flatEnd": 970,
+      "definitionFile": "spells/barkskin.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:barkskin",
+      "textFile": "text/spells/barkskin.md",
+      "sha256": "97239f348e2738fe1288810892602366af75f24e44ce0ebd364c9bfc9408ff35",
+      "pdfPage": 121,
+      "flatStart": 1009,
+      "flatEnd": 1209
+    },
+    {
+      "key": "srd-5.1:beacon-of-hope",
+      "textFile": "text/spells/beacon-of-hope.md",
+      "sha256": "35552a6e7ee7838db9ce8e9682c66783d708ba06dfa877bd0865056210e8c6b1",
+      "pdfPage": 121,
+      "flatStart": 1342,
+      "flatEnd": 1591
+    },
+    {
+      "key": "srd-5.1:blade-barrier",
+      "textFile": "text/spells/blade-barrier.md",
+      "sha256": "064f61bfe344d559cd3269084133dbd00e774089f0e7b61a67955c6e560039f7",
+      "pdfPage": 122,
+      "flatStart": 167,
+      "flatEnd": 836
+    },
+    {
+      "key": "srd-5.1:call-lightning",
+      "textFile": "text/spells/call-lightning.md",
+      "sha256": "35dc7b6284b46374718978c760b8fe499fdb1c13d29d28878196c15e199293c2",
+      "pdfPage": 123,
+      "flatStart": 1962,
+      "flatEnd": 2950
+    },
+    {
+      "key": "srd-5.1:call-lightning",
+      "sha256": "ecbec552983017258236680f269e2c5c3cf0113fed5e1bbb46571f0ac60e9a9f",
+      "pdfPage": 123,
+      "flatStart": 2951,
+      "flatEnd": 3097,
+      "definitionFile": "spells/call-lightning.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:commune",
+      "sha256": "459db0a193bdc478d06798accacca5171c77b497dbf50029b586c5a17ee55c39",
+      "pdfPage": 126,
+      "flatStart": 983,
+      "flatEnd": 1025,
+      "definitionFile": "spells/commune.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:commune",
+      "textFile": "text/spells/commune.md",
+      "sha256": "32dffcb375dc44dc9d236da74e96d2be0537801d90173fa9894f4ea5fbbd5ac5",
+      "pdfPage": 126,
+      "flatStart": 1045,
+      "flatEnd": 1782
+    },
+    {
+      "key": "srd-5.1:commune-with-nature",
+      "textFile": "text/spells/commune-with-nature.md",
+      "sha256": "19f1041b898cc585aaf02b97d9d5ddf8703de5d76655b324927774d96695a70f",
+      "pdfPage": 126,
+      "flatStart": 1910,
+      "flatEnd": 2759
+    },
+    {
+      "key": "srd-5.1:conjure-animals",
+      "textFile": "text/spells/conjure-animals.md",
+      "sha256": "61f29e32d647d9f8a98aedc47f736260688e6ccad9dea1a6da018ce98691043e",
+      "pdfPage": 127,
+      "flatStart": 2532,
+      "flatEnd": 3373
+    },
+    {
+      "key": "srd-5.1:conjure-animals",
+      "sha256": "7b216f6792dc5882784433f9c6eedcfd5b46bd6955c006d308f4d0093613a283",
+      "pdfPage": 127,
+      "flatStart": 3374,
+      "flatEnd": 3669,
+      "definitionFile": "spells/conjure-animals.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:conjure-fey",
+      "textFile": "text/spells/conjure-fey.md",
+      "sha256": "f94eef019cf1c6145bb27f2bc22397ffd2df6a07cf87da3412d639e0fb3a3e92",
+      "pdfPage": 128,
+      "flatStart": 2406,
+      "flatEnd": 3407
+    },
+    {
+      "key": "srd-5.1:conjure-fey",
+      "sha256": "91fe6e7199ca3a4151edf366a0a18dfed20ca382c8763b59289dca52749ed5d5",
+      "pdfPage": 128,
+      "flatStart": 3408,
+      "flatEnd": 3561,
+      "definitionFile": "spells/conjure-fey.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:conjure-woodland-beings",
+      "sha256": "445aec364869f89bdda88f36d7134522e7bf1da47e0afff49765d42264fd1ea2",
+      "pdfPage": 129,
+      "flatStart": 578,
+      "flatEnd": 615,
+      "definitionFile": "spells/conjure-woodland-beings.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:conjure-woodland-beings",
+      "textFile": "text/spells/conjure-woodland-beings.md",
+      "sha256": "e5752ceb264d5fb42a0b0851fac20bd1da926ec44ad34f555323aa392ac83ca8",
+      "pdfPage": 129,
+      "flatStart": 654,
+      "flatEnd": 1478
+    },
+    {
+      "key": "srd-5.1:conjure-woodland-beings",
+      "sha256": "6a48fd09eff1c11ea4c1bfe64ec3e72a6da1c4930b1fbaf183ff7f932e779fcc",
+      "pdfPage": 129,
+      "flatStart": 1479,
+      "flatEnd": 1729,
+      "definitionFile": "spells/conjure-woodland-beings.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:contagion",
+      "textFile": "text/spells/contagion.md",
+      "sha256": "b3cdb2ddeaf5ec81e03aad332a8bb2a7cb62439dd1a0fd144bc9a1bc497c0ad7",
+      "segments": [
+        {
+          "pdfPage": 129,
+          "flatStart": 2868,
+          "flatEnd": 4147
+        },
+        {
+          "pdfPage": 130,
+          "flatStart": 34,
+          "flatEnd": 511
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:create-or-destroy-water",
+      "sha256": "c430ab067fb34137cb8eb118142df3fd0ea7e188eec52b00dffc7bad65f4ab59",
+      "pdfPage": 132,
+      "flatStart": 144,
+      "flatEnd": 218,
+      "definitionFile": "spells/create-or-destroy-water.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:create-or-destroy-water",
+      "textFile": "text/spells/create-or-destroy-water.md",
+      "sha256": "cb939757379e7b32ec8d39c32e466a908d76f64a80a082e675d3bb91a9e2cc22",
+      "pdfPage": 132,
+      "flatStart": 243,
+      "flatEnd": 641
+    },
+    {
+      "key": "srd-5.1:create-or-destroy-water",
+      "sha256": "14ad702a3124b9a110d845e9bb942088ebfb9971ee29e9cfbfd9a113e955997e",
+      "pdfPage": 132,
+      "flatStart": 642,
+      "flatEnd": 858,
+      "definitionFile": "spells/create-or-destroy-water.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:divination",
+      "sha256": "55792ffc74af40f1bb2d357603e0f0047d9e869b0c6bf3f5407df622dbb1ed89",
+      "pdfPage": 136,
+      "flatStart": 3083,
+      "flatEnd": 3203,
+      "definitionFile": "spells/divination.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:divination",
+      "textFile": "text/spells/divination.md",
+      "sha256": "93371dcb38f9b5ee9282d6be66f1b52c6627bf2a473693c2c546601cc667744e",
+      "pdfPage": 136,
+      "flatStart": 3228,
+      "flatEnd": 3887
+    },
+    {
+      "key": "srd-5.1:dominate-beast",
+      "textFile": "text/spells/dominate-beast.md",
+      "sha256": "cbc3319d8406a38142097463608fec63138919b340806c9ebd7b3818c938ccfb",
+      "pdfPage": 137,
+      "flatStart": 1233,
+      "flatEnd": 2487
+    },
+    {
+      "key": "srd-5.1:dominate-beast",
+      "sha256": "c815ed406ac0bdd4f167588114e96f0b9b6436ec048a3158e75a54d9e2bb5ab6",
+      "pdfPage": 137,
+      "flatStart": 2488,
+      "flatEnd": 2793,
+      "definitionFile": "spells/dominate-beast.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:druidcraft",
+      "textFile": "text/spells/druidcraft.md",
+      "sha256": "92f5c1fdd973fcda6adc9bea5580d36d599d081d95e7ef333b969531bb0e49b8",
+      "segments": [
+        {
+          "pdfPage": 138,
+          "flatStart": 3819,
+          "flatEnd": 4262
+        },
+        {
+          "pdfPage": 139,
+          "flatStart": 34,
+          "flatEnd": 303
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:eldritch-blast",
+      "textFile": "text/spells/eldritch-blast.md",
+      "sha256": "57a68093fa3e636345064f3e9162d261249381e2e89ce21b6d9eb957e27b73f5",
+      "pdfPage": 139,
+      "flatStart": 2693,
+      "flatEnd": 3111
+    },
+    {
+      "key": "srd-5.1:entangle",
+      "textFile": "text/spells/entangle.md",
+      "sha256": "260b4aa5cb6b411c2dd564865d6e97a67e591f1c62010d3f48214542d898423a",
+      "pdfPage": 140,
+      "flatStart": 1811,
+      "flatEnd": 2344
+    },
+    {
+      "key": "srd-5.1:find-traps",
+      "textFile": "text/spells/find-traps.md",
+      "sha256": "6cf9e97e02fc5cb8167453ca8f742ce7c5f3dc21199b51878e0886072f6b3683",
+      "pdfPage": 144,
+      "flatStart": 366,
+      "flatEnd": 1025
+    },
+    {
+      "key": "srd-5.1:flame-blade",
+      "sha256": "69fddf07f68034ef3314fe228b48d7840a00deebcae4675f1807a9a7d3029bce",
+      "pdfPage": 145,
+      "flatStart": 827,
+      "flatEnd": 840,
+      "definitionFile": "spells/flame-blade.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:flame-blade",
+      "textFile": "text/spells/flame-blade.md",
+      "sha256": "a8f5cc557af1e29e724462a078f99dc80de97f853a84f5699a000d516bbf32c7",
+      "pdfPage": 145,
+      "flatStart": 883,
+      "flatEnd": 1327
+    },
+    {
+      "key": "srd-5.1:flame-blade",
+      "sha256": "e96645bb3357c201da09f96dab0281b39948e822499bc156a617af4937464f1e",
+      "pdfPage": 145,
+      "flatStart": 1328,
+      "flatEnd": 1479,
+      "definitionFile": "spells/flame-blade.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:flame-strike",
+      "sha256": "9c445344085373f3f8c5f3534b70c3194dacd54600e40c0805fc6889df1dec99",
+      "pdfPage": 145,
+      "flatStart": 1574,
+      "flatEnd": 1589,
+      "definitionFile": "spells/flame-strike.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:flame-strike",
+      "textFile": "text/spells/flame-strike.md",
+      "sha256": "1e15b0c282c558e3d48d81432ba6681ae6b8f7c78941713947e876b4b10a558a",
+      "pdfPage": 145,
+      "flatStart": 1614,
+      "flatEnd": 1958
+    },
+    {
+      "key": "srd-5.1:flame-strike",
+      "sha256": "7d6be0652777245fb19132043d4761743cf067e9c58cf75bb685fb299d77f1af",
+      "pdfPage": 145,
+      "flatStart": 1959,
+      "flatEnd": 2145,
+      "definitionFile": "spells/flame-strike.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:forbiddance",
+      "sha256": "50d68b73481b96b58b045d114c247e5f1c11e756f68b827a07f1625a32aeeb89",
+      "pdfPage": 146,
+      "flatStart": 2842,
+      "flatEnd": 2925,
+      "definitionFile": "spells/forbiddance.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:forbiddance",
+      "textFile": "text/spells/forbiddance.md",
+      "sha256": "4788b6457cebfc9a8ea8679f3d26903c5c97674774f0430dd451335b10ba7f70",
+      "pdfPage": 146,
+      "flatStart": 2942,
+      "flatEnd": 4160
+    },
+    {
+      "key": "srd-5.1:giant-insect",
+      "textFile": "text/spells/giant-insect.md",
+      "sha256": "6006682582351a3b6f72208b2b7e178c338ef06dd16ba051f486d18f5b740551",
+      "pdfPage": 149,
+      "flatStart": 506,
+      "flatEnd": 1278
+    },
+    {
+      "key": "srd-5.1:goodberry",
+      "sha256": "6f64d8d85b834fbbfd11117d9256b7d363d80577999d39c464736ba1ffe71fe2",
+      "pdfPage": 150,
+      "flatStart": 1934,
+      "flatEnd": 1954,
+      "definitionFile": "spells/goodberry.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:goodberry",
+      "textFile": "text/spells/goodberry.md",
+      "sha256": "5c244793633f78dba02eab9a6d62155c99357db24c9b0af7f8dfc03b4708b1b9",
+      "pdfPage": 150,
+      "flatStart": 1979,
+      "flatEnd": 2333
+    },
+    {
+      "key": "srd-5.1:guardian-of-faith",
+      "textFile": "text/spells/guardian-of-faith.md",
+      "sha256": "e9d5925b646d64809c789203e68015fc3252b114b1efddafaa8b8e7f568daa59",
+      "pdfPage": 151,
+      "flatStart": 51,
+      "flatEnd": 628
+    },
+    {
+      "key": "srd-5.1:guidance",
+      "textFile": "text/spells/guidance.md",
+      "sha256": "832555f35fedb8f87ecbfd39f127ee52b823c2dee9ebf62dd46a32a1a5cd8e84",
+      "pdfPage": 151,
+      "flatStart": 3398,
+      "flatEnd": 3629
+    },
+    {
+      "key": "srd-5.1:guiding-bolt",
+      "textFile": "text/spells/guiding-bolt.md",
+      "sha256": "9eb43afe68bdb27adc90daabbabaa1ac203b1ded76e084ad10316304f6403b3a",
+      "segments": [
+        {
+          "pdfPage": 151,
+          "flatStart": 3738,
+          "flatEnd": 3934
+        },
+        {
+          "pdfPage": 152,
+          "flatStart": 34,
+          "flatEnd": 171
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:guiding-bolt",
+      "sha256": "48c57a70ed6e13f71e48a664452db28c336544a1533d06a8cdd7f553f41e7528",
+      "pdfPage": 152,
+      "flatStart": 172,
+      "flatEnd": 317,
+      "definitionFile": "spells/guiding-bolt.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:hallow",
+      "sha256": "d44ac6a44d9940552fe5f4f57cddad994368ef9f9043d1fcd8660402c66728ad",
+      "pdfPage": 152,
+      "flatStart": 1315,
+      "flatEnd": 1389,
+      "definitionFile": "spells/hallow.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:hallow",
+      "textFile": "text/spells/hallow.md",
+      "sha256": "48ff5b9c91df0e8e2c3a59d0a38ab4d75ead61890c2e282937a928202c970df1",
+      "pdfPage": 152,
+      "flatStart": 1416,
+      "flatEnd": 3824
+    },
+    {
+      "key": "srd-5.1:harm",
+      "textFile": "text/spells/harm.md",
+      "sha256": "a46b6ffad64ffadad332765a4e12afd7a50abb96958d769dfafaef563a919ec9",
+      "pdfPage": 153,
+      "flatStart": 824,
+      "flatEnd": 1352
+    },
+    {
+      "key": "srd-5.1:heal",
+      "textFile": "text/spells/heal.md",
+      "sha256": "4751bd3e7ab61fb54ac5e40a2e54dd8e7e6d5f8d569e2d9e6870b1dddd1e790a",
+      "pdfPage": 153,
+      "flatStart": 2102,
+      "flatEnd": 2374
+    },
+    {
+      "key": "srd-5.1:heal",
+      "sha256": "e2db1ff9bd322d486ccc8b4afc3470269da1026b3c8df718cc6ee1a3d01100bf",
+      "pdfPage": 153,
+      "flatStart": 2375,
+      "flatEnd": 2530,
+      "definitionFile": "spells/heal.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:hellish-rebuke",
+      "sha256": "71dc449633b34ed4e8393fefca4b35b8c2db91c6a3be509ccdbc0614f7ce9fec",
+      "pdfPage": 154,
+      "flatStart": 243,
+      "flatEnd": 339,
+      "definitionFile": "spells/hellish-rebuke.json",
+      "field": "castingTime/reactionTrigger"
+    },
+    {
+      "key": "srd-5.1:hellish-rebuke",
+      "textFile": "text/spells/hellish-rebuke.md",
+      "sha256": "743db9f0fb0d0bef0f6fab2809a9a39a7f7dd484e45ffd45ee8eb6812e337111",
+      "pdfPage": 154,
+      "flatStart": 395,
+      "flatEnd": 634
+    },
+    {
+      "key": "srd-5.1:hellish-rebuke",
+      "sha256": "67e750ca80ff5fd76a285b8c0e0f0b6b9b5a43da221365496eb37c188b0c8e09",
+      "pdfPage": 154,
+      "flatStart": 635,
+      "flatEnd": 781,
+      "definitionFile": "spells/hellish-rebuke.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:heroes-feast",
+      "sha256": "a91789a646690d395b6f0fa8dbec5014ac3baced91c60dcdc1546f5446539f1c",
+      "pdfPage": 154,
+      "flatStart": 882,
+      "flatEnd": 955,
+      "definitionFile": "spells/heroes-feast.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:heroes-feast",
+      "textFile": "text/spells/heroes-feast.md",
+      "sha256": "4a3848d4597aa8058aee4782007c51a194aef6ad111b0e2908264199b269a961",
+      "pdfPage": 154,
+      "flatStart": 980,
+      "flatEnd": 1578
+    },
+    {
+      "key": "srd-5.1:hunters-mark",
+      "textFile": "text/spells/hunters-mark.md",
+      "sha256": "3bb9caa6dc078ef747a778b1ccc2b812821adaa20d739a293d3850669b493c12",
+      "pdfPage": 155,
+      "flatStart": 1495,
+      "flatEnd": 1927
+    },
+    {
+      "key": "srd-5.1:hunters-mark",
+      "sha256": "3dafb7b55298a042331e8d931121001f934e7e5a34e4a1757a923a612dacd826",
+      "pdfPage": 155,
+      "flatStart": 1928,
+      "flatEnd": 2198,
+      "definitionFile": "spells/hunters-mark.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:inflict-wounds",
+      "textFile": "text/spells/inflict-wounds.md",
+      "sha256": "ab613b04a80685a69dd47d295c335f8bc197a0a650b999a748e09111e027225d",
+      "pdfPage": 157,
+      "flatStart": 1378,
+      "flatEnd": 1487
+    },
+    {
+      "key": "srd-5.1:inflict-wounds",
+      "sha256": "67e750ca80ff5fd76a285b8c0e0f0b6b9b5a43da221365496eb37c188b0c8e09",
+      "pdfPage": 157,
+      "flatStart": 1488,
+      "flatEnd": 1634,
+      "definitionFile": "spells/inflict-wounds.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:insect-plague",
+      "sha256": "ab7009ed7204bc693388aa72e009b4896874b0512c70e09729bd29750f344bc2",
+      "pdfPage": 157,
+      "flatStart": 1733,
+      "flatEnd": 1797,
+      "definitionFile": "spells/insect-plague.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:insect-plague",
+      "textFile": "text/spells/insect-plague.md",
+      "sha256": "279269feac762dcfb3bcf7801b3c489dfc0467f1cd953a3c85a841e2d518ec00",
+      "pdfPage": 157,
+      "flatStart": 1840,
+      "flatEnd": 2402
+    },
+    {
+      "key": "srd-5.1:insect-plague",
+      "sha256": "33597c50fb1db588644add1102ae113887705c6b65d3f6a3d6089f95cf7e56fd",
+      "pdfPage": 157,
+      "flatStart": 2403,
+      "flatEnd": 2549,
+      "definitionFile": "spells/insect-plague.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:mass-healing-word",
+      "textFile": "text/spells/mass-healing-word.md",
+      "sha256": "72f7e843c67d50d6df3eefe7a7c20756c700a264f986254d133d84385ddd2af9",
+      "pdfPage": 163,
+      "flatStart": 621,
+      "flatEnd": 843
+    },
+    {
+      "key": "srd-5.1:mass-healing-word",
+      "sha256": "cb8970a0efced51a3b593d14521e061eaddbcf23b0fef45c1e671aeb0d8dcabc",
+      "pdfPage": 163,
+      "flatStart": 844,
+      "flatEnd": 990,
+      "definitionFile": "spells/mass-healing-word.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:meld-into-stone",
+      "textFile": "text/spells/meld-into-stone.md",
+      "sha256": "99d3d551781473a5294c5f0a15a010386cef91a4331f07e427ce341edf1836f3",
+      "segments": [
+        {
+          "pdfPage": 163,
+          "flatStart": 3394,
+          "flatEnd": 3810
+        },
+        {
+          "pdfPage": 164,
+          "flatStart": 34,
+          "flatEnd": 742
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:moonbeam",
+      "sha256": "7504735750a253a8616280c914379fedaa0cdf8f098f46196ada02ce48833388",
+      "pdfPage": 166,
+      "flatStart": 2414,
+      "flatEnd": 2484,
+      "definitionFile": "spells/moonbeam.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:moonbeam",
+      "textFile": "text/spells/moonbeam.md",
+      "sha256": "2cc5989defa2686a1592acdde00d022ae5ef4c33d439222ea16364bdb3c31d36",
+      "pdfPage": 166,
+      "flatStart": 2525,
+      "flatEnd": 3297
+    },
+    {
+      "key": "srd-5.1:moonbeam",
+      "sha256": "f19e4c36e931a6162d4f6a8892ab718cba3af186b0b4ad3a314473cf0a49bd5f",
+      "pdfPage": 166,
+      "flatStart": 3298,
+      "flatEnd": 3444,
+      "definitionFile": "spells/moonbeam.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:pass-without-trace",
+      "sha256": "f3c399ad7222c81e4708799c21c534f2ef6ef91829d6680bd1028eb9df8487d5",
+      "pdfPage": 167,
+      "flatStart": 1236,
+      "flatEnd": 1295,
+      "definitionFile": "spells/pass-without-trace.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:pass-without-trace",
+      "textFile": "text/spells/pass-without-trace.md",
+      "sha256": "a620bcf828e878c9d5d37a3d86ced37e11ad35ba1ea8a8b4f897c149dc867732",
+      "pdfPage": 167,
+      "flatStart": 1334,
+      "flatEnd": 1697
+    },
+    {
+      "key": "srd-5.1:planar-ally",
+      "textFile": "text/spells/planar-ally.md",
+      "sha256": "68c34ba7856fc29e83615350c18599b877d536d7f2836e472d83b262842cf79f",
+      "pdfPage": 168,
+      "flatStart": 328,
+      "flatEnd": 2557
+    },
+    {
+      "key": "srd-5.1:prayer-of-healing",
+      "textFile": "text/spells/prayer-of-healing.md",
+      "sha256": "afcd9eefbdd1deba2056b3e4038927e357628fd83d793e15a4ceb66143141bfc",
+      "pdfPage": 170,
+      "flatStart": 938,
+      "flatEnd": 1127
+    },
+    {
+      "key": "srd-5.1:prayer-of-healing",
+      "sha256": "0d3ceb39c826b0e22ecebeb53bd722f002c607f530d5a163c6b3a1ff0ebced35",
+      "pdfPage": 170,
+      "flatStart": 1128,
+      "flatEnd": 1274,
+      "definitionFile": "spells/prayer-of-healing.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:produce-flame",
+      "textFile": "text/spells/produce-flame.md",
+      "sha256": "464212b1a0975c493353e6314d803c492edead227789d7e96b4e678a53b056ff",
+      "pdfPage": 172,
+      "flatStart": 1312,
+      "flatEnd": 1971
+    },
+    {
+      "key": "srd-5.1:reincarnate",
+      "sha256": "e8c663bdfced8e56f1c217a6a48cbc59a338b31841a9de0c1c91b1b1b05b8c05",
+      "pdfPage": 174,
+      "flatStart": 1687,
+      "flatEnd": 1759,
+      "definitionFile": "spells/reincarnate.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:reincarnate",
+      "textFile": "text/spells/reincarnate.md",
+      "sha256": "8f5fe3cfe827baec66bd5611452c1b9f71bfb26d950ffd6aa74cd9751b810813",
+      "pdfPage": 174,
+      "flatStart": 1784,
+      "flatEnd": 2798
+    },
+    {
+      "key": "srd-5.1:resistance",
+      "sha256": "0a7bc8955b9de7f0efe85c5473fd75f440d9b85309a5e70b0ee98deabab39fa6",
+      "pdfPage": 175,
+      "flatStart": 1359,
+      "flatEnd": 1376,
+      "definitionFile": "spells/resistance.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:resistance",
+      "textFile": "text/spells/resistance.md",
+      "sha256": "a55a7d5faed352937247b850530230c50a14c5fad6157fa9b69b8b88e2fa7694",
+      "pdfPage": 175,
+      "flatStart": 1417,
+      "flatEnd": 1646
+    },
+    {
+      "key": "srd-5.1:sacred-flame",
+      "textFile": "text/spells/sacred-flame.md",
+      "sha256": "332a28c90265a21d371aaa152843c174a7846b311687bff3c7eaecac22507e4f",
+      "pdfPage": 176,
+      "flatStart": 1320,
+      "flatEnd": 1648
+    },
+    {
+      "key": "srd-5.1:sanctuary",
+      "sha256": "ee193a32bdf935923ff22ccca9a528c5259a9ec5b8ed849cd3cb41cccf78e01e",
+      "pdfPage": 176,
+      "flatStart": 1747,
+      "flatEnd": 1768,
+      "definitionFile": "spells/sanctuary.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:sanctuary",
+      "textFile": "text/spells/sanctuary.md",
+      "sha256": "1d6752e71053de536b10a821ac6e299d0765977e2f48445e83ef83e67bfa1cc7",
+      "pdfPage": 176,
+      "flatStart": 1788,
+      "flatEnd": 2271
+    },
+    {
+      "key": "srd-5.1:shillelagh",
+      "sha256": "4d2388a13b06cfdf66bb26c0a6d9ebe3c78de1be6844bdf101f2d62f36fe2068",
+      "pdfPage": 179,
+      "flatStart": 1166,
+      "flatEnd": 1220,
+      "definitionFile": "spells/shillelagh.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:shillelagh",
+      "textFile": "text/spells/shillelagh.md",
+      "sha256": "d4ef897d37fdf110c9b800f4942a085f782493bdb8a399222efe9235a1b5d900",
+      "pdfPage": 179,
+      "flatStart": 1240,
+      "flatEnd": 1631
+    },
+    {
+      "key": "srd-5.1:spare-the-dying",
+      "textFile": "text/spells/spare-the-dying.md",
+      "sha256": "348afda21e074b1a4b9d780ea9392ba9f892bc157736eeafcd5d6a2c8197dcdf",
+      "pdfPage": 181,
+      "flatStart": 1063,
+      "flatEnd": 1194
+    },
+    {
+      "key": "srd-5.1:spike-growth",
+      "sha256": "d56641fd6576280eeca6a055a705e231c6748e88dfc43372dd9d1b91fd6a5026",
+      "pdfPage": 182,
+      "flatStart": 548,
+      "flatEnd": 614,
+      "definitionFile": "spells/spike-growth.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:spike-growth",
+      "textFile": "text/spells/spike-growth.md",
+      "sha256": "bd6fc175c86af1e189a66f8c45ec43f19c64eb5aa10376d994f48b5d699faf88",
+      "pdfPage": 182,
+      "flatStart": 657,
+      "flatEnd": 1181
+    },
+    {
+      "key": "srd-5.1:spirit-guardians",
+      "sha256": "f31c53fb32b4261e353fc0705a64d09798f2d18c02e50ab021cef44ebee507db",
+      "pdfPage": 182,
+      "flatStart": 1299,
+      "flatEnd": 1312,
+      "definitionFile": "spells/spirit-guardians.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:spirit-guardians",
+      "textFile": "text/spells/spirit-guardians.md",
+      "sha256": "8f78675ae760adf011d789af72b22ef5df2e7bb37a8e3ca48a7fea1968ed26d1",
+      "pdfPage": 182,
+      "flatStart": 1355,
+      "flatEnd": 2057
+    },
+    {
+      "key": "srd-5.1:spirit-guardians",
+      "sha256": "1e58f81717a4c85c8c7f73383b5a2f8ba2f4f034b9c125772cccc5106f7b2287",
+      "pdfPage": 182,
+      "flatStart": 2058,
+      "flatEnd": 2203,
+      "definitionFile": "spells/spirit-guardians.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:spiritual-weapon",
+      "textFile": "text/spells/spiritual-weapon.md",
+      "sha256": "c77a86d1b1ed1f9e23e7cdf24ef5421e811d1b3d656d475c2c87e68625d5242b",
+      "pdfPage": 182,
+      "flatStart": 2322,
+      "flatEnd": 2988
+    },
+    {
+      "key": "srd-5.1:spiritual-weapon",
+      "sha256": "fb3994e6d9f1f272e3bd44d7bd64cbf6a9326fe6b574d99f744823c22f4b1152",
+      "pdfPage": 182,
+      "flatStart": 2989,
+      "flatEnd": 3140,
+      "definitionFile": "spells/spiritual-weapon.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:thaumaturgy",
+      "textFile": "text/spells/thaumaturgy.md",
+      "sha256": "2c5241951d41aa37eb619a95c100ba563814140fff3368324e0524480ebe3cff",
+      "pdfPage": 187,
+      "flatStart": 231,
+      "flatEnd": 1026
+    },
+    {
+      "key": "srd-5.1:transport-via-plants",
+      "textFile": "text/spells/transport-via-plants.md",
+      "sha256": "7a899d4fd82ee12d9c128f93294e20f433b1b6372242d40f434bc5bc76fcbc79",
+      "pdfPage": 188,
+      "flatStart": 272,
+      "flatEnd": 631
+    },
+    {
+      "key": "srd-5.1:tree-stride",
+      "textFile": "text/spells/tree-stride.md",
+      "sha256": "59a4a8e63a0a89481e0c99cf8711e383fcecf67aa03b091ac4599c6cc303cc3c",
+      "pdfPage": 188,
+      "flatStart": 759,
+      "flatEnd": 1497
+    },
+    {
+      "key": "srd-5.1:wall-of-thorns",
+      "sha256": "8dc71afc1cedbb9ea5e390c3b8f64b1bc7be82e80d0ef87cab45918910cf4cec",
+      "pdfPage": 191,
+      "flatStart": 1888,
+      "flatEnd": 1907,
+      "definitionFile": "spells/wall-of-thorns.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:wall-of-thorns",
+      "textFile": "text/spells/wall-of-thorns.md",
+      "sha256": "754eae3bbf9f773bd991d1ac389029991a9548fbb031329ddf5c95d68080e44f",
+      "pdfPage": 191,
+      "flatStart": 1950,
+      "flatEnd": 2886
+    },
+    {
+      "key": "srd-5.1:wall-of-thorns",
+      "sha256": "314d13604bb6a0b6700cfa84e5f343d3911daaa987e5fa4707c8c011e0f4ce30",
+      "pdfPage": 191,
+      "flatStart": 2887,
+      "flatEnd": 3041,
+      "definitionFile": "spells/wall-of-thorns.json",
+      "field": "higherLevel"
+    },
+    {
+      "key": "srd-5.1:warding-bond",
+      "sha256": "4caa80dc7085ace9a8592a6e514a12e765c9f7d65c2405a2e8a85b4afdbc7dcf",
+      "pdfPage": 191,
+      "flatStart": 3135,
+      "flatEnd": 3238,
+      "definitionFile": "spells/warding-bond.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:warding-bond",
+      "textFile": "text/spells/warding-bond.md",
+      "sha256": "25e140eab267fa763a278ffe8bcf02921e2135559a1a7901d8994d039f7ba216",
+      "pdfPage": 191,
+      "flatStart": 3256,
+      "flatEnd": 3808
+    },
+    {
+      "key": "srd-5.1:water-walk",
+      "sha256": "65ea32577c593ba155b2a47854883d0c3600cca8de572936bbd292a1f625a45d",
+      "pdfPage": 192,
+      "flatStart": 70,
+      "flatEnd": 85,
+      "definitionFile": "spells/water-walk.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:water-walk",
+      "textFile": "text/spells/water-walk.md",
+      "sha256": "09c16b8d2038ff498b41dc731c90ed67c824bf4e08bc66786e1ff4bb45bccdaa",
+      "pdfPage": 192,
+      "flatStart": 103,
+      "flatEnd": 552
+    },
+    {
+      "key": "srd-5.1:wind-walk",
+      "sha256": "857e0a7489cc7a9b0f7b6d138bff00bb175368ad5bf08cccb8d9540f49b76b45",
+      "pdfPage": 192,
+      "flatStart": 2547,
+      "flatEnd": 2566,
+      "definitionFile": "spells/wind-walk.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:wind-walk",
+      "textFile": "text/spells/wind-walk.md",
+      "sha256": "d3dd5492d66dbcdc7f4436c49fbc401610739e1986ccfc9702eaa0caf237dd49",
+      "pdfPage": 192,
+      "flatStart": 2585,
+      "flatEnd": 3371
+    },
+    {
+      "key": "srd-5.1:wind-wall",
+      "sha256": "bf7775eb0efe284653139cef4159ec834402d8f29591e52e50a52fe9d72c7ff2",
+      "pdfPage": 192,
+      "flatStart": 3464,
+      "flatEnd": 3505,
+      "definitionFile": "spells/wind-wall.json",
+      "field": "components/material/text"
+    },
+    {
+      "key": "srd-5.1:wind-wall",
+      "textFile": "text/spells/wind-wall.md",
+      "sha256": "299de8abe39873f4a4c85d779888bf3c3eb7aa56c3f1a6e08003a49d6065cb8f",
+      "segments": [
+        {
+          "pdfPage": 192,
+          "flatStart": 3546,
+          "flatEnd": 4026
+        },
+        {
+          "pdfPage": 193,
+          "flatStart": 34,
+          "flatEnd": 492
+        }
+      ]
+    },
+    {
+      "key": "srd-5.1:word-of-recall",
+      "textFile": "text/spells/word-of-recall.md",
+      "sha256": "51dd11b6bedac7390a5af88b68dd7d3c9ddd7bcb7b1d1abd5a6045bdd90a513f",
+      "pdfPage": 193,
+      "flatStart": 3599,
+      "flatEnd": 4214
     }
   ]
 }

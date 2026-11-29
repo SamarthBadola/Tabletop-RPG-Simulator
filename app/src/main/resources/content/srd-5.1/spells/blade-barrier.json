@@ -1,0 +1,30 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:blade-barrier",
+  "name": "Blade Barrier",
+  "text": {
+    "file": "text/spells/blade-barrier.md"
+  },
+  "level": 6,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 90
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "600"
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0
+}

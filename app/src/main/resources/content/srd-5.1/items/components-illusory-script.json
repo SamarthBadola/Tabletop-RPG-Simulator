@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-illusory-script",
+  "name": "Components for Illusory Script",
+  "text": "a lead--based ink worth at least 10 gp, which the spell consumes",
+  "category": "gear",
+  "cost": 1000,
+  "weight": 0,
+  "tier": 0
+}

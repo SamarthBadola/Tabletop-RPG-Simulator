@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:components-create-undead",
+  "name": "Components for Create Undead",
+  "text": "one clay pot filled with grave dirt, one clay pot filled with brackish water, and one 150 gp black onyx stone for each corpse",
+  "category": "gear",
+  "cost": 15000,
+  "weight": 0,
+  "tier": 0
+}

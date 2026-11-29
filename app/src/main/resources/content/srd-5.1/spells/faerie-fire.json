@@ -1,0 +1,44 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:faerie-fire",
+  "name": "Faerie Fire",
+  "text": {
+    "file": "text/spells/faerie-fire.md"
+  },
+  "level": 1,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true
+  },
+  "duration": {
+    "kind": "CONCENTRATION",
+    "concentration": true,
+    "max": "60"
+  },
+  "classes": [
+    "srd-5.1:bard",
+    "srd-5.1:druid"
+  ],
+  "tier": 2,
+  "effects": [
+    {
+      "type": "save",
+      "ability": "dex"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:glowing"
+    }
+  ],
+  "area": {
+    "shape": "cube",
+    "size": 20
+  }
+}

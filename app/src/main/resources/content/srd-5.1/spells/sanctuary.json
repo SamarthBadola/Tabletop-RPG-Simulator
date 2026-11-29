@@ -1,0 +1,33 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:sanctuary",
+  "name": "Sanctuary",
+  "text": {
+    "file": "text/spells/sanctuary.md"
+  },
+  "level": 1,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "bonus_action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 30
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a small silver mirror"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:cleric"
+  ],
+  "tier": 0
+}

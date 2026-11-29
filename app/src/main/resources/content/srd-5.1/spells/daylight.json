@@ -1,0 +1,34 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:daylight",
+  "name": "Daylight",
+  "text": {
+    "file": "text/spells/daylight.md"
+  },
+  "level": 3,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  },
+  "classes": [
+    "srd-5.1:cleric",
+    "srd-5.1:druid",
+    "srd-5.1:paladin",
+    "srd-5.1:ranger",
+    "srd-5.1:sorcerer"
+  ],
+  "tier": 0
+}

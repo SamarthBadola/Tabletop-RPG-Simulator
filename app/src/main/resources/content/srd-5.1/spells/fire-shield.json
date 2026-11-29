@@ -1,0 +1,32 @@
+{
+  "kind": "spell",
+  "key": "srd-5.1:fire-shield",
+  "name": "Fire Shield",
+  "text": {
+    "file": "text/spells/fire-shield.md"
+  },
+  "level": 4,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a bit of phosphorus or a firefly"
+    }
+  },
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "10",
+    "seconds": 60
+  },
+  "classes": [
+    "srd-5.1:wizard"
+  ],
+  "tier": 0
+}
