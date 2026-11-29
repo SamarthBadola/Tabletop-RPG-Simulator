@@ -355,6 +355,47 @@ public final class SettingsRegistry {
             "An automatic failure cannot be turned into a success."));
     add(
         all,
+        choice(
+            "lightingMode",
+            "Lighting",
+            "DM_ONLY",
+            Tier.STRUCTURAL,
+            "DM_ONLY",
+            "The DM sets the scene light and any override. Automatic light arrives with the map."));
+    add(
+        all,
+        choice(
+            "coverMethod",
+            "Cover method",
+            "CORNERS",
+            Tier.ASK_ON_FIRST_USE,
+            "CORNERS",
+            "Trace lines between the corners of the squares. Used when the map computes cover.",
+            "CENTERS",
+            "Trace one line between the centres of the squares. Used when the map computes cover."));
+    add(
+        all,
+        choice(
+            "flanking",
+            "Flanking",
+            "OFF",
+            Tier.STRUCTURAL,
+            "OFF",
+            "Flanking gives no bonus.",
+            "ADVANTAGE",
+            "Flanking gives advantage on melee attacks. Takes effect when the map computes it."));
+    add(
+        all,
+        integer(
+            "fallDescentPerRound",
+            "Fall speed",
+            500,
+            0,
+            1000000,
+            Tier.ASK_ON_FIRST_USE,
+            "Feet a falling creature drops at once and at the end of each of its turns. Zero makes every fall instant."));
+    add(
+        all,
         time(
             "startTimeOfDay",
             "Starting time of day",
