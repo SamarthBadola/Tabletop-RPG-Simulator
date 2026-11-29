@@ -53,11 +53,26 @@ final class MonsterSpawns {
         "caster".equals(effect.get("controller"))
             ? context.creature(request.actor()).owner()
             : null;
-    if (context.scene) context.queueCreatures(chosen, count, controller, spell.key());
-    else spawn(context, chosen, count, controller);
+    boolean vanishes = Boolean.TRUE.equals(effect.get("vanishesAtZero"));
+    if (vanishes && controller != null && !context.scene) replaceFamiliar(context, controller);
+    if (context.scene) context.queueCreatures(chosen, count, controller, vanishes, spell.key());
+    else spawn(context, chosen, count, controller, vanishes);
+  }
+
+  /** One familiar at a time: casting again makes the caster's familiar take the new form. */
+  private static void replaceFamiliar(Context context, UUID controller) {
+    for (var entry : List.copyOf(context.entries.values()))
+      if (controller.equals(entry.state().controller())
+          && entry.state().spent(MonsterTraits.VANISHES) > 0
+          && entry.present()) MonsterTraits.vanish(context, entry.id());
   }
 
   static List<UUID> spawn(Context context, String key, int count, UUID controller) {
+    return spawn(context, key, count, controller, false);
+  }
+
+  static List<UUID> spawn(
+      Context context, String key, int count, UUID controller, boolean vanishes) {
     var fields =
         context
             .content
@@ -88,7 +103,11 @@ final class MonsterSpawns {
               null,
               Tactics.initial(active ? context.table.round() : 1, false, List.of()),
               npc,
-              MonsterTraits.initial(fields).created(true, controller));
+              vanishes
+                  ? MonsterTraits.initial(fields)
+                      .created(true, controller)
+                      .spent(MonsterTraits.VANISHES, 1)
+                  : MonsterTraits.initial(fields).created(true, controller));
       context.add(entry);
       if (active) {
         var creature = context.creature(id);

@@ -56,7 +56,8 @@
         "srd-5.1:weasel"
       ],
       "count": 1,
-      "controller": "caster"
+      "controller": "caster",
+      "vanishesAtZero": true
     }
   ]
 }

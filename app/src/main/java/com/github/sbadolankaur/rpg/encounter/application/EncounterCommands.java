@@ -1113,10 +1113,14 @@ public class EncounterCommands {
       write(() -> store.add(encounter, entry));
     }
 
-    void queueCreatures(String monster, int count, UUID controller, String spell) {
+    void queueCreatures(
+        String monster, int count, UUID controller, boolean vanishes, String spell) {
       UUID campaign = table.campaign();
       UUID id = ServerIds.at(Instant.now());
-      write(() -> store.queueCreature(campaign, id, monster, count, controller, spell));
+      // One familiar at a time: a new cast replaces the one that is still waiting.
+      if (vanishes && controller != null)
+        write(() -> store.clearQueuedCreatures(campaign, controller, spell));
+      write(() -> store.queueCreature(campaign, id, monster, count, controller, vanishes, spell));
       dm("CreatureQueued", Map.of("monsterKey", monster, "count", count, "spellKey", spell));
     }
 
@@ -1126,7 +1130,8 @@ public class EncounterCommands {
       var queued = store.queuedCreatures(campaign);
       if (queued.isEmpty()) return;
       for (var creature : queued)
-        MonsterSpawns.spawn(this, creature.monster(), creature.count(), creature.controller());
+        MonsterSpawns.spawn(
+            this, creature.monster(), creature.count(), creature.controller(), creature.vanishes());
       write(() -> store.clearQueuedCreatures(campaign));
     }
 

@@ -9,6 +9,7 @@ CREATE TABLE queued_creature (
     monster_key TEXT NOT NULL CHECK (char_length(monster_key) BETWEEN 3 AND 105),
     creature_count BIGINT NOT NULL CHECK (creature_count BETWEEN 1 AND 20),
     controller_user_id UUID REFERENCES app_user (id) ON DELETE SET NULL,
+    vanishes BOOLEAN NOT NULL DEFAULT FALSE,
     spell_key TEXT NOT NULL CHECK (char_length(spell_key) BETWEEN 3 AND 105),
     created_at TIMESTAMPTZ NOT NULL
 );

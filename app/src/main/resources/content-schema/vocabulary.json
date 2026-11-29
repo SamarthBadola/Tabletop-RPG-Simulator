@@ -113,6 +113,9 @@
           "minimum" : 0,
           "maximum" : 10
         },
+        "vanishesAtZero" : {
+          "type" : "boolean"
+        },
         "controller" : {
           "enum" : [ "dm", "caster" ]
         }

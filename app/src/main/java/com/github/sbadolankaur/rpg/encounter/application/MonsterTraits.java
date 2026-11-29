@@ -210,6 +210,17 @@ final class MonsterTraits {
           state = state.regenSuppressed(true);
     }
     if (!state.equals(current.state())) context.update(current.state(state));
+    if (state.spent(VANISHES) > 0 && health.current() == 0) vanish(context, id);
+  }
+
+  /** Marks a created creature that disappears at 0 hit points instead of dying (RS-MON-040). */
+  static final String VANISHES = "vanishes";
+
+  /** A creature that vanishes leaves the encounter without death saves, hooks or death effects. */
+  static void vanish(Context context, UUID id) {
+    CombatEffects.leaveEncounter(context, context.creature(id));
+    context.update(context.creature(id).entry().removed());
+    context.dm("CreatureVanished", Map.of("combatantId", id));
   }
 
   private static ZeroHitPointHook.Result zeroHitPoints(

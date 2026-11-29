@@ -281,23 +281,30 @@ public class EncounterStore {
         .update();
   }
 
-  public record QueuedCreature(UUID id, String monster, int count, UUID controller) {}
+  public record QueuedCreature(
+      UUID id, String monster, int count, UUID controller, boolean vanishes) {}
 
   public void queueCreature(
-      UUID campaign, UUID id, String monster, int count, UUID controller, String spell) {
+      UUID campaign,
+      UUID id,
+      String monster,
+      int count,
+      UUID controller,
+      boolean vanishes,
+      String spell) {
     jdbc.sql(
             """
-            INSERT INTO queued_creature (id, campaign_id, monster_key, creature_count, controller_user_id, spell_key, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, now())
+            INSERT INTO queued_creature (id, campaign_id, monster_key, creature_count, controller_user_id, vanishes, spell_key, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, now())
             """)
-        .params(id, campaign, monster, count, controller, spell)
+        .params(id, campaign, monster, count, controller, vanishes, spell)
         .update();
   }
 
   public List<QueuedCreature> queuedCreatures(UUID campaign) {
     return jdbc.sql(
             """
-            SELECT id, monster_key, creature_count, controller_user_id FROM queued_creature
+            SELECT id, monster_key, creature_count, controller_user_id, vanishes FROM queued_creature
             WHERE campaign_id = ? ORDER BY created_at, id
             """)
         .param(campaign)
@@ -307,8 +314,16 @@ public class EncounterStore {
                     row.getObject(1, UUID.class),
                     row.getString(2),
                     row.getInt(3),
-                    row.getObject(4, UUID.class)))
+                    row.getObject(4, UUID.class),
+                    row.getBoolean(5)))
         .list();
+  }
+
+  public void clearQueuedCreatures(UUID campaign, UUID controller, String spell) {
+    jdbc.sql(
+            "DELETE FROM queued_creature WHERE campaign_id = ? AND controller_user_id = ? AND spell_key = ?")
+        .params(campaign, controller, spell)
+        .update();
   }
 
   public void clearQueuedCreatures(UUID campaign) {

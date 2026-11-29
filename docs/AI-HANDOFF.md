@@ -29,4 +29,4 @@ The Ruleset is the source of truth for game mechanics. Each more-specific specif
 
 Step 2 is complete and merged in PR #27 (merge commit `4110e2f`). The dice engine implements D-16's term-level `criticalNotApplied` marker. Step 7 consumes it for events and warnings. Step 3 implements the Part A kernel and architecture checks, with modifier and duration decisions recorded in DEC-110. Step 5 owns pack-load validation. Step 9 owns rest resolution.
 
-Step 12 (monsters) is in progress on `feat/step12-monsters`; see "Step 12 monsters implementation" in `docs/PROGRESS.md` for what is done and what remains.
+Step 12 (monsters) is implemented on `feat/step12-monsters` and awaits owner review; see "Step 12 monsters implementation" in `docs/PROGRESS.md` for what is done and the short list that remains.

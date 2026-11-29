@@ -317,6 +317,7 @@ final class ContentVocabulary {
          "items":{"$ref":"common.schema.json#/$defs/key"}},
         "count":{"type":"integer","minimum":1,"maximum":20},
         "extraPerSlot":{"type":"integer","minimum":0,"maximum":10},
+        "vanishesAtZero":{"type":"boolean"},
         "controller":{"enum":["dm","caster"]}
         """);
     monster(
