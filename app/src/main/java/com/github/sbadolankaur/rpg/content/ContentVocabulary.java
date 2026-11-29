@@ -181,6 +181,15 @@ final class ContentVocabulary {
               "distanceFeet":{"type":"integer","minimum":0}}}
             """,
             node -> new StartFallEffect(node.path("distanceFeet").asInt())));
+    entries.put(
+        "condition",
+        new Entry(
+            """
+            {"type":"object","additionalProperties":false,"required":["type","condition"],
+             "properties":{"type":{"const":"condition"},
+              "condition":{"type":"string","minLength":1}}}
+            """,
+            node -> new ConditionEffect(node.path("condition").asString())));
     return Map.copyOf(entries);
   }
 
@@ -231,6 +240,8 @@ final class ContentVocabulary {
   private record SaveEffect(String ability, int dc, String onSuccess) {}
 
   private record StartFallEffect(int distanceFeet) {}
+
+  private record ConditionEffect(String condition) {}
 
   private ContentVocabulary() {}
 

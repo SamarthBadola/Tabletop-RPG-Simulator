@@ -25,6 +25,20 @@
         }
       }
     },
+    "effect-condition" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "condition" ],
+      "properties" : {
+        "type" : {
+          "const" : "condition"
+        },
+        "condition" : {
+          "type" : "string",
+          "minLength" : 1
+        }
+      }
+    },
     "effect-condition_immunity" : {
       "type" : "object",
       "additionalProperties" : false,
