@@ -10,6 +10,13 @@
   "speeds": {"walk": 30},
   "abilities": {"str": 14, "dex": 10, "con": 14, "int": 10, "wis": 10, "cha": 10},
   "challenge": {"cr": 3, "xp": 700, "proficiencyBonus": 2},
+  "traits": [
+    {
+      "name": "Legendary Resistance",
+      "text": "If the creature fails a saving throw, it can choose to succeed instead.",
+      "limit": {"per": "long_rest", "uses": "1"}
+    }
+  ],
   "actions": [
     {
       "name": "Tail",

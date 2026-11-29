@@ -76,4 +76,20 @@ class MonsterHooksTest {
         .extracting(ability -> ability.id() + ":" + ability.minimum())
         .containsExactly("Fire Breath:5", "Spit:6");
   }
+
+  @Test
+  void readsTheDailyUsesOfLegendaryResistance() {
+    var definition =
+        Map.of(
+            "traits",
+            List.of(
+                Map.of("name", "Amphibious"),
+                Map.of(
+                    "name",
+                    "Legendary Resistance",
+                    "limit",
+                    Map.of("per", "long_rest", "uses", "3"))));
+    assertThat(MonsterHooks.resistanceUses(definition)).isEqualTo(3);
+    assertThat(MonsterHooks.resistanceUses(Map.of())).isEqualTo(0);
+  }
 }

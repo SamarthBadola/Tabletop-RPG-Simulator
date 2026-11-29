@@ -1015,6 +1015,14 @@ public class CombatActions {
                         && !CuttingWords.offers(
                                 context, subject.entry().id(), Step.DEFENDING_RESULT)
                             .isEmpty())) decisions.add("rollDecisionInfo");
+    if (form.save()
+        && form.combatants().stream()
+            .map(id -> target(context, id))
+            .anyMatch(
+                subject ->
+                    forcedFailure(form, subject)
+                        && MonsterHooks.hasLegendaryResistance(context, subject)))
+      decisions.add("legendaryResistanceOverridesAutoFail");
     context.preflight(decisions);
     var naturalMode =
         decisions.contains("autoOutcomeOnNat20Checks")
@@ -1077,9 +1085,21 @@ public class CombatActions {
                   roll.total(),
                   form.noticedOnTie()));
         result.put("roll", roll);
-        if (form.dc() != null)
-          result.put("success", D20Test.resolve(roll, form.dc(), kind, naturalMode).success());
-      } else result.put("success", false);
+        if (form.dc() != null) {
+          Boolean passed = D20Test.resolve(roll, form.dc(), kind, naturalMode).success();
+          if (form.save()
+              && !Boolean.TRUE.equals(passed)
+              && MonsterHooks.legendaryResistance(context, creature, false)) {
+            passed = true;
+            result.put("legendaryResistance", true);
+          }
+          result.put("success", passed);
+        }
+      } else {
+        boolean resisted = form.save() && MonsterHooks.legendaryResistance(context, creature, true);
+        result.put("success", resisted);
+        if (resisted) result.put("legendaryResistance", true);
+      }
       outcome.add(result);
     }
     context.result("outcomes", outcome);

@@ -79,6 +79,10 @@ class EncounterStoreIT {
       assertThat(recharging.get(troll).rechargeSpent())
           .containsExactlyInAnyOrder("Fire Breath", "Spit");
       assertThat(recharging.get(goblin).rechargeSpent()).isEmpty();
+      store.update(recharging.get(troll).resistance(2));
+      var resisting = byId(store.entries(encounter));
+      assertThat(resisting.get(troll).resistanceUsed()).isEqualTo(2);
+      assertThat(resisting.get(goblin).resistanceUsed()).isZero();
       // Changing another field keeps the marks.
       store.update(updated.get(troll).initiative(5, null));
       var again = byId(store.entries(encounter)).get(troll);

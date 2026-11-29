@@ -51,7 +51,8 @@ public final class EncounterState {
       boolean dyingByTrait,
       boolean regenSuppressed,
       int legendaryPoints,
-      Set<String> rechargeSpent) {
+      Set<String> rechargeSpent,
+      int resistanceUsed) {
     private static final int REMOVED = Integer.MAX_VALUE;
 
     public Entry {
@@ -79,7 +80,8 @@ public final class EncounterState {
           false,
           false,
           0,
-          Set.of());
+          Set.of(),
+          0);
     }
 
     public boolean present() {
@@ -103,7 +105,8 @@ public final class EncounterState {
           dyingByTrait,
           regenSuppressed,
           legendaryPoints,
-          rechargeSpent);
+          rechargeSpent,
+          resistanceUsed);
     }
 
     public Entry tactics(Tactics next) {
@@ -119,7 +122,8 @@ public final class EncounterState {
           dyingByTrait,
           regenSuppressed,
           legendaryPoints,
-          rechargeSpent);
+          rechargeSpent,
+          resistanceUsed);
     }
 
     public Entry vitals(Vitals next) {
@@ -135,7 +139,8 @@ public final class EncounterState {
           dyingByTrait,
           regenSuppressed,
           legendaryPoints,
-          rechargeSpent);
+          rechargeSpent,
+          resistanceUsed);
     }
 
     public Entry marks(boolean nextDyingByTrait, boolean nextRegenSuppressed) {
@@ -151,7 +156,8 @@ public final class EncounterState {
           nextDyingByTrait,
           nextRegenSuppressed,
           legendaryPoints,
-          rechargeSpent);
+          rechargeSpent,
+          resistanceUsed);
     }
 
     /** The unspent legendary action points of a creature that has them (RS-MON-028). */
@@ -168,7 +174,8 @@ public final class EncounterState {
           dyingByTrait,
           regenSuppressed,
           points,
-          rechargeSpent);
+          rechargeSpent,
+          resistanceUsed);
     }
 
     /** The recharge abilities that are spent and wait for a roll (RS-MON-009). */
@@ -185,7 +192,26 @@ public final class EncounterState {
           dyingByTrait,
           regenSuppressed,
           legendaryPoints,
-          spent);
+          spent,
+          resistanceUsed);
+    }
+
+    /** The Legendary Resistance uses spent since the last long rest (RS-MON-032). */
+    public Entry resistance(int used) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          dyingByTrait,
+          regenSuppressed,
+          legendaryPoints,
+          rechargeSpent,
+          used);
     }
   }
 

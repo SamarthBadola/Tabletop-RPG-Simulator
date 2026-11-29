@@ -8,11 +8,16 @@ import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RollPlan;
 import com.github.sbadolankaur.rpg.engine.monster.EncounterXp;
 import com.github.sbadolankaur.rpg.engine.monster.HookedDamage;
+import com.github.sbadolankaur.rpg.engine.monster.LegendaryResistance;
 import com.github.sbadolankaur.rpg.engine.monster.Recharge;
 import com.github.sbadolankaur.rpg.engine.monster.Regeneration;
 import com.github.sbadolankaur.rpg.engine.monster.SpecialTraits;
 import com.github.sbadolankaur.rpg.engine.monster.TraitRules;
 import com.github.sbadolankaur.rpg.engine.monster.ZeroHitPointHook;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Disclosure;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Option;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Step;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -250,5 +255,85 @@ final class MonsterHooks {
   static void spendRecharge(Context context, UUID combatant, String ability) {
     var entry = context.entries.get(combatant);
     context.update(entry.recharge(Recharge.spend(entry.rechargeSpent(), ability)));
+  }
+
+  static final String LEGENDARY_RESISTANCE = "Legendary Resistance";
+
+  /** The uses a day of Legendary Resistance in a monster definition, or 0 (RS-MON-032). */
+  static int resistanceUses(Map<String, ?> definition) {
+    if (definition.get("traits") instanceof List<?> traits) {
+      for (var trait : traits) {
+        if (trait instanceof Map<?, ?> fields
+            && LEGENDARY_RESISTANCE.equals(fields.get("name"))
+            && fields.get("limit") instanceof Map<?, ?> limit
+            && limit.get("uses") != null) {
+          try {
+            return Integer.parseInt(String.valueOf(limit.get("uses")));
+          } catch (NumberFormatException notANumber) {
+            return 0;
+          }
+        }
+      }
+    }
+    return 0;
+  }
+
+  static boolean hasLegendaryResistance(Context context, Creature creature) {
+    String monster = creature.entry().monster();
+    return monster != null
+        && context
+            .content
+            .find("monster", monster)
+            .map(definition -> resistanceUses(definition.fields()) > 0)
+            .orElse(false);
+  }
+
+  /**
+   * Offers the DM Legendary Resistance after a failed saving throw (RS-MON-032, RS-MON-033). The
+   * answer is true when a use was spent and the save counts as a success. An automatic failure is
+   * offered only when the setting legendaryResistanceOverridesAutoFail is on, so the caller must
+   * have listed that setting in its preflight.
+   */
+  static boolean legendaryResistance(Context context, Creature subject, boolean automatic) {
+    String monster = subject.entry().monster();
+    if (monster == null) return false;
+    int maximum =
+        context
+            .content
+            .find("monster", monster)
+            .map(definition -> resistanceUses(definition.fields()))
+            .orElse(0);
+    if (maximum < 1) return false;
+    var entry = context.entries.get(subject.entry().id());
+    int remaining = maximum - entry.resistanceUsed();
+    if (remaining < 1) return false;
+    boolean overrides =
+        automatic && context.setting("legendaryResistanceOverridesAutoFail", Boolean.class);
+    var uses = new LegendaryResistance.Uses(maximum, remaining);
+    var failure =
+        automatic ? LegendaryResistance.Failure.AUTOMATIC : LegendaryResistance.Failure.ROLLED;
+    if (!LegendaryResistance.isOffered(uses, failure, overrides)) return false;
+    String option =
+        context
+            .reactions()
+            .choose(
+                Point.AFTER_SAVE_FAIL,
+                Step.DEFENDING_RESULT,
+                entry.id(),
+                List.of(
+                    new Option(
+                        "legendary-resistance",
+                        LEGENDARY_RESISTANCE + " (" + remaining + " left)",
+                        false,
+                        null,
+                        0)),
+                new Disclosure(null, null, null));
+    if (option == null) return false;
+    var spent = LegendaryResistance.choose(uses, true);
+    context.update(entry.resistance(maximum - spent.remaining()));
+    context.dm(
+        "LegendaryResistanceUsed",
+        Map.of("combatantId", entry.id(), "remaining", spent.remaining()));
+    return true;
   }
 }

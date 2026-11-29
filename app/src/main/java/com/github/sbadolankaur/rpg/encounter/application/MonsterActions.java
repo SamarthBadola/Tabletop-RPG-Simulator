@@ -78,6 +78,12 @@ public final class MonsterActions {
                     subject.vitals().health().current() == 0
                         && subject.vitals().health().temporary() > 0);
     if (zeroWithTemp) decisions.add("temporaryHpAbsorbsDeathSaveFailure");
+    if (targets.stream()
+        .anyMatch(
+            subject ->
+                CombatConditions.forcedSaveFailure(subject.conditions(), ability)
+                    && MonsterHooks.hasLegendaryResistance(context, subject)))
+      decisions.add("legendaryResistanceOverridesAutoFail");
     context.preflight(decisions);
     var naturalMode =
         D20Test.NaturalMode.valueOf(context.setting("autoOutcomeOnNat20Checks", String.class));
@@ -128,6 +134,12 @@ public final class MonsterActions {
             Boolean.TRUE.equals(
                 D20Test.resolve(roll, dc, D20Test.Kind.SAVING_THROW, naturalMode).success());
         outcome.put("roll", roll);
+      }
+      if (!success
+          && MonsterHooks.legendaryResistance(
+              context, subject, outcome.containsKey("automaticFailure"))) {
+        success = true;
+        outcome.put("legendaryResistance", true);
       }
       outcome.put("success", success);
       if (!rolled.isEmpty() && !(success && !half)) {

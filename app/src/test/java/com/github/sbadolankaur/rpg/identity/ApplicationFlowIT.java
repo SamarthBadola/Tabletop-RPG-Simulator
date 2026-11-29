@@ -2323,6 +2323,65 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void legendaryResistanceIsOfferedAfterAFailedSaveAndRunsOut() throws Exception {
+    var bout = combatFixture(true);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "step7-test:legendary-creature"))
+        .andExpect(status().isSeeOther());
+    UUID dragon =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE monster_key = 'step7-test:legendary-creature'",
+            UUID.class);
+    forceCombatDice(18, 12, 3, 2, 2);
+    submitBout(bout, "/start");
+
+    var waiting =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/saving-throws", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("targetIds", dragon.toString())
+                        .param("ability", "dexterity")
+                        .param("dc", "30"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("AFTER_SAVE_FAIL");
+    assertThat(waiting.path("reaction").path("prompt").path("decider").asString())
+        .isEqualTo(dragon.toString());
+    decideCombatReaction(bout, waiting, dragon, "legendary-resistance");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT legendary_resistance_used FROM combatant WHERE id = ?", Long.class, dragon))
+        .isEqualTo(1L);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE type = 'LegendaryResistanceUsed'",
+                Long.class))
+        .isEqualTo(1L);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/saving-throws", bout.id())
+                .header("HX-Request", "true")
+                .param("actorId", bout.first().toString())
+                .param("targetIds", dragon.toString())
+                .param("ability", "dexterity")
+                .param("dc", "30"))
+        .andExpect(status().isOk());
+    assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM pending_reaction", Long.class))
+        .isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT legendary_resistance_used FROM combatant WHERE id = ?", Long.class, dragon))
+        .isEqualTo(1L);
+  }
+
+  @Test
   void actionSurgeValidatesInputsAndGrantsAnAdditionalAction() throws Exception {
     var bout = combatFixture(false);
     jdbcTemplate.update("UPDATE pc_class SET level = 2 WHERE player_character_id = ?", bout.left());
