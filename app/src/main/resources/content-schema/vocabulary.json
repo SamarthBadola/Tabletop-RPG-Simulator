@@ -59,6 +59,11 @@
         },
         "creature" : {
           "enum" : [ "target", "caster" ]
+        },
+        "inForm" : {
+          "type" : "string",
+          "minLength" : 1,
+          "maxLength" : 40
         }
       }
     },
@@ -278,6 +283,16 @@
           "type" : "string",
           "minLength" : 1,
           "maxLength" : 120
+        }
+      }
+    },
+    "effect-grapple_advantage" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "grapple_advantage"
         }
       }
     },

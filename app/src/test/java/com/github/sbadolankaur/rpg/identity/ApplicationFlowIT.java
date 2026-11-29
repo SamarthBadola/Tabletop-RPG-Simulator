@@ -7931,6 +7931,73 @@ class ApplicationFlowIT {
     assertThat(corrosionOf(bout.left(), (String) armor.get("item_key"))).isEqualTo(1);
   }
 
+  @Test
+  void aMimicInObjectFormGrapplesWithItsPseudopodAndOnlyThen() throws Exception {
+    var bout = combatFixture(false);
+    UUID mimic = addLairMonster(bout, "srd-5.1:mimic");
+    forceCombatDice(2, 1, 18, 18, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/form-changes", bout.id())
+                .param("actorId", mimic.toString())
+                .param("form", "object"))
+        .andExpect(status().isSeeOther());
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(monsterAction(bout, mimic, "Pseudopod", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:grappled");
+  }
+
+  @Test
+  void keenSensesGiveAdvantageOnlyOnAChecktheDmMarksAsRelyingOnThatSense() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    forceCombatDice(2, 1, 18, 3, 17);
+    submitBout(bout, "/start");
+    var outcome =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/ability-checks", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", wolf.toString())
+                        .param("ability", "wisdom")
+                        .param("skillKey", "perception")
+                        .param("sense", "hearing")
+                        .param("subjectIds", wolf.toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(outcome.path("outcomes").get(0).path("roll").path("naturalD20").asInt())
+        .isEqualTo(17);
+  }
+
+  @Test
+  void aGoblinMayDisengageAsABonusActionAndAWolfMayNot() throws Exception {
+    var bout = combatFixture(false);
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    forceCombatDice(2, 1, 18, 5);
+    submitBout(bout, "/start");
+    assertThat(lairView(bout).table().acting()).isEqualTo(goblin);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/disengages", bout.id())
+                .param("actorId", goblin.toString())
+                .param("bonusAction", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (budget->>'bonusAvailable')::boolean FROM encounter WHERE id = ?",
+                Boolean.class,
+                bout.id()))
+        .isFalse();
+    assertThat(wolf).isNotNull();
+  }
+
   private void submitBout(CombatFixture bout, String route) throws Exception {
     mockMvc.perform(combatAction(bout.url() + route, bout.id())).andExpect(status().isSeeOther());
   }

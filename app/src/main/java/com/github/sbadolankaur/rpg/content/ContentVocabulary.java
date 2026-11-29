@@ -159,7 +159,8 @@ final class ContentVocabulary {
         "properties":{"type":{"const":"condition"},"condition":{"type":"string","minLength":1,"maxLength":120},
         "repeatSave":{"enum":["end_turn","end_turn_or_damage"]},
         "endsOn":{"enum":["attack_or_cast","attack_roll","damage"]},
-        "creature":{"enum":["target","caster"]}}}
+        "creature":{"enum":["target","caster"]},
+        "inForm":{"type":"string","minLength":1,"maxLength":40}}}
         """,
             node -> new FeatureAmount(node.path("condition").asString())));
     entries.put(
@@ -270,6 +271,7 @@ final class ContentVocabulary {
         "durationSeconds":{"type":"integer","minimum":1,"maximum":864000}
         """);
     monster(entries, "legendary_resistance", "", "");
+    monster(entries, "grapple_advantage", "", "");
     monster(entries, "advantage_near_ally", "\"roll\"", "\"roll\":{\"$ref\":\"#/$defs/rollKind\"}");
     monster(
         entries,

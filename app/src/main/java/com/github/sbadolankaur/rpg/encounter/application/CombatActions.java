@@ -812,7 +812,12 @@ public class CombatActions {
               if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
               spendHasteAction(context, creature, "hide", false);
             } else
-              spendRogueAction(context, creature, form.bonusAction(), "srd-5.1:cunning-action");
+              spendRogueAction(
+                  context,
+                  creature,
+                  form.bonusAction(),
+                  "srd-5.1:cunning-action",
+                  "monster:bonus-hide");
           } else if (context.table.phase() != EncounterState.Phase.SETUP
               || Boolean.TRUE.equals(form.bonusAction())
               || Boolean.TRUE.equals(form.hasteAction())) throw invalid();
@@ -841,9 +846,10 @@ public class CombatActions {
   }
 
   private static void spendRogueAction(
-      Context context, Creature creature, Boolean bonus, String feature) {
+      Context context, Creature creature, Boolean bonus, String... features) {
     if (Boolean.TRUE.equals(bonus)) {
-      if (!creature.features().contains(feature)) throw invalid();
+      if (java.util.Arrays.stream(features).noneMatch(creature.features()::contains))
+        throw invalid();
       spend(context, TurnBudget::bonusAction);
     } else spend(context, TurnBudget::action);
   }
@@ -895,7 +901,11 @@ public class CombatActions {
           var acting = context.canAct(creature, action == Simple.DASH || action == Simple.DODGE);
           if (bonus
               && ((action != Simple.DASH && action != Simple.DISENGAGE)
-                  || !acting.features().contains("srd-5.1:cunning-action"))) throw invalid();
+                  || !acting.features().contains("srd-5.1:cunning-action")
+                      && !(action == Simple.DISENGAGE
+                          && acting.features().contains("monster:bonus-disengage")))) {
+            throw invalid();
+          }
           if (Boolean.TRUE.equals(haste)) {
             if (bonus || (action != Simple.DASH && action != Simple.DISENGAGE))
               throw invalidHasteAction();
@@ -1319,6 +1329,20 @@ public class CombatActions {
             form.save()
                 ? new AdvantageSources(saveAdvantages, savePenalties)
                 : assistedCheck(context, creature, form.skill(), form.fearSourceVisible());
+        // Keen senses: advantage on a Perception check that relies on the named sense (RS-MON-029).
+        if (form.sense() != null && "perception".equals(form.skill()) && !form.save()) {
+          boolean keen =
+              MonsterTraits.effects(context, creature.entry(), "keen_senses").stream()
+                  .anyMatch(
+                      effect ->
+                          effect.get("senses") instanceof List<?> senses
+                              && senses.contains(form.sense()));
+          if (keen) {
+            var advantages = new ArrayList<>(sources.advantages());
+            advantages.add("Keen senses");
+            sources = new AdvantageSources(advantages, sources.disadvantages());
+          }
+        }
         if ((form.ability() == Ability.STR || form.ability() == Ability.DEX)
             && !context.proficientArmor(creature)) {
           var penalties = new ArrayList<>(sources.disadvantages());
@@ -1615,8 +1639,41 @@ public class CombatActions {
       boolean requiresSight,
       boolean requiresHearing,
       boolean fearSourceVisible,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String sense) {
+    public Check(
+        UUID actor,
+        List<UUID> combatants,
+        Ability ability,
+        String skill,
+        Integer dc,
+        boolean save,
+        Map<UUID, Cover> cover,
+        UUID searchTarget,
+        Boolean noticedOnTie,
+        boolean requiresSight,
+        boolean requiresHearing,
+        boolean fearSourceVisible,
+        Boolean bonusAction) {
+      this(
+          actor,
+          combatants,
+          ability,
+          skill,
+          dc,
+          save,
+          cover,
+          searchTarget,
+          noticedOnTie,
+          requiresSight,
+          requiresHearing,
+          fearSourceVisible,
+          bonusAction,
+          null);
+    }
+
     public Check {
+      if (sense != null && !List.of("hearing", "sight", "smell").contains(sense)) throw invalid();
       combatants = List.copyOf(combatants);
       cover = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(cover));
     }

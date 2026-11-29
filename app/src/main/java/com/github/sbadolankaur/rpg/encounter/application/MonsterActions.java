@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class MonsterActions {
@@ -97,9 +98,9 @@ public final class MonsterActions {
               action,
               bonus,
               health.current() * 2 <= health.maximum());
-      RollMode mode = traitMode(context, source, allyNear);
       var hitTargets = new ArrayList<UUID>();
       for (UUID target : targets) {
+        RollMode mode = traitMode(context, source, allyNear, target);
         var extra = extraDamage(context, source, target, allyNear, base);
         var option =
             extra == null
@@ -255,6 +256,11 @@ public final class MonsterActions {
           }
         }
         case "condition" -> {
+          if (effect.get("inForm") instanceof String needed
+              && !needed.equals(source.entry().state().form())) continue;
+          boolean sourced =
+              Set.of("srd-5.1:grappled", "srd-5.1:charmed", "srd-5.1:frightened")
+                  .contains(text(effect, "condition"));
           for (UUID target : targets) {
             if (!successes.getOrDefault(target, false))
               CombatEffects.add(
@@ -262,7 +268,7 @@ public final class MonsterActions {
                   context.creature(target),
                   new ConditionInstance(
                       text(effect, "condition"),
-                      context.rootActionId,
+                      sourced ? actor : context.rootActionId,
                       new ConditionInstance.End(DurationKind.UNTIL_DISPELLED, null, null, null)));
           }
         }
@@ -445,10 +451,14 @@ public final class MonsterActions {
   static final String ONCE_PER_TURN = "once-per-turn";
   static final String RAMPAGE = "rampage";
 
-  private static RollMode traitMode(Context context, Creature source, Boolean allyNear) {
+  private static RollMode traitMode(
+      Context context, Creature source, Boolean allyNear, UUID target) {
     boolean advantage =
         Boolean.TRUE.equals(allyNear)
-            && !MonsterTraits.effects(context, source.entry(), "advantage_near_ally").isEmpty();
+                && !MonsterTraits.effects(context, source.entry(), "advantage_near_ally").isEmpty()
+            || !MonsterTraits.effects(context, source.entry(), "grapple_advantage").isEmpty()
+                && CombatActions.sourced(
+                    context.creature(target), "srd-5.1:grappled", source.entry().id());
     boolean disadvantage =
         source.entry().state().inSunlight()
             && !MonsterTraits.effects(context, source.entry(), "sunlight_sensitivity").isEmpty();

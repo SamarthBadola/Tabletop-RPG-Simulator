@@ -1073,7 +1073,8 @@ class EncounterController {
                 form.flag("requiresSight"),
                 form.flag("requiresHearing"),
                 form.flag("fearSourceVisible"),
-                form.optionalFlag("bonusAction")));
+                form.optionalFlag("bonusAction"),
+                form.optional("sense")));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 

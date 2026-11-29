@@ -419,5 +419,27 @@
         ]
       }
     }
+  },
+  "mimic": {
+    "traits": {
+      "Grappler": {
+        "effects": [
+          {
+            "type": "grapple_advantage"
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Pseudopod": {
+        "effects": [
+          {
+            "type": "condition",
+            "condition": "srd-5.1:grappled",
+            "inForm": "object"
+          }
+        ]
+      }
+    }
   }
 }

@@ -579,9 +579,22 @@ class CombatRoster {
             .map(JsonNode::asString)
             .collect(Collectors.toUnmodifiableSet()),
         entry.tactics().deathMode() == null ? DeathMode.DIE_AT_ZERO : entry.tactics().deathMode(),
-        Set.of(),
+        bonusActionMoves(monster),
         false,
         Map.of());
+  }
+
+  /** Nimble Escape and its kind (RS-MON-017): a bonus-action Disengage or Hide. */
+  private static Set<String> bonusActionMoves(JsonNode monster) {
+    var moves = new java.util.TreeSet<String>();
+    for (var trait : monster.path("traits"))
+      for (var effect : trait.path("effects"))
+        if (effect.path("type").asString().equals("grant_bonus_action_option"))
+          for (var action : effect.path("actions")) {
+            String name = action.asString();
+            if (name.equals("disengage") || name.equals("hide")) moves.add("monster:bonus-" + name);
+          }
+    return Set.copyOf(moves);
   }
 
   /** The form's own armor class and speeds replace the base ones; nothing else changes (E-124). */
