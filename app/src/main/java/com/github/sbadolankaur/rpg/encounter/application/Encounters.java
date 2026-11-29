@@ -27,6 +27,7 @@ import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance.Boundary;
 import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
+import com.github.sbadolankaur.rpg.engine.monster.EncounterXp;
 import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner;
 import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner.HitPointMethod;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
@@ -192,7 +193,24 @@ public class Encounters {
         afflictions.activeCures(id).stream().collect(Collectors.groupingBy(CureChoice::target)),
         table.inLair() && table.phase() == Phase.ACTIVE
             ? MonsterLairs.entries(content, entries, entry -> entry.npcVitals().health().state())
-            : List.of());
+            : List.of(),
+        EncounterXp.total(
+            entries.stream()
+                .filter(Encounters::present)
+                .filter(entry -> entry.monster() != null)
+                .map(
+                    entry ->
+                        new EncounterXp.Participant(
+                            ((Map<?, ?>)
+                                    content
+                                        .find("monster", entry.monster())
+                                        .orElseThrow()
+                                        .fields()
+                                        .get("challenge"))
+                                .get("cr"),
+                            entry.state().created(),
+                            false))
+                .toList()));
   }
 
   @Transactional(readOnly = true)
@@ -793,7 +811,8 @@ public class Encounters {
       Map<String, String> conditionNames,
       Recap recap,
       Map<UUID, List<CureChoice>> cureChoices,
-      List<MonsterLairs.Source> lairSources) {
+      List<MonsterLairs.Source> lairSources,
+      long encounterXp) {
     public int lairOrderIndex() {
       if (lairSources.isEmpty() && !table.lairTurn()) return -1;
       return (int)

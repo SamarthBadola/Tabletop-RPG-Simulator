@@ -20,8 +20,29 @@ public final class SpellHealth {
         .orElse(0);
   }
 
+  /** Each reduction is one effect keyed with its amount; they add up until a long rest. */
+  public static final String HP_MAX_REDUCTION = "srd-5.1:hp-max-reduction:";
+
+  public static int reduction(List<ConditionInstance> effects) {
+    return effects.stream()
+        .filter(effect -> effect.key().startsWith(HP_MAX_REDUCTION))
+        .mapToInt(effect -> Integer.parseInt(effect.key().substring(HP_MAX_REDUCTION.length())))
+        .sum();
+  }
+
+  /** The net change to the maximum from Aid and from hit point maximum reductions. */
+  public static int maximumShift(List<ConditionInstance> effects) {
+    return aidBonus(effects) - reduction(effects);
+  }
+
+  /** A maximum reduced to 0 kills (RS-MON-016). */
+  public static boolean reducedToZero(int base, List<ConditionInstance> effects) {
+    return base + maximumShift(effects) <= 0;
+  }
+
   public static int maximum(int base, int exhaustion, List<ConditionInstance> effects) {
-    return Exhaustion.maximumHp(Math.addExact(base, aidBonus(effects)), exhaustion);
+    int shifted = Math.max(1, Math.addExact(base, maximumShift(effects)));
+    return Exhaustion.maximumHp(shifted, exhaustion);
   }
 
   public static CombatHealth clearTemporary(CombatHealth health) {

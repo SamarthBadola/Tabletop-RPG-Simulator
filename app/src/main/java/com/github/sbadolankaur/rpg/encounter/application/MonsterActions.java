@@ -10,6 +10,8 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.AttackOpti
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.DamageDice;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
+import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
+import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
@@ -17,6 +19,7 @@ import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.DurationKind;
 import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
+import com.github.sbadolankaur.rpg.engine.spell.SpellHealth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -114,9 +117,59 @@ public final class MonsterActions {
       }
     }
     if (!(action.get("effects") instanceof List<?> effects)) return;
+    var damaged = new HashMap<String, int[]>();
     for (var value : effects) {
       var effect = object(value);
       switch (text(effect, "type")) {
+        case "reduce_hp_max" -> {
+          for (UUID target : targets) {
+            if (successes.getOrDefault(target, false) || context.lastDamage <= 0) continue;
+            var creature = context.creature(target);
+            CombatEffects.add(
+                context,
+                creature,
+                new ConditionInstance(
+                    SpellHealth.HP_MAX_REDUCTION + context.lastDamage,
+                    context.nextDamageInstance(),
+                    new ConditionInstance.End(DurationKind.UNTIL_LONG_REST, null, null, null)));
+            var reduced = context.creature(target);
+            if (SpellHealth.reducedToZero(reduced.baseMaximumHp(), reduced.vitals().effects())) {
+              var health = reduced.vitals().health();
+              context.health(reduced, new CombatHealth(0, health.maximum(), 0, State.DEAD, 0, 3));
+            }
+            context.dm(
+                "HitPointMaximumReduced", Map.of("targetId", target, "amount", context.lastDamage));
+          }
+        }
+        case "zero_hp_rider" -> {
+          for (UUID target : targets) {
+            var seen = damaged.get(target + ":" + text(effect, "damageType"));
+            var creature = context.creature(target);
+            var health = creature.vitals().health();
+            if (seen == null
+                || seen[0] <= 0
+                || seen[1] <= 0
+                || health.current() != 0
+                || health.state() == State.DEAD) continue;
+            if (Boolean.TRUE.equals(effect.get("stable")))
+              context.health(creature, health.stabilize());
+            long until =
+                Math.addExact(
+                    context.seconds, ((Number) effect.get("durationSeconds")).longValue());
+            for (var key : (List<?>) effect.get("conditions")) {
+              CombatEffects.add(
+                  context,
+                  context.creature(target),
+                  new ConditionInstance(
+                      String.valueOf(key),
+                      context.rootActionId,
+                      new ConditionInstance.End(DurationKind.CLOCK, null, until, null)));
+            }
+            context.dm(
+                "ZeroHitPointRiderApplied",
+                Map.of("targetId", target, "damageType", text(effect, "damageType")));
+          }
+        }
         case "damage" -> {
           int amount =
               CombatSpellcasting.formula(context, name, actor, text(effect, "amount"), variables);
@@ -125,8 +178,10 @@ public final class MonsterActions {
                 successes.getOrDefault(target, false)
                     ? ("half".equals(text(save, "onSuccess")) ? amount / 2 : 0)
                     : amount;
+            int before = context.creature(target).vitals().health().current();
             if (applied > 0)
               CombatSpellcasting.damage(context, target, text(effect, "damageType"), applied);
+            damaged.put(target + ":" + text(effect, "damageType"), new int[] {applied, before});
           }
         }
         case "condition" -> {

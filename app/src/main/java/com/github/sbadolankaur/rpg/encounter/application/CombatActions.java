@@ -425,6 +425,7 @@ public class CombatActions {
               .vitals()
               .health()
               .damage(total, attack.critical(), target.deathMode(), request.knockOut(), absorb);
+      context.lastDamage = total;
       MonsterTraits.applyDamage(context, defender, after, applied, attack.critical());
       if (total > 0 && defender.conditions().contains("srd-5.1:turned"))
         CombatEffects.remove(context, context.creature(request.target()), "srd-5.1:turned", null);

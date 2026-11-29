@@ -884,6 +884,7 @@ public class EncounterCommands {
 
     private int spellCasts;
     private int damageInstances;
+    int lastDamage;
     final long clockVersion;
     private final Map<UUID, EncounterUndo.Snapshot> originals = new LinkedHashMap<>();
     private boolean captureUndo = true;
@@ -1201,8 +1202,9 @@ public class EncounterCommands {
 
     void vitals(Creature current, Vitals next) {
       remember(current.entry().id());
-      if (com.github.sbadolankaur.rpg.engine.spell.SpellHealth.aidBonus(current.vitals().effects())
-          != com.github.sbadolankaur.rpg.engine.spell.SpellHealth.aidBonus(next.effects())) {
+      if (com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximumShift(
+              current.vitals().effects())
+          != com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximumShift(next.effects())) {
         var health =
             com.github.sbadolankaur.rpg.engine.spell.SpellHealth.adjust(
                 next.health(),

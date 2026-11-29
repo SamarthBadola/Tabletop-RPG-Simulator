@@ -7424,6 +7424,47 @@ class ApplicationFlowIT {
     assertThat(outcome.path("outcomes").get(0).path("success").asBoolean()).isFalse();
   }
 
+  private com.github.sbadolankaur.rpg.encounter.application.Encounters.Combatant combatant(
+      CombatFixture bout, UUID id) {
+    return lairView(bout).combatants().stream()
+        .filter(row -> row.id().equals(id))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @Test
+  void aGiantSpiderPoisonThatReducesATargetToZeroLeavesItStablePoisonedAndParalyzed()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID spider = addLairMonster(bout, "srd-5.1:giant-spider");
+    forceCombatDice(2, 1, 18, 18, 1, 1, 8, 8, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), bout.first(), 8, "players", "Set up"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(monsterAction(bout, spider, "Bite", bout.first()))
+        .andExpect(status().isSeeOther());
+    var target = combatant(bout, bout.first());
+    assertThat(target.health().current()).isZero();
+    assertThat(target.health().state().name()).isEqualTo("STABLE");
+    assertThat(target.conditions()).contains("srd-5.1:poisoned", "srd-5.1:paralyzed");
+  }
+
+  @Test
+  void aWightsLifeDrainReducesTheHitPointMaximumByTheDamageTaken() throws Exception {
+    var bout = combatFixture(false);
+    UUID wight = addLairMonster(bout, "srd-5.1:wight");
+    forceCombatDice(2, 1, 18, 18, 1, 1);
+    submitBout(bout, "/start");
+    int before = combatant(bout, bout.first()).health().maximum();
+    mockMvc
+        .perform(monsterAction(bout, wight, "Life Drain", bout.first()))
+        .andExpect(status().isSeeOther());
+    var drained = combatant(bout, bout.first());
+    assertThat(drained.health().maximum()).isEqualTo(before - 3);
+  }
+
   private void submitBout(CombatFixture bout, String route) throws Exception {
     mockMvc.perform(combatAction(bout.url() + route, bout.id())).andExpect(status().isSeeOther());
   }
