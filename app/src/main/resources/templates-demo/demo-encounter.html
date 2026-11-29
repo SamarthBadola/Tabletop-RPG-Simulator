@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
-<head><meta charset="utf-8"><title>Encounter</title></head>
+<head><meta charset="utf-8"><title>Encounter</title><script defer th:src="@{/js/spell-targets.js}"></script></head>
 <body><main id="encounter" th:fragment="workspace">
     <a th:href="@{/campaigns/{id}/encounters(id=${campaignId})}">Encounters</a>
     <h1 th:text="${fight.table.name}"></h1>
@@ -218,6 +218,12 @@
             <th:block th:replace="~{demo-encounter :: haste-action}"></th:block>
             <button type="submit">Attack</button>
         </form>
+        <form th:each="spell : ${acting.delayedSpells}"
+              th:action="@{${commandPath + '/spell-completions'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <input type="hidden" name="spellInstance" th:value="${spell.key}">
+            <button type="submit" th:text="|Complete ${spell.label}|"></button>
+        </form>
         <form th:unless="${castOptions.isEmpty()}" th:action="@{${commandPath + '/spells'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
             <fieldset>
@@ -255,9 +261,39 @@
                 <label><input type="checkbox" name="nearbyHostile" value="true">
                     A hostile creature who can see the caster is within 5 feet and can act
                 </label>
-                <label>Ailment for Lesser Restoration <input name="conditionKey"></label>
-                <label>Effect ID for Dispel Magic <input name="effectId"></label>
+                <label>Ailment for Lesser Restoration
+                    <select name="conditionKey">
+                        <option value="">Choose a condition</option>
+                        <optgroup th:each="target : ${fight.combatants}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
+                            <option th:each="condition : ${target.conditions}"
+                                    th:if="${#lists.contains({'srd-5.1:blinded', 'srd-5.1:deafened', 'srd-5.1:paralyzed', 'srd-5.1:poisoned'}, condition)}"
+                                    th:value="${condition}" th:text="${fight.conditionNames.getOrDefault(condition, condition.substring(8))}"></option>
+                        </optgroup>
+                    </select>
+                </label>
+                <label>Disease to cure or spell effect to dispel
+                    <select name="effectId">
+                        <option value="">Choose an effect</option>
+                        <optgroup th:each="target : ${fight.combatants}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
+                            <option th:each="active : ${target.removableSpellEffects}"
+                                    th:value="${active.key}" th:text="${active.label}"></option>
+                            <option th:each="cure : ${fight.cureChoices.get(target.id)}"
+                                    th:if="${cure.kind.name() == 'DISEASE'}"
+                                    th:value="${cure.id}" th:text="${cure.definitionKey + ' (disease)'}"></option>
+                        </optgroup>
+                    </select>
+                </label>
+                <label th:unless="${spellMaterials.isEmpty()}">Priced material
+                    <select name="materialItemId">
+                        <option value="">DM confirms the material</option>
+                        <option th:each="stack : ${spellMaterials}" th:value="${stack.id}"
+                                th:text="${stack.name}"></option>
+                    </select>
+                </label>
                 <button type="submit">Cast</button>
+                <label>Trigger for a readied spell <input name="trigger" maxlength="200"></label>
+                <button type="submit" name="actionKind" value="spell"
+                        th:formaction="@{${commandPath + '/readies'}}">Ready spell</button>
             </fieldset>
         </form>
         <form th:action="@{${commandPath + '/manual-moves'}}" method="post">
@@ -403,6 +439,15 @@
             </label>
             <button type="submit">Shake awake</button>
         </form>
+        <th:block th:each="creature : ${fight.combatants}">
+            <form th:each="spell : ${creature.readiedSpells}"
+                  th:action="@{${commandPath + '/readied-spell-triggers'}}" method="post">
+                <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${creature.id}">
+                <input type="hidden" name="spellInstance" th:value="${spell.key}">
+                <button type="submit" th:text="|${creature.name}: ${spell.label}|"></button>
+            </form>
+        </th:block>
         <form th:each="creature : ${fight.combatants}" th:if="${creature.concentrating}"
               th:action="@{${commandPath + '/overrides'}}" method="post">
             <th:block th:replace="~{demo-encounter :: command}"></th:block>

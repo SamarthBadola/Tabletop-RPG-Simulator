@@ -142,37 +142,30 @@ class SpellcastingController {
     if (ritual && fields.containsKey("slotLevel")) throw invalid("slotLevel", "INCORRECT");
     var spellsSelected = fields.getOrDefault("spellKey", List.of());
     if (spellsSelected.size() != 1) throw invalid("spellKey", "INCORRECT");
-    var targets =
-        fields.getOrDefault("targetIds", List.of()).stream()
-            .map(
-                value -> {
-                  try {
-                    return UUID.fromString(value);
-                  } catch (IllegalArgumentException invalidValue) {
-                    throw invalid("targetIds", "INCORRECT");
-                  }
-                })
-            .toList();
-    boolean interrupted = flag(fields, "interrupted");
-    if (ritual)
-      spells.ritual(
-          campaign,
-          actor,
-          character,
-          command.envelope(),
-          spellsSelected.getFirst(),
-          targets,
-          interrupted);
-    else
-      spells.castLong(
-          campaign,
-          actor,
-          character,
-          command.envelope(),
-          spellsSelected.getFirst(),
-          targets,
-          slot(fields),
-          interrupted);
+    var form = new EncounterController.Fields(fields);
+    var cover =
+        form.perTarget(
+            "targetCover",
+            value ->
+                com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover.valueOf(
+                    value.toUpperCase(java.util.Locale.ROOT).replace('-', '_')));
+    spells.castOutside(
+        campaign,
+        actor,
+        command.envelope(),
+        new CampaignSpellcasting.OutsideCast(
+            character,
+            spellsSelected.getFirst(),
+            form.ids("targetIds"),
+            flag(fields, "interrupted"),
+            ritual ? null : slot(fields),
+            ritual,
+            form.optional("conditionKey"),
+            form.spellChoiceId("effectId"),
+            form.spellChoiceId("materialItemId"),
+            form.optional("targetCell"),
+            form.perTarget("targetDistanceFeet", Integer::parseInt),
+            cover));
     return CampaignWeb.go(request, spellbookPath(campaign, character));
   }
 

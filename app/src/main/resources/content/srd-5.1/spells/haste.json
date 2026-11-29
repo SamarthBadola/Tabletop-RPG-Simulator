@@ -37,6 +37,11 @@
       "stat": "ac",
       "operation": "ADD",
       "value": 2
+    },
+    {
+      "type": "grant_action",
+      "amount": 1,
+      "only": ["attack_one_weapon", "dash", "disengage", "hide", "use_object"]
     }
   ],
   "targeting": {

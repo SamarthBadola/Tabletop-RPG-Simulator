@@ -118,13 +118,19 @@ The spell rules share spent-slot state with Divine Smite and rests. SRD pack 0.4
 
 The DM supplies unmapped area targets and can enter distance and cover per target. An area spell rolls damage once and resolves an independent save for each target. Counterspell uses the existing reaction window and leaves unmapped range confirmation to the DM. Map placement, line of effect, and automatic area membership come in Step 14. The character spellbook offers preparation, rituals, and longer timed casts. A ritual advances the clock by its casting time plus ten minutes. An interrupted ritual applies no effects. A timed cast spends a slot only when it completes.
 
-The cast form accepts an ailment for Lesser Restoration and an effect ID for Dispel Magic. A spell component can reference the exact inventory item required or consumed. Haste adds an explicit action choice for the five eligible forms. The turn budget tracks that action separately. Player proposals follow the later player-proposal milestone.
+The cast form accepts an ailment for Lesser Restoration and an effect ID for Dispel Magic. A priced component can list acceptable item keys. The DM can name one carried stack by materialItemId. The cast checks its key, value and quantity. Omitted stacks are recorded as untracked. Haste adds an explicit action choice for the five eligible forms. The turn budget tracks that action separately. Player proposals follow the later player-proposal milestone.
 
 Sculpt Spells records the visible targets chosen on the cast form. Their saves succeed automatically, and protected targets take no damage from the spell's save-for-half effect. For an unmapped ranged spell attack, the DM can indicate an adjacent hostile using the same convention as a ranged weapon attack. Invisibility remains in effect until the attack or cast resolves.
 
 Tier 1 damage and healing rolls appear in the combat log. The DM can apply a roll to each selected target once, with an optional reduction for the adjudicated outcome. Damage uses the combat damage pipeline, including concentration. Tier 0 casts place the spell text in the DM log. Completing a concentration ritual starts its duration at completion. Starting another long cast ends the old concentration even if the new casting is interrupted.
 
-The Ruleset's Sleep example lists a roll of 9 on a d8. The test uses 8, 7, 5, 4, and 3, preserving the stated pool of 27. T-40 through T-47 remain the acceptance criteria. Every curated spell also needs an exact-event scenario.
+A readied spell names its trigger and targets when cast. The cast spends its slot and requires concentration while held. The DM confirms the trigger, and the existing reaction flow releases the spell. A spell delayed by Slow can be completed by spending an action on the next turn. The original slot stands if the spell is released, lost, or left incomplete.
+
+Revivify belongs to the curated list and remains linked to Cleric and Paladin. Cleric is reference-only and Paladin gains third-level slots after the current level-five cap. The Revivify encounter test supplies a third-level slot in a fixture to verify range, material and revival rules independently of the later class levels.
+
+Ruleset WE-5 and its test use legal d8 faces of 8, 7, 5, 4 and 3, preserving the pool of 27. Preparation is a separate campaign command after a completed long rest. The area cast uses one shared damage roll and a separate save per creature.
+
+The DM casts spells at POST ~/scenes/{sceneId}/spells with the campaign version and a required casterId. Scenes share the slot pool, targeting and reaction replay. There is no turn budget, bonus-action restriction or Haste token in a scene. Casts advance the clock by their casting time only when the spell takes longer than one action. Before scene membership is modeled, the DM passes for any eligible Counterspell candidate who is absent, out of range or out of sight. Scene effects that end on a turn boundary use a six-second clock deadline. Only eligible owners receive Counterspell alerts, as controlled by counterspellInfo.
 
 ## CI status
 

@@ -46,6 +46,29 @@ class SpellPackConformanceTest {
   }
 
   @Test
+  void installedClassAndItemReferencesResolveForEveryBundledSpell() throws Exception {
+    var content = new PackLoader().load(BundledContent.resources(), true, List.of()).definitions();
+    var classes =
+        content.stream()
+            .filter(definition -> definition.kind().equals("class"))
+            .map(definition -> definition.key())
+            .collect(Collectors.toSet());
+    var items =
+        content.stream()
+            .filter(definition -> definition.kind().equals("item"))
+            .map(definition -> definition.key())
+            .toList();
+    for (var spell : spells.values()) {
+      assertThat(classes).as(spell.key()).containsAll(spell.classes());
+      var material = SpellDefinition.object(spell.section("components").get("material"));
+      if (material.get("itemKeys") instanceof List<?> keys)
+        assertThat(items)
+            .as(spell.key())
+            .containsAll(keys.stream().map(String.class::cast).toList());
+    }
+  }
+
+  @Test
   void referenceOnlySpellListsAreCompleteAndTheirExclusiveSpellsLoad() {
     assertThat(spells).hasSize(268);
     assertThat(spell("eldritch-blast").classes()).containsExactly("srd-5.1:warlock");
@@ -75,6 +98,8 @@ class SpellPackConformanceTest {
 
   @Test
   void cantripsScaleAtTheThreeCharacterLevelBoundaries() {
+    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+        .isThrownBy(() -> SpellScaling.cantripDice(0));
     var dice =
         Map.of(
             "acid-splash",

@@ -48,7 +48,8 @@ class CampaignErrorAdvice {
           case NOT_FOUND -> HttpStatus.NOT_FOUND;
           case FORBIDDEN, INVITE_INVALID, CSRF_INVALID, REACTION_NOT_PERMITTED ->
               HttpStatus.FORBIDDEN;
-          case VALIDATION_FAILED -> HttpStatus.BAD_REQUEST;
+          case VALIDATION_FAILED ->
+              failure.ruleRefusal() ? HttpStatus.UNPROCESSABLE_CONTENT : HttpStatus.BAD_REQUEST;
           case IDEMPOTENCY_KEY_CONFLICT,
               CAMPAIGN_VERSION_CONFLICT,
               SESSION_NOT_ACTIVE,

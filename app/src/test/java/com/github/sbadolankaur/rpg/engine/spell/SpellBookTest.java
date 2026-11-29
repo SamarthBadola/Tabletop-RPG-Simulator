@@ -78,7 +78,7 @@ class SpellBookTest {
                     false))
         .isInstanceOfSatisfying(
             SpellBook.Rejected.class,
-            error -> assertThat(error.reason()).isEqualTo(SpellBook.Refusal.OUT_OF_RANGE));
+            error -> assertThat(error.reason()).isEqualTo(SpellBook.Refusal.INCORRECT));
     for (var spell : List.of(DETECT, new SpellBook.Entry("light", 0))) {
       assertThatThrownBy(
               () ->
@@ -88,6 +88,26 @@ class SpellBookTest {
               SpellBook.Rejected.class,
               error -> assertThat(error.reason()).isEqualTo(SpellBook.Refusal.INCORRECT));
     }
+  }
+
+  @Test
+  void fifthLevelWizardCanPrepareEightSpellsAndCannotPrepareNine() {
+    var choices =
+        java.util.stream.IntStream.rangeClosed(1, 9)
+            .mapToObj(index -> new SpellBook.Entry("test:spell-" + index, index % 3 + 1))
+            .toList();
+    var eligible =
+        choices.stream().map(SpellBook.Entry::key).collect(java.util.stream.Collectors.toSet());
+    var slots = new SlotPool(Map.of(1, 4, 2, 3, 3, 2), Map.of());
+    var prepared =
+        SpellBook.prepare(choices.subList(0, 8), eligible, Set.of(), 8, slots, 28_800L, null, true);
+    assertThat(prepared.spellKeys()).hasSize(8);
+    assertThat(prepared.seconds()).isZero();
+    assertThatThrownBy(
+            () -> SpellBook.prepare(choices, eligible, Set.of(), 8, slots, 28_800L, null, false))
+        .isInstanceOfSatisfying(
+            SpellBook.Rejected.class,
+            error -> assertThat(error.reason()).isEqualTo(SpellBook.Refusal.OUT_OF_RANGE));
   }
 
   @Test

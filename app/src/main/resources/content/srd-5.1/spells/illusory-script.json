@@ -20,7 +20,7 @@
       "text": "a lead--based ink worth at least 10 gp, which the spell consumes",
       "cost": 1000,
       "consumed": true,
-      "item": "srd-5.1:components-illusory-script"
+      "itemKeys": ["srd-5.1:components-illusory-script"]
     }
   },
   "duration": {

@@ -71,6 +71,26 @@ public class EncounterStore {
         .orElse(null);
   }
 
+  public Long characterTimeOfDeath(UUID campaign, UUID character) {
+    return jdbc.sql(
+            """
+        SELECT max(death) FROM (
+            SELECT ce.game_time_seconds AS death
+            FROM combat_event ce JOIN combatant c ON c.encounter_id = ce.encounter_id
+            JOIN encounter e ON e.id = c.encounter_id
+            WHERE e.campaign_id = ? AND c.character_id = ? AND ce.type = 'CreatureDied'
+              AND ce.payload->>'combatantId' = c.id::text
+            UNION ALL
+            SELECT game_time_seconds FROM campaign_event
+            WHERE campaign_id = ? AND type = 'SceneSpellEvent' AND payload->>'eventType' = 'CreatureDied'
+              AND payload->'data'->>'combatantId' = ?
+        ) deaths
+        """)
+        .params(campaign, character, campaign, character.toString())
+        .query(Long.class)
+        .single();
+  }
+
   public boolean hasRunning(UUID campaign) {
     return jdbc.sql(
             """

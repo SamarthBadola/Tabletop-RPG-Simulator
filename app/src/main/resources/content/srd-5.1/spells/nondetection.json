@@ -20,7 +20,7 @@
       "text": "a pinch of diamond dust worth 25 gp sprinkled over the target, which the spell consumes",
       "cost": 2500,
       "consumed": true,
-      "item": "srd-5.1:components-nondetection"
+      "itemKeys": ["srd-5.1:components-nondetection"]
     }
   },
   "duration": {

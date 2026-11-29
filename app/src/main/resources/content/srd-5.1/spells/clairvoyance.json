@@ -21,7 +21,7 @@
     "material": {
       "text": "a focus worth at least 100 gp, either a jeweled horn for hearing or a glass eye for seeing",
       "cost": 10000,
-      "item": "srd-5.1:components-clairvoyance"
+      "itemKeys": ["srd-5.1:components-clairvoyance"]
     }
   },
   "duration": {

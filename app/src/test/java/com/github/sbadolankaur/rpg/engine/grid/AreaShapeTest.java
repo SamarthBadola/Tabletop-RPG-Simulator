@@ -81,6 +81,54 @@ class AreaShapeTest {
   }
 
   @Test
+  void axisConeUsesFourCentersAndEightSquaresWithPositiveOverlap() {
+    var cone = new Cone(ORIGIN, new Intersection(2, 0), 15);
+    assertThat(covered(cone, HALF_ALL))
+        .containsExactlyInAnyOrder(
+            new Square(1, -1), new Square(1, 0), new Square(2, -1), new Square(2, 0));
+    assertThat(covered(cone, DMG_XGTE))
+        .containsExactlyInAnyOrder(
+            new Square(0, -1),
+            new Square(0, 0),
+            new Square(1, -1),
+            new Square(1, 0),
+            new Square(2, -2),
+            new Square(2, -1),
+            new Square(2, 0),
+            new Square(2, 1));
+  }
+
+  @Test
+  void diagonalLineUsesOneCenterAndSixSquaresWithPositiveOverlap() {
+    var line = new Line(ORIGIN, new Intersection(2, 2), 10, 5);
+    assertThat(covered(line, HALF_ALL)).containsExactly(new Square(0, 0));
+    assertThat(covered(line, DMG_XGTE))
+        .containsExactlyInAnyOrder(
+            new Square(-1, 0),
+            new Square(0, -1),
+            new Square(0, 0),
+            new Square(0, 1),
+            new Square(1, 0),
+            new Square(1, 1));
+  }
+
+  @Test
+  void rotatingTheOriginFaceRotatesAnAlignedCubeInBothCoverageModes() {
+    var east = new Cube(ORIGIN, new Intersection(0, -2), 10);
+    var north = new Cube(ORIGIN, new Intersection(-2, 0), 10);
+    for (var coverage : AreaShape.Coverage.values()) {
+      assertThat(covered(east, coverage))
+          .containsExactlyInAnyOrder(
+              new Square(0, -1), new Square(0, 0), new Square(1, -1), new Square(1, 0));
+      assertThat(covered(north, coverage))
+          .containsExactlyInAnyOrderElementsOf(
+              covered(east, coverage).stream()
+                  .map(square -> new Square(-square.row() - 1, square.column()))
+                  .toList());
+    }
+  }
+
+  @Test
   void positiveOverlapExcludesContactAlongAnEdge() {
     var line = new Line(ORIGIN, new Intersection(2, 0), 10, 10);
     for (var coverage : AreaShape.Coverage.values()) {

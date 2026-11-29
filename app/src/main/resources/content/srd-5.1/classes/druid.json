@@ -3,5 +3,5 @@
   "key": "srd-5.1:druid",
   "name": "Druid",
   "playable": false,
-  "spellList": "druid"
+  "text": "Reference entry for the Druid spell list."
 }

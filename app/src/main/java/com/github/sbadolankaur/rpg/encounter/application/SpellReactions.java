@@ -158,7 +158,9 @@ final class SpellReactions {
         new ConditionInstance(
                 SHIELDED,
                 reaction.instance(),
-                ConditionInstance.End.turn(DurationKind.UNTIL_TURN_START, nextTurn, decider))
+                context.scene
+                    ? ConditionInstance.End.clock(Math.addExact(context.seconds, 6))
+                    : ConditionInstance.End.turn(DurationKind.UNTIL_TURN_START, nextTurn, decider))
             .fromSpell(
                 new ConditionInstance.SpellTag(SHIELD, decider, level, null, context.seconds)));
   }
@@ -171,7 +173,14 @@ final class SpellReactions {
     var casting = CombatSpellcasting.known(context, reactor, spell);
     UUID instance =
         CombatSpellcasting.commit(
-            context, reactor, spell, level, casting, SpellTurn.CastingTime.REACTION, List.of());
+            context,
+            reactor,
+            spell,
+            level,
+            casting,
+            SpellTurn.CastingTime.REACTION,
+            List.of(),
+            SpellMaterials.select(context.content, context.inventory(reactor), spell, null));
     boolean countered =
         context.reactions().nested(key, () -> onCast(context, decider, spell, level, List.of()));
     SpellConditions.endOnCast(context, decider);
@@ -203,8 +212,8 @@ final class SpellReactions {
     if (casting == null
         || !CombatSpellcasting.permits(context, reactor, spell, SpellTurn.CastingTime.REACTION)
         || !context.proficientArmor(reactor)
-        || !CombatSpellcasting.componentsAvailable(context, reactor, spell, casting.classKey()))
-      return List.of();
+        || !CombatSpellcasting.componentsAvailable(
+            context, reactor, spell, casting.classKey(), null)) return List.of();
     return casting.slots().availableFrom(spell.level()).stream()
         .map(
             level ->
@@ -256,7 +265,7 @@ final class SpellReactions {
       if (shared == null || !oneRoll) {
         var roll = DiceExpression.parse("1d4+1").roll(context.random());
         context.dice("Magic Missile", caster, roll);
-        shared = roll.total();
+        shared = CuttingWords.lowerDamage(context, caster, roll.total());
       }
       if (oneSource) pool.merge(target, shared, Math::addExact);
       else CombatSpellcasting.damage(context, target, "force", shared);

@@ -645,7 +645,10 @@ public class Characters {
     return state.classes().stream()
         .filter(level -> level.key().equals(classKey))
         .findFirst()
-        .orElseThrow(Characters::invalid);
+        .orElseThrow(
+            () ->
+                new CampaignException(
+                    new CampaignException.FieldError("classKey", "UNKNOWN_VALUE")));
   }
 
   public Reply edit(UUID campaign, UUID actor, UUID id, Envelope envelope, Edit form) {

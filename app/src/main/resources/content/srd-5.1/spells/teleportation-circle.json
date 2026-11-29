@@ -21,7 +21,7 @@
       "text": "rare chalks and inks infused with precious gems with 50 gp, which the spell consumes",
       "cost": 5000,
       "consumed": true,
-      "item": "srd-5.1:components-teleportation-circle"
+      "itemKeys": ["srd-5.1:components-teleportation-circle"]
     }
   },
   "duration": {

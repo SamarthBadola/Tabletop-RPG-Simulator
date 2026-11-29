@@ -20,7 +20,7 @@
       "text": "diamonds worth 300 gp, which the spell consumes",
       "cost": 30000,
       "consumed": true,
-      "item": "srd-5.1:components-revivify"
+      "itemKeys": ["srd-5.1:components-revivify"]
     }
   },
   "duration": {

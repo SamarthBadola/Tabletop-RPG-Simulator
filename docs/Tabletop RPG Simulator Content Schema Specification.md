@@ -4,7 +4,7 @@ Nov 21, 2026 · @Samarth
 
 ## 1. Purpose, scope and status
 
-This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.6. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
+This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.8. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
 
 | This document owns | Where the rest lives |
 | --- | --- |
@@ -322,8 +322,8 @@ One list serves spells, features, items, conditions and hazards, so that the sam
 
 | Group | Names |
 | --- | --- |
-| Spell primitives | `spell_attack`, `save`, `damage`, `heal`, `condition`, `modifier`, `hp_pool`, `temp_hp`, `forced_movement`, `teleport`, `zone`, `remove_condition`, `revive`, `next_hit_rider`, `dispel`, `counter`, `reaction_option`, `start_fall`, `ends_affliction`, `suppress_affliction` |
-| Feature types | `add_damage_dice`, `damage_die_reroll`, `off_hand_ability_damage`, `grant_action`, `reduce_damage`, `roll_bonus_die`, `roll_penalty_die`, `aura`, `condition_immunity`, `turned`, `grant_advantage`, `grant_resistance`, `proficiency_fraction`, `roll_floor`, `save_outcome`, `rest_option`, `spend_resource` |
+| Spell primitives | `spell_attack`, `save`, `damage`, `heal`, `condition`, `modifier`, `hp_pool`, `temp_hp`, `forced_movement`, `teleport`, `zone`, `remove_condition`, `revive`, `next_hit_rider`, `dispel`, `counter`, `reaction_option`, `start_fall`, `ends_affliction`, `suppress_affliction` remove\_condition and dispel may declare a choice, which the cast form asks for: condition (with the condition keys the effect can end), effect, or condition\_or\_effect (exactly one of the two). A spell without a choice takes neither field (Ruleset E-165). |
+| Feature types | `add_damage_dice`, `damage_die_reroll`, off\_hand\_ability\_damage, `grant_action`, `reduce_damage`, `roll_bonus_die`, `roll_penalty_die`, `aura`, `condition_immunity`, `turned`, `grant_advantage`, `grant_resistance`, `proficiency_fraction`, `roll_floor`, `save_outcome`, `rest_option`, `spend_resource` grant\_action takes an optional only list of action kinds (attack\_one\_weapon, dash, disengage, hide, use\_object) that limits what the extra action may be used for. The Haste spell uses it (Ruleset E-164). Without the list the extra action can be any action, as for Action Surge. |
 | Hazard and affliction types | The hazard and affliction records of Part H are built from the types above and from the trigger kinds below. They add no type of their own. |
 
 The Ruleset gives the provisional names of items in capitals. They become these entries.
@@ -534,6 +534,7 @@ This section lists the fields of each kind. What a field means in play is the Ru
 |  | `proficiencies` | object | No | Armor, weapons, tools and `skillChoice` (`count`, `from`) |
 |  | `startingEquipment` | `Slot[]` | No | What a new character may take at creation, in addition to the background's equipment (Ruleset RS-CLS-007). A slot is either a list of entries, all of which are given, or `options`: a list of alternatives, each a list of entries, of which the player takes one. An entry is `{item: Ref<item>, count}` or `{pick: {category, count}}`, where `category` is a list of `item_category` values (the weapon classes of Ruleset Part F) and the player chooses `count` items from those categories. The engine does not choose for the player, and wearing and holding stay with the player (Ruleset E-113). The loader rejects an item reference that does not resolve and a category that is not an `item_category` value |
 |  | `startingGold` | `{dice, multiplier}` | No | The alternative to the equipment (Ruleset RS-CLS-007). `dice` is a `Dice` expression and `multiplier` an `Int`. The engine rolls the dice, multiplies, and credits the product in gold pieces, stored in copper like an item cost. A new character takes the equipment or the gold, never both. A class may carry either field, both or neither |
+|  | playable | bool | No | Whether a character can take the class; the default is true. A class with playable false is reference-only: it exists so that the class lists of spells resolve to an installed class (Ruleset E-163). The loader requires only its key, name and text for it and does not require or use hitDie, savingThrows, levels or any other class field. The character wizard, the level-up screen and the class choice of the character routes never offer it, and a request that names one is refused as an unknown class. Completing a class later means the same key with playable true |
 |  | `spellcasting` | object | No | `ability`, `progression` (`full`, `half`, `third`, `pact`, `none`), `preparation` (`known` or `prepared`), `slots` (`Ref<ruleTable>`), `ritualCasting` |
 |  | `resources` | `Ref<resource>[]` | No | Resources the class owns |
 |  | `advancement` | `Ref<ruleTable>` | No | A table of per-level values the class features read |
@@ -585,7 +586,7 @@ Fields follow the Ruleset (10.2).
 | `ritual` | bool | No |  |
 | `range` | object | Yes | `kind` (`self`, `touch`, `ranged`, `sight`, `unlimited`) and `feet` |
 | `area` | `Area` | No |  |
-| `components` | object | Yes | `verbal`, `somatic`, `material` (`text`, `cost` in copper pieces, `consumed`) |
+| `components` | object | Yes | `verbal`, `somatic`, `material` (`text`, `cost` in copper pieces, `consumed`; optional itemKeys, a list of item keys that satisfy a priced component, Ruleset E-166) |
 | `duration` | `Duration` | Yes | With a `concentration` flag |
 | `classes` | `Ref<class>[]` | Yes | The classes that can cast it |
 | `tier` | `0`, `1` or `2` | Yes | How much the engine resolves |
@@ -607,7 +608,7 @@ Fields follow the definition half of the Ruleset (11.2).
 | `rarity` | `Enum<rarity>` | No |  |
 | `requiresAttunement` | bool | No |  |
 | `weaponData` | object | Weapons | `damage` (a `roll` formula), `damageType`, `properties`, `range`, `versatileDamage` |
-| `armorData` | object | Armor | `baseAc`, `dexterity` (`full`, `capped` or `none`), `stealthDisadvantage`, `strengthRequired` |
+| `armorData` | object | Armor | `baseAc`, `dexterity` (`full`, `capped` or `none`), `stealthDisadvantage`, `strengthRequired`, `metal` (optional, defaults to false for Shocking Grasp) |
 | `effects` | `Effect[]` | Tier 2 | Each with `appliesWhen` (`carried`, `equipped` or `attuned`) |
 | `charges` | object | No | `max` (an `int` formula) and `recharge`, as for a resource |
 | `container` | object | No | `capacity` in hundredths of a pound |
@@ -628,6 +629,7 @@ Fields follow the stat block of the Ruleset (12.2).
 | `saves`, `skills` | objects | No | Bonuses, as printed |
 | `damageModifiers` | list | No | Entries of `kind` (`vulnerability`, `resistance`, `immunity`), `types`, and an optional `unless` (`magical`, `silvered`, `adamantine`) |
 | `conditionImmunities` | `Ref<condition>[]` | No |  |
+| `inorganic` | bool | No | Whether the creature is made of inorganic material for Shatter. Defaults to false |
 | `senses` | object | No | Each sense in feet, and `passivePerception` |
 | `languages` | `Text` | No |  |
 | `challenge` | object | Yes | `cr` (a value from the challenge rating list), `xp`, `proficiencyBonus` |
@@ -1084,4 +1086,6 @@ These were the points of the draft that rested on something not yet confirmed. E
 | 1.3 | 2026-11-22 | The shipped SRD pack is stated as a skeleton with exactly one definition under a version below the full build, so the hash check at a later start accepts the full build, and a pack with no definition is refused, the shipped pack included. No format rule changed. |
 | 1.4 | 2026-11-23 | The poison schema gains an optional text field, like hazard and affliction, so that section 15 has text to reveal. A poison with no text shows its name only to a player. Effects, save and delivery stay DM-only. No other schema changed. |
 | 1.5 | 2026-11-23 | The class kind gains two optional fields, startingEquipment and startingGold, for the starting equipment choices and starting gold that the Ruleset requires (RS-CLS-007). The registry gains the feature effect off\_hand\_ability\_damage for the Two-Weapon Fighting style (Ruleset E-157). No other change. |
+| 1.7 | 2026-11-29 | The class kind gains an optional field playable (default true) for reference-only classes, so that the class lists of the full SRD spell catalog resolve to installed classes while only the five MVP classes are playable (Ruleset E-163, Decision Log DEC-120). The registry effect grant\_action gains an optional only list for the Haste extra action (Ruleset E-164, DEC-121). No other change. |
+| 1.8 | 2026-11-29 | Ruleset E-165 and E-166 applied: remove\_condition and dispel may declare a choice (condition, effect or condition\_or\_effect), and a material component may list itemKeys. T-40 checks that every itemKeys entry is an installed item. No other change. |
 | 1.6 | 2026-11-24 | The affliction kind gains POISON (Ruleset E-158, 13.8), so a lasting poison from a spell, trap or monster attack is a tracked instance with an id, and a cure such as Lay on Hands can name it. A poison-kind affliction adds save, like a disease. The poison kind of section 13.7 is unchanged. No other change. |

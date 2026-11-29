@@ -85,7 +85,9 @@ final class ContentVocabulary {
           new Entry(
               """
               {"type":"object","additionalProperties":false,"required":["type","amount"],
-               "properties":{"type":{"const":"grant_action"},"amount":{"type":"integer","minimum":1}}}
+               "properties":{"type":{"const":"grant_action"},"amount":{"type":"integer","minimum":1},
+               "only":{"type":"array","uniqueItems":true,"minItems":1,
+                "items":{"enum":["attack_one_weapon","dash","disengage","hide","use_object"]}}}}
               """,
               node -> new FeatureAmount(node.path("amount").asString())),
           "damage_die_reroll",
@@ -174,9 +176,23 @@ final class ContentVocabulary {
           new Entry(
               """
           {"type":"object","additionalProperties":false,"required":["type"],
-          "properties":{"type":{"const":"%s"}}}
+          "properties":{"type":{"const":"%s"}%s}}
           """
-                  .formatted(name),
+                  .formatted(
+                      name,
+                      switch (name) {
+                        case "remove_condition", "dispel" ->
+                            """
+                        ,"choice":{"type":"object","additionalProperties":false,"required":["kind"],
+                         "properties":{"kind":{"enum":["condition","effect","condition_or_effect"]},
+                         "conditionKeys":{"type":"array","minItems":1,"uniqueItems":true,
+                          "items":{"$ref":"common.schema.json#/$defs/key"}},
+                         "afflictionKinds":{"type":"array","minItems":1,"uniqueItems":true,
+                          "items":{"enum":["DISEASE","POISON","MADNESS_SHORT","MADNESS_LONG","MADNESS_INDEFINITE"]}}}},
+                         "checkAbility":{"enum":["spellcasting","str","dex","con","int","wis","cha"]}
+                        """;
+                        default -> "";
+                      }),
               node -> Boolean.TRUE));
     }
     entries.put(

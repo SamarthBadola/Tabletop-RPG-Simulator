@@ -22,7 +22,7 @@
       "text": "holy water or powdered silver and iron worth at least 100 gp, which the spell consumes",
       "cost": 10000,
       "consumed": true,
-      "item": "srd-5.1:components-magic-circle"
+      "itemKeys": ["srd-5.1:components-magic-circle"]
     }
   },
   "duration": {

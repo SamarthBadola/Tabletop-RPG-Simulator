@@ -20,7 +20,7 @@
     "material": {
       "text": "a statuette of yourself carved from ivory and decorated with gems worth at least 1,500 gp",
       "cost": 150000,
-      "item": "srd-5.1:components-contingency"
+      "itemKeys": ["srd-5.1:components-contingency"]
     }
   },
   "duration": {

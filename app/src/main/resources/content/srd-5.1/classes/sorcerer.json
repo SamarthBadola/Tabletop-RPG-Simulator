@@ -3,5 +3,5 @@
   "key": "srd-5.1:sorcerer",
   "name": "Sorcerer",
   "playable": false,
-  "spellList": "sorcerer"
+  "text": "Reference entry for the Sorcerer spell list."
 }

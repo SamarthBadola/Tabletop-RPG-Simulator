@@ -97,6 +97,10 @@
               "minimum": 0,
               "x-visibility": "dm"
             },
+            "metal": {
+              "type": "boolean",
+              "x-visibility": "dm"
+            },
             "dexterity": {
               "enum": [
                 "full",

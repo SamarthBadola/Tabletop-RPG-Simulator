@@ -30,7 +30,12 @@
   "tier": 2,
   "effects": [
     {
-      "type": "remove_condition"
+      "type": "remove_condition",
+      "choice": {
+        "kind": "condition_or_effect",
+        "conditionKeys": ["srd-5.1:blinded", "srd-5.1:deafened", "srd-5.1:paralyzed", "srd-5.1:poisoned"],
+        "afflictionKinds": ["DISEASE"]
+      }
     }
   ],
   "targeting": {

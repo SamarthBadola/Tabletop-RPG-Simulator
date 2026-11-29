@@ -20,9 +20,9 @@ public final class SpellBook {
       Long lastLongRest,
       Long lastPreparation,
       boolean waiveTime) {
-    if (lastLongRest == null || lastPreparation != null && lastPreparation >= lastLongRest) {
-      throw new Rejected(Refusal.INCORRECT);
-    }
+    if (lastLongRest == null) throw new Rejected(Refusal.INCORRECT);
+    if (lastPreparation != null && lastPreparation >= lastLongRest)
+      throw new Rejected(Refusal.ALREADY_PREPARED);
     var selected = new LinkedHashSet<String>();
     long seconds = 0;
     for (var entry : selection) {
@@ -31,7 +31,7 @@ public final class SpellBook {
       if (!eligible.contains(entry.key()) || !selected.add(entry.key())) {
         throw new Rejected(Refusal.INCORRECT);
       }
-      if (!slots.limits().containsKey(entry.level())) throw new Rejected(Refusal.OUT_OF_RANGE);
+      if (!slots.limits().containsKey(entry.level())) throw new Rejected(Refusal.INCORRECT);
       seconds = Math.addExact(seconds, entry.level() * 60L);
     }
     if (selected.size() > limit) throw new Rejected(Refusal.OUT_OF_RANGE);
@@ -56,6 +56,7 @@ public final class SpellBook {
   public record Ritual(long seconds, boolean resolves) {}
 
   public enum Refusal {
+    ALREADY_PREPARED,
     INCORRECT,
     OUT_OF_RANGE
   }

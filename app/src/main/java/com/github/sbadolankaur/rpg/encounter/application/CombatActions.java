@@ -91,7 +91,7 @@ public class CombatActions {
     if (!Encounters.ties(context.entries.values()).isEmpty()) throw invalid();
     if (Boolean.TRUE.equals(request.hasteAction())) {
       if (weapon.offHand() || opportunity) throw invalidHasteAction();
-      spendHasteAction(context, attacker, weapon.light(), false, false);
+      spendHasteAction(context, attacker, "attack_one_weapon", weapon.light());
     } else if (!opportunity) {
       spend(
           context,
@@ -150,6 +150,7 @@ public class CombatActions {
     var penalties = new ArrayList<>(sources.disadvantages());
     penalties.addAll(opponentSources.disadvantages());
     penalties.addAll(ownSources.disadvantages());
+    if (SpellConditions.chilledUndeadAttacksCaster(attacker, target)) penalties.add("Chill Touch");
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
     if (Exhaustion.disadvantagesAttacksAndSaves(attacker.vitals().exhaustion()))
       penalties.add("Exhaustion");
@@ -662,7 +663,7 @@ public class CombatActions {
             var creature = context.canAct(form.actor());
             if (Boolean.TRUE.equals(form.hasteAction())) {
               if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
-              spendHasteAction(context, creature, false, false, false);
+              spendHasteAction(context, creature, "hide", false);
             } else
               spendRogueAction(context, creature, form.bonusAction(), "srd-5.1:cunning-action");
           } else if (context.table.phase() != EncounterState.Phase.SETUP
@@ -751,8 +752,7 @@ public class CombatActions {
           if (Boolean.TRUE.equals(haste)) {
             if (bonus || (action != Simple.DASH && action != Simple.DISENGAGE))
               throw invalidHasteAction();
-            spendHasteAction(
-                context, acting, false, action == Simple.DASH, action == Simple.DISENGAGE);
+            spendHasteAction(context, acting, action == Simple.DASH ? "dash" : "disengage", false);
             context.dm(
                 "TurnActionResolved",
                 Map.of("combatantId", creature, "action", action.name(), "hasteAction", true));
@@ -872,7 +872,7 @@ public class CombatActions {
           if (form.note() == null || form.note().length() > 200) throw invalid();
           if (Boolean.TRUE.equals(form.hasteAction())) {
             if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
-            spendHasteAction(context, acting, false, false, false);
+            spendHasteAction(context, acting, "use_object", false);
           } else if (Boolean.TRUE.equals(form.bonusAction()))
             spendRogueAction(context, acting, true, "srd-5.1:fast-hands");
           else spend(context, budget -> budget.interact(form.usesAction()));
@@ -1005,6 +1005,17 @@ public class CombatActions {
       boolean internal,
       RollMode selectedMode,
       java.util.Set<UUID> automaticSuccess) {
+    return resolveCheck(
+        context, form, internal, selectedMode, automaticSuccess, java.util.Set.of());
+  }
+
+  static List<Map<String, Object>> resolveCheck(
+      Context context,
+      Check form,
+      boolean internal,
+      RollMode selectedMode,
+      java.util.Set<UUID> automaticSuccess,
+      java.util.Set<UUID> disadvantaged) {
     context.acting(form.actor());
     if (form.ability() == null
         || form.combatants().isEmpty()
@@ -1093,7 +1104,8 @@ public class CombatActions {
         var savePenalties = new ArrayList<>(authored.disadvantages());
         if (dodge) saveAdvantages.add("Dodge");
         if (selectedMode == RollMode.ADVANTAGE) saveAdvantages.add("Spell");
-        if (selectedMode == RollMode.DISADVANTAGE) savePenalties.add("Spell");
+        if (selectedMode == RollMode.DISADVANTAGE || disadvantaged.contains(subject))
+          savePenalties.add("Spell");
         if (form.ability() == Ability.DEX && creature.conditions().contains(SpellFocus.HASTED))
           saveAdvantages.add("Haste");
         if (restraint) savePenalties.add("Restrained");
@@ -1261,10 +1273,14 @@ public class CombatActions {
   }
 
   private static void spendHasteAction(
-      Context context, Creature actor, boolean lightAttack, boolean dash, boolean disengage) {
-    if (!actor.conditions().contains(SpellFocus.HASTED)
+      Context context, Creature actor, String action, boolean lightAttack) {
+    if (!SpellFocus.hasteActions(context.content, actor.conditions()).contains(action)
         || context.table.budget().hasteActionSpent()) throw invalidHasteAction();
-    spend(context, budget -> budget.hasteAction(lightAttack, dash, disengage));
+    spend(
+        context,
+        budget ->
+            budget.hasteAction(lightAttack, action.equals("dash"), action.equals("disengage")));
+    context.dm("HasteActionUsed", Map.of("combatantId", actor.entry().id(), "action", action));
   }
 
   static void spend(Context context, UnaryOperator<TurnBudget> spend) {

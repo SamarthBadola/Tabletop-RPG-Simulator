@@ -20,7 +20,7 @@
       "text": "gold dust worth at least 25 gp, which the spell consumes",
       "cost": 2500,
       "consumed": true,
-      "item": "srd-5.1:components-arcane-lock"
+      "itemKeys": ["srd-5.1:components-arcane-lock"]
     }
   },
   "duration": {

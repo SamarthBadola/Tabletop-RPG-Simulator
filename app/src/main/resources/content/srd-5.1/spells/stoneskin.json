@@ -20,7 +20,7 @@
       "text": "diamond dust worth 100 gp, which the spell consumes",
       "cost": 10000,
       "consumed": true,
-      "item": "srd-5.1:components-stoneskin"
+      "itemKeys": ["srd-5.1:components-stoneskin"]
     }
   },
   "duration": {

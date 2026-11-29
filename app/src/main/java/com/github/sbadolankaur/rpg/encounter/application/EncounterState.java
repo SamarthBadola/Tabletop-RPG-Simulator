@@ -81,10 +81,12 @@ public final class EncounterState {
       List<Condition> conditions,
       DeathMode deathMode,
       Stealth stealth,
-      SpellTurn spellTurn) {
+      SpellTurn spellTurn,
+      List<CombatSpellcasting.PendingSpell> pendingSpells) {
     public Tactics {
       conditions = List.copyOf(conditions);
       if (spellTurn == null) spellTurn = SpellTurn.start();
+      pendingSpells = pendingSpells == null ? List.of() : List.copyOf(pendingSpells);
     }
 
     public static Tactics initial(int firstRound, boolean surprised, List<Condition> conditions) {
@@ -102,7 +104,8 @@ public final class EncounterState {
           conditions,
           null,
           null,
-          SpellTurn.start());
+          SpellTurn.start(),
+          List.of());
     }
 
     public Tactics start(int round) {
@@ -120,7 +123,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          SpellTurn.start());
+          SpellTurn.start(),
+          pendingSpells);
     }
 
     public Tactics end() {
@@ -138,7 +142,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     public Tactics flags(
@@ -157,7 +162,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           hidden ? stealth : null,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     public Tactics assigned(int round) {
@@ -175,7 +181,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     public Tactics retainLastTurn(int previous) {
@@ -193,7 +200,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     public Tactics spendReaction() {
@@ -212,7 +220,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     public Tactics deathSave(boolean due) {
@@ -230,7 +239,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     public Tactics conditions(List<Condition> next) {
@@ -248,7 +258,8 @@ public final class EncounterState {
           next,
           deathMode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     Tactics deathMode(DeathMode mode) {
@@ -266,7 +277,8 @@ public final class EncounterState {
           conditions,
           mode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     Tactics surprise(boolean value) {
@@ -284,7 +296,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     Tactics stealth(Stealth next) {
@@ -302,7 +315,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           next,
-          spellTurn);
+          spellTurn,
+          pendingSpells);
     }
 
     Tactics spellPayment(SpellTurn next, boolean available) {
@@ -320,7 +334,8 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
-          next);
+          next,
+          pendingSpells);
     }
 
     Tactics spellTurn(SpellTurn next) {
@@ -338,6 +353,26 @@ public final class EncounterState {
           conditions,
           deathMode,
           stealth,
+          next,
+          pendingSpells);
+    }
+
+    Tactics pendingSpells(List<CombatSpellcasting.PendingSpell> next) {
+      return new Tactics(
+          firstRound,
+          lastTurn,
+          surprised,
+          dodging,
+          hidden,
+          reactionAvailable,
+          deathSaveDue,
+          helping,
+          helpedTarget,
+          readied,
+          conditions,
+          deathMode,
+          stealth,
+          spellTurn,
           next);
     }
 

@@ -4,6 +4,7 @@
   "name": "Training creature",
   "size": "medium",
   "type": "construct",
+  "inorganic": true,
   "alignment": "unaligned",
   "ac": {"value": 10},
   "hp": {"dice": "1d8", "average": 4},

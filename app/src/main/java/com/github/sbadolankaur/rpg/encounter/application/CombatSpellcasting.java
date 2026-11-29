@@ -20,6 +20,10 @@ import com.github.sbadolankaur.rpg.engine.content.ContentExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.ProficiencyBonus;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Offer;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Option;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
+import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Step;
 import com.github.sbadolankaur.rpg.engine.spell.SlotPool;
 import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
 import com.github.sbadolankaur.rpg.engine.spell.SpellScaling;
@@ -45,7 +49,165 @@ public class CombatSpellcasting {
 
   public Reply cast(UUID campaign, UUID encounter, UUID dm, Envelope envelope, Cast cast) {
     return commands.run(
-        campaign, encounter, dm, envelope, "spells", cast, true, context -> resolve(context, cast));
+        campaign,
+        encounter,
+        dm,
+        envelope,
+        cast.readiedTrigger() == null ? "spells" : "readies",
+        cast,
+        true,
+        context -> resolve(context, cast));
+  }
+
+  public Reply completeDelayed(
+      UUID campaign, UUID encounter, UUID dm, Envelope envelope, CompleteDelayed request) {
+    return commands.run(
+        campaign,
+        encounter,
+        dm,
+        envelope,
+        "spell-completions",
+        request,
+        true,
+        context -> completeDelayed(context, request));
+  }
+
+  static void completeDelayed(Context context, CompleteDelayed request) {
+    var caster = context.canAct(request.actor());
+    var delayed =
+        caster.entry().tactics().pendingSpells().stream()
+            .filter(
+                spell ->
+                    !spell.held()
+                        && spell.instance().equals(request.spellInstance())
+                        && spell.dueRound() == context.table.round())
+            .findFirst()
+            .orElseThrow(() -> invalid("spellInstance", "INCORRECT"));
+    var cast = delayed.cast();
+    var spell = SpellDefinition.find(context.content, cast.spellKey()).orElseThrow();
+    var casting = known(context, caster, spell);
+    if (casting == null) throw invalid("spellInstance", "INCORRECT");
+    var budget = context.table.budget();
+    if (budget.actions() == 0) throw new CampaignException(Code.NO_ACTIONS_LEFT);
+    if (!permits(context, caster, spell, SpellTurn.CastingTime.ACTION))
+      throw new CampaignException(Code.SPELL_BONUS_ACTION_RULE);
+    var picked = targets(context, cast, spell, delayed.slot());
+    var effects = effects(spell);
+    SpellRemedies.validate(context, cast, effects, picked);
+    var next = budget.action();
+    CombatActions.validateSlowBudget(context, next);
+    context.paySpellAction(next);
+    var tactics = caster.entry().tactics();
+    var remaining =
+        tactics.pendingSpells().stream().filter(value -> !value.equals(delayed)).toList();
+    context.update(
+        caster
+            .entry()
+            .tactics(
+                tactics
+                    .pendingSpells(remaining)
+                    .spellTurn(
+                        tactics
+                            .spellTurn()
+                            .record(SpellTurn.CastingTime.ACTION, spell.level(), true))));
+    context.spellEffectSource = delayed.instance();
+    if (spell.concentration()) {
+      SpellFocus.end(context, cast.actor(), "NEW_SPELL");
+      SpellFocus.start(context, cast.actor(), spell, delayed.slot());
+    }
+    resolveEffects(context, cast, spell, casting, delayed.slot(), picked, effects);
+    SpellConditions.endOnCast(context, cast.actor());
+    context.dm(
+        "DelayedSpellCompleted",
+        Map.of(
+            "actorId", cast.actor(), "spellInstance", delayed.instance(), "spellKey", spell.key()));
+    context.result("outcome", "resolved");
+  }
+
+  static void expireDelayed(Context context, UUID actor) {
+    var entry = context.creature(actor).entry();
+    var spells = entry.tactics().pendingSpells();
+    var remaining =
+        spells.stream()
+            .filter(spell -> spell.held() || spell.dueRound() > context.table.round())
+            .toList();
+    if (remaining.size() == spells.size()) return;
+    context.update(entry.tactics(entry.tactics().pendingSpells(remaining)));
+    spells.stream()
+        .filter(spell -> !spell.held() && spell.dueRound() <= context.table.round())
+        .forEach(
+            spell ->
+                context.dm(
+                    "DelayedSpellWasted",
+                    Map.of(
+                        "actorId",
+                        actor,
+                        "spellInstance",
+                        spell.instance(),
+                        "spellKey",
+                        spell.cast().spellKey())));
+  }
+
+  public Reply triggerReadied(
+      UUID campaign, UUID encounter, UUID dm, Envelope envelope, TriggerReadied request) {
+    return commands.run(
+        campaign,
+        encounter,
+        dm,
+        envelope,
+        "readied-spell-triggers",
+        request,
+        true,
+        context -> triggerReadied(context, request));
+  }
+
+  static void triggerReadied(Context context, TriggerReadied request) {
+    if (context.table.phase() != EncounterState.Phase.ACTIVE || request.actor() == null)
+      throw invalid("actorId", "INCORRECT");
+    var reactor = CombatActions.target(context, request.actor());
+    var held =
+        reactor.entry().tactics().pendingSpells().stream()
+            .filter(spell -> spell.held() && spell.instance().equals(request.spellInstance()))
+            .findFirst()
+            .orElseThrow(() -> invalid("spellInstance", "INCORRECT"));
+    if (!CombatActions.canReact(reactor)) throw new CampaignException(Code.REACTION_NOT_AVAILABLE);
+    var cast = held.cast();
+    var spell = SpellDefinition.find(context.content, cast.spellKey()).orElseThrow();
+    var casting = known(context, reactor, spell);
+    if (casting == null) throw invalid("spellInstance", "INCORRECT");
+    var picked = targets(context, cast, spell, held.slot());
+    var effects = effects(spell);
+    SpellRemedies.validate(context, cast, effects, picked);
+    var option = new Option("release-readied-spell", "Release " + spell.name(), true, null, 0);
+    var offer =
+        new Offer(Step.DEFENDING_RESULT, request.actor(), reactor.entry().initiative(), 0, option);
+    context
+        .reactions()
+        .window(
+            Point.ON_READIED_TRIGGER,
+            () ->
+                context.creature(request.actor()).entry().tactics().reactionAvailable()
+                    ? List.of(offer)
+                    : List.of(),
+            null,
+            (decider, selected) -> {
+              var current = context.creature(decider).entry();
+              context.update(current.tactics(current.tactics().spendReaction()));
+              SpellFocus.end(context, decider, "RELEASED");
+              context.spellEffectSource = held.instance();
+              if (spell.concentration()) SpellFocus.start(context, decider, spell, held.slot());
+              resolveEffects(context, cast, spell, casting, held.slot(), picked, effects);
+              context.dm(
+                  "ReadiedSpellReleased",
+                  Map.of(
+                      "actorId",
+                      decider,
+                      "spellKey",
+                      spell.key(),
+                      "spellInstance",
+                      held.instance()));
+              context.result("outcome", "resolved");
+            });
   }
 
   public Reply applyRoll(
@@ -136,54 +298,91 @@ public class CombatSpellcasting {
     SpellDefinition spell =
         SpellDefinition.find(context.content, request.spellKey())
             .orElseThrow(() -> invalid("spellKey", "INCORRECT"));
+    boolean longSceneCast = context.scene && CampaignSpellcasting.longCasting(spell);
     var time =
         switch (spell.castingKind()) {
           case "action" -> SpellTurn.CastingTime.ACTION;
           case "bonus_action" -> SpellTurn.CastingTime.BONUS_ACTION;
           case "reaction" -> throw invalid("spellKey", "INCORRECT");
-          default -> throw new CampaignException(Code.CAST_TIME_TOO_LONG);
+          default -> {
+            if (!longSceneCast) throw new CampaignException(Code.CAST_TIME_TOO_LONG);
+            yield SpellTurn.CastingTime.ACTION;
+          }
         };
+    boolean readied = request.readiedTrigger() != null;
+    if (readied
+        && (time != SpellTurn.CastingTime.ACTION
+            || request.readiedTrigger().isBlank()
+            || request.readiedTrigger().length() > 200)) throw invalid("trigger", "INCORRECT");
+    boolean concentrates = readied || spell.concentration();
     int slot = request.slotLevel() == null ? spell.level() : request.slotLevel();
     if (slot < 0 || slot > 9) throw invalid("slotLevel", "OUT_OF_RANGE");
     var targets = targets(context, request, spell, slot);
     Caster casting = known(context, caster, spell);
     if (casting == null) throw invalid("spellKey", "INCORRECT");
     if (!casting.slots().canSpend(spell.level(), slot)) throw invalid("slotLevel", "OUT_OF_RANGE");
-    if (!componentsAvailable(context, caster, spell, casting.classKey()))
+    var material =
+        SpellMaterials.select(
+            context.content, context.inventory(caster), spell, request.materialItemId());
+    if (!componentsAvailable(context, caster, spell, casting.classKey(), material.item()))
       throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
     if (!context.proficientArmor(caster))
       throw new CampaignException(Code.CAST_ARMOR_NOT_PROFICIENT);
     var budget = context.table.budget();
-    if (time == SpellTurn.CastingTime.ACTION ? budget.actions() == 0 : !budget.bonusAvailable())
-      throw new CampaignException(Code.NO_ACTIONS_LEFT);
+    if (!context.scene
+        && (time == SpellTurn.CastingTime.ACTION
+            ? budget.actions() == 0
+            : !budget.bonusAvailable())) throw new CampaignException(Code.NO_ACTIONS_LEFT);
     List<Map<?, ?>> effects = effects(spell);
     SpellRemedies.validate(context, request, effects, targets);
     validateSculptedTargets(context, caster, request, spell, slot, targets, effects);
     var settings = new ArrayList<String>();
     boolean counterable = SpellReactions.canCounter(context, caster);
     if (counterable) settings.add("counterspellInfo");
-    if (counterable
-        || time == SpellTurn.CastingTime.BONUS_ACTION
-        || spell.key().equals(SpellReactions.MAGIC_MISSILE)
-            && SpellReactions.canShield(context, targets)) settings.add("bonusActionSpellRule");
+    if (!context.scene
+        && (counterable
+            || time == SpellTurn.CastingTime.BONUS_ACTION
+            || spell.key().equals(SpellReactions.MAGIC_MISSILE)
+                && SpellReactions.canShield(context, targets)))
+      settings.add("bonusActionSpellRule");
     if (spell.key().equals(SpellReactions.MAGIC_MISSILE))
       settings.addAll(List.of("missileDamageSources", "missileRoll"));
-    if (effects.stream().anyMatch(effect -> "spell_attack".equals(effect.get("type"))))
-      settings.add("criticalDiceMode");
+    boolean spellAttack =
+        effects.stream().anyMatch(effect -> "spell_attack".equals(effect.get("type")));
+    if (spellAttack) settings.add("criticalDiceMode");
+    if ((spellAttack || effects.stream().anyMatch(effect -> "damage".equals(effect.get("type"))))
+        && !targets.isEmpty()
+        && (!CuttingWords.offers(context, request.actor(), Step.DEFENDING_RESULT).isEmpty()
+            || spellAttack && caster.vitals().inspiration() != null))
+      settings.add("rollDecisionInfo");
     if (effects.stream().anyMatch(effect -> "save".equals(effect.get("type")))
         && targets.stream().anyMatch(target -> !request.sculptedTargetIds().contains(target)))
       settings.add("autoOutcomeOnNat20Checks");
     context.preflight(settings);
     if (!permits(context, caster, spell, time))
       throw new CampaignException(Code.SPELL_BONUS_ACTION_RULE);
-    var next = time == SpellTurn.CastingTime.ACTION ? budget.action() : budget.bonusAction();
-    CombatActions.validateSlowBudget(context, next);
-    context.paySpellAction(next);
-    commit(context, caster, spell, slot, casting, time, targets);
+    if (!context.scene) {
+      var next = time == SpellTurn.CastingTime.ACTION ? budget.action() : budget.bonusAction();
+      CombatActions.validateSlowBudget(context, next);
+      context.paySpellAction(next);
+    }
+    if (longSceneCast) {
+      context.endPreviousFocus(request.actor());
+      context.advanceSceneCast(spell.castingSeconds());
+    }
+    UUID instance =
+        commit(
+            context,
+            context.creature(request.actor()),
+            spell,
+            slot,
+            casting,
+            time,
+            targets,
+            material);
     boolean endOld =
-        spell.concentration()
-            && context.setting("counteredConcentration", String.class).equals("ENDS_OLD");
-    if (endOld) context.endPreviousFocus(caster.entry().id());
+        concentrates && context.setting("counteredConcentration", String.class).equals("ENDS_OLD");
+    if (endOld && !longSceneCast) context.endPreviousFocus(caster.entry().id());
     boolean countered = SpellReactions.onCast(context, caster.entry().id(), spell, slot, targets);
     context.result("spellKey", spell.key());
     context.result("slotLevel", slot);
@@ -192,15 +391,70 @@ public class CombatSpellcasting {
       context.result("outcome", "countered");
       return;
     }
-    if (spell.concentration()) {
-      if (!endOld) SpellFocus.end(context, caster.entry().id(), "NEW_SPELL");
-      SpellFocus.start(context, caster.entry().id(), spell, slot);
-    }
-    if (!request.sculptedTargetIds().isEmpty()) {
-      context.result("sculptedTargetIds", request.sculptedTargetIds());
+    if (!context.scene
+        && time == SpellTurn.CastingTime.ACTION
+        && caster.conditions().contains(SpellConditions.SLOWED)
+        && formula(context, "Slow casting", request.actor(), "1d20", Map.of()) >= 11) {
+      if (readied) {
+        context.dm(
+            "ReadiedSpellWasted",
+            Map.of(
+                "actorId",
+                request.actor(),
+                "spellKey",
+                spell.key(),
+                "spellInstance",
+                instance,
+                "reason",
+                "SLOW"));
+        context.result("outcome", "wasted");
+        return;
+      }
+      var current = context.creature(request.actor()).entry();
+      var tactics = current.tactics();
+      int due = context.table.round() + 1;
+      var delayed = new ArrayList<>(tactics.pendingSpells());
+      delayed.add(new PendingSpell(instance, request, slot, due));
+      context.update(current.tactics(tactics.pendingSpells(delayed)));
       context.dm(
-          "SpellSculpted",
-          Map.of("actorId", request.actor(), "targetIds", request.sculptedTargetIds()));
+          "SpellDelayed",
+          Map.of(
+              "actorId",
+              request.actor(),
+              "spellInstance",
+              instance,
+              "spellKey",
+              spell.key(),
+              "dueRound",
+              due));
+      context.result("outcome", "delayed");
+      return;
+    }
+    if (concentrates) {
+      if (!endOld) SpellFocus.end(context, caster.entry().id(), "NEW_SPELL");
+      if (readied) {
+        var current = context.creature(request.actor()).entry();
+        int due = context.table.round() + 1;
+        var pending = new ArrayList<>(current.tactics().pendingSpells());
+        pending.add(new PendingSpell(instance, request, slot, due));
+        context.update(current.tactics(current.tactics().pendingSpells(pending)));
+        SpellFocus.hold(context, request.actor(), spell, slot, due);
+        SpellConditions.endOnCast(context, request.actor());
+        context.dm(
+            "SpellReadied",
+            Map.of(
+                "actorId",
+                request.actor(),
+                "spellKey",
+                spell.key(),
+                "spellInstance",
+                instance,
+                "trigger",
+                request.readiedTrigger()));
+        context.result("outcome", "readied");
+        return;
+      }
+      SpellFocus.start(context, caster.entry().id(), spell, slot);
     }
     resolveEffects(context, request, spell, casting, slot, targets, effects);
     SpellConditions.endOnCast(context, request.actor());
@@ -214,48 +468,40 @@ public class CombatSpellcasting {
       int slot,
       Caster casting,
       SpellTurn.CastingTime time,
-      List<UUID> targets) {
+      List<UUID> targets,
+      SpellMaterials.Selection material) {
     UUID casterId = caster.entry().id();
     UUID spellInstance = context.nextSpellInstance();
     int used = slot == 0 ? 0 : casting.slots().spend(spell.level(), slot).used().get(slot);
     var tactics = caster.entry().tactics();
     if (time == SpellTurn.CastingTime.REACTION) tactics = tactics.spendReaction();
-    tactics =
-        tactics.spellTurn(
-            tactics
-                .spellTurn()
-                .record(time, spell.level(), casterId.equals(context.table.acting())));
+    if (!context.scene)
+      tactics =
+          tactics.spellTurn(
+              tactics
+                  .spellTurn()
+                  .record(time, spell.level(), casterId.equals(context.table.acting())));
     context.paySpell(caster, slot, used, tactics);
-    var material = object(spell.section("components").get("material"));
-    if (Boolean.TRUE.equals(material.get("consumed"))
-        && !context.setting("componentEnforcement", String.class).equals("OFF")) {
-      var item =
-          context.inventory(context.creature(casterId)).stream()
-              .filter(entry -> entry.key().equals(material.get("item")))
-              .findFirst()
-              .orElseThrow();
-      context.consumeMaterial(context.creature(casterId), item);
+    if (material.consumed()) {
+      context.consumeMaterial(context.creature(casterId), material.item());
+      context.dm("SpellMaterialConsumed", material.event(casterId));
     }
-    context.dm(
-        "SpellCast",
-        Map.of(
-            "actorId",
-            casterId,
-            "spellKey",
-            spell.key(),
-            "slotLevel",
-            slot,
-            "castingClass",
-            casting.classKey(),
-            "effectId",
-            spellInstance,
-            "targets",
-            targets));
+    var event = new java.util.LinkedHashMap<String, Object>();
+    event.put("actorId", casterId);
+    event.put("spellKey", spell.key());
+    event.put("slotLevel", slot);
+    event.put("castingClass", casting.classKey());
+    event.put("effectId", spellInstance);
+    event.put("targets", targets);
+    if (material.untracked()) event.put("material", "Material was not tracked");
+    else if (material.item() != null) event.put("materialItemId", material.item().id());
+    context.dm("SpellCast", event);
     return spellInstance;
   }
 
   static boolean permits(
       Context context, Creature caster, SpellDefinition spell, SpellTurn.CastingTime time) {
+    if (context.scene) return true;
     var rule = SpellTurn.Rule.valueOf(context.setting("bonusActionSpellRule", String.class));
     return caster
         .entry()
@@ -283,13 +529,18 @@ public class CombatSpellcasting {
   }
 
   static boolean componentsAvailable(
-      Context context, Creature caster, SpellDefinition spell, String classKey) {
+      Context context,
+      Creature caster,
+      SpellDefinition spell,
+      String classKey,
+      com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item selected) {
     return componentsAvailable(
         context.setting("componentEnforcement", String.class),
         caster.conditions(),
         context.inventory(caster),
         spell,
-        classKey);
+        classKey,
+        selected);
   }
 
   static boolean componentsAvailable(
@@ -297,30 +548,27 @@ public class CombatSpellcasting {
       java.util.Set<String> conditions,
       List<com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item> inventory,
       SpellDefinition spell,
-      String classKey) {
+      String classKey,
+      com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item selected) {
     if (enforcement.equals("OFF")) return true;
     if (spell.verbal()
         && (conditions.contains("srd-5.1:silenced") || conditions.contains("srd-5.1:gagged")))
       return false;
     var components = spell.section("components");
     var material = object(components.get("material"));
-    boolean itemRequired =
-        number(material, "cost") > 0 || Boolean.TRUE.equals(material.get("consumed"));
-    var matching =
-        inventory.stream().filter(item -> item.key().equals(material.get("item"))).toList();
-    if (itemRequired && matching.isEmpty()) return false;
+    boolean priced = number(material, "cost") > 0;
     if (!enforcement.equals("FULL")) return true;
 
     var substitutes = inventory.stream().filter(item -> focus(classKey, item.key())).toList();
-    if (!material.isEmpty() && matching.isEmpty() && substitutes.isEmpty()) return false;
+    if (!material.isEmpty() && !priced && substitutes.isEmpty()) return false;
     if (!Boolean.TRUE.equals(components.get("somatic"))) return true;
     var slots =
         inventory.stream().map(item -> item.slot()).filter(java.util.Objects::nonNull).toList();
     if (!slots.contains("BOTH_HANDS")
         && !(slots.contains("MAIN_HAND") && slots.contains("OFF_HAND"))) return true;
     if (material.isEmpty()) return false;
-    return matching.stream().anyMatch(item -> held(item.slot()))
-        || !itemRequired && substitutes.stream().anyMatch(item -> held(item.slot()));
+    return selected != null && held(selected.slot())
+        || !priced && substitutes.stream().anyMatch(item -> held(item.slot()));
   }
 
   private static boolean held(String slot) {
@@ -373,12 +621,13 @@ public class CombatSpellcasting {
     if (mapped && !request.targetCover().isEmpty()
         || !request.targetIds().containsAll(request.targetCover().keySet()))
       throw invalid("targetCover", "INCORRECT");
-    if (request.targetCover().containsValue(Cover.TOTAL))
+    if (!spell.area() && request.targetCover().containsValue(Cover.TOTAL))
       throw new CampaignException(Code.CAST_NO_CLEAR_PATH);
     if (request.targetDistanceFeet().values().stream()
         .anyMatch(
             value ->
                 value < 0
+                    || value > 1000
                     || (spell.rangeFeet() != 0 || !spell.area()) && value > spell.rangeFeet()))
       throw invalid("targetDistanceFeet", "OUT_OF_RANGE");
     if (!spell.area()
@@ -466,6 +715,12 @@ public class CombatSpellcasting {
       int slot,
       List<UUID> targets,
       List<Map<?, ?>> effects) {
+    if (!request.sculptedTargetIds().isEmpty()) {
+      context.result("sculptedTargetIds", request.sculptedTargetIds());
+      context.dm(
+          "SpellSculpted",
+          Map.of("actorId", request.actor(), "targetIds", request.sculptedTargetIds()));
+    }
     var variables = caster.variables(spell.level(), slot);
     if (spell.tier() == 0) {
       Object effectText = spell.definition().fields().get("text");
@@ -519,7 +774,7 @@ public class CombatSpellcasting {
         var ray = spellHit(context, request, spell, caster, target);
         if (ray.hit()) {
           int amount =
-              formula(
+              damageFormula(
                   context,
                   "Scorching Ray damage",
                   request.actor(),
@@ -543,20 +798,22 @@ public class CombatSpellcasting {
       if (type.equals("damage")) {
         Integer shared =
             !attack && !targets.isEmpty()
-                ? formula(
+                ? damageFormula(
                     context,
                     spell.name() + " damage",
                     request.actor(),
                     text(effect, "amount"),
-                    variables)
+                    variables,
+                    false)
                 : null;
-        if (saves == null) saves = spellSaves(context, request, caster, targets, save.orElse(null));
+        if (saves == null)
+          saves = spellSaves(context, request, spell, caster, targets, save.orElse(null));
         for (UUID target : targets) {
           if (request.sculptedTargetIds().contains(target) || attack && !hit.get(target).hit())
             continue;
           int value =
               shared == null
-                  ? formula(
+                  ? damageFormula(
                       context,
                       spell.name() + " damage",
                       request.actor(),
@@ -574,7 +831,8 @@ public class CombatSpellcasting {
               attack && hit.get(target).critical());
         }
       } else if (type.equals("condition")) {
-        if (saves == null) saves = spellSaves(context, request, caster, targets, save.orElse(null));
+        if (saves == null)
+          saves = spellSaves(context, request, spell, caster, targets, save.orElse(null));
         for (UUID target : targets) {
           if (!saves.getOrDefault(target, false) && (!attack || hit.get(target).hit()))
             SpellConditions.apply(
@@ -589,7 +847,8 @@ public class CombatSpellcasting {
                 effect);
         }
       } else if (type.equals("forced_movement")) {
-        if (saves == null) saves = spellSaves(context, request, caster, targets, save.orElse(null));
+        if (saves == null)
+          saves = spellSaves(context, request, spell, caster, targets, save.orElse(null));
         for (var target : targets)
           if (!saves.getOrDefault(target, false))
             context.dm(
@@ -615,7 +874,7 @@ public class CombatSpellcasting {
       } else if (type.equals("remove_condition")) {
         SpellRemedies.restore(context, request);
       } else if (type.equals("dispel")) {
-        SpellRemedies.dispel(context, request, caster, slot);
+        SpellRemedies.dispel(context, request, caster, slot, effect);
       } else if (type.equals("revive")) {
         SpellRemedies.revive(context, targets.getFirst());
       } else if (type.equals("teleport")) {
@@ -644,20 +903,37 @@ public class CombatSpellcasting {
   }
 
   private static Map<UUID, Boolean> spellSaves(
-      Context context, Cast cast, Caster caster, List<UUID> targets, Map<?, ?> save) {
+      Context context,
+      Cast cast,
+      SpellDefinition spell,
+      Caster caster,
+      List<UUID> targets,
+      Map<?, ?> save) {
     if (save == null || targets.isEmpty()) return Map.of();
     var ability = Ability.valueOf(text(save, "ability").toUpperCase(Locale.ROOT));
+    var disadvantage =
+        "srd-5.1:shatter".equals(spell.key())
+            ? targets.stream()
+                .filter(target -> context.inorganic(context.creature(target)))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet())
+            : java.util.Set.<UUID>of();
     var results =
         CombatActions.resolveCheck(
             context,
             new CombatActions.Check(
-                cast.actor(),
+                context.table.acting(),
                 targets,
                 ability,
                 null,
                 caster.dc(),
                 true,
-                ability == Ability.DEX ? cast.targetCover() : Map.of(),
+                ability == Ability.DEX
+                    ? cast.targetCover().entrySet().stream()
+                        .filter(entry -> entry.getValue() != Cover.TOTAL)
+                        .collect(
+                            java.util.stream.Collectors.toMap(
+                                Map.Entry::getKey, Map.Entry::getValue))
+                    : Map.of(),
                 null,
                 null,
                 false,
@@ -666,7 +942,8 @@ public class CombatSpellcasting {
                 null),
             false,
             RollMode.NORMAL,
-            java.util.Set.copyOf(cast.sculptedTargetIds()));
+            java.util.Set.copyOf(cast.sculptedTargetIds()),
+            disadvantage);
     var outcomes = new java.util.HashMap<UUID, Boolean>();
     for (var result : results)
       outcomes.put((UUID) result.get("combatantId"), Boolean.TRUE.equals(result.get("success")));
@@ -707,6 +984,10 @@ public class CombatSpellcasting {
     var advantages = new ArrayList<>(sources.advantages());
     var penalties = new ArrayList<>(sources.disadvantages());
     if (attacker.conditions().contains(SpellConditions.MOCKED)) penalties.add("Vicious Mockery");
+    if (SpellConditions.chilledUndeadAttacksCaster(attacker, defender))
+      penalties.add("Chill Touch");
+    if ("srd-5.1:shocking-grasp".equals(spell.key()) && context.wearsMetalArmor(defender))
+      advantages.add("Metal armor");
     if (defender.conditions().contains(SpellConditions.BLURRED)) penalties.add("Blur");
     if (defender.conditions().contains(SpellConditions.ILLUMINATED)
         && CombatConditions.canSee(
@@ -731,7 +1012,7 @@ public class CombatSpellcasting {
             20,
             CombatConditions.automaticCritical(defender.conditions(), distance));
     context.dice("Spell attack", cast.actor(), attack.roll());
-    var point = com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point.AFTER_ATTACK_ROLL;
+    var point = Point.AFTER_ATTACK_ROLL;
     int targetArmor = attack.target();
     boolean automaticCritical = CombatConditions.automaticCritical(defender.conditions(), distance);
     var roll = CombatFeatures.inspireRoll(context, attacker, attack.roll(), point, attack.hit());
@@ -808,6 +1089,17 @@ public class CombatSpellcasting {
           creature.name() + " now has " + after.health().current() + " hit points.");
   }
 
+  private static int damageFormula(
+      Context context,
+      String purpose,
+      UUID caster,
+      String expression,
+      Map<String, Object> variables,
+      boolean critical) {
+    int damage = formula(context, purpose, caster, expression, variables, critical);
+    return CuttingWords.lowerDamage(context, caster, damage);
+  }
+
   static int formula(
       Context context, String purpose, UUID actor, String expression, Map<String, Object> values) {
     return formula(context, purpose, actor, expression, values, false);
@@ -847,7 +1139,7 @@ public class CombatSpellcasting {
     return sections(spell, "effects");
   }
 
-  private static List<Map<?, ?>> sections(SpellDefinition spell, String key) {
+  static List<Map<?, ?>> sections(SpellDefinition spell, String key) {
     if (!(spell.definition().fields().get(key) instanceof List<?> list)) return List.of();
     return list.stream().map(SpellDefinition::object).toList();
   }
@@ -862,6 +1154,16 @@ public class CombatSpellcasting {
 
   public record ApplyRoll(UUID rollId, UUID targetId, Integer amount, String damageType) {}
 
+  public record CompleteDelayed(UUID actor, UUID spellInstance) {}
+
+  public record TriggerReadied(UUID actor, UUID spellInstance) {}
+
+  public record PendingSpell(UUID instance, Cast cast, int slot, int dueRound) {
+    boolean held() {
+      return cast.readiedTrigger() != null;
+    }
+  }
+
   public record Cast(
       UUID actor,
       String spellKey,
@@ -873,7 +1175,9 @@ public class CombatSpellcasting {
       String conditionKey,
       UUID effectId,
       List<UUID> sculptedTargetIds,
-      boolean nearbyHostile) {
+      boolean nearbyHostile,
+      String readiedTrigger,
+      UUID materialItemId) {
     public Cast {
       targetIds = List.copyOf(targetIds);
       sculptedTargetIds =

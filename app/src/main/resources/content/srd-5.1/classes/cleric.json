@@ -3,5 +3,5 @@
   "key": "srd-5.1:cleric",
   "name": "Cleric",
   "playable": false,
-  "spellList": "cleric"
+  "text": "Reference entry for the Cleric spell list."
 }

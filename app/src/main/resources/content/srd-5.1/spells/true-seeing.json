@@ -20,7 +20,7 @@
       "text": "an ointment for the eyes that costs 25 gp; is made from mushroom powder, saffron, and fat; and is consumed by the spell",
       "cost": 2500,
       "consumed": true,
-      "item": "srd-5.1:components-true-seeing"
+      "itemKeys": ["srd-5.1:components-true-seeing"]
     }
   },
   "duration": {

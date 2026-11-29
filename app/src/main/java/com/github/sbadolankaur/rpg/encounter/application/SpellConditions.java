@@ -20,6 +20,7 @@ final class SpellConditions {
   static final String FROSTED = "srd-5.1:frosted";
   static final String DISRUPTED = "srd-5.1:reactions-blocked";
   static final String CHILLED = "srd-5.1:healing-blocked";
+  private static final String CHILL_UNDEAD = "srd-5.1:chill-touch-undead";
   static final String FAITH_ARMOR = "srd-5.1:faith-armor";
   static final String MAGE_ARMOR = "srd-5.1:mage-armored";
   static final String BLURRED = "srd-5.1:blurred";
@@ -111,7 +112,9 @@ final class SpellConditions {
     var end =
         switch (kind) {
           case UNTIL_TURN_START, UNTIL_TURN_END ->
-              ConditionInstance.End.turn(kind, nextTurn(context, boundary), boundary);
+              context.scene
+                  ? ConditionInstance.End.clock(Math.addExact(context.seconds, 6))
+                  : ConditionInstance.End.turn(kind, nextTurn(context, boundary), boundary);
           case CLOCK ->
               ConditionInstance.End.clock(
                   Math.addExact(
@@ -132,8 +135,21 @@ final class SpellConditions {
     CombatEffects.add(
         context,
         creature,
-        new ConditionInstance(condition, context.rootActionId, end).fromSpell(tag));
+        new ConditionInstance(condition, context.spellEffectSource(), end).fromSpell(tag));
     context.dm("SpellConditionApplied", Map.of("targetId", target, "condition", condition));
+    if (CHILLED.equals(condition) && "undead".equals(context.creatureType(creature))) {
+      var disadvantageEnd =
+          context.scene
+              ? end
+              : ConditionInstance.End.turn(
+                  DurationKind.UNTIL_TURN_END, nextTurn(context, caster), caster);
+      CombatEffects.add(
+          context,
+          context.creature(target),
+          new ConditionInstance(CHILL_UNDEAD, context.spellEffectSource(), disadvantageEnd)
+              .fromSpell(tag));
+      context.dm("SpellConditionApplied", Map.of("targetId", target, "condition", CHILL_UNDEAD));
+    }
     if (HEROIC.equals(condition))
       CombatEffects.remove(context, context.creature(target), "srd-5.1:frightened", null);
     if (spell.key().equals("srd-5.1:fear")) {
@@ -350,13 +366,23 @@ final class SpellConditions {
     }
   }
 
+  static boolean chilledUndeadAttacksCaster(Creature attacker, Creature defender) {
+    return attacker.vitals().effects().stream()
+        .anyMatch(
+            effect ->
+                CHILL_UNDEAD.equals(effect.key())
+                    && effect.spell() != null
+                    && (effect.spell().caster().equals(defender.entry().id())
+                        || effect.spell().caster().equals(defender.entry().character())));
+  }
+
   static void endOnCast(Context context, UUID caster) {
     removeTriggered(
         context,
         caster,
         effect ->
             "attack_or_cast".equals(effect.spell().endsOn())
-                && !context.rootActionId.equals(effect.source()));
+                && !context.spellEffectSource().equals(effect.source()));
   }
 
   static void endOnAttackRoll(Context context, UUID attacker) {
@@ -410,7 +436,7 @@ final class SpellConditions {
       CombatEffects.add(
           context,
           creature,
-          new ConditionInstance(condition, context.rootActionId, end).fromSpell(tag));
+          new ConditionInstance(condition, context.spellEffectSource(), end).fromSpell(tag));
       pool -= hp;
       context.dm(
           "SpellConditionApplied",

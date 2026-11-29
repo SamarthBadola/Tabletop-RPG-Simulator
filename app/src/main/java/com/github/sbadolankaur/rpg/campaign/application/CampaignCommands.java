@@ -94,7 +94,8 @@ public class CampaignCommands {
                 || kind == Kind.REST
                 || kind == Kind.PREPARE_SPELLS
                 || kind == Kind.RITUAL_CAST
-                || kind == Kind.TIMED_SPELL_CAST)
+                || kind == Kind.TIMED_SPELL_CAST
+                || kind == Kind.SCENE_SPELL)
             && reactions.campaignHasWindow(campaign)
         || (kind == Kind.SCENE_ACTIVATE || kind == Kind.SESSION_END)
             && reactions.campaignHasSceneWindow(campaign)) {
@@ -137,7 +138,8 @@ public class CampaignCommands {
             event.seconds(),
             event.audience().name(),
             json.writeValueAsString(event.payload()),
-            now);
+            now,
+            event.recipient());
       }
     }
     store.updateClock(campaign, change.gameSeconds(), next);
@@ -166,6 +168,7 @@ public class CampaignCommands {
     SCENE_EDIT,
     SCENE_ACTIVATE,
     SCENE_TEST,
+    SCENE_SPELL,
     SCENE_REACTION,
     SETTING_DECIDE,
     SETTING_RESET,
@@ -181,7 +184,8 @@ public class CampaignCommands {
 
   public enum Audience {
     DM,
-    ALL
+    ALL,
+    PLAYERS
   }
 
   public record Clock(long gameSeconds, long version) {}
@@ -190,7 +194,12 @@ public class CampaignCommands {
 
   public record Reply(long version, JsonNode data, boolean replay) {}
 
-  public record Event(String type, long seconds, Audience audience, Object payload) {}
+  public record Event(
+      String type, long seconds, Audience audience, Object payload, UUID recipient) {
+    public Event(String type, long seconds, Audience audience, Object payload) {
+      this(type, seconds, audience, payload, null);
+    }
+  }
 
   public record Change(
       long gameSeconds,

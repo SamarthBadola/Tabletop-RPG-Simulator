@@ -127,7 +127,38 @@ public class CampaignSpellcasting {
         characters.list(campaign, actor, true).stream()
             .map(characterRow -> new Target(characterRow.id(), characterRow.name()))
             .toList();
-    return new Options(preparation, rituals, longCasts, targets);
+    return new Options(
+        preparation, rituals, longCasts, targets, materialOptions(content, character));
+  }
+
+  @Transactional(readOnly = true)
+  public List<Target> encounterMaterials(UUID campaign, UUID dm, UUID encounter, UUID combatant) {
+    campaigns.requireDm(campaign, dm);
+    if (encounters.find(campaign, encounter, false).isEmpty())
+      throw new CampaignException(Code.NOT_FOUND);
+    return encounters.entries(encounter).stream()
+        .filter(entry -> entry.id().equals(combatant))
+        .filter(entry -> entry.character() != null)
+        .findFirst()
+        .map(entry -> materialOptions(campaigns.contentFor(campaign, dm), entry.character()))
+        .orElse(List.of());
+  }
+
+  List<Target> materialOptions(ContentSet content, UUID character) {
+    var keys =
+        content.index().values().stream()
+            .filter(value -> value.kind().equals("spell"))
+            .map(SpellDefinition::new)
+            .map(spell -> SpellDefinition.object(spell.section("components").get("material")))
+            .flatMap(material -> SpellRemedies.keys(material, "itemKeys").stream())
+            .collect(Collectors.toSet());
+    return characters.inventory(character).stream()
+        .filter(stack -> keys.contains(stack.key()))
+        .flatMap(
+            stack ->
+                content.find("item", stack.key()).stream()
+                    .map(item -> new Target(stack.id(), item.name() + " × " + stack.quantity())))
+        .toList();
   }
 
   @Transactional(readOnly = true)
@@ -143,13 +174,19 @@ public class CampaignSpellcasting {
             .orElseThrow(() -> new CampaignException(Code.NOT_FOUND))
             .character();
     if (character == null) return List.of();
-    var content = campaigns.contentFor(campaign, dm);
+    return castOptions(campaigns.contentFor(campaign, dm), character, false);
+  }
+
+  List<Option> castOptions(ContentSet content, UUID character, boolean scene) {
     return books.selections(character).stream()
         .filter(SpellBooks.Selection::castable)
         .map(SpellBooks.Selection::spellKey)
         .distinct()
         .flatMap(key -> SpellDefinition.find(content, key).stream())
-        .filter(spell -> List.of("action", "bonus_action").contains(spell.castingKind()))
+        .filter(
+            spell ->
+                List.of("action", "bonus_action").contains(spell.castingKind())
+                    || scene && longCasting(spell))
         .sorted(
             java.util.Comparator.comparingInt(SpellDefinition::level)
                 .thenComparing(SpellDefinition::name))
@@ -164,7 +201,7 @@ public class CampaignSpellcasting {
       Envelope envelope,
       List<String> spellKeys,
       boolean waiveTime) {
-    if (spellKeys.size() > 100) throw invalid("spellKeys", "OUT_OF_RANGE");
+    if (spellKeys.size() > 30) throw invalid("spellKeys", "OUT_OF_RANGE");
     var selection = spellKeys.stream().sorted().toList();
     return commands.run(
         campaign,
@@ -218,6 +255,8 @@ public class CampaignSpellcasting {
                     books.preparedAfterRest(character, caster.level().key()),
                     waiveTime);
           } catch (SpellBook.Rejected rejected) {
+            if (rejected.reason() == SpellBook.Refusal.ALREADY_PREPARED)
+              throw CampaignException.ruleRefusal(new FieldError("spellKeys", "INCORRECT"));
             throw invalid("spellKeys", rejected.reason().name());
           }
           var advance = time.advance(campaign, actor, clock.gameSeconds(), plan.seconds());
@@ -243,35 +282,8 @@ public class CampaignSpellcasting {
         });
   }
 
-  public Reply ritual(
-      UUID campaign,
-      UUID actor,
-      UUID character,
-      Envelope envelope,
-      String spellKey,
-      List<UUID> targets,
-      boolean interrupted) {
-    return outsideCast(
-        campaign,
-        actor,
-        envelope,
-        new OutsideCast(character, spellKey, List.copyOf(targets), interrupted, null, true));
-  }
-
-  public Reply castLong(
-      UUID campaign,
-      UUID actor,
-      UUID character,
-      Envelope envelope,
-      String spellKey,
-      List<UUID> targets,
-      Integer slot,
-      boolean interrupted) {
-    return outsideCast(
-        campaign,
-        actor,
-        envelope,
-        new OutsideCast(character, spellKey, List.copyOf(targets), interrupted, slot, false));
+  public Reply castOutside(UUID campaign, UUID actor, Envelope envelope, OutsideCast request) {
+    return outsideCast(campaign, actor, envelope, request);
   }
 
   private Reply outsideCast(UUID campaign, UUID actor, Envelope envelope, OutsideCast request) {
@@ -309,6 +321,7 @@ public class CampaignSpellcasting {
             if (characters.find(campaign, target).isEmpty())
               throw invalid("targetIds", "INCORRECT");
 
+          validateOutsideTargets(campaign, spell, request, clock.gameSeconds());
           var state = characters.read(characters.find(campaign, character).orElseThrow());
           var conditions = new java.util.HashSet<>(state.conditions());
           state.combat().effects().stream()
@@ -322,9 +335,15 @@ public class CampaignSpellcasting {
               settings.effective(campaign, actor).get("componentEnforcement", String.class);
           if (!CombatRoster.proficientArmor(state, content))
             throw new CampaignException(Code.CAST_ARMOR_NOT_PROFICIENT);
+          var material =
+              SpellMaterials.select(content, state.inventory(), spell, request.materialItemId());
           if (!CombatSpellcasting.componentsAvailable(
-              enforcement, conditions, state.inventory(), spell, caster.level().key()))
-            throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
+              enforcement,
+              conditions,
+              state.inventory(),
+              spell,
+              caster.level().key(),
+              material.item())) throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
 
           long elapsed =
               request.ritual()
@@ -334,7 +353,10 @@ public class CampaignSpellcasting {
           var previousFocus =
               state.combat().effects().stream()
                   .filter(SpellFocus::isMarker)
-                  .filter(effect -> effect.end().seconds() > clock.gameSeconds())
+                  .filter(
+                      effect ->
+                          effect.end().seconds() == null
+                              || effect.end().seconds() > clock.gameSeconds())
                   .findFirst();
           previousFocus.ifPresent(
               effect -> expireFocus(campaign, actor, effect.source(), clock.gameSeconds()));
@@ -353,15 +375,9 @@ public class CampaignSpellcasting {
             if (!request.ritual() && slot > 0)
               characters.spellSlot(
                   character, slot, caster.slots().spend(spell.level(), slot).used().get(slot));
-            var material = SpellDefinition.object(spell.section("components").get("material"));
-            if (!enforcement.equals("OFF") && Boolean.TRUE.equals(material.get("consumed"))) {
-              var supplied =
-                  state.inventory().stream()
-                      .filter(item -> item.key().equals(material.get("item")))
-                      .findFirst()
-                      .orElseThrow();
-              characters.inventoryQuantity(character, supplied, supplied.quantity() - 1);
-            }
+            if (material.consumed())
+              characters.inventoryQuantity(
+                  character, material.item(), material.item().quantity() - 1);
           }
           var payload = new java.util.LinkedHashMap<String, Object>();
           payload.put("characterId", character);
@@ -376,9 +392,20 @@ public class CampaignSpellcasting {
                   payload.put(
                       "concentrationEnded", effect.key().substring("concentration:".length())));
           if (!request.ritual()) payload.put("slotLevel", slot);
+          if (request.conditionKey() != null) payload.put("conditionKey", request.conditionKey());
+          if (request.effectId() != null) payload.put("effectId", request.effectId());
+          if (material.untracked()) payload.put("material", "Material was not tracked");
+          else if (material.item() != null) payload.put("materialItemId", material.item().id());
           if (!request.interrupted())
             payload.put("manualEffectText", spell.definition().fields().get("text"));
           var events = new java.util.ArrayList<>(advance.events());
+          if (!request.interrupted() && material.consumed())
+            events.add(
+                new CampaignCommands.Event(
+                    "SpellMaterialConsumed",
+                    advance.gameSeconds(),
+                    Audience.DM,
+                    material.event(character)));
           String event =
               request.ritual()
                   ? (request.interrupted() ? "RitualInterrupted" : "RitualCast")
@@ -394,6 +421,43 @@ public class CampaignSpellcasting {
               withEnforcement(advance.settingsRead(), enforcement),
               events);
         });
+  }
+
+  private void validateOutsideTargets(
+      UUID campaign, SpellDefinition spell, OutsideCast cast, long now) {
+    if (cast.targetCell() != null) throw invalid("targetCell", "INCORRECT");
+    if (!cast.targets().containsAll(cast.distances().keySet()))
+      throw invalid("targetDistanceFeet", "INCORRECT");
+    if (!cast.targets().containsAll(cast.cover().keySet()))
+      throw invalid("targetCover", "INCORRECT");
+    if (cast.distances().values().stream()
+        .anyMatch(
+            distance ->
+                distance < 0
+                    || distance > 1000
+                    || (spell.rangeFeet() != 0 || !spell.area()) && distance > spell.rangeFeet()))
+      throw invalid("targetDistanceFeet", "OUT_OF_RANGE");
+    if (!spell.area()
+        && cast.cover()
+            .containsValue(com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover.TOTAL))
+      throw new CampaignException(Code.CAST_NO_CLEAR_PATH);
+    var choice = SpellRemedies.choice(CombatSpellcasting.sections(spell, "effects"));
+    SpellRemedies.requireChoice(choice, cast.conditionKey(), cast.effectId());
+    if (choice.isEmpty()) return;
+    if (cast.targets().size() != 1) throw invalid("targetIds", "OUT_OF_RANGE");
+    var subject =
+        characters.read(characters.find(campaign, cast.targets().getFirst()).orElseThrow());
+    var active =
+        subject.combat().effects().stream()
+            .filter(effect -> !effect.end().expired(now, 0, null, ConditionInstance.Boundary.CLOCK))
+            .toList();
+    if (cast.conditionKey() != null
+        && !subject.conditions().contains(cast.conditionKey())
+        && active.stream().noneMatch(effect -> effect.key().equals(cast.conditionKey())))
+      throw invalid("conditionKey", "INCORRECT");
+    if (cast.effectId() != null
+        && active.stream().noneMatch(effect -> cast.effectId().equals(effect.source())))
+      throw invalid("effectId", "INCORRECT");
   }
 
   private void expireFocus(UUID campaign, UUID dm, UUID source, long now) {
@@ -490,7 +554,7 @@ public class CampaignSpellcasting {
     return new CampaignException(new FieldError(field, code));
   }
 
-  private static boolean longCasting(SpellDefinition spell) {
+  static boolean longCasting(SpellDefinition spell) {
     return spell.castingKind().equals("minutes") || spell.castingKind().equals("hours");
   }
 
@@ -500,7 +564,8 @@ public class CampaignSpellcasting {
       List<Option> preparation,
       List<Option> rituals,
       List<Option> longCasts,
-      List<Target> targets) {}
+      List<Target> targets,
+      List<Target> materials) {}
 
   public record Option(String key, String name, int level, boolean selected) {}
 
@@ -508,11 +573,23 @@ public class CampaignSpellcasting {
 
   private record Prepare(UUID character, List<String> spellKeys, boolean waiveTime) {}
 
-  private record OutsideCast(
+  public record OutsideCast(
       UUID character,
       String spellKey,
       List<UUID> targets,
       boolean interrupted,
       Integer slot,
-      boolean ritual) {}
+      boolean ritual,
+      String conditionKey,
+      UUID effectId,
+      UUID materialItemId,
+      String targetCell,
+      Map<UUID, Integer> distances,
+      Map<UUID, com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover> cover) {
+    public OutsideCast {
+      targets = List.copyOf(targets);
+      distances = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(distances));
+      cover = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(cover));
+    }
+  }
 }

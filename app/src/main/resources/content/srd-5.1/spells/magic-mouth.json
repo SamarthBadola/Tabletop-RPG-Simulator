@@ -22,7 +22,7 @@
       "text": "a small bit of honeycomb and jade dust worth at least 10 gp, which the spell consumes",
       "cost": 1000,
       "consumed": true,
-      "item": "srd-5.1:components-magic-mouth"
+      "itemKeys": ["srd-5.1:components-magic-mouth"]
     }
   },
   "duration": {

@@ -21,7 +21,7 @@
     "material": {
       "text": "one clay pot filled with grave dirt, one clay pot filled with brackish water, and one 150 gp black onyx stone for each corpse",
       "cost": 15000,
-      "item": "srd-5.1:components-create-undead"
+      "itemKeys": ["srd-5.1:components-create-undead"]
     }
   },
   "duration": {

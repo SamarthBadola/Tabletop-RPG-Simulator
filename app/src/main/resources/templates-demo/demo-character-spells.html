@@ -30,9 +30,26 @@
                 <option th:each="spell : ${spells.rituals}" th:value="${spell.key}" th:text="${spell.name}"></option>
             </select>
         </label>
-        <label>Targets
-            <select name="targetIds" multiple>
-                <option th:each="target : ${spells.targets}" th:value="${target.id}" th:text="${target.name}"></option>
+        <fieldset>
+            <legend>Targets</legend>
+            <div th:each="target : ${spells.targets}">
+                <label><input type="checkbox" name="targetIds" th:value="${target.id}">
+                    <span th:text="${target.name}"></span>
+                </label>
+                <label>Distance (feet)<input type="number" min="0" max="1000"
+                    th:name="|targetDistanceFeet[${target.id}]|"></label>
+                <label>Cover
+                    <select th:name="|targetCover[${target.id}]|">
+                        <option value="">None</option><option value="half">Half</option>
+                        <option value="three_quarters">Three-quarters</option><option value="total">Total</option>
+                    </select>
+                </label>
+            </div>
+        </fieldset>
+        <label th:unless="${spells.materials.isEmpty()}">Priced material
+            <select name="materialItemId">
+                <option value="">DM confirms the material</option>
+                <option th:each="stack : ${spells.materials}" th:value="${stack.id}" th:text="${stack.name}"></option>
             </select>
         </label>
         <label><input type="checkbox" name="interrupted" value="true">Ritual was interrupted</label>
@@ -49,9 +66,26 @@
             </select>
         </label>
         <label>Slot level <input type="number" name="slotLevel" min="0" max="9"></label>
-        <label>Targets
-            <select name="targetIds" multiple>
-                <option th:each="target : ${spells.targets}" th:value="${target.id}" th:text="${target.name}"></option>
+        <fieldset>
+            <legend>Targets</legend>
+            <div th:each="target : ${spells.targets}">
+                <label><input type="checkbox" name="targetIds" th:value="${target.id}">
+                    <span th:text="${target.name}"></span>
+                </label>
+                <label>Distance (feet)<input type="number" min="0" max="1000"
+                    th:name="|targetDistanceFeet[${target.id}]|"></label>
+                <label>Cover
+                    <select th:name="|targetCover[${target.id}]|">
+                        <option value="">None</option><option value="half">Half</option>
+                        <option value="three_quarters">Three-quarters</option><option value="total">Total</option>
+                    </select>
+                </label>
+            </div>
+        </fieldset>
+        <label th:unless="${spells.materials.isEmpty()}">Priced material
+            <select name="materialItemId">
+                <option value="">DM confirms the material</option>
+                <option th:each="stack : ${spells.materials}" th:value="${stack.id}" th:text="${stack.name}"></option>
             </select>
         </label>
         <label><input type="checkbox" name="interrupted" value="true">Casting was interrupted</label>

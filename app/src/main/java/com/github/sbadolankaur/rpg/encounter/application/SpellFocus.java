@@ -34,7 +34,7 @@ final class SpellFocus {
   }
 
   static void start(Context context, UUID caster, SpellDefinition spell, int slot) {
-    var marker = marker(caster, spell, slot, context.seconds, context.rootActionId);
+    var marker = marker(caster, spell, slot, context.seconds, context.spellEffectSource());
     CombatEffects.add(context, context.creature(caster), marker);
     context.dm(
         "ConcentrationStarted",
@@ -47,6 +47,33 @@ final class SpellFocus {
             slot,
             "endsAtSeconds",
             marker.end().seconds()));
+  }
+
+  static void hold(Context context, UUID caster, SpellDefinition spell, int slot, int dueRound) {
+    var end = ConditionInstance.End.turn(DurationKind.UNTIL_TURN_START, dueRound, caster);
+    var marker =
+        new ConditionInstance(MARKER + spell.key(), context.spellEffectSource(), end)
+            .fromSpell(
+                new ConditionInstance.SpellTag(spell.key(), caster, slot, null, context.seconds));
+    CombatEffects.add(context, context.creature(caster), marker);
+    context.dm(
+        "ConcentrationStarted",
+        Map.of(
+            "combatantId",
+            caster,
+            "spellKey",
+            spell.key(),
+            "slotLevel",
+            slot,
+            "endsAtTurn",
+            dueRound));
+  }
+
+  static void expireReadied(Context context, UUID caster, boolean finished) {
+    var pending = context.creature(caster).entry().tactics().pendingSpells();
+    if (pending.stream()
+        .anyMatch(spell -> spell.held() && (finished || spell.dueRound() <= context.table.round())))
+      end(context, caster, finished ? "ENCOUNTER_ENDED" : "DURATION");
   }
 
   static ConditionInstance marker(
@@ -74,11 +101,24 @@ final class SpellFocus {
     return 60;
   }
 
+  static List<?> hasteActions(
+      com.github.sbadolankaur.rpg.engine.content.ContentSet content,
+      java.util.Set<String> conditions) {
+    if (!conditions.contains(HASTED)) return List.of();
+    var spell = SpellDefinition.find(content, HASTE).orElse(null);
+    if (spell == null) return List.of();
+    return CombatSpellcasting.sections(spell, "effects").stream()
+        .filter(effect -> "grant_action".equals(effect.get("type")))
+        .map(effect -> SpellRemedies.keys(effect, "only"))
+        .findFirst()
+        .orElse(List.of());
+  }
+
   static void haste(Context context, UUID caster, UUID target, int slot) {
     var effect =
         new ConditionInstance(
                 HASTED,
-                context.rootActionId,
+                context.spellEffectSource(),
                 new ConditionInstance.End(
                     DurationKind.CONCENTRATION, null, Math.addExact(context.seconds, 60), null))
             .fromSpell(new ConditionInstance.SpellTag(HASTE, caster, slot, null, context.seconds));
@@ -92,6 +132,14 @@ final class SpellFocus {
             .findFirst()
             .orElse(null);
     if (marker == null) return;
+    var currentCaster = context.creature(caster).entry();
+    var pending = currentCaster.tactics().pendingSpells();
+    var remaining =
+        pending.stream()
+            .filter(spell -> !spell.held() || !spell.instance().equals(marker.source()))
+            .toList();
+    if (!remaining.equals(pending))
+      context.update(currentCaster.tactics(currentCaster.tactics().pendingSpells(remaining)));
     for (UUID target : context.entries.keySet()) {
       var creature = context.creature(target);
       boolean hasHaste =
@@ -110,7 +158,9 @@ final class SpellFocus {
             new ConditionInstance(
                 LETHARGY,
                 marker.source(),
-                ConditionInstance.End.turn(DurationKind.UNTIL_TURN_END, next, target)));
+                context.scene
+                    ? ConditionInstance.End.clock(Math.addExact(context.seconds, 6))
+                    : ConditionInstance.End.turn(DurationKind.UNTIL_TURN_END, next, target)));
       }
     }
     context.dm(
@@ -134,7 +184,8 @@ final class SpellFocus {
         creature.vitals().effects().stream().filter(SpellFocus::isMarker).findFirst().orElse(null);
     if (marker == null) return;
     if (creature.incapacitated()) end(context, caster, "INCAPACITATED");
-    else if (marker.end().seconds() <= context.seconds) end(context, caster, "DURATION");
+    else if (marker.end().seconds() != null && marker.end().seconds() <= context.seconds)
+      end(context, caster, "DURATION");
   }
 
   static void afterDamage(Context context, UUID caster, int amount) {

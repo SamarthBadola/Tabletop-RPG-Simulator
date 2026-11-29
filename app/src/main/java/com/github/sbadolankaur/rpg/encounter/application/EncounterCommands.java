@@ -114,6 +114,220 @@ public class EncounterCommands {
     this.afflictions = afflictions;
   }
 
+  CampaignCommands.Change startSceneSpell(
+      UUID campaign,
+      UUID scene,
+      UUID actor,
+      Envelope envelope,
+      CampaignCommands.Clock clock,
+      List<UUID> participants,
+      CombatSpellcasting.Cast cast) {
+    if (cast.actor() == null || !participants.contains(cast.actor()))
+      throw CombatSpellcasting.invalid("casterId", "INCORRECT");
+    if (!participants.containsAll(cast.targetIds()))
+      throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
+    var content = roster.content(campaign, actor);
+    var effective = settings.effective(campaign, actor);
+    var saved =
+        new SceneSpell(
+            cast,
+            participants,
+            json.valueToTree(effective.values()),
+            content.packHashes(),
+            ReactionReplay.Continuation.empty(),
+            0,
+            0,
+            null);
+    return resolveSceneSpell(campaign, scene, actor, envelope, clock, saved, null, null);
+  }
+
+  CampaignCommands.Change resumeSceneSpell(
+      UUID campaign,
+      UUID actor,
+      Envelope envelope,
+      CampaignCommands.Clock clock,
+      Window window,
+      String option) {
+    var saved = json.treeToValue(window.continuation(), SceneSpell.class);
+    return resolveSceneSpell(
+        campaign, window.scene(), actor, envelope, clock, saved, window, option);
+  }
+
+  private CampaignCommands.Change resolveSceneSpell(
+      UUID campaign,
+      UUID scene,
+      UUID actor,
+      Envelope envelope,
+      CampaignCommands.Clock clock,
+      SceneSpell saved,
+      Window window,
+      String option) {
+    var entries = new ArrayList<Entry>();
+    for (UUID participant : saved.subjectIds()) {
+      int position = entries.size() + 1;
+      entries.add(
+          new Entry(
+              participant,
+              participant,
+              null,
+              position,
+              -position,
+              position,
+              EncounterState.Tactics.initial(1, false, List.of()),
+              null));
+    }
+    var table =
+        new Table(
+            scene,
+            campaign,
+            "",
+            EncounterState.Phase.ACTIVE,
+            1,
+            saved.cast().actor(),
+            com.github.sbadolankaur.rpg.engine.combat.TurnBudget.start(),
+            clock.version());
+    var context =
+        new Context(
+            table,
+            actor,
+            clock.gameSeconds(),
+            clock.version(),
+            settings.pinned(saved.settings()),
+            contentPacks.openPinned(saved.packHashes()),
+            entries);
+    context.scene = true;
+    context.disableUndo();
+    context.restoreSpellPaymentsForReplay(saved.payments());
+    context.stage = true;
+    context.rootActionId = window == null ? envelope.actionId() : window.openedBy();
+    context.resuming = window != null;
+    var continuation =
+        window == null ? saved.replay() : saved.replay().answer(window.prompt(), option);
+    var outcome =
+        ReactionReplay.run(
+            "scene spell",
+            continuation,
+            random,
+            engine -> {
+              context.replay = engine;
+              CombatEffects.expire(context, null, ConditionInstance.Boundary.CLOCK);
+              CombatSpellcasting.resolve(context, saved.cast());
+              return context;
+            });
+    var result = new LinkedHashMap<String, Object>();
+    result.put("sceneId", scene);
+    var audit = new ArrayList<CampaignCommands.Event>();
+    if (window != null) {
+      result.put("reactionWindowId", window.id());
+      audit.add(
+          new CampaignCommands.Event(
+              "SceneSpellEvent",
+              clock.gameSeconds(),
+              CampaignCommands.Audience.DM,
+              Map.of(
+                  "sceneId",
+                  scene,
+                  "eventType",
+                  "ReactionAnswered",
+                  "deciderId",
+                  window.prompt().decider(),
+                  "choice",
+                  option == null ? "pass" : option)));
+    }
+    boolean pending = outcome.pending() != null;
+    int read = 0;
+    for (var event : context.events) {
+      if (event.auditedDuringPause()) {
+        if (read++ < saved.audited()) continue;
+      } else if (pending) continue;
+      if (event.recipient() != null) {
+        String type = event.type().equals("CounterspellAlert") ? event.type() : "SceneSpellEvent";
+        audit.add(
+            new CampaignCommands.Event(
+                type,
+                event.gameSeconds(),
+                CampaignCommands.Audience.PLAYERS,
+                Map.of("sceneId", scene, "eventType", event.type(), "data", event.payload()),
+                event.recipient()));
+      } else {
+        audit.add(
+            new CampaignCommands.Event(
+                "SceneSpellEvent",
+                event.gameSeconds(),
+                CampaignCommands.Audience.valueOf(event.audience()),
+                Map.of("sceneId", scene, "eventType", event.type(), "data", event.payload())));
+      }
+    }
+    criticalWarnings(scene, context.criticalWarnings, saved.auditedWarnings());
+    if (!pending) {
+      context.flush();
+      if (window != null) closeReaction(window);
+      result.putAll(context.result);
+      for (var point : outcome.depthLimits())
+        audit.add(
+            new CampaignCommands.Event(
+                "SceneSpellEvent",
+                clock.gameSeconds(),
+                CampaignCommands.Audience.DM,
+                Map.of("sceneId", scene, "eventType", "ReactionDepthLimit", "point", point)));
+      return new CampaignCommands.Change(
+          context.seconds,
+          "SceneSpellResolved",
+          CampaignCommands.Audience.DM,
+          result,
+          result,
+          context.settingsRead,
+          audit);
+    }
+    context.persistSpellPayments(table);
+    var now = OffsetDateTime.now(ZoneOffset.UTC);
+    UUID id = window == null ? ServerIds.at(now.toInstant()) : window.id();
+    var next =
+        new SceneSpell(
+            saved.cast(),
+            saved.subjectIds(),
+            saved.settings(),
+            saved.packHashes(),
+            outcome.continuation(),
+            read,
+            context.criticalWarnings.size(),
+            context.spellPayments());
+    var reaction =
+        new Window(
+            id,
+            campaign,
+            null,
+            context.rootActionId,
+            outcome.pending(),
+            json.valueToTree(next),
+            clock.version() + 1,
+            window == null ? now : window.createdAt(),
+            scene);
+    if (window == null) reactions.open(reaction);
+    else reactions.advance(window, reaction);
+    result.put("reactionWindowId", id);
+    result.put("awaitingReaction", id);
+    result.put("reaction", ReactionView.of(reaction));
+    return new CampaignCommands.Change(
+        clock.gameSeconds(),
+        "ReactionOpened",
+        CampaignCommands.Audience.DM,
+        Map.of("sceneId", scene, "reactionWindowId", id),
+        result,
+        context.settingsRead,
+        audit);
+  }
+
+  private record SceneSpell(
+      CombatSpellcasting.Cast cast,
+      List<UUID> subjectIds,
+      JsonNode settings,
+      List<String> packHashes,
+      ReactionReplay.Continuation replay,
+      int audited,
+      int auditedWarnings,
+      SpellPayments payments) {}
+
   public Reply create(UUID campaign, UUID actor, Envelope envelope, String name) {
     campaigns.requireDm(campaign, actor);
     String title = name == null ? "" : name.strip();
@@ -184,6 +398,8 @@ public class EncounterCommands {
         || request instanceof CombatSpellcasting.Concentration
         || request instanceof CombatSpellcasting.Support
         || request instanceof CombatSpellcasting.ApplyRoll
+        || request instanceof CombatSpellcasting.CompleteDelayed
+        || request instanceof CombatSpellcasting.TriggerReadied
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -204,7 +420,9 @@ public class EncounterCommands {
               null,
               request instanceof CombatSpellcasting.Concentration focus ? focus : null,
               request instanceof CombatSpellcasting.Support support ? support : null,
-              request instanceof CombatSpellcasting.ApplyRoll application ? application : null);
+              request instanceof CombatSpellcasting.ApplyRoll application ? application : null,
+              request instanceof CombatSpellcasting.CompleteDelayed completion ? completion : null,
+              request instanceof CombatSpellcasting.TriggerReadied trigger ? trigger : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -453,7 +671,9 @@ public class EncounterCommands {
             context.spellPayments(),
             saved.concentration(),
             saved.support(),
-            saved.applyRoll());
+            saved.applyRoll(),
+            saved.completeDelayed(),
+            saved.triggerReadied());
     var next =
         new Window(
             id,
@@ -555,12 +775,16 @@ public class EncounterCommands {
       SpellPayments spellPayments,
       CombatSpellcasting.Concentration concentration,
       CombatSpellcasting.Support support,
-      CombatSpellcasting.ApplyRoll applyRoll) {
+      CombatSpellcasting.ApplyRoll applyRoll,
+      CombatSpellcasting.CompleteDelayed completeDelayed,
+      CombatSpellcasting.TriggerReadied triggerReadied) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
       if (support != null) return "spell-support";
       if (applyRoll != null) return "spell-roll-applications";
+      if (completeDelayed != null) return "spell-completions";
+      if (triggerReadied != null) return "readied-spell-triggers";
       if (action != null) return "attack";
       if (move != null) return "move";
       if (check != null) return check.save() ? "save" : "check";
@@ -573,6 +797,9 @@ public class EncounterCommands {
       else if (concentration != null) SpellFocus.resolve(context, concentration);
       else if (support != null) CombatSpellcasting.support(context, support);
       else if (applyRoll != null) CombatSpellcasting.applyRoll(context, applyRoll);
+      else if (completeDelayed != null)
+        CombatSpellcasting.completeDelayed(context, completeDelayed);
+      else if (triggerReadied != null) CombatSpellcasting.triggerReadied(context, triggerReadied);
       else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
       else if (check != null) CombatActions.resolveCheck(context, check);
@@ -634,6 +861,8 @@ public class EncounterCommands {
     Table table;
     long seconds;
     UUID rootActionId;
+    UUID spellEffectSource;
+
     private int spellCasts;
     private int damageInstances;
     final long clockVersion;
@@ -661,6 +890,7 @@ public class EncounterCommands {
     private final List<Runnable> writes = new ArrayList<>();
     private boolean stage;
     private boolean resuming;
+    boolean scene;
     private ReactionReplay replay;
     private final Map<String, Object> settingsRead = new LinkedHashMap<>();
     private final List<PendingEvent> events = new ArrayList<>();
@@ -693,6 +923,10 @@ public class EncounterCommands {
 
     RandomSource random() {
       return replay == null ? random : replay.random();
+    }
+
+    UUID spellEffectSource() {
+      return spellEffectSource == null ? rootActionId : spellEffectSource;
     }
 
     java.util.Optional<JsonNode> spellRoll(UUID rollId, UUID targetId) {
@@ -843,7 +1077,7 @@ public class EncounterCommands {
       remember(entry.id());
       entries.put(entry.id(), entry);
       if (!stage) profiles.remove(entry.id());
-      write(() -> store.update(entry));
+      if (!scene) write(() -> store.update(entry));
     }
 
     void add(Entry entry) {
@@ -932,7 +1166,9 @@ public class EncounterCommands {
     }
 
     Long timeOfDeath(UUID combatant) {
-      return store.timeOfDeath(table.id(), combatant);
+      return scene
+          ? store.characterTimeOfDeath(table.campaign(), combatant)
+          : store.timeOfDeath(table.id(), combatant);
     }
 
     long nextEffectCreationOrder() {
@@ -1014,12 +1250,16 @@ public class EncounterCommands {
     }
 
     Map<UUID, Affliction> afflictions(UUID combatant) {
-      return afflictions.forCombatant(combatant);
+      return scene
+          ? afflictions.forCharacter(table.campaign(), combatant)
+          : afflictions.forCombatant(combatant);
     }
 
     void affliction(UUID combatant, Affliction affliction) {
       remember(combatant);
-      afflictions.update(combatant, affliction);
+      if (scene)
+        write(() -> afflictions.updateForCharacter(table.campaign(), combatant, affliction));
+      else write(() -> afflictions.update(combatant, affliction));
     }
 
     List<com.github.sbadolankaur.rpg.character.persistence.SpellBooks.Selection> spells(
@@ -1186,9 +1426,10 @@ public class EncounterCommands {
                     roster.spellSlot(creature, level, used);
                 });
         var stored = storedEntries.get(id);
-        store.update(
-            stored.tactics(
-                stored.tactics().spellPayment(payment.history(), payment.reactionAvailable())));
+        if (!scene)
+          store.update(
+              stored.tactics(
+                  stored.tactics().spellPayment(payment.history(), payment.reactionAvailable())));
       }
       return paidSpellTurn == null
           ? original
@@ -1241,6 +1482,26 @@ public class EncounterCommands {
       return roster.alwaysPassReaction(creature, feature);
     }
 
+    boolean wearsMetalArmor(Creature creature) {
+      return inventory(creature).stream()
+          .filter(item -> "ARMOR".equals(item.slot()))
+          .flatMap(item -> content.find("item", item.key()).stream())
+          .map(
+              item ->
+                  com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.object(
+                      item.fields().get("armorData")))
+          .anyMatch(armor -> Boolean.TRUE.equals(armor.get("metal")));
+    }
+
+    boolean inorganic(Creature creature) {
+      String monster = creature.entry().monster();
+      return monster != null
+          && content
+              .find("monster", monster)
+              .map(definition -> Boolean.TRUE.equals(definition.fields().get("inorganic")))
+              .orElse(false);
+    }
+
     void recharge(Creature creature, Trigger trigger) {
       recharge(creature, trigger, seconds);
     }
@@ -1274,6 +1535,13 @@ public class EncounterCommands {
         if (event.character() != null) payload.put("characterId", event.character());
         dmAt(event.type(), event.seconds(), payload);
       }
+    }
+
+    void advanceSceneCast(long elapsed) {
+      long previous = seconds;
+      seconds = Math.addExact(seconds, elapsed);
+      sweepRoundClock(previous);
+      result("timeSpentSeconds", elapsed);
     }
 
     void sweepRoundClock(long previous) {
@@ -1360,6 +1628,7 @@ public class EncounterCommands {
       int round) {
     boolean auditedDuringPause() {
       return type.equals("SpellCast")
+          || type.equals("SpellMaterialConsumed")
           || type.equals("DiceRolled")
           || type.equals("ReactionRollRevealed")
           || type.equals("CounterspellAlert")

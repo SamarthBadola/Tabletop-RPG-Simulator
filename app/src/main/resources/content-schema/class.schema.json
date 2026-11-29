@@ -282,9 +282,7 @@
         ]
       },
       "then": {
-        "required": [
-          "spellList"
-        ],
+        "required": ["text"],
         "not": {
           "anyOf": [
             {
@@ -330,11 +328,6 @@
             {
               "required": [
                 "startingGold"
-              ]
-            },
-            {
-              "required": [
-                "text"
               ]
             }
           ]

@@ -21,7 +21,7 @@
       "text": "incense and powdered diamond worth at least 200 gp, which the spell consumes",
       "cost": 20000,
       "consumed": true,
-      "item": "srd-5.1:components-glyph-of-warding"
+      "itemKeys": ["srd-5.1:components-glyph-of-warding"]
     }
   },
   "duration": {

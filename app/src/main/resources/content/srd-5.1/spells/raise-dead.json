@@ -21,7 +21,7 @@
       "text": "a diamond worth at least 500 gp, which the spell consumes",
       "cost": 50000,
       "consumed": true,
-      "item": "srd-5.1:components-raise-dead"
+      "itemKeys": ["srd-5.1:components-raise-dead"]
     }
   },
   "duration": {

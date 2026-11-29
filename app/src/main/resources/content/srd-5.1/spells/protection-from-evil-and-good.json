@@ -19,7 +19,7 @@
     "material": {
       "text": "holy water or powdered silver and iron, which the spell consumes",
       "consumed": true,
-      "item": "srd-5.1:components-protection-from-evil-and-good"
+      "itemKeys": ["srd-5.1:components-protection-from-evil-and-good"]
     }
   },
   "duration": {

@@ -22,7 +22,7 @@
       "text": "a jewel worth at least 1,000 gp, which the spell consumes",
       "cost": 100000,
       "consumed": true,
-      "item": "srd-5.1:components-planar-binding"
+      "itemKeys": ["srd-5.1:components-planar-binding"]
     }
   },
   "duration": {

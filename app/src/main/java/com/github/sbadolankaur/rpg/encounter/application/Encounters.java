@@ -111,7 +111,41 @@ public class Encounters {
                       SpellConditions.canWake(creature),
                       SpellConditions.canEscapeWeb(creature),
                       creature.vitals().effects().stream()
-                          .anyMatch(ConditionInstance::concentrationRecord));
+                          .anyMatch(ConditionInstance::concentrationRecord),
+                      creature.vitals().effects().stream()
+                          .filter(effect -> effect.spell() != null && effect.source() != null)
+                          .collect(
+                              Collectors.toMap(
+                                  ConditionInstance::source,
+                                  effect ->
+                                      content
+                                          .find("spell", effect.spell().key())
+                                          .map(value -> value.name())
+                                          .orElse(effect.spell().key()),
+                                  (first, second) -> first,
+                                  java.util.TreeMap::new))
+                          .entrySet()
+                          .stream()
+                          .map(effect -> new Choice(effect.getKey().toString(), effect.getValue()))
+                          .toList(),
+                      entry.tactics().pendingSpells().stream()
+                          .filter(spell -> !spell.held() && spell.dueRound() == table.round())
+                          .map(
+                              spell ->
+                                  new Choice(
+                                      spell.instance().toString(),
+                                      content
+                                          .find("spell", spell.cast().spellKey())
+                                          .orElseThrow()
+                                          .name()))
+                          .toList(),
+                      entry.tactics().pendingSpells().stream()
+                          .filter(CombatSpellcasting.PendingSpell::held)
+                          .map(
+                              spell ->
+                                  new Choice(
+                                      spell.instance().toString(), spell.cast().readiedTrigger()))
+                          .toList());
                 })
             .toList();
     var players =
@@ -140,12 +174,7 @@ public class Encounters {
         CombatStealth.suggestions(entries),
         conditionNames(content),
         table.phase() == Phase.FINISHED ? store.latestRecap(id).orElse(null) : null,
-        rows.stream()
-                .filter(row -> row.id().equals(table.acting()))
-                .anyMatch(row -> row.features().contains(CombatFeatures.LAY_ON_HANDS))
-            ? afflictions.activeCures(id).stream()
-                .collect(Collectors.groupingBy(CureChoice::target))
-            : Map.of());
+        afflictions.activeCures(id).stream().collect(Collectors.groupingBy(CureChoice::target)));
   }
 
   @Transactional(readOnly = true)
@@ -473,6 +502,7 @@ public class Encounters {
     var updated = context.entries.get(combatant);
     context.update(updated.tactics(updated.tactics().end().deathSave(false)));
     SpellConditions.repeatAtEndOfTurn(context, combatant);
+    CombatSpellcasting.expireDelayed(context, combatant);
     CombatEffects.expire(context, combatant, Boundary.END);
     context.dm("TurnEnded", Map.of("combatantId", combatant));
     nextTurn(context);
@@ -514,6 +544,7 @@ public class Encounters {
 
   static void finish(Context context) {
     for (var entry : List.copyOf(context.entries.values())) {
+      SpellFocus.expireReadied(context, entry.id(), true);
       CombatEffects.leaveEncounter(context, context.creature(entry.id()));
     }
     context.table =
@@ -573,6 +604,7 @@ public class Encounters {
     context.update(next.tactics(next.tactics().start(round)));
     context.table = context.table.position(Phase.ACTIVE, round, next.id(), TurnBudget.start());
     context.sweepRoundClock(previous);
+    SpellFocus.expireReadied(context, next.id(), false);
     CombatEffects.expire(context, next.id(), Boundary.START);
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
     SpellConditions.startTurn(context, next.id());
@@ -686,7 +718,10 @@ public class Encounters {
       Set<String> features,
       boolean canWake,
       boolean webRestrained,
-      boolean concentrating) {}
+      boolean concentrating,
+      List<Choice> removableSpellEffects,
+      List<Choice> delayedSpells,
+      List<Choice> readiedSpells) {}
 
   public record PlayerEvent(String type, String text, long gameSeconds, int round) {}
 }

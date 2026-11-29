@@ -20,7 +20,7 @@
     "material": {
       "text": "a bit of fleece and jade dust worth at least 25 gp",
       "cost": 2500,
-      "item": "srd-5.1:components-programmed-illusion"
+      "itemKeys": ["srd-5.1:components-programmed-illusion"]
     }
   },
   "duration": {

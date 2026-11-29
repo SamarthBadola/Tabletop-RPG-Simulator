@@ -20,7 +20,7 @@
     "material": {
       "text": "a set of divinatory tools— such as bones, ivory sticks, cards, teeth, or carved runes—worth 100 gp and an object from the location you wish to find",
       "cost": 10000,
-      "item": "srd-5.1:components-find-the-path"
+      "itemKeys": ["srd-5.1:components-find-the-path"]
     }
   },
   "duration": {

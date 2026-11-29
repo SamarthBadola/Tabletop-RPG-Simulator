@@ -26,6 +26,7 @@ import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,14 +98,14 @@ class ApplicationFlowIT {
   @Autowired private com.github.sbadolankaur.rpg.campaign.application.CampaignSettings settings;
 
   @org.junit.jupiter.api.AfterEach
-  void removeStepEightFixture() {
+  void removeTemporaryCampaignPacks() {
     jdbcTemplate.update(
         """
         DELETE FROM campaign_pack WHERE pack_id IN (
-            SELECT id FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '99.8.0')
+            SELECT id FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0'))
         """);
     jdbcTemplate.update(
-        "DELETE FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '99.8.0'");
+        "DELETE FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0')");
   }
 
   @BeforeEach
@@ -3269,7 +3270,11 @@ class ApplicationFlowIT {
 
   private void stepEightClass(
       CombatFixture bout, String className, int level, String pool, int used) throws Exception {
-    var pack = BundledPacksFixture.stepEight();
+    pinScenarioPack(bout, BundledPacksFixture.stepEight());
+    defineStepEightClass(bout.left(), className, level, pool, used);
+  }
+
+  private void pinScenarioPack(CombatFixture bout, ContentPack pack) {
     contentPacks.seed(pack);
     jdbcTemplate.update(
         """
@@ -3278,7 +3283,6 @@ class ApplicationFlowIT {
         """,
         pack.hash(),
         bout.campaign());
-    defineStepEightClass(bout.left(), className, level, pool, used);
   }
 
   private void defineStepEightClass(
@@ -4031,6 +4035,1423 @@ class ApplicationFlowIT {
     assertThat(spentSpellSlots(bout.left(), 1)).isOne();
   }
 
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+  void slowDelaysAnActionSpellUntilTheNextTurnOrWastesIt(boolean complete) throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "slow");
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(right, "wizard", 5, "magic-missile");
+    forceCombatDice(18, 12, 3, 11, 20, 1, 2, 3);
+    submitBout(bout, "/start");
+    String castRoute = bout.url() + "/spells";
+    mockMvc
+        .perform(
+            combatAction(castRoute, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:slow")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    var delayed =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(castRoute, bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.second().toString())
+                        .param("spellKey", "srd-5.1:magic-missile")
+                        .param("targetIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(delayed.path("outcome").asString()).isEqualTo("delayed");
+    assertThat(spentSpellSlots(right, 1)).isOne();
+    var eventKinds =
+        """
+        SELECT type FROM combat_event WHERE encounter_id = ? AND
+        type IN ('SpellDelayed', 'DelayedSpellCompleted', 'DelayedSpellWasted', 'DamageTaken')
+        ORDER BY seq
+        """;
+    assertThat(jdbcTemplate.queryForList(eventKinds, String.class, bout.id()))
+        .containsExactly("SpellDelayed");
+    String instance =
+        jdbcTemplate.queryForObject(
+            "SELECT payload->>'spellInstance' FROM combat_event WHERE encounter_id = ? AND type = 'SpellDelayed'",
+            String.class,
+            bout.id());
+    for (UUID who : java.util.List.of(bout.second(), bout.first()))
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/end-turn", bout.id()).param("actorId", who.toString()))
+          .andExpect(status().isSeeOther());
+    assertThat(conditionEffects(right)).doesNotContain("srd-5.1:slowed");
+    if (complete) {
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/spell-completions", bout.id())
+                  .param("actorId", bout.second().toString())
+                  .param("spellInstance", instance))
+          .andExpect(status().isSeeOther());
+      assertThat(jdbcTemplate.queryForList(eventKinds, String.class, bout.id()))
+          .containsExactly(
+              "SpellDelayed", "DamageTaken", "DamageTaken", "DamageTaken", "DelayedSpellCompleted");
+    } else {
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/end-turn", bout.id())
+                  .param("actorId", bout.second().toString()))
+          .andExpect(status().isSeeOther());
+      assertThat(jdbcTemplate.queryForList(eventKinds, String.class, bout.id()))
+          .containsExactly("SpellDelayed", "DelayedSpellWasted");
+    }
+    assertThat(spentSpellSlots(right, 1)).isOne();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+  void readiedSpellSpendsItsSlotAndReleasesOnlyWhileConcentrating(boolean release)
+      throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "burning-hands");
+    if (release) forceCombatDice(18, 12, 1, 2, 3, 19);
+    else forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    var held =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/readies", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:burning-hands")
+                        .param("actionKind", "spell")
+                        .param("trigger", "When the enemy moves")
+                        .param("targetIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(held.path("outcome").asString()).isEqualTo("readied");
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+    assertThat(conditionEffects(bout.left())).contains("concentration:srd-5.1:burning-hands");
+    String damage =
+        "SELECT (payload->'damage'->>'fire')::integer FROM combat_event "
+            + "WHERE encounter_id = ? AND type = 'DamageTaken'";
+    assertThat(jdbcTemplate.queryForList(damage, Integer.class, bout.id())).isEmpty();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    String instance =
+        jdbcTemplate.queryForObject(
+            "SELECT payload->>'spellInstance' FROM combat_event WHERE encounter_id = ? AND type = 'SpellReadied'",
+            String.class,
+            bout.id());
+    var trigger =
+        combatAction(bout.url() + "/readied-spell-triggers", bout.id())
+            .header("HX-Request", "true")
+            .param("actorId", bout.first().toString())
+            .param("spellInstance", instance);
+    if (release) {
+      var pending = result(mockMvc.perform(trigger).andExpect(status().isOk()).andReturn());
+      assertThat(pending.path("reaction").path("prompt").path("point").asString())
+          .isEqualTo("ON_READIED_TRIGGER");
+      var resolved = decideCombatReaction(bout, pending, bout.first(), "release-readied-spell");
+      assertThat(resolved.path("outcome").asString()).isEqualTo("resolved");
+      assertThat(jdbcTemplate.queryForList(damage, Integer.class, bout.id())).containsExactly(3);
+    } else {
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/overrides", bout.id())
+                  .param("kind", "concentration-save")
+                  .param("combatantId", bout.first().toString())
+                  .param("dc", "10"))
+          .andExpect(status().isSeeOther());
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/readied-spell-triggers", bout.id())
+                  .accept("application/problem+json")
+                  .param("actorId", bout.first().toString())
+                  .param("spellInstance", instance))
+          .andExpect(status().isBadRequest());
+      assertThat(jdbcTemplate.queryForList(damage, Integer.class, bout.id())).isEmpty();
+    }
+    assertThat(conditionEffects(bout.left())).doesNotContain("concentration:");
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest(name = "{0} rolls shared damage before the save")
+  @org.junit.jupiter.params.provider.CsvSource({
+    "acid-splash, wizard, acid, 2, 4, false",
+    "burning-hands, wizard, fire, 3, 6, false",
+    "lightning-bolt, wizard, lightning, 8, 16, false",
+    "shatter, wizard, thunder, 3, 6, false",
+    "thunderwave, wizard, thunder, 2, 4, true",
+    "vicious-mockery, bard, psychic, 2, 4, false"
+  })
+  void curatedSaveDamageSpellsEmitOrderedRollSaveAndDamageEvents(
+      String spell, String casterClass, String damageType, int dice, int damage, boolean pushes)
+      throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), casterClass, 5, spell);
+    Integer[] faces = new Integer[dice + 3];
+    java.util.Arrays.fill(faces, 2);
+    faces[0] = 18;
+    faces[1] = 12;
+    forceCombatDice(faces);
+    submitBout(bout, "/start");
+    var response =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:" + spell)
+                        .param("targetIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(response.path("rolls").get(0).path("total").asInt()).isEqualTo(damage);
+    assertThat(response.path("spellSaves").get(0).path("success").asBoolean()).isFalse();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'damage'->>?)::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'DamageTaken' ORDER BY seq
+        """,
+                Integer.class,
+                damageType,
+                bout.id()))
+        .containsExactly(damage);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT type FROM combat_event WHERE encounter_id = ?
+        AND type IN ('SpellCast', 'TestResolved', 'DamageTaken', 'SpellForcedMovement')
+        ORDER BY seq
+        """,
+                String.class,
+                bout.id()))
+        .containsExactlyElementsOf(
+            pushes
+                ? java.util.List.of(
+                    "SpellCast", "TestResolved", "DamageTaken", "SpellForcedMovement")
+                : java.util.List.of("SpellCast", "TestResolved", "DamageTaken"));
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest(name = "{0} resolves an attack and its hit effect")
+  @org.junit.jupiter.params.provider.CsvSource({
+    "chill-touch, necrotic, srd-5.1:healing-blocked",
+    "ray-of-frost, cold, srd-5.1:frosted",
+    "shocking-grasp, lightning, srd-5.1:reactions-blocked"
+  })
+  void curatedAttackCantripsApplyTheHitEffectToTheDefender(
+      String spell, String damageType, String effect) throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, spell);
+    forceCombatDice(18, 12, 19, 2, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:" + spell)
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    assertThat(conditionEffects(target)).contains(effect);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'damage'->>?)::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'DamageTaken' ORDER BY seq
+        """,
+                Integer.class,
+                damageType,
+                bout.id()))
+        .containsExactly(5);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT type FROM combat_event WHERE encounter_id = ?
+        AND type IN ('SpellCast', 'DamageTaken', 'SpellConditionApplied') ORDER BY seq
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("SpellCast", "DamageTaken", "SpellConditionApplied");
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest(name = "{0} records its conditions and concentration")
+  @org.junit.jupiter.params.provider.CsvSource({
+    "aid, paladin, aided, false, false, false, 1",
+    "bane, bard, baned, false, true, true, 1",
+    "bless, paladin, blessed, false, false, true, 1",
+    "blur, wizard, blurred, true, false, true, 1",
+    "faerie-fire, bard, glowing, false, true, true, 1",
+    "fear, wizard, frightened, false, true, true, 1",
+    "hold-person, wizard, paralyzed, false, true, true, 1",
+    "hypnotic-pattern, wizard, hypnotized, false, true, true, 3",
+    "hideous-laughter, bard, incapacitated, false, true, true, 2",
+    "shield-of-faith, paladin, faith-armor, false, false, true, 1",
+    "mage-armor, wizard, mage-armored, false, false, false, 1",
+    "heroism, bard, heroic, false, false, true, 1",
+    "web, wizard, web-exposed, false, false, true, 1",
+    "divine-favor, paladin, rider:srd-5.1:divine-favor, true, false, true, 1",
+    "branding-smite, paladin, rider:srd-5.1:branding-smite, true, false, true, 1"
+  })
+  void curatedConditionSpellsRecordExactlyTheirApplicationEvents(
+      String spell,
+      String casterClass,
+      String condition,
+      boolean onCaster,
+      boolean hasSave,
+      boolean concentrates,
+      int effects)
+      throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), casterClass, 5, spell);
+    if (hasSave) forceCombatDice(18, 12, 2);
+    else forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    UUID subject = onCaster ? bout.first() : bout.second();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:" + spell)
+                .param("targetIds", subject.toString()))
+        .andExpect(status().isSeeOther());
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, subject);
+    assertThat(conditionEffects(target))
+        .contains(condition.contains(":") ? condition : "srd-5.1:" + condition);
+    assertThat(conditionEffects(bout.left()).contains("concentration:srd-5.1:" + spell))
+        .isEqualTo(concentrates);
+    var expected = new java.util.ArrayList<>(java.util.List.of("SpellCast"));
+    if (concentrates) expected.add("ConcentrationStarted");
+    if (hasSave) expected.add("TestResolved");
+    for (int effect = 0; effect < effects; effect++) expected.add("SpellConditionApplied");
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT type FROM combat_event WHERE encounter_id = ?
+        AND type IN ('SpellCast', 'ConcentrationStarted', 'TestResolved', 'SpellConditionApplied')
+        ORDER BY seq
+        """,
+                String.class,
+                bout.id()))
+        .containsExactlyElementsOf(expected);
+  }
+
+  @Test
+  void dispellingHasteFromItsRecipientEndsTheOriginalCastersConcentration() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "haste");
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(right, "wizard", 5, "dispel-magic");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:haste")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    String focus =
+        jdbcTemplate.queryForObject(
+            "SELECT payload->>'effectId' FROM combat_event WHERE encounter_id = ? AND type = 'SpellCast'",
+            String.class,
+            bout.id());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("spellKey", "srd-5.1:dispel-magic")
+                .param("targetIds", bout.second().toString())
+                .param("effectId", focus))
+        .andExpect(status().isSeeOther());
+    assertThat(conditionEffects(bout.left())).doesNotContain("concentration:");
+    assertThat(conditionEffects(right))
+        .contains("srd-5.1:haste-lethargy")
+        .doesNotContain("srd-5.1:hasted");
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'reason' FROM combat_event
+        WHERE encounter_id = ? AND type = 'ConcentrationEnded'
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("DISPELLED");
+  }
+
+  @Test
+  void lesserRestorationEndsOnlyTheSelectedAilment() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 5, "lesser-restoration");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    for (String condition : java.util.List.of("poisoned", "deafened"))
+      mockMvc
+          .perform(
+              conditionCorrection(
+                  bout, bout.second(), "srd-5.1:" + condition, UUID.randomUUID(), "add-condition"))
+          .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:lesser-restoration")
+                .param("targetIds", bout.second().toString())
+                .param("conditionKey", "srd-5.1:poisoned"))
+        .andExpect(status().isSeeOther());
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    assertThat(conditionEffects(target))
+        .contains("srd-5.1:deafened")
+        .doesNotContain("srd-5.1:poisoned");
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'condition' FROM combat_event WHERE encounter_id = ?
+        AND type = 'SpellConditionRemoved'
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("srd-5.1:poisoned");
+    assertThat(spentSpellSlots(bout.left(), 2)).isOne();
+  }
+
+  @Test
+  void scorchingRayRollsEachRayIndependentlyAndSpendsOneSlot() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "scorching-ray");
+    forceCombatDice(18, 12, 19, 1, 1, 2, 19, 1, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:scorching-ray")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'damage'->>'fire')::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'DamageTaken' ORDER BY seq
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(2, 3);
+    assertThat(spentSpellSlots(bout.left(), 2)).isOne();
+  }
+
+  @Test
+  void mistyStepRecordsItsUnmappedTeleportWithoutSpendingMovement() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "misty-step");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:misty-step"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->>'distanceLimit')::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'TeleportResolved'
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(30);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT (budget->>'movementSpent')::integer FROM encounter WHERE id = ?
+        """,
+                Integer.class,
+                bout.id()))
+        .isZero();
+    assertThat(spentSpellSlots(bout.left(), 2)).isOne();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+  void revivifyValidatesTheNamedComponentAndSupportsUntrackedMaterials(boolean tracked)
+      throws Exception {
+    var bout = combatFixture(false);
+    // This fixture supplies a level-three slot for Revivify before Paladin level nine is playable.
+    makeCaster(bout.left(), "wizard", 5, "revivify");
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(right, "wizard", 5, "fireball");
+    jdbcTemplate.update(
+        "UPDATE pc_class_level SET raw_hit_points = 4 WHERE player_character_id = ?", right);
+    forceCombatDice(18, 12, 6, 6, 6, 6, 6, 6, 6, 6, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("spellKey", "srd-5.1:fireball")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    String route = bout.url() + "/spells";
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .accept("application/problem+json")
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:revivify")
+                .param("targetIds", bout.second().toString())
+                .param("materialItemId", UUID.randomUUID().toString()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("materialItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    assertThat(spentSpellSlots(bout.left(), 3)).isZero();
+    UUID item = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:components-revivify', 1, NULL)",
+        item,
+        bout.left());
+    var cast =
+        combatAction(route, bout.id())
+            .param("actorId", bout.first().toString())
+            .param("spellKey", "srd-5.1:revivify")
+            .param("targetIds", bout.second().toString());
+    if (tracked) cast.param("materialItemId", item.toString());
+    mockMvc.perform(cast).andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, right))
+        .isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory_item WHERE id = ?", Integer.class, item))
+        .isEqualTo(tracked ? 0 : 1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'SpellMaterialConsumed'
+        """,
+                Integer.class,
+                bout.id()))
+        .isEqualTo(tracked ? 1 : 0);
+    if (!tracked)
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  """
+        SELECT payload->>'material' FROM combat_event WHERE encounter_id = ?
+        AND type = 'SpellCast' AND payload->>'spellKey' = 'srd-5.1:revivify'
+        """,
+                  String.class,
+                  bout.id()))
+          .isEqualTo("Material was not tracked");
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT type FROM combat_event WHERE encounter_id = ?
+        AND type IN ('CreatureDied', 'CreatureRevived') ORDER BY seq
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("CreatureDied", "CreatureRevived");
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest(name = "{0} restores a downed ally")
+  @org.junit.jupiter.params.provider.CsvSource({"cure-wounds, 7", "healing-word, 3"})
+  void curatedHealingSpellsRestoreHitPointsAndSpendOneSlot(String spell, int face)
+      throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 5, spell);
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    jdbcTemplate.update("UPDATE player_character SET hp_current = 0 WHERE id = ?", target);
+    forceCombatDice(18, 12, face);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:" + spell)
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->>'amount')::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'HitPointsRegained'
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(face);
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+    "ALERT, A spell is being cast.",
+    "REVEAL, Fireball is being cast at level 3.",
+    "SILENT, ''"
+  })
+  void counterspellDisclosesOnlyTheConfiguredInformationToTheEligibleOwner(
+      String mode, String expected) throws Exception {
+    var bout = combatFixture(false);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "counterspellInfo",
+        mode);
+    makeCaster(bout.left(), "wizard", 5, "fireball");
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(right, "wizard", 5, "counterspell");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    var waiting =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:fireball")
+                        .param("targetIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_CAST");
+    UUID eligible =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, right);
+    UUID ineligible =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, bout.left());
+    var alerts =
+        encounters.visibleEvents(bout.campaign(), bout.id(), eligible).stream()
+            .filter(event -> event.type().equals("CounterspellAlert"))
+            .map(event -> event.text())
+            .toList();
+    assertThat(alerts)
+        .containsExactlyElementsOf(
+            expected.isEmpty() ? java.util.List.of() : java.util.List.of(expected));
+    assertThat(encounters.visibleEvents(bout.campaign(), bout.id(), ineligible))
+        .noneMatch(event -> event.type().equals("CounterspellAlert"));
+    decideCombatReaction(bout, waiting, bout.second(), "srd-5.1:counterspell/3");
+    assertThat(spentSpellSlots(right, 3)).isOne();
+  }
+
+  @Test
+  void counteredShieldSpendsItsSlotButDoesNotStopTheWeaponHit() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "counterspell");
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(right, "wizard", 1, "shield");
+    forceCombatDice(18, 12, 9);
+    submitBout(bout, "/start");
+    var waiting =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/attacks", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("targetId", bout.second().toString())
+                        .param("attackKey", "unarmed"))
+                .andExpect(status().isOk())
+                .andReturn());
+    var counter = decideCombatReaction(bout, waiting, bout.second(), "srd-5.1:shield/1");
+    assertThat(counter.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_CAST");
+    var resolved = decideCombatReaction(bout, counter, bout.first(), "srd-5.1:counterspell/3");
+    assertThat(resolved.path("hit").asBoolean()).isTrue();
+    assertThat(conditionEffects(right)).doesNotContain("srd-5.1:spell-shield");
+    assertThat(spentSpellSlots(right, 1)).isOne();
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+  }
+
+  @Test
+  void shieldStopsEveryMagicMissileDartWithoutRollingDamage() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "magic-missile");
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(right, "wizard", 1, "shield");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    var waiting =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:magic-missile")
+                        .param("targetIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    var resolved = decideCombatReaction(bout, waiting, bout.second(), "srd-5.1:shield/1");
+    assertThat(resolved.path("outcome").asString()).isEqualTo("resolved");
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT type FROM combat_event WHERE encounter_id = ?
+        AND type IN ('DamageTaken', 'DamageBlocked')
+        """,
+                String.class,
+                bout.id()))
+        .isEmpty();
+    assertThat(spentSpellSlots(right, 1)).isOne();
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+  }
+
+  @Test
+  void missileSettingsAreRequestedTogetherBeforeSpendingTheSlot() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "magic-missile");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    settings.mode(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "ASK_AS_NEEDED");
+    long version = combatVersion(bout.id());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .accept("application/problem+json")
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:magic-missile")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("SETTING_DECISION_REQUIRED"))
+        .andExpect(
+            jsonPath(
+                "$.details.settingKeys",
+                org.hamcrest.Matchers.containsInAnyOrder("missileRoll", "missileDamageSources")));
+    assertThat(spentSpellSlots(bout.left(), 1)).isZero();
+    assertThat(combatVersion(bout.id())).isEqualTo(version);
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+    "PER_DART, PER_DART, 3/4/5",
+    "PER_DART, ONE_ROLL, 3/3/3",
+    "SINGLE, PER_DART, 12",
+    "SINGLE, ONE_ROLL, 9"
+  })
+  void magicMissileRollAndDamageSourceSettingsAreIndependent(
+      String sources, String rolls, String amounts) throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "magic-missile");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "missileDamageSources",
+        sources);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "missileRoll",
+        rolls);
+    if ("ONE_ROLL".equals(rolls)) forceCombatDice(18, 12, 2);
+    else forceCombatDice(18, 12, 2, 3, 4);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:magic-missile")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'damage'->>'force')::integer
+        FROM combat_event WHERE encounter_id = ? AND type = 'DamageTaken' ORDER BY seq
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactlyElementsOf(
+            java.util.Arrays.stream(amounts.split("/")).map(Integer::valueOf).toList());
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+    "range, 400, VALIDATION_FAILED",
+    "total-cover, 422, CAST_NO_CLEAR_PATH",
+    "armor, 422, CAST_ARMOR_NOT_PROFICIENT",
+    "insufficient-slot, 400, VALIDATION_FAILED"
+  })
+  void failedSpellPreconditionsLeaveTheActionSlotAndLogUntouched(
+      String cause, int statusCode, String problem) throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "fireball", "fire-bolt");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    var cast =
+        combatAction(bout.url() + "/spells", bout.id())
+            .accept("application/problem+json")
+            .param("actorId", bout.first().toString())
+            .param(
+                "spellKey", cause.equals("total-cover") ? "srd-5.1:fire-bolt" : "srd-5.1:fireball")
+            .param("targetIds", bout.second().toString());
+    switch (cause) {
+      case "range" -> cast.param("targetDistanceFeet[" + bout.second() + "]", "151");
+      case "total-cover" -> cast.param("targetCover[" + bout.second() + "]", "total");
+      case "armor" -> {
+        jdbcTemplate.update(
+            "DELETE FROM pc_proficiency WHERE player_character_id = ? AND kind = 'armor'",
+            bout.left());
+        jdbcTemplate.update(
+            "UPDATE inventory_item SET equipment_slot = NULL WHERE player_character_id = ? AND equipment_slot = 'ARMOR'",
+            bout.left());
+        jdbcTemplate.update(
+            "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:chain-mail', 1, 'ARMOR')",
+            UUID.randomUUID(),
+            bout.left());
+      }
+      case "insufficient-slot" -> cast.param("slotLevel", "2");
+      default -> throw new AssertionError(cause);
+    }
+    long version = combatVersion(bout.id());
+    mockMvc
+        .perform(cast)
+        .andExpect(status().is(statusCode))
+        .andExpect(jsonPath("$.code").value(problem));
+    assertThat(spentSpellSlots(bout.left(), 3)).isZero();
+    assertThat(combatVersion(bout.id())).isEqualTo(version);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT type FROM combat_event WHERE encounter_id = ? AND type = 'SpellCast'
+        """,
+                String.class,
+                bout.id()))
+        .isEmpty();
+  }
+
+  @Test
+  void failedCounterspellAgainstAHigherSlotStillSpendsTheReactionSlot() throws Exception {
+    var bout = combatFixture(false);
+    pinScenarioPack(bout, BundledPacksFixture.fourthLevelSlot());
+    makeCaster(bout.left(), "wizard", 5, "fireball");
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(right, "wizard", 5, "counterspell");
+    forceCombatDice(18, 12, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 19);
+    submitBout(bout, "/start");
+    var waiting =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:fireball")
+                        .param("slotLevel", "4")
+                        .param("targetIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    var resolved = decideCombatReaction(bout, waiting, bout.second(), "srd-5.1:counterspell/3");
+    assertThat(resolved.path("outcome").asString()).isEqualTo("resolved");
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'damage'->>'fire')::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'DamageTaken'
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(4);
+    assertThat(spentSpellSlots(bout.left(), 4)).isOne();
+    assertThat(spentSpellSlots(right, 3)).isOne();
+  }
+
+  @Test
+  void restorationRefusesMissingOrInvalidChoicesAndCuresTheNamedDisease() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 5, "lesser-restoration");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    UUID disease = affliction(bout.second(), "DISEASE");
+    UUID other = affliction(bout.first(), "DISEASE");
+    UUID madness = affliction(bout.second(), "MADNESS_INDEFINITE");
+    String route = bout.url() + "/spells";
+    var rejects =
+        java.util.List.of(
+            Map.entry(java.util.Map.<String, String>of(), "REQUIRED"),
+            Map.entry(Map.of("effectId", other.toString()), "INCORRECT"),
+            Map.entry(Map.of("effectId", madness.toString()), "INCORRECT"),
+            Map.entry(Map.of("conditionKey", "srd-5.1:blinded"), "INCORRECT"),
+            Map.entry(Map.of("conditionKey", "srd-5.1:prone"), "INCORRECT"),
+            Map.entry(
+                Map.of("conditionKey", "srd-5.1:blinded", "effectId", disease.toString()),
+                "INCORRECT"));
+    for (var refusal : rejects) {
+      var form =
+          combatAction(route, bout.id())
+              .accept("application/problem+json")
+              .param("actorId", bout.first().toString())
+              .param("spellKey", "srd-5.1:lesser-restoration")
+              .param("targetIds", bout.second().toString());
+      refusal.getKey().forEach((field, value) -> form.param(field, value));
+      mockMvc
+          .perform(form)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].code").value(refusal.getValue()));
+    }
+    assertThat(spentSpellSlots(bout.left(), 2)).isZero();
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:lesser-restoration")
+                .param("targetIds", bout.second().toString())
+                .param("effectId", disease.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT state FROM affliction WHERE id = ?", String.class, disease))
+        .isEqualTo("ENDED");
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT state FROM affliction WHERE id IN (?, ?)", String.class, other, madness))
+        .containsExactly("ACTIVE", "ACTIVE");
+  }
+
+  @Test
+  void spellsWithoutChoicesRefuseBothFieldsAndDispelRequiresAnEffect() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "fireball", "dispel-magic");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    var fields =
+        Map.of(
+            "conditionKey",
+            "srd-5.1:blinded",
+            "effectId",
+            UUID.randomUUID().toString(),
+            "materialItemId",
+            UUID.randomUUID().toString());
+    for (var field : fields.entrySet())
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/spells", bout.id())
+                  .accept("application/problem+json")
+                  .param("actorId", bout.first().toString())
+                  .param("spellKey", "srd-5.1:fireball")
+                  .param("targetIds", bout.second().toString())
+                  .param(field.getKey(), field.getValue()))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value(field.getKey()))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .accept("application/problem+json")
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:dispel-magic")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("effectId"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    assertThat(spentSpellSlots(bout.left(), 3)).isZero();
+  }
+
+  @Test
+  void sceneCastsApplyAreaDamageAndUseTheCampaignVersionAndSharedSlotPool() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "fireball");
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(get(scene).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Fireball")));
+    forceCombatDice(2, 2, 2, 2, 2, 2, 2, 2, 19);
+    var cast =
+        result(
+            mockMvc
+                .perform(
+                    action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                        .header("HX-Request", "true")
+                        .param("casterId", bout.left().toString())
+                        .param("spellKey", "srd-5.1:fireball")
+                        .param("targetIds", target.toString())
+                        .param("targetDistanceFeet[" + target + "]", "120")
+                        .param("targetCover[" + target + "]", "total"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(cast.path("outcome").asString()).isEqualTo("resolved");
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'data'->'damage'->>'fire')::integer FROM campaign_event
+        WHERE campaign_id = ? AND type = 'SceneSpellEvent' AND payload->>'eventType' = 'DamageTaken'
+        """,
+                Integer.class,
+                bout.campaign()))
+        .containsExactly(8);
+  }
+
+  @Test
+  void sceneCounterspellUsesTheExistingAnswerRouteAndAlertsOnlyItsOwner() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "fireball");
+    UUID reactor =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(reactor, "wizard", 5, "counterspell");
+    String scene = createSpellScene(bout);
+    forceCombatDice();
+    var waiting =
+        result(
+            mockMvc
+                .perform(
+                    action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                        .header("HX-Request", "true")
+                        .param("casterId", bout.left().toString())
+                        .param("spellKey", "srd-5.1:fireball")
+                        .param("targetIds", reactor.toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_CAST");
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json")
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:fireball")
+                .param("targetIds", reactor.toString()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
+
+    UUID eligible =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, reactor);
+    UUID other =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, bout.left());
+    assertThat(
+            commands.recentEvents(bout.campaign(), eligible).stream()
+                .filter(event -> event.type().equals("CounterspellAlert"))
+                .map(event -> event.text()))
+        .containsExactly("A spell is being cast.");
+    assertThat(commands.recentEvents(bout.campaign(), other))
+        .noneMatch(event -> event.type().equals("CounterspellAlert"));
+    var answer =
+        result(
+            mockMvc
+                .perform(
+                    action(
+                            reactionRoute(bout, waiting) + "/answers",
+                            "combat-dm",
+                            bout.campaign(),
+                            bout.dm())
+                        .header("HX-Request", "true")
+                        .param("deciderId", reactor.toString())
+                        .param("choice", "use")
+                        .param("optionKey", "srd-5.1:counterspell/3"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(answer.path("outcome").asString()).isEqualTo("countered");
+    assertThat(spentSpellSlots(reactor, 3)).isOne();
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM campaign_event WHERE campaign_id = ? AND type = 'SceneSpellEvent'
+        AND payload->>'eventType' = 'SpellCast'
+        """,
+                Integer.class,
+                bout.campaign()))
+        .isEqualTo(2);
+  }
+
+  @Test
+  void sceneCureWoundsSpendsASlotWithoutAdvancingTheClock() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 5, "cure-wounds", "healing-word", "alarm");
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    jdbcTemplate.update("UPDATE player_character SET hp_current = 1 WHERE id = ?", target);
+    String scene = createSpellScene(bout);
+    settings.mode(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "ASK_AS_NEEDED");
+    long start = commands.readClock(bout.campaign(), bout.dm()).gameSeconds();
+    forceCombatDice(3, 4);
+    var cast =
+        action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+            .param("casterId", bout.left().toString())
+            .param("spellKey", "srd-5.1:cure-wounds")
+            .param("targetIds", target.toString());
+    mockMvc.perform(cast).andExpect(status().isSeeOther());
+    mockMvc.perform(cast).andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, target))
+        .isEqualTo(4);
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(start);
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:healing-word")
+                .param("targetIds", target.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(spentSpellSlots(bout.left(), 1)).isEqualTo(2);
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(start);
+  }
+
+  @Test
+  void sceneLongCastAdvancesClockAndSceneRejectsCellsAndActorId() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "alarm");
+    String scene = createSpellScene(bout);
+    long start = commands.readClock(bout.campaign(), bout.dm()).gameSeconds();
+    var cell =
+        action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+            .accept("application/problem+json")
+            .param("casterId", bout.left().toString())
+            .param("spellKey", "srd-5.1:alarm")
+            .param("targetCell", "1,1");
+    mockMvc
+        .perform(cell)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("targetCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json")
+                .param("actorId", bout.left().toString())
+                .param("spellKey", "srd-5.1:alarm"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("actorId"));
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json")
+                .param("spellKey", "srd-5.1:alarm"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("casterId"));
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(start);
+    assertThat(spentSpellSlots(bout.left(), 1)).isZero();
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:alarm"))
+        .andExpect(status().isSeeOther());
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(start + 60);
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+  }
+
+  @Test
+  void sceneCastRefusesAStaleCampaignVersionAndAnActiveEncounter() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "alarm");
+    String scene = createSpellScene(bout);
+    long version = commands.readClock(bout.campaign(), bout.dm()).version();
+    mockMvc
+        .perform(
+            post(scene + "/spells")
+                .with(user("combat-dm"))
+                .with(csrf())
+                .accept("application/problem+json")
+                .param("actionId", commands.newActionId().toString())
+                .param("expectedVersion", Long.toString(version - 1))
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:alarm"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CAMPAIGN_VERSION_CONFLICT"));
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json")
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:alarm"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ENCOUNTER_ACTIVE"));
+    assertThat(spentSpellSlots(bout.left(), 1)).isZero();
+  }
+
+  @Test
+  void counteredLongSceneCastAdvancesTheClockOnlyOnce() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "alarm");
+    UUID reactor =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(reactor, "wizard", 5, "counterspell");
+    String scene = createSpellScene(bout);
+    long start = commands.readClock(bout.campaign(), bout.dm()).gameSeconds();
+    forceCombatDice();
+    var waiting =
+        result(
+            mockMvc
+                .perform(
+                    action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                        .header("HX-Request", "true")
+                        .param("casterId", bout.left().toString())
+                        .param("spellKey", "srd-5.1:alarm"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_CAST");
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(start);
+    var answer =
+        action(reactionRoute(bout, waiting) + "/answers", "combat-dm", bout.campaign(), bout.dm())
+            .header("HX-Request", "true")
+            .param("deciderId", reactor.toString())
+            .param("choice", "use")
+            .param("optionKey", "srd-5.1:counterspell/3");
+    var resolved = result(mockMvc.perform(answer).andExpect(status().isOk()).andReturn());
+    assertThat(resolved.path("outcome").asString()).isEqualTo("countered");
+    mockMvc.perform(answer).andExpect(status().isOk());
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(start + 60);
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+    assertThat(spentSpellSlots(reactor, 3)).isOne();
+  }
+
+  @Test
+  void sceneRevivifyConsumesOnlyTheDiamondStackNamedByTheDm() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "revivify");
+    UUID fallen =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(fallen, "wizard", 5, "fireball");
+    jdbcTemplate.update(
+        "UPDATE pc_class_level SET raw_hit_points = 4 WHERE player_character_id = ?", fallen);
+    String scene = createSpellScene(bout);
+    forceCombatDice(6, 6, 6, 6, 6, 6, 6, 6, 2);
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", fallen.toString())
+                .param("spellKey", "srd-5.1:fireball")
+                .param("targetIds", fallen.toString()))
+        .andExpect(status().isSeeOther());
+    UUID selected = UUID.randomUUID();
+    UUID spare = UUID.randomUUID();
+    for (UUID diamond : java.util.List.of(selected, spare))
+      jdbcTemplate.update(
+          "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:components-revivify', 1, NULL)",
+          diamond,
+          bout.left());
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:revivify")
+                .param("targetIds", fallen.toString())
+                .param("materialItemId", selected.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, fallen))
+        .isOne();
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT id FROM inventory_item WHERE id IN (?, ?)", UUID.class, selected, spare))
+        .containsExactly(spare);
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->'data'->>'materialItemId' FROM campaign_event
+        WHERE campaign_id = ? AND type = 'SceneSpellEvent'
+        AND payload->>'eventType' = 'SpellMaterialConsumed'
+        """,
+                String.class,
+                bout.campaign()))
+        .containsExactly(selected.toString());
+  }
+
+  private String createSpellScene(CombatFixture bout) {
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Spellcasting scene",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.BRIGHT));
+    return "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+  }
+
+  @Test
+  void shockingGraspHasAdvantageAgainstMetalArmor() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "shocking-grasp");
+    UUID defender =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    jdbcTemplate.update(
+        """
+        UPDATE inventory_item SET equipment_slot = NULL
+        WHERE player_character_id = ? AND equipment_slot = 'ARMOR'
+        """,
+        defender);
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:chain-mail', 1, 'ARMOR')",
+        UUID.randomUUID(),
+        defender);
+    forceCombatDice(18, 12, 1, 19, 2, 3);
+    submitBout(bout, "/start");
+    var cast =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:shocking-grasp")
+                        .param("targetIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(cast.path("rolls").get(0).path("mode").asString()).isEqualTo("ADVANTAGE");
+    assertThat(cast.path("rolls").get(0).path("naturalD20").asInt()).isEqualTo(19);
+    assertThat(conditionEffects(defender)).contains("srd-5.1:reactions-blocked");
+  }
+
+  @Test
+  void shatterMakesAnInorganicCreatureSaveWithDisadvantage() throws Exception {
+    var bout = combatFixture(true);
+    makeCaster(bout.left(), "wizard", 5, "shatter");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "step7-test:training-creature"))
+        .andExpect(status().isSeeOther());
+    UUID construct =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND monster_key IS NOT NULL",
+            UUID.class,
+            bout.id());
+    forceCombatDice(18, 12, 8, 2, 2, 2, 19, 2);
+    submitBout(bout, "/start");
+    var cast =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:shatter")
+                        .param("targetIds", construct.toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    var save = cast.path("spellSaves").get(0);
+    assertThat(save.path("roll").path("mode").asString()).isEqualTo("DISADVANTAGE");
+    assertThat(save.path("success").asBoolean()).isFalse();
+  }
+
+  @Test
+  void chillTouchMakesTheUndeadAttackerRollWithDisadvantageAgainstItsCaster() throws Exception {
+    var bout = combatFixture(false);
+    pinScenarioPack(bout, BundledPacksFixture.stepEight());
+    makeCaster(bout.left(), "wizard", 5, "chill-touch");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "srd-5.1:undead-target"))
+        .andExpect(status().isSeeOther());
+    UUID undead =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND monster_key IS NOT NULL",
+            UUID.class,
+            bout.id());
+    forceCombatDice(18, 3, 12, 18, 1, 1, 19, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:chill-touch")
+                .param("targetIds", undead.toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    var attack =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/attacks", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", undead.toString())
+                        .param("targetId", bout.first().toString())
+                        .param("attackKey", "srd-5.1:undead-target-attack-0"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(attack.path("attack").path("roll").path("mode").asString())
+        .isEqualTo("DISADVANTAGE");
+    assertThat(attack.path("hit").asBoolean()).isFalse();
+  }
+
   @Test
   void failedConstitutionSaveEndsHasteWithoutReturningItsSlot() throws Exception {
     var bout = combatFixture(false);
@@ -4081,7 +5502,7 @@ class ApplicationFlowIT {
         jdbcTemplate.queryForObject(
             "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
     makeCaster(counter, "wizard", 5, "counterspell");
-    forceCombatDice(18, 12, 1, 1, 1, 1, 1, 1, 1, 1, 18);
+    forceCombatDice(18, 12);
     submitBout(bout, "/start");
     var waiting =
         result(
@@ -4107,8 +5528,27 @@ class ApplicationFlowIT {
     assertThat(spentSpellSlots(bout.left(), 3)).isOne();
     var nested = decideCombatReaction(bout, waiting, bout.second(), "srd-5.1:counterspell/3");
     assertThat(spentSpellSlots(counter, 3)).isOne();
-    var resolved = decideCombatReaction(bout, nested, bout.first(), "srd-5.1:counterspell/3");
-    assertThat(resolved.path("outcome").asString()).isEqualTo("resolved");
+    UUID window = UUID.fromString(nested.path("reactionWindowId").asString());
+    var restartDice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(restartDice.nextInt(6)).thenReturn(0);
+    org.mockito.Mockito.when(restartDice.nextInt(20)).thenReturn(17);
+    try (var restarted = restartWithDice(restartDice)) {
+      var service = restarted.getBean(EncounterCommands.class);
+      assertThat(service.reaction(bout.campaign(), bout.id(), bout.dm()).id()).isEqualTo(window);
+      var envelope =
+          new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+              commands.newActionId(), combatVersion(bout.id()));
+      var resolved =
+          service.answer(
+              bout.campaign(),
+              window,
+              bout.dm(),
+              envelope,
+              new ReactionAnswer(AnswerKind.ANSWER, bout.first(), "srd-5.1:counterspell/3", null));
+      assertThat(resolved.data().path("outcome").asString()).isEqualTo("resolved");
+      org.mockito.Mockito.verify(restartDice, org.mockito.Mockito.times(8)).nextInt(6);
+      org.mockito.Mockito.verify(restartDice).nextInt(20);
+    }
     assertThat(spentSpellSlots(bout.left(), 3)).isEqualTo(2);
     assertThat(spentSpellSlots(counter, 3)).isEqualTo(1);
     assertThat(
@@ -4172,6 +5612,99 @@ class ApplicationFlowIT {
     assertThat(conditionEffects(bout.left()).contains("concentration:srd-5.1:haste"))
         .isEqualTo(keepsOld);
     assertThat(spentSpellSlots(counter, 3)).isOne();
+  }
+
+  @Test
+  void sleepWorkedExampleSpendsPoolInInitiativeOrderAndSkipsUndead() throws Exception {
+    var bout = combatFixture(true);
+    pinScenarioPack(bout, BundledPacksFixture.stepEight());
+    makeCaster(bout.left(), "wizard", 5, "sleep");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "groupInitiative",
+        "false");
+    for (String monster :
+        java.util.List.of(
+            "step7-test:training-creature",
+            "step7-test:training-creature",
+            "step7-test:training-creature",
+            "srd-5.1:undead-target",
+            "step7-test:training-creature")) {
+      mockMvc
+          .perform(combatAction(bout.url() + "/combatants", bout.id()).param("monsterKey", monster))
+          .andExpect(status().isSeeOther());
+    }
+    var targets =
+        jdbcTemplate.queryForList(
+            """
+        SELECT id FROM combatant WHERE encounter_id = ? AND monster_key IS NOT NULL
+        ORDER BY ordinal
+        """,
+            UUID.class,
+            bout.id());
+    int[] current = {7, 7, 9, 13, 59};
+    for (int i = 0; i < current.length; i++)
+      jdbcTemplate.update(
+          """
+          UPDATE combatant SET npc_vitals = jsonb_set(
+            jsonb_set(npc_vitals, '{health,current}', to_jsonb(CAST(? AS integer))),
+            '{health,maximum}', to_jsonb(CAST(? AS integer)))
+          WHERE id = ?
+          """,
+          current[i],
+          current[i],
+          targets.get(i));
+    forceCombatDice(20, 17, 16, 15, 13, 12, 11, 8, 7, 5, 4, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:sleep")
+                .param(
+                    "targetIds",
+                    targets.reversed().stream().map(UUID::toString).toArray(String[]::new)))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'targetId' FROM combat_event WHERE encounter_id = ?
+        AND type = 'SpellConditionApplied' ORDER BY seq
+        """,
+                String.class,
+                bout.id()))
+        .containsExactlyElementsOf(targets.subList(0, 3).stream().map(UUID::toString).toList());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->>'poolRemaining')::integer FROM combat_event WHERE encounter_id = ?
+        AND type = 'SpellConditionApplied' ORDER BY seq
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(20, 13, 4);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/wake-ups", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("targetId", targets.get(2).toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'targetId' FROM combat_event WHERE encounter_id = ?
+        AND type = 'SpellEffectEnded'
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly(targets.get(2).toString());
   }
 
   @Test
@@ -4329,6 +5862,65 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void hastedDashLeavesTheRegularActionForCasting() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "haste");
+    UUID hasted =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(hasted, "wizard", 5, "mage-armor");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    for (String forbidden : java.util.List.of("dashes", "dodges", "spells")) {
+      var form =
+          combatAction(bout.url() + "/" + forbidden, bout.id())
+              .accept("application/problem+json")
+              .param("actorId", bout.first().toString())
+              .param("hasteAction", "true");
+      mockMvc
+          .perform(form)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("hasteAction"));
+    }
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:haste")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/dashes", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("hasteAction", "true"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("spellKey", "srd-5.1:mage-armor")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(conditionEffects(hasted)).contains("srd-5.1:mage-armored");
+    assertThat(spentSpellSlots(hasted, 1)).isOne();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'action' FROM combat_event WHERE encounter_id = ?
+        AND type = 'HasteActionUsed'
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("dash");
+  }
+
+  @Test
   void hasteAttackSpendsOnlyTheExtraActionAndRejectsASecondUse() throws Exception {
     var bout = combatFixture(false);
     makeCaster(bout.left(), "wizard", 5, "haste");
@@ -4402,7 +5994,7 @@ class ApplicationFlowIT {
                 "srd-5.1:shield",
                 "srd-5.1:burning-hands",
                 "srd-5.1:alarm",
-                "srd-5.1:sleep")
+                "srd-5.1:identify")
             .param("preparedSpellKeys", "srd-5.1:magic-missile", "srd-5.1:shield");
     String sheet =
         mockMvc
@@ -4436,7 +6028,7 @@ class ApplicationFlowIT {
         .perform(
             action(sheet + "/spell-preparations", "spell-dm", campaign, dm)
                 .param("spellKeys", "srd-5.1:magic-missile"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isUnprocessableContent());
     mockMvc
         .perform(
             action(sheet + "/ritual-casts", "spell-dm", campaign, dm)
@@ -4488,6 +6080,40 @@ class ApplicationFlowIT {
         .andExpect(status().isSeeOther());
     assertThat(spentSpellSlots(wizard, 1)).isOne();
     assertThat(commands.readClock(campaign, dm).gameSeconds()).isEqualTo(1_392);
+    UUID pearl = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:components-identify', 1, NULL)",
+        pearl,
+        wizard);
+    String ritual = sheet + "/ritual-casts";
+    mockMvc
+        .perform(
+            action(ritual, "spell-dm", campaign, dm)
+                .accept("application/problem+json")
+                .param("spellKey", "srd-5.1:detect-magic")
+                .param("materialItemId", pearl.toString()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("materialItemId"));
+    mockMvc
+        .perform(
+            action(ritual, "spell-dm", campaign, dm)
+                .accept("application/problem+json")
+                .param("spellKey", "srd-5.1:identify")
+                .param("effectId", UUID.randomUUID().toString()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("effectId"));
+    mockMvc
+        .perform(
+            action(ritual, "spell-dm", campaign, dm)
+                .param("spellKey", "srd-5.1:identify")
+                .param("materialItemId", pearl.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, pearl))
+        .isOne();
+    assertThat(spentSpellSlots(wizard, 1)).isOne();
+    assertThat(commands.readClock(campaign, dm).gameSeconds()).isEqualTo(2_052);
   }
 
   private void makeCaster(UUID character, String classKey, int level, String... spells) {
