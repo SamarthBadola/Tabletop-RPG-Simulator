@@ -78,7 +78,7 @@ class FallRulesTest {
 
   @Test
   void theDmOverrideOfNoneIsRecordedOnTheFall() {
-    var fall = Fall.pending(UUID.randomUUID(), CREATURE, 30, "DM", null).overridden(0);
+    var fall = Fall.pending(new UUID(0, 99), CREATURE, 30, "DM", null).overridden(0);
     assertThat(fall.overrideDice()).isZero();
     assertThat(fall.landing(false, false).avoidsDamage()).isTrue();
   }
