@@ -3672,6 +3672,56 @@ class ApplicationFlowIT {
     }
   }
 
+  @Test
+  void coldInstanceResumesALegendaryWindowAndSpendsThePointOnce() throws Exception {
+    var bout = combatFixture(true);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "step7-test:legendary-creature"))
+        .andExpect(status().isSeeOther());
+    UUID dragon =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE monster_key = 'step7-test:legendary-creature'",
+            UUID.class);
+    forceCombatDice(18, 12, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .header("HX-Request", "true")
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isOk());
+    long version = combatVersion(bout.id());
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+
+    try (var restarted = restartWithDice(dice)) {
+      var service = restarted.getBean(EncounterCommands.class);
+      var prompt = service.reaction(bout.campaign(), bout.id(), bout.dm());
+      assertThat(prompt.prompt().point().name()).isEqualTo("ON_TURN_END");
+      assertThat(prompt.prompt().decider()).isEqualTo(dragon);
+      var envelope =
+          new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+              commands.newActionId(), version);
+      var answer = new ReactionAnswer(AnswerKind.ANSWER, dragon, "legendary:0", null);
+      service.answer(bout.campaign(), prompt.id(), bout.dm(), envelope, answer);
+      service.answer(bout.campaign(), prompt.id(), bout.dm(), envelope, answer);
+      assertThat(service.reaction(bout.campaign(), bout.id(), bout.dm())).isNull();
+      org.mockito.Mockito.verifyNoInteractions(dice);
+    }
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT legendary_points FROM combatant WHERE id = ?", Long.class, dragon))
+        .isEqualTo(2L);
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'option' FROM combat_event WHERE type = 'LegendaryActionUsed'",
+                String.class))
+        .containsExactly("Detect");
+    assertThat(jdbcTemplate.queryForObject("SELECT acting_id FROM encounter", UUID.class))
+        .isEqualTo(bout.second());
+  }
+
   private org.springframework.context.ConfigurableApplicationContext restartWithDice(
       EncounterDice dice) {
     return new SpringApplicationBuilder(RpgApplication.class)
