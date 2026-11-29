@@ -909,6 +909,8 @@ public class CombatSpellcasting {
         SpellRemedies.dispel(context, request, caster, slot, effect);
       } else if (type.equals("revive")) {
         SpellRemedies.revive(context, targets.getFirst());
+      } else if (type.equals("create_creature")) {
+        MonsterSpawns.create(context, request, spell, slot, effect);
       } else if (type.equals("teleport")) {
         context.dm("TeleportResolved", Map.of("combatantId", request.actor(), "distanceLimit", 30));
       } else if (type.equals("hp_pool")) {
@@ -1215,7 +1217,10 @@ public class CombatSpellcasting {
           UUID itemId,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          UUID identifyItemId) {
+          UUID identifyItemId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String creatureKey) {
     public Cast {
       targetIds = List.copyOf(targetIds);
       sculptedTargetIds =

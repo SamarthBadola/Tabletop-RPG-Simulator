@@ -1113,6 +1113,23 @@ public class EncounterCommands {
       write(() -> store.add(encounter, entry));
     }
 
+    void queueCreatures(String monster, int count, UUID controller, String spell) {
+      UUID campaign = table.campaign();
+      UUID id = ServerIds.at(Instant.now());
+      write(() -> store.queueCreature(campaign, id, monster, count, controller, spell));
+      dm("CreatureQueued", Map.of("monsterKey", monster, "count", count, "spellKey", spell));
+    }
+
+    /** Creatures that spells made outside an encounter join when the encounter starts. */
+    void joinQueuedCreatures() {
+      UUID campaign = table.campaign();
+      var queued = store.queuedCreatures(campaign);
+      if (queued.isEmpty()) return;
+      for (var creature : queued)
+        MonsterSpawns.spawn(this, creature.monster(), creature.count(), creature.controller());
+      write(() -> store.clearQueuedCreatures(campaign));
+    }
+
     void remove(UUID id) {
       remember(id);
       entries.remove(id);

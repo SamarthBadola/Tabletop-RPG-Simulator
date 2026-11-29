@@ -311,10 +311,13 @@ final class ContentVocabulary {
     monster(
         entries,
         "create_creature",
-        "\"monster\"",
+        "\"monsters\"",
         """
-        "monster":{"$ref":"common.schema.json#/$defs/key"},
-        "count":{"type":"integer","minimum":1,"maximum":20},"controller":{"enum":["dm","caster"]}
+        "monsters":{"type":"array","minItems":1,"uniqueItems":true,
+         "items":{"$ref":"common.schema.json#/$defs/key"}},
+        "count":{"type":"integer","minimum":1,"maximum":20},
+        "extraPerSlot":{"type":"integer","minimum":0,"maximum":10},
+        "controller":{"enum":["dm","caster"]}
         """);
     monster(
         entries,

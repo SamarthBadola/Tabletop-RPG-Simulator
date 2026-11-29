@@ -468,7 +468,8 @@ class EncounterController {
         trigger,
         form.spellChoiceId("materialItemId"),
         form.spellChoiceId("itemId"),
-        form.spellChoiceId("identifyItemId"));
+        form.spellChoiceId("identifyItemId"),
+        form.optional("creatureKey"));
   }
 
   @PostMapping("/{id}/readied-spell-triggers")

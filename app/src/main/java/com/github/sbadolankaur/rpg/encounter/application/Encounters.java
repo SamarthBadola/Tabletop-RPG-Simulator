@@ -396,7 +396,7 @@ public class Encounters {
         });
   }
 
-  private static void scheduleArrival(Context context, UUID row, boolean nextRound) {
+  static void scheduleArrival(Context context, UUID row, boolean nextRound) {
     var entry = context.entries.get(row);
     var current = context.entries.get(context.table.acting());
     boolean passed = current != null && ORDER.compare(entry, current) <= 0;
@@ -446,6 +446,7 @@ public class Encounters {
           if (context.table.phase() != Phase.SETUP)
             throw new CampaignException(Code.ENCOUNTER_STARTED);
           if (store.hasRunning(cp, id)) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
+          context.joinQueuedCreatures();
           if (context.entries.size() < 2 || !context.entries.keySet().containsAll(chosen))
             throw EncounterCommands.invalid();
           if (context.entries.values().stream()
@@ -484,7 +485,7 @@ public class Encounters {
         });
   }
 
-  private static int initiative(Context context, UUID id, int modifier, RollMode mode) {
+  static int initiative(Context context, UUID id, int modifier, RollMode mode) {
     var roll = CombatRolls.d20("Initiative modifier", modifier, mode, context.random());
     context.dice("Initiative", id, roll);
     context.recharge(
@@ -493,7 +494,7 @@ public class Encounters {
     return roll.total();
   }
 
-  private static void assignInitiative(Context context, Entry entry, int initiative) {
+  static void assignInitiative(Context context, Entry entry, int initiative) {
     for (var other : List.copyOf(context.entries.values())) {
       if (other.id().equals(entry.id()) || !present(other)) continue;
       if (Integer.valueOf(initiative).equals(other.initiative()))

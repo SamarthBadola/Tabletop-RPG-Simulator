@@ -29,6 +29,18 @@
     "srd-5.1:cleric",
     "srd-5.1:wizard"
   ],
-  "tier": 0,
-  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, you animate or reassert control over two additional undead creatures for each slot level above 3rd. Each of the creatures must come from a different corpse or pile of bones."
+  "tier": 2,
+  "higherLevel": "At Higher Levels. When you cast this spell using a spell slot of 4th level or higher, you animate or reassert control over two additional undead creatures for each slot level above 3rd. Each of the creatures must come from a different corpse or pile of bones.",
+  "effects": [
+    {
+      "type": "create_creature",
+      "monsters": [
+        "srd-5.1:skeleton",
+        "srd-5.1:zombie"
+      ],
+      "count": 1,
+      "controller": "caster",
+      "extraPerSlot": 2
+    }
+  ]
 }

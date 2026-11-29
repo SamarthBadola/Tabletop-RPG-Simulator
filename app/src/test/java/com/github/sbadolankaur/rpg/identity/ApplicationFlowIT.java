@@ -7783,6 +7783,55 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void animateDeadCastInASceneQueuesUndeadThatJoinTheNextEncounterWithoutExperience()
+      throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "animate-dead");
+    addLairMonster(bout, "srd-5.1:goblin");
+    String scene = createSpellScene(bout);
+    // A creature the spell does not offer is refused before any slot is spent.
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json")
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:animate-dead")
+                .param("creatureKey", "srd-5.1:wolf"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("creatureKey"));
+    assertThat(spentSpellSlots(bout.left(), 3)).isZero();
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:animate-dead")
+                .param("creatureKey", "srd-5.1:skeleton"))
+        .andExpect(status().isSeeOther());
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT creature_count FROM queued_creature WHERE campaign_id = ?",
+                Integer.class,
+                bout.campaign()))
+        .isEqualTo(1);
+    forceCombatDice(2, 1, 18, 9);
+    submitBout(bout, "/start");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT created FROM combatant WHERE encounter_id = ? AND monster_key = 'srd-5.1:skeleton'",
+                Boolean.class,
+                bout.id()))
+        .isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM queued_creature WHERE campaign_id = ?",
+                Integer.class,
+                bout.campaign()))
+        .isZero();
+    assertThat(lairView(bout).encounterXp()).isEqualTo(50);
+  }
+
+  @Test
   void aWerewolfChangesFormAndOnlyTheActionsOfThatFormRemain() throws Exception {
     var bout = combatFixture(false);
     UUID werewolf = addLairMonster(bout, "srd-5.1:werewolf");
