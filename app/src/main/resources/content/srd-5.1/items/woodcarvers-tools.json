@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:woodcarvers-tools",
+  "name": "Woodcarver’s tools",
+  "cost": 100,
+  "weight": 500,
+  "tier": 0,
+  "category": "tool",
+  "text": "Woodcarver's tools 1 gp 5 lb."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:alchemists-supplies",
+  "name": "Alchemist’s supplies",
+  "cost": 5000,
+  "weight": 800,
+  "tier": 0,
+  "category": "tool",
+  "text": "Alchemist's supplies 50 gp 8 lb."
+}

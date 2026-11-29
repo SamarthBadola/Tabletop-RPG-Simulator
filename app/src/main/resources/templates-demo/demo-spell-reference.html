@@ -5,6 +5,10 @@
 <main>
     <a th:href="@{/campaigns/{campaign}(campaign=${campaignId})}">Campaign</a>
     <h1>Spell reference</h1>
+    <nav aria-label="Rules reference">
+        <a th:href="@{/campaigns/{campaign}/rules/spells(campaign=${campaignId})}" aria-current="page">Spells</a>
+        <a th:href="@{/campaigns/{campaign}/rules/items(campaign=${campaignId})}">Items</a>
+    </nav>
     <form method="get" th:action="@{/campaigns/{campaign}/rules/spells(campaign=${campaignId})}">
         <label>Find a spell <input type="search" name="q" th:value="${query}" maxlength="100"></label>
         <button type="submit">Search</button>

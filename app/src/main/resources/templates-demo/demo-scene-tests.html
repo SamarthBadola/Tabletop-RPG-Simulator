@@ -5,6 +5,20 @@
     <h1 th:text="${view.name}"></h1>
     <div th:replace="~{demo-encounter :: reaction}"></div>
     <section th:unless="${reaction != null}">
+        <th:block th:each="caster : ${view.subjects}">
+            <form th:each="item : ${caster.equipment}" th:if="${!item.spellKey.isEmpty() and item.slot != null}"
+                  th:action="@{${commandPath + '/spells'}}" method="post">
+                <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                <input type="hidden" name="casterId" th:value="${caster.id}">
+                <input type="hidden" name="spellKey" th:value="${item.spellKey}">
+                <input type="hidden" name="itemId" th:value="${item.id}">
+                <label>Cast at level <input type="number" name="slotLevel" min="1" max="9" value="1" required></label>
+                <label>Targets <select name="targetIds" required multiple>
+                    <option th:each="target : ${view.subjects}" th:value="${target.id}" th:text="${target.name}"></option>
+                </select></label>
+                <button type="submit" th:text="|${caster.name} casts from ${item.label}|"></button>
+            </form>
+        </th:block>
         <form th:each="caster : ${view.subjects}" th:unless="${caster.spells.isEmpty()}"
               th:action="@{${commandPath + '/spells'}}" method="post">
             <th:block th:replace="~{demo-encounter :: command}"></th:block>
@@ -42,6 +56,14 @@
                         <option th:each="effect : ${target.effects}" th:value="${effect.id}" th:text="${effect.name}"></option>
                     </optgroup>
                 </select></label>
+                <label th:if="${caster.spells.?[key == 'srd-5.1:identify'].size() > 0}">Item for Identify
+                    <select name="identifyItemId">
+                        <option value="">Choose an item</option>
+                        <optgroup th:each="target : ${view.subjects}" th:label="${target.name}">
+                            <option th:each="item : ${target.equipment.?[unidentified]}" th:value="${item.id}" th:text="${item.label}"></option>
+                        </optgroup>
+                    </select>
+                </label>
                 <label th:unless="${caster.materials.isEmpty()}">Priced material
                     <select name="materialItemId">
                         <option value="">DM confirms the material</option>

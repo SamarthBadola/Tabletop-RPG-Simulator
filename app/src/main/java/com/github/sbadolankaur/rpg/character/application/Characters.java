@@ -9,6 +9,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignTimeEffects;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore;
@@ -24,6 +25,12 @@ import com.github.sbadolankaur.rpg.engine.character.CharacterRules;
 import com.github.sbadolankaur.rpg.engine.content.ContentExpression;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
+import com.github.sbadolankaur.rpg.engine.equipment.AttunedItem;
+import com.github.sbadolankaur.rpg.engine.equipment.Attunement;
+import com.github.sbadolankaur.rpg.engine.equipment.AttunementException;
+import com.github.sbadolankaur.rpg.engine.equipment.CurrencyLedger;
+import com.github.sbadolankaur.rpg.engine.equipment.Denomination;
+import com.github.sbadolankaur.rpg.engine.equipment.InsufficientFundsException;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AbilityScores;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
@@ -35,6 +42,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -51,6 +59,7 @@ public class Characters {
   private final CharacterStore store;
   private final SpellBooks books;
   private final ReactionStore reactions;
+  private final CampaignTimeEffects time;
   private final SecureRandom random = new SecureRandom();
 
   Characters(
@@ -59,13 +68,15 @@ public class Characters {
       CampaignSettings settings,
       CharacterStore store,
       ReactionStore reactions,
-      SpellBooks books) {
+      SpellBooks books,
+      @org.springframework.context.annotation.Lazy CampaignTimeEffects time) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.settings = settings;
     this.store = store;
     this.books = books;
     this.reactions = reactions;
+    this.time = time;
   }
 
   @Transactional(readOnly = true)
@@ -89,6 +100,13 @@ public class Characters {
         .filter(header -> !exclude.contains(header.id()))
         .map(header -> CharacterSheets.derive(store.read(header), catalog, effective, true))
         .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<CharacterSheets.View> clockSheets(UUID campaign, UUID member) {
+    campaigns.requireMember(campaign, member);
+    return list(
+        campaign, member, true, catalog(campaign, member), settings.effective(campaign, member));
   }
 
   private List<CharacterSheets.View> list(
@@ -243,7 +261,7 @@ public class Characters {
                   form.fightingStyleKey(),
                   hp,
                   0,
-                  copper,
+                  CharacterStore.Coins.fromCopper(copper),
                   0);
           store.create(
               header,
@@ -651,6 +669,32 @@ public class Characters {
                     new CampaignException.FieldError("classKey", "UNKNOWN_VALUE")));
   }
 
+  public void requireCarryCapacity(
+      UUID campaign, UUID actor, UUID character, String itemKey, int quantity) {
+    var rights = access(campaign, actor, character);
+    requireCarryCapacity(
+        store.read(rights.character()),
+        catalog(campaign, actor),
+        settings.effective(campaign, actor),
+        itemKey,
+        quantity);
+  }
+
+  private static void requireCarryCapacity(
+      State state, CharacterCatalog catalog, SettingsView effective, String itemKey, int quantity) {
+    if ("OFF".equals(effective.get("encumbranceRule", String.class))) return;
+    var load =
+        CharacterSheets.encumbrance(
+            state, catalog, effective, CharacterSheets.scores(state, catalog).score(Ability.STR));
+    long weight =
+        load.totalWeight() + (long) quantity * catalog.require("item", itemKey).number("weight");
+    if (weight > load.capacity()) {
+      throw CampaignException.ruleRefusal(
+          new CampaignException.FieldError("itemId", "OUT_OF_RANGE"),
+          Map.of("weight", weight, "limit", load.capacity()));
+    }
+  }
+
   public Reply edit(UUID campaign, UUID actor, UUID id, Envelope envelope, Edit form) {
     access(campaign, actor, id);
     return commands.runForMember(
@@ -668,11 +712,124 @@ public class Characters {
           if (store.inActiveEncounter(id) && !form.section().equals("details")) {
             throw new CampaignException(Code.ENCOUNTER_ACTIVE);
           }
+          String overrideNote = form.slotOverrideNote();
+          if (overrideNote != null) {
+            requireDm(rights);
+            if (!"inventory".equals(form.section())
+                || overrideNote.isBlank()
+                || overrideNote.length() > 200)
+              throw new CampaignException(
+                  new CampaignException.FieldError("slotOverrideNote", "INCORRECT"));
+          }
+          long elapsed = 0;
           switch (form.section()) {
             case "details" -> store.rename(id, name(form.name()));
             case "inventory" -> {
-              validateEquipment(state, catalog, form.equipment());
-              store.equip(id, form.equipment());
+              var overrides = validateEquipment(state, catalog, form.equipment(), overrideNote);
+              elapsed = armorChangeSeconds(state, catalog, form.equipment());
+              store.equip(id, form.equipment(), overrides);
+            }
+            case "container" -> {
+              var item = heldItem(state, form.itemId());
+              if (form.containerId() != null) {
+                var container = heldItem(state, form.containerId());
+                var bag = catalog.require("item", container.key()).object("container");
+                if (item.id().equals(container.id())
+                    || container.quantity() != 1
+                    || container.container() != null
+                    || !bag.has("capacity")
+                    || catalog.require("item", item.key()).has("container"))
+                  throw new CampaignException(
+                      new CampaignException.FieldError("containerId", "INCORRECT"));
+                long carried =
+                    state.inventory().stream()
+                        .filter(
+                            child ->
+                                container.id().equals(child.container())
+                                    && !item.id().equals(child.id()))
+                        .mapToLong(
+                            child ->
+                                (long) child.quantity()
+                                    * catalog.require("item", child.key()).number("weight"))
+                        .sum();
+                long total =
+                    carried
+                        + (long) item.quantity()
+                            * catalog.require("item", item.key()).number("weight");
+                if (total > bag.number("capacity"))
+                  throw CampaignException.ruleRefusal(
+                      new CampaignException.FieldError("containerId", "OUT_OF_RANGE"));
+              } else if (item.container() == null) {
+                throw new CampaignException(
+                    new CampaignException.FieldError("itemId", "INCORRECT"));
+              }
+              if (form.containerId() == null)
+                requireCarryCapacity(
+                    state,
+                    catalog,
+                    settings.effective(campaign, actor),
+                    item.key(),
+                    item.quantity());
+              store.saveInventoryItem(id, item.storedIn(form.containerId()));
+            }
+            case "attune" -> {
+              var item = heldItem(state, form.itemId());
+              if (!catalog.require("item", item.key()).flag("requiresAttunement")) throw invalid();
+              var attuned =
+                  state.inventory().stream()
+                      .filter(row -> id.equals(row.attunedTo()))
+                      .map(row -> new AttunedItem(row.id().toString(), row.key()))
+                      .toList();
+              boolean alive = state.header().hp() > 0 || state.combat().failures() < 3;
+              try {
+                elapsed =
+                    Attunement.attune(
+                            new Attunement.Snapshot(id.toString(), alive, false, attuned),
+                            new Attunement.Candidate(
+                                item.id().toString(),
+                                item.key(),
+                                item.attunedTo() == null ? null : item.attunedTo().toString(),
+                                true))
+                        .clockAdvanceSeconds();
+              } catch (AttunementException refused) {
+                throw invalid();
+              }
+              store.setAttunedTo(item.id(), id);
+            }
+            case "unattune" -> {
+              var item = heldItem(state, form.itemId());
+              if (!id.equals(item.attunedTo())) throw invalid();
+              elapsed = Attunement.ATTUNE_SECONDS;
+              store.setAttunedTo(item.id(), null);
+            }
+            case "identify" -> {
+              requireDm(rights);
+              store.setIdentified(heldItem(state, form.itemId()).id(), true);
+            }
+            case "pay" -> {
+              if (form.cost() == null || form.cost() < 1) throw invalid();
+              var held = store.coins(id);
+              var ledger =
+                  CurrencyLedger.of(
+                      Map.of(
+                          Denomination.CP, held.copper(),
+                          Denomination.SP, held.silver(),
+                          Denomination.EP, held.electrum(),
+                          Denomination.GP, held.gold(),
+                          Denomination.PP, held.platinum()));
+              try {
+                var after = ledger.pay(form.cost(), form.useElectrum()).ledger();
+                store.saveCoins(
+                    id,
+                    new CharacterStore.Coins(
+                        after.count(Denomination.CP),
+                        after.count(Denomination.SP),
+                        after.count(Denomination.EP),
+                        after.count(Denomination.GP),
+                        after.count(Denomination.PP)));
+              } catch (InsufficientFundsException refused) {
+                throw invalid();
+              }
             }
             case "resources" -> {
               if (form.used() == null
@@ -733,42 +890,85 @@ public class Characters {
             }
             default -> throw invalid();
           }
-          return Change.at(
-              clock,
+          if (List.of("inventory", "attune", "unattune").contains(form.section())
+              && state.header().hp() > 0) {
+            int oldMaximum =
+                CharacterRules.maximumHp(CharacterSheets.scores(state, catalog), state.rawHealth());
+            var current = store.read(rights.character());
+            int nextMaximum =
+                CharacterRules.maximumHp(
+                    CharacterSheets.scores(current, catalog), current.rawHealth());
+            if (oldMaximum != nextMaximum)
+              store.hitPoints(
+                  id,
+                  HitPointRules.afterMaximumChange(state.header().hp(), oldMaximum, nextMaximum),
+                  state.header().temporaryHp());
+          }
+          var advance =
+              elapsed == 0
+                  ? Change.unchanged(clock, Map.of())
+                  : time.advance(campaign, actor, clock.gameSeconds(), elapsed);
+          return new Change(
+              advance.gameSeconds(),
               "CharacterEdited",
               Audience.DM,
               Map.of("characterId", id, "edit", form),
-              Map.of("characterId", id));
+              Map.of("characterId", id),
+              advance.settingsRead(),
+              advance.events());
         });
   }
 
-  private static void validateEquipment(
+  private static CharacterStore.Item heldItem(State state, UUID itemId) {
+    if (itemId == null) throw invalid();
+    return state.inventory().stream()
+        .filter(row -> row.id().equals(itemId))
+        .findFirst()
+        .orElseThrow(Characters::invalid);
+  }
+
+  private static int armorChangeSeconds(
       State state, CharacterCatalog catalog, Map<UUID, String> slots) {
-    var occupied = new HashSet<String>();
-    for (var assignment : slots.entrySet()) {
-      var item =
-          state.inventory().stream()
-              .filter(row -> row.id().equals(assignment.getKey()))
-              .findFirst()
-              .orElseThrow(Characters::invalid);
-      var definition = catalog.require("item", item.key());
-      String category = definition.text("category");
-      boolean weapon = category.equals("weapon");
-      boolean twoHanded =
-          definition.object("weaponData").strings("properties").contains("two_handed");
-      String slot = assignment.getValue();
-      boolean eligible =
-          switch (slot) {
-            case "ARMOR" -> category.equals("armor");
-            case "MAIN_HAND" -> weapon && !twoHanded;
-            case "OFF_HAND" -> category.equals("shield") || (weapon && !twoHanded);
-            case "BOTH_HANDS" -> weapon;
-            default -> false;
+    int seconds = 0;
+    for (var item : state.inventory()) {
+      boolean worn = "ARMOR".equals(item.slot());
+      boolean changing = "ARMOR".equals(slots.get(item.id())) != worn;
+      if (!changing) continue;
+      String dexterity = catalog.require("item", item.key()).object("armorData").text("dexterity");
+      seconds +=
+          switch (dexterity) {
+            case "none" -> worn ? 300 : 600;
+            case "capped" -> worn ? 60 : 300;
+            default -> 60;
           };
-      if (!eligible || !occupied.add(slot)) throw invalid();
     }
-    if (occupied.contains("BOTH_HANDS")
-        && (occupied.contains("MAIN_HAND") || occupied.contains("OFF_HAND"))) throw invalid();
+    return seconds;
+  }
+
+  private static Map<UUID, String> validateEquipment(
+      State state, CharacterCatalog catalog, Map<UUID, String> slots, String overrideNote) {
+    var occupied = new HashSet<String>();
+    var overrides = new LinkedHashMap<UUID, String>();
+    int matched = 0;
+    for (var item : state.inventory()) {
+      String slot = slots.get(item.id());
+      if (slot == null) continue;
+      matched++;
+      var definition = catalog.require("item", item.key());
+      if (item.container() != null || !CharacterSheets.selectableSlots(definition).contains(slot))
+        throw new CampaignException(new CampaignException.FieldError("equipment", "INCORRECT"));
+      if (slot.equals(item.slot()) && item.slotOverrideNote() != null) {
+        overrides.put(item.id(), item.slotOverrideNote());
+      } else if (!occupied.add(slot)) {
+        if (overrideNote == null || !CharacterSheets.wornSlot(slot))
+          throw new CampaignException(new CampaignException.FieldError("equipment", "INCORRECT"));
+        overrides.put(item.id(), overrideNote);
+      }
+    }
+    if (matched != slots.size()
+        || occupied.contains("BOTH_HANDS")
+            && (occupied.contains("MAIN_HAND") || occupied.contains("OFF_HAND"))) throw invalid();
+    return overrides;
   }
 
   private static CampaignException incorrectAbilityMethod() {
@@ -909,5 +1109,14 @@ public class Characters {
       String conditionKey,
       boolean addCondition,
       String resourceKey,
-      Integer used) {}
+      Integer used,
+      UUID itemId,
+      Integer cost,
+      boolean useElectrum,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID containerId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String slotOverrideNote) {}
 }

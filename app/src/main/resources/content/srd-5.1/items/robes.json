@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:robes",
+  "name": "Robes",
+  "cost": 100,
+  "weight": 400,
+  "tier": 0,
+  "category": "gear",
+  "text": "Robes 1 gp 4 lb."
+}

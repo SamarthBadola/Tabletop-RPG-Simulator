@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:piton",
+  "name": "Piton",
+  "cost": 5,
+  "weight": 25,
+  "tier": 0,
+  "category": "gear",
+  "text": "Piton 5 cp 1/4 lb."
+}

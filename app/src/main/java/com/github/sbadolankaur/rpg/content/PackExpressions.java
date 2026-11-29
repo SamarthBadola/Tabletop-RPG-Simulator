@@ -137,6 +137,8 @@ final class PackExpressions {
   }
 
   private static Map<String, Type> variables(ContentKind kind, String pointer, String expression) {
+    if (kind == ContentKind.ITEM && pointer.equals("/activation/chargeCost"))
+      return Map.of("slot_level", Type.INT);
     var available = new HashMap<String, Type>();
     boolean character =
         switch (kind) {

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:clothes-fine",
+  "name": "Clothes, fine",
+  "cost": 1500,
+  "weight": 600,
+  "tier": 0,
+  "category": "gear",
+  "text": "Clothes, fine 15 gp 6 lb."
+}

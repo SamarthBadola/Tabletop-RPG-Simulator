@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-silver-or-1-sq-yd-of-linen",
+  "name": "1 lb. of silver or 1 sq. yd. of linen",
+  "cost": 500,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "5 gp 1 lb. of silver or 1 sq. yd. of linen"
+}

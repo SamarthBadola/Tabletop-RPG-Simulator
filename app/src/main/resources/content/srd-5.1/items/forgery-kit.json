@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:forgery-kit",
+  "name": "Forgery kit",
+  "cost": 1500,
+  "weight": 500,
+  "tier": 0,
+  "category": "tool",
+  "text": "Forgery kit 15 gp 5 lb."
+}

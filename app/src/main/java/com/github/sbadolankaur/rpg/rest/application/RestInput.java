@@ -25,7 +25,10 @@ public record RestInput(
     Map<UUID, Map<Integer, Integer>> recoverHitDice,
     Map<UUID, Map<Integer, Integer>> arcaneRecovery,
     List<UUID> songOfRestPerformerIds,
-    List<UUID> songOfRestExcludedIds) {
+    List<UUID> songOfRestExcludedIds,
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        Map<UUID, UUID> studyItemId) {
 
   public RestInput {
     participantIds = List.copyOf(participantIds);
@@ -36,6 +39,7 @@ public record RestInput(
     arcaneRecovery = sortedChoices(arcaneRecovery);
     songOfRestPerformerIds = List.copyOf(songOfRestPerformerIds);
     songOfRestExcludedIds = List.copyOf(songOfRestExcludedIds);
+    studyItemId = sorted(studyItemId == null ? Map.of() : studyItemId);
   }
 
   Request toRequest(boolean spendAllowed) {
@@ -49,6 +53,7 @@ public record RestInput(
     checkParticipants(participants, ateAndDrank, "ateAndDrank", kind == Kind.LONG);
     checkParticipants(participants, recoverHitDice, "recoverHitDice", kind == Kind.LONG);
     checkParticipants(participants, arcaneRecovery, "arcaneRecovery", kind == Kind.SHORT);
+    checkParticipants(participants, studyItemId, "studyItemId", kind == Kind.SHORT);
     if (!songOfRestExcludedIds.isEmpty()
         && (kind != Kind.SHORT || !participants.containsAll(songOfRestExcludedIds)))
       throw invalid("songOfRestExcludedIds", "INCORRECT");

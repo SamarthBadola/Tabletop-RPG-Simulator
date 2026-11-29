@@ -37,6 +37,19 @@
                     </label>
                 </th:block>
                 <th:block th:unless="${longRest}">
+                    <label th:unless="${character.inventory.?[canIdentify].isEmpty()}">
+                        Study one unidentified item
+                        <select th:name="|studyItemId[${character.id}]|">
+                            <option value="">Do not study an item</option>
+                            <option th:each="item : ${character.inventory.?[canIdentify]}"
+                                    th:value="${item.id}" th:text="${item.name}"
+                                    th:selected="${item.id == input.studyItemId.get(character.id)}"></option>
+                        </select>
+                    </label>
+                    <th:block th:with="studyItem=${studyItems.get(character.id)}">
+                        <p th:if="${studyItem != null}"
+                           th:text="${studyItem.reveals ? 'Completing the rest identifies ' + studyItem.name + '.' : 'The interrupted rest will not identify the item.'}"></p>
+                    </th:block>
                     <label th:if="${!character.features.?[key == 'srd-5.1:song-of-rest'].isEmpty()}">
                         <input type="checkbox" name="songOfRestPerformerIds" th:value="${character.id}"
                                th:checked="${input.songOfRestPerformerIds.contains(character.id)}"> Perform Song of Rest

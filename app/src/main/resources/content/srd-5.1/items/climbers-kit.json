@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:climbers-kit",
+  "name": "Climber’s kit",
+  "cost": 2500,
+  "weight": 1200,
+  "tier": 0,
+  "category": "gear",
+  "text": "Climber's kit 25 gp 12 lb."
+}

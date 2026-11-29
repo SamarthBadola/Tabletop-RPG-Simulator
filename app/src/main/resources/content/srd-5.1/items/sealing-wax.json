@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:sealing-wax",
+  "name": "Sealing wax",
+  "cost": 50,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Sealing wax 5 sp —"
+}

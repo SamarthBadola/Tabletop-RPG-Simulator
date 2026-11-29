@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:warship",
+  "name": "Warship",
+  "cost": 2500000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Warship 25,000 gp 2½ mph"
+}

@@ -46,7 +46,11 @@ public final class CampaignException extends RuntimeException {
   }
 
   public static CampaignException ruleRefusal(FieldError field) {
-    return new CampaignException(Code.VALIDATION_FAILED, 0, List.of(field), Map.of(), true);
+    return ruleRefusal(field, Map.of());
+  }
+
+  public static CampaignException ruleRefusal(FieldError field, Map<String, ?> details) {
+    return new CampaignException(Code.VALIDATION_FAILED, 0, List.of(field), details, true);
   }
 
   public boolean ruleRefusal() {

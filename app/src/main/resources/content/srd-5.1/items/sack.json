@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:sack",
+  "name": "Sack",
+  "cost": 1,
+  "weight": 50,
+  "tier": 0,
+  "category": "gear",
+  "text": "Sack 1 cp 1/2 lb."
+}

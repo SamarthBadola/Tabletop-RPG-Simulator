@@ -1,0 +1,21 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:potion-of-healing-supreme",
+  "name": "Potion of Healing (Supreme)",
+  "text": {
+    "file": "text/items/potion-of-healing-supreme.md"
+  },
+  "cost": 0,
+  "weight": 50,
+  "tier": 1,
+  "category": "consumable",
+  "rarity": "very_rare",
+  "activation": {
+    "consumeUnit": true,
+    "heal": "10d4+20"
+  },
+  "unidentified": {
+    "name": "Potion",
+    "text": "A small vial of liquid."
+  }
+}

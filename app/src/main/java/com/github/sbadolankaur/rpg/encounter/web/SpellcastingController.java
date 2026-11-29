@@ -165,7 +165,8 @@ class SpellcastingController {
             form.spellChoiceId("materialItemId"),
             form.optional("targetCell"),
             form.perTarget("targetDistanceFeet", Integer::parseInt),
-            cover));
+            cover,
+            form.spellChoiceId("identifyItemId")));
     return CampaignWeb.go(request, spellbookPath(campaign, character));
   }
 

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:horse-draft",
+  "name": "Horse, draft",
+  "cost": 5000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Horse, draft 50 gp 40 ft. 540 lb."
+}

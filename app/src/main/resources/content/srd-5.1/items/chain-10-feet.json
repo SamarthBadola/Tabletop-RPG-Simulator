@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:chain-10-feet",
+  "name": "Chain (10 feet)",
+  "cost": 500,
+  "weight": 1000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Chain (10 feet) 5 gp 10 lb."
+}

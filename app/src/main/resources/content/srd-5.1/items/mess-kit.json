@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:mess-kit",
+  "name": "Mess kit",
+  "cost": 20,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "Mess kit 2 sp 1 lb."
+}

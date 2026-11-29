@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:block-and-tackle",
+  "name": "Block and tackle",
+  "cost": 100,
+  "weight": 500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Block and tackle 1 gp 5 lb."
+}

@@ -234,14 +234,8 @@ final class SpellReactions {
   static int armor(Creature creature) {
     var conditions = creature.conditions();
     int base =
-        conditions.contains(SpellConditions.MAGE_ARMOR)
-            ? Math.max(
-                creature.armor(),
-                13
-                    + creature
-                        .abilities()
-                        .get(com.github.sbadolankaur.rpg.engine.kernel.Ability.DEX))
-            : creature.armor();
+        creature.armor()
+            + (conditions.contains(SpellConditions.MAGE_ARMOR) && !creature.wearsArmor() ? 3 : 0);
     return base
         + (shielded(creature) ? 5 : 0)
         + (conditions.contains(SpellFocus.HASTED) ? 2 : 0)

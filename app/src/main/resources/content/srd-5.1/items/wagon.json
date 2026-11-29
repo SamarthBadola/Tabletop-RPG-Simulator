@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:wagon",
+  "name": "Wagon",
+  "cost": 3500,
+  "weight": 40000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Wagon 35 gp 400 lb."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:chest",
+  "name": "Chest",
+  "cost": 500,
+  "weight": 2500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Chest 5 gp 25 lb."
+}

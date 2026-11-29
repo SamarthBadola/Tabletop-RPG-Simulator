@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:carpenters-tools",
+  "name": "Carpenter’s tools",
+  "cost": 800,
+  "weight": 600,
+  "tier": 0,
+  "category": "tool",
+  "text": "Carpenter's tools 8 gp 6 lb."
+}

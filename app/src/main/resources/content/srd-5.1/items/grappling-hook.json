@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:grappling-hook",
+  "name": "Grappling hook",
+  "cost": 200,
+  "weight": 400,
+  "tier": 0,
+  "category": "gear",
+  "text": "Grappling hook 2 gp 4 lb."
+}

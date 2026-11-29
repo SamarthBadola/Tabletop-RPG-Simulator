@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:military-saddle",
+  "name": "Military",
+  "cost": 2000,
+  "weight": 3000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Military 20 gp 30 lb."
+}

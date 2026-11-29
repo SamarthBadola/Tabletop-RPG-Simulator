@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:disguise-kit",
+  "name": "Disguise kit",
+  "cost": 2500,
+  "weight": 300,
+  "tier": 0,
+  "category": "tool",
+  "text": "Disguise kit 25 gp 3 lb."
+}

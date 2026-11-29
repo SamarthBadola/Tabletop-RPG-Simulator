@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:cartographers-tools",
+  "name": "Cartographer’s tools",
+  "cost": 1500,
+  "weight": 600,
+  "tier": 0,
+  "category": "tool",
+  "text": "Cartographer's tools 15 gp 6 lb."
+}

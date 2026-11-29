@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:poison-basic-vial",
+  "name": "Poison, basic (vial)",
+  "cost": 10000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Poison, basic (vial) 100 gp —"
+}

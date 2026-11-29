@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:blowgun-needles",
+  "name": "Blowgun needles",
+  "text": "Blowgun needles (50) 1 gp 1 lb.",
+  "cost": 100,
+  "weight": 100,
+  "tier": 0,
+  "category": "ammunition"
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:clothes-travelers",
+  "name": "Clothes, traveler’s",
+  "cost": 200,
+  "weight": 400,
+  "tier": 0,
+  "category": "gear",
+  "text": "Clothes, traveler's 2 gp 4 lb."
+}

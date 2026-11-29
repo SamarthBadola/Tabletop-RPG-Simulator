@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:antitoxin-vial",
+  "name": "Antitoxin (vial)",
+  "cost": 5000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Antitoxin (vial) 50 gp —"
+}

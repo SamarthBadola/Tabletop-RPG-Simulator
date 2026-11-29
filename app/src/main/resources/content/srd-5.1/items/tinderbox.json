@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:tinderbox",
+  "name": "Tinderbox",
+  "cost": 50,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "Tinderbox 5 sp 1 lb."
+}

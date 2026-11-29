@@ -1,0 +1,42 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:longsword-plus-3",
+  "name": "Longsword +3",
+  "text": "Weapon, +1, +2, or +3 Weapon (any), uncommon (+1), rare (+2), or very rare (+3) You have a bonus to attack and damage rolls made with this magic weapon. The bonus is determined by the weapon's rarity.",
+  "cost": 0,
+  "weight": 300,
+  "tier": 2,
+  "category": "weapon",
+  "weaponData": {
+    "kind": "melee",
+    "proficiencyGroup": "martial",
+    "damage": "1d8",
+    "damageType": "slashing",
+    "properties": [
+      "versatile"
+    ],
+    "versatileDamage": "1d10"
+  },
+  "magical": true,
+  "rarity": "very_rare",
+  "effects": [
+    {
+      "type": "modifier",
+      "stat": "attack:melee_weapon",
+      "operation": "ADD",
+      "value": 3,
+      "appliesWhen": "equipped"
+    },
+    {
+      "type": "modifier",
+      "stat": "damage:melee_weapon",
+      "operation": "ADD",
+      "value": 3,
+      "appliesWhen": "equipped"
+    }
+  ],
+  "unidentified": {
+    "name": "Longsword",
+    "text": "Longsword."
+  }
+}

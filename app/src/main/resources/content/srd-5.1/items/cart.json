@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:cart",
+  "name": "Cart",
+  "cost": 1500,
+  "weight": 20000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Cart 15 gp 200 lb."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:masons-tools",
+  "name": "Mason’s tools",
+  "cost": 1000,
+  "weight": 800,
+  "tier": 0,
+  "category": "tool",
+  "text": "Mason's tools 10 gp 8 lb."
+}

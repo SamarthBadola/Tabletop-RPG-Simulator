@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:waterskin",
+  "name": "Waterskin",
+  "cost": 20,
+  "weight": 500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Waterskin 2 sp 5 lb. (full)"
+}

@@ -1,0 +1,35 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:flame-tongue",
+  "name": "Flame Tongue",
+  "text": "Flame Tongue Weapon (any sword), rare (requires attunement) You can use a bonus action to speak this magic sword's command word, causing flames to erupt from the blade. These flames shed bright light in a 40--foot radius and dim light for an additional 40 feet. While the sword is ablaze, it deals an extra 2d6 fire damage to any target it hits. The flames last until you use a bonus action to speak the command word again or until you drop or sheathe the sword.",
+  "cost": 0,
+  "weight": 300,
+  "tier": 2,
+  "category": "weapon",
+  "weaponData": {
+    "kind": "melee",
+    "proficiencyGroup": "martial",
+    "damage": "1d8",
+    "damageType": "slashing",
+    "properties": [
+      "versatile"
+    ],
+    "versatileDamage": "1d10"
+  },
+  "rarity": "rare",
+  "magical": true,
+  "requiresAttunement": true,
+  "activation": {
+    "igniteDamage": "2d6"
+  },
+  "unidentified": {
+    "name": "Longsword",
+    "text": "A longsword."
+  },
+  "effects": [
+    {
+      "type": "add_damage_dice"
+    }
+  ]
+}

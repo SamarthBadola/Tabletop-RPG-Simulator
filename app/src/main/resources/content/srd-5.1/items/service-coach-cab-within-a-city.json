@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:service-coach-cab-within-a-city",
+  "name": "Coach cab within a city",
+  "cost": 1,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Within a city 1 cp"
+}

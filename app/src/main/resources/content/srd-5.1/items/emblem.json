@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:emblem",
+  "name": "Emblem",
+  "cost": 500,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Emblem 5 gp —"
+}

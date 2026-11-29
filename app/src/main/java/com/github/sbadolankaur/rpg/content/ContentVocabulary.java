@@ -170,7 +170,7 @@ final class ContentVocabulary {
         "properties":{"type":{"const":"forced_movement"},"distanceFeet":{"type":"integer","minimum":1,"maximum":1000}}}
         """,
             node -> new FeatureAmount(node.path("distanceFeet").asString())));
-    for (String name : List.of("remove_condition", "dispel", "revive", "teleport")) {
+    for (String name : List.of("remove_condition", "dispel", "revive", "teleport", "identify")) {
       entries.put(
           name,
           new Entry(

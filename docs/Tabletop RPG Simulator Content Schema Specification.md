@@ -594,6 +594,8 @@ Fields follow the Ruleset (10.2).
 | `effects` | `Effect[]` | Tier 2 | The effect list |
 | `reaction` | object | No | `point`, `cost` (`Cost`), `filter` (a `bool` formula), for a spell offered in a reaction window (10.8) |
 
+A spell effect of type `identify` has no additional data fields. The command names an unidentified inventory item with identifyItemId (E-170).
+
 ### Item
 
 Fields follow the definition half of the Ruleset (11.2).
@@ -612,6 +614,7 @@ Fields follow the definition half of the Ruleset (11.2).
 | `effects` | `Effect[]` | Tier 2 | Each with `appliesWhen` (`carried`, `equipped` or `attuned`) |
 | `charges` | object | No | `max` (an `int` formula) and `recharge`, as for a resource |
 | `container` | object | No | `capacity` in hundredths of a pound |
+| `activation` | object | No | Stateful item use. `consumeUnit` spends a unit. `heal` is a roll for a tier 1 healing item. `throwOnUse` gives the amount and damageType for a thrown consumable, with optional creatureTypes and extinguishDc. A charge-powered cast gives spellKey, chargeCost, and optional rechargeAtDawn and destroyOnEmpty. `igniteDamage` gives damage added while lit. `stabilizes` marks a use that stabilizes its target. |
 
 An item may also carry `unidentified`, an optional object with a `name` and a `text`. It is what a player sees before the item is identified (section 15).
 

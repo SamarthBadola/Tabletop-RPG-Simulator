@@ -317,17 +317,25 @@ public class CombatSpellcasting {
     boolean concentrates = readied || spell.concentration();
     int slot = request.slotLevel() == null ? spell.level() : request.slotLevel();
     if (slot < 0 || slot > 9) throw invalid("slotLevel", "OUT_OF_RANGE");
+    if (context.scene)
+      ItemIdentification.validate(spell, request.identifyItemId(), request.targetIds());
+    else if (request.identifyItemId() != null) throw ItemIdentification.invalid();
+    ItemIdentification.select(context, request.identifyItemId());
     var targets = targets(context, request, spell, slot);
-    Caster casting = known(context, caster, spell);
+    var itemCast = ItemCasts.select(context, caster, request, spell, slot);
+    Caster casting = itemCast == null ? known(context, caster, spell) : ItemCasts.profile(caster);
     if (casting == null) throw invalid("spellKey", "INCORRECT");
-    if (!casting.slots().canSpend(spell.level(), slot)) throw invalid("slotLevel", "OUT_OF_RANGE");
+    if (itemCast == null && !casting.slots().canSpend(spell.level(), slot))
+      throw invalid("slotLevel", "OUT_OF_RANGE");
     var material =
         SpellMaterials.select(
             context.content, context.inventory(caster), spell, request.materialItemId());
-    if (!componentsAvailable(context, caster, spell, casting.classKey(), material.item()))
-      throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
-    if (!context.proficientArmor(caster))
-      throw new CampaignException(Code.CAST_ARMOR_NOT_PROFICIENT);
+    if (itemCast == null) {
+      if (!componentsAvailable(context, caster, spell, casting.classKey(), material.item()))
+        throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
+      if (!context.proficientArmor(caster))
+        throw new CampaignException(Code.CAST_ARMOR_NOT_PROFICIENT);
+    }
     var budget = context.table.budget();
     if (!context.scene
         && (time == SpellTurn.CastingTime.ACTION
@@ -379,7 +387,8 @@ public class CombatSpellcasting {
             casting,
             time,
             targets,
-            material);
+            material,
+            itemCast);
     boolean endOld =
         concentrates && context.setting("counteredConcentration", String.class).equals("ENDS_OLD");
     if (endOld && !longSceneCast) context.endPreviousFocus(caster.entry().id());
@@ -470,9 +479,24 @@ public class CombatSpellcasting {
       SpellTurn.CastingTime time,
       List<UUID> targets,
       SpellMaterials.Selection material) {
+    return commit(context, caster, spell, slot, casting, time, targets, material, null);
+  }
+
+  private static UUID commit(
+      Context context,
+      Creature caster,
+      SpellDefinition spell,
+      int slot,
+      Caster casting,
+      SpellTurn.CastingTime time,
+      List<UUID> targets,
+      SpellMaterials.Selection material,
+      ItemCasts.Selection item) {
     UUID casterId = caster.entry().id();
     UUID spellInstance = context.nextSpellInstance();
-    int used = slot == 0 ? 0 : casting.slots().spend(spell.level(), slot).used().get(slot);
+    int used =
+        slot == 0 || item != null ? 0 : casting.slots().spend(spell.level(), slot).used().get(slot);
+    if (item != null) ItemCasts.spend(context, caster, item);
     var tactics = caster.entry().tactics();
     if (time == SpellTurn.CastingTime.REACTION) tactics = tactics.spendReaction();
     if (!context.scene)
@@ -481,7 +505,7 @@ public class CombatSpellcasting {
               tactics
                   .spellTurn()
                   .record(time, spell.level(), casterId.equals(context.table.acting())));
-    context.paySpell(caster, slot, used, tactics);
+    context.paySpell(caster, item == null ? slot : 0, used, tactics);
     if (material.consumed()) {
       context.consumeMaterial(context.creature(casterId), material.item());
       context.dm("SpellMaterialConsumed", material.event(casterId));
@@ -493,7 +517,8 @@ public class CombatSpellcasting {
     event.put("castingClass", casting.classKey());
     event.put("effectId", spellInstance);
     event.put("targets", targets);
-    if (material.untracked()) event.put("material", "Material was not tracked");
+    if (item != null) event.put("itemId", item.item().id());
+    else if (material.untracked()) event.put("material", "Material was not tracked");
     else if (material.item() != null) event.put("materialItemId", material.item().id());
     context.dm("SpellCast", event);
     return spellInstance;
@@ -722,6 +747,10 @@ public class CombatSpellcasting {
           Map.of("actorId", request.actor(), "targetIds", request.sculptedTargetIds()));
     }
     var variables = caster.variables(spell.level(), slot);
+    if (request.identifyItemId() != null) {
+      ItemIdentification.reveal(
+          context, ItemIdentification.select(context, request.identifyItemId()));
+    }
     if (spell.tier() == 0) {
       Object effectText = spell.definition().fields().get("text");
       if (effectText != null) {
@@ -1177,7 +1206,13 @@ public class CombatSpellcasting {
       List<UUID> sculptedTargetIds,
       boolean nearbyHostile,
       String readiedTrigger,
-      UUID materialItemId) {
+      UUID materialItemId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID itemId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID identifyItemId) {
     public Cast {
       targetIds = List.copyOf(targetIds);
       sculptedTargetIds =

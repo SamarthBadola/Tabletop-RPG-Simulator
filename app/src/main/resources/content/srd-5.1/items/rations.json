@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:rations",
+  "name": "Rations (1 day)",
+  "cost": 50,
+  "weight": 200,
+  "tier": 0,
+  "category": "gear",
+  "text": "Rations (1 day) 5 sp 2 lb."
+}

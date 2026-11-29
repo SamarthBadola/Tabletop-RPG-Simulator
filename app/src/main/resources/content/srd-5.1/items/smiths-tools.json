@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:smiths-tools",
+  "name": "Smith’s tools",
+  "cost": 2000,
+  "weight": 800,
+  "tier": 0,
+  "category": "tool",
+  "text": "Smith's tools 20 gp 8 lb."
+}

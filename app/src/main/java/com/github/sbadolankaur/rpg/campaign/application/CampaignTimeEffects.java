@@ -30,7 +30,13 @@ public interface CampaignTimeEffects {
 
   record Sweep(List<Delta> deltas, List<Event> events) {}
 
-  record Delta(UUID character, ClockState before, ClockState after) {}
+  record Delta(UUID character, ClockState before, ClockState after, List<ChargeChange> charges) {
+    public Delta {
+      charges = charges == null ? List.of() : List.copyOf(charges);
+    }
+  }
+
+  record ChargeChange(UUID item, int before, int after) {}
 
   record ClockState(
       CombatHealth health,

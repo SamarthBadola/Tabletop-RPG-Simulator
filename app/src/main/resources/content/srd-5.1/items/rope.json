@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:rope",
+  "name": "Rope, hempen (50 feet)",
+  "cost": 100,
+  "weight": 1000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Rope, hempen (50 feet) 1 gp 10 lb."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:cooks-utensils",
+  "name": "Cook’s utensils",
+  "cost": 100,
+  "weight": 800,
+  "tier": 0,
+  "category": "tool",
+  "text": "Cook's utensils 1 gp 8 lb."
+}

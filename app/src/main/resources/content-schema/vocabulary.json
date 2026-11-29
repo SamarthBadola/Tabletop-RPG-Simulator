@@ -236,6 +236,16 @@
         }
       }
     },
+    "effect-identify" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type" ],
+      "properties" : {
+        "type" : {
+          "const" : "identify"
+        }
+      }
+    },
     "effect-modifier" : {
       "type" : "object",
       "additionalProperties" : false,

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:riding-saddle",
+  "name": "Riding",
+  "cost": 1000,
+  "weight": 2500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Riding 10 gp 25 lb."
+}

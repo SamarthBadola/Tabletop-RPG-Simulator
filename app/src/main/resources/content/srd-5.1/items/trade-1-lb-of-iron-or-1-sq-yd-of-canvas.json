@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-iron-or-1-sq-yd-of-canvas",
+  "name": "1 lb. of iron or 1 sq. yd. of canvas",
+  "cost": 10,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "1 sp 1 lb. of iron or 1 sq. yd. of canvas"
+}

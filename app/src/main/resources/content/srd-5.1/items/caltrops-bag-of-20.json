@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:caltrops-bag-of-20",
+  "name": "Caltrops (bag of 20)",
+  "cost": 100,
+  "weight": 200,
+  "tier": 0,
+  "category": "gear",
+  "text": "Caltrops (bag of 20) 1 gp 2 lb."
+}

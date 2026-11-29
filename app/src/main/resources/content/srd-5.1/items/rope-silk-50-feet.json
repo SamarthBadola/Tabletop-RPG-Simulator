@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:rope-silk-50-feet",
+  "name": "Rope, silk (50 feet)",
+  "cost": 1000,
+  "weight": 500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Rope, silk (50 feet) 10 gp 5 lb."
+}

@@ -110,6 +110,8 @@ public class Encounters {
                       creature.features(),
                       SpellConditions.canWake(creature),
                       SpellConditions.canEscapeWeb(creature),
+                      creature.conditions().stream()
+                          .anyMatch(key -> key.startsWith(ThrownItems.FIRE_PREFIX)),
                       creature.vitals().effects().stream()
                           .anyMatch(ConditionInstance::concentrationRecord),
                       creature.vitals().effects().stream()
@@ -607,6 +609,7 @@ public class Encounters {
     SpellFocus.expireReadied(context, next.id(), false);
     CombatEffects.expire(context, next.id(), Boundary.START);
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
+    ThrownItems.atTurnStart(context, next.id());
     SpellConditions.startTurn(context, next.id());
     var creature = context.creature(next.id());
     if (creature.vitals().health().state() == State.DYING) {
@@ -718,6 +721,7 @@ public class Encounters {
       Set<String> features,
       boolean canWake,
       boolean webRestrained,
+      boolean burningFromItem,
       boolean concentrating,
       List<Choice> removableSpellEffects,
       List<Choice> delayedSpells,

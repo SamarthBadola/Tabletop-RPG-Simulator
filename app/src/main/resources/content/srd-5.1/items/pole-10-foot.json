@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:pole-10-foot",
+  "name": "Pole (10--foot)",
+  "cost": 5,
+  "weight": 700,
+  "tier": 0,
+  "category": "gear",
+  "text": "Pole (10--foot) 5 cp 7 lb."
+}

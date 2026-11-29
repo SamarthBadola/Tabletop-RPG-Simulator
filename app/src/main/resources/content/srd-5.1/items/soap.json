@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:soap",
+  "name": "Soap",
+  "cost": 2,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Soap 2 cp —"
+}

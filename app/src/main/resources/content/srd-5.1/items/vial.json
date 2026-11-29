@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:vial",
+  "name": "Vial",
+  "cost": 100,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Vial 1 gp —"
+}

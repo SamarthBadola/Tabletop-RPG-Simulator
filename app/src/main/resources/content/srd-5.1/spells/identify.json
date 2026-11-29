@@ -20,7 +20,9 @@
     "material": {
       "text": "a pearl worth at least 100 gp and an owl feather",
       "cost": 10000,
-      "itemKeys": ["srd-5.1:components-identify"]
+      "itemKeys": [
+        "srd-5.1:components-identify"
+      ]
     }
   },
   "duration": {
@@ -30,6 +32,11 @@
     "srd-5.1:bard",
     "srd-5.1:wizard"
   ],
-  "tier": 0,
-  "ritual": true
+  "tier": 2,
+  "ritual": true,
+  "effects": [
+    {
+      "type": "identify"
+    }
+  ]
 }

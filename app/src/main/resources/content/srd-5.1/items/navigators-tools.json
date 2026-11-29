@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:navigators-tools",
+  "name": "Navigator’s tools",
+  "cost": 2500,
+  "weight": 200,
+  "tier": 0,
+  "category": "tool",
+  "text": "Navigator's tools 25 gp 2 lb."
+}

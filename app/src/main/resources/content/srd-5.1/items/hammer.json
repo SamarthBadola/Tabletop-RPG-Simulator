@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:hammer",
+  "name": "Hammer",
+  "cost": 100,
+  "weight": 300,
+  "tier": 0,
+  "category": "gear",
+  "text": "Hammer 1 gp 3 lb."
+}

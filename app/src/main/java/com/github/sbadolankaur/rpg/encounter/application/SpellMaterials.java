@@ -23,7 +23,11 @@ final class SpellMaterials {
     var stack =
         inventory.stream()
             .filter(
-                item -> item.id().equals(id) && item.quantity() > 0 && keys.contains(item.key()))
+                item ->
+                    item.id().equals(id)
+                        && item.quantity() > 0
+                        && item.container() == null
+                        && keys.contains(item.key()))
             .findFirst()
             .orElseThrow(() -> CombatSpellcasting.invalid("materialItemId", "INCORRECT"));
     int value =

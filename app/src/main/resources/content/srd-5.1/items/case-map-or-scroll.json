@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:case-map-or-scroll",
+  "name": "Case, map or scroll",
+  "cost": 100,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "Case, map or scroll 1 gp 1 lb."
+}

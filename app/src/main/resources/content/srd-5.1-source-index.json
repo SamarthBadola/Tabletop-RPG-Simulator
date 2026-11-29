@@ -5731,6 +5731,2684 @@
       "pdfPage": 193,
       "flatStart": 3599,
       "flatEnd": 4214
+    },
+    {
+      "key": "srd-5.1:club",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 33,
+          "flatEnd": 71
+        }
+      ],
+      "sha256": "caaaa10277611cce601c46da587df76b5cf0567a8f50dbf8678fdede98e3ab30",
+      "textFile": "text/items/club.md"
+    },
+    {
+      "key": "srd-5.1:greatclub",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 139,
+          "flatEnd": 190
+        }
+      ],
+      "sha256": "8ada4868c7f171523d32b67d0b6bd4592663a9c252e2e49558af2649bcd91287",
+      "textFile": "text/items/greatclub.md"
+    },
+    {
+      "key": "srd-5.1:light-hammer",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 304,
+          "flatEnd": 372
+        }
+      ],
+      "sha256": "86b7c1e159876e469f3229e385733e8baf0917c5c4fd2b2de7fa983e69f0f6a2",
+      "textFile": "text/items/light-hammer.md"
+    },
+    {
+      "key": "srd-5.1:sickle",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 462,
+          "flatEnd": 499
+        }
+      ],
+      "sha256": "cd7da3c5b512cd5c6203ba0b2f946b9459cfa519c941805edd9c113df613da42",
+      "textFile": "text/items/sickle.md"
+    },
+    {
+      "key": "srd-5.1:spear",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 499,
+          "flatEnd": 566
+        }
+      ],
+      "sha256": "8bfe09bff40340dd37f5a8222daf0df589a04aa695a60402f43db144a5ac4304",
+      "textFile": "text/items/spear.md"
+    },
+    {
+      "key": "srd-5.1:dart",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 679,
+          "flatEnd": 740
+        }
+      ],
+      "sha256": "c6e5791b72054831a363c33d81e11a31c5e38a414538cd8756cf3675329ce242",
+      "textFile": "text/items/dart.md"
+    },
+    {
+      "key": "srd-5.1:sling",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 814,
+          "flatEnd": 868
+        }
+      ],
+      "sha256": "a5d9724c4991a2182a49bb2ffd76438a1631d9be701c8f03195fa3b1e903323d",
+      "textFile": "text/items/sling.md"
+    },
+    {
+      "key": "srd-5.1:flail",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 943,
+          "flatEnd": 979
+        }
+      ],
+      "sha256": "79e9b4c9bb259529d4938fa1040fc6b4ece1096661e050ba7239ec2ae7ca0bcd",
+      "textFile": "text/items/flail.md"
+    },
+    {
+      "key": "srd-5.1:glaive",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 979,
+          "flatEnd": 1039
+        }
+      ],
+      "sha256": "970814aad9b47f25d53b0107eae3aa5c491d76a99393fec22f4205a1088a80b1",
+      "textFile": "text/items/glaive.md"
+    },
+    {
+      "key": "srd-5.1:greataxe",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1039,
+          "flatEnd": 1094
+        }
+      ],
+      "sha256": "a93dccf12c3e28cf559d4d01f2e05018236b8a88db149d4a0d5c3c5b25fb03b5",
+      "textFile": "text/items/greataxe.md"
+    },
+    {
+      "key": "srd-5.1:halberd",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1150,
+          "flatEnd": 1211
+        }
+      ],
+      "sha256": "83de9ff55393857b94827e9114f4934661b3acf1bb68354b335ec33e92ef91b6",
+      "textFile": "text/items/halberd.md"
+    },
+    {
+      "key": "srd-5.1:lance",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1211,
+          "flatEnd": 1258
+        }
+      ],
+      "sha256": "476199f9d3d69c32e58478e86ccabed94fefb145f695e8e937a4b252cd4734cd",
+      "textFile": "text/items/lance.md"
+    },
+    {
+      "key": "srd-5.1:maul",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1310,
+          "flatEnd": 1364
+        }
+      ],
+      "sha256": "e9955b427f0a7c108ba1fc40dc035e0a47abe5faf7fb703231bfa834db48673c",
+      "textFile": "text/items/maul.md"
+    },
+    {
+      "key": "srd-5.1:morningstar",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1364,
+          "flatEnd": 1403
+        }
+      ],
+      "sha256": "e4d34c34409b6d1343abc40dc031d01c10b147c0a6afc079462e3537ea7bae5a",
+      "textFile": "text/items/morningstar.md"
+    },
+    {
+      "key": "srd-5.1:pike",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1403,
+          "flatEnd": 1461
+        }
+      ],
+      "sha256": "5faccc7cc487537300b517683b90adb723dd25be730bbd865ca33ccab4d871ba",
+      "textFile": "text/items/pike.md"
+    },
+    {
+      "key": "srd-5.1:scimitar",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1501,
+          "flatEnd": 1550
+        }
+      ],
+      "sha256": "9b14d0b3e3f7854b28e3a396f8019b07587e2130c40333895043de0c3f2fafc7",
+      "textFile": "text/items/scimitar.md"
+    },
+    {
+      "key": "srd-5.1:trident",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1601,
+          "flatEnd": 1671
+        }
+      ],
+      "sha256": "398f9966847b4cf8a71155d6462efc2615532d49ad8295a5e9f3aa2ca368acbc",
+      "textFile": "text/items/trident.md"
+    },
+    {
+      "key": "srd-5.1:war-pick",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1671,
+          "flatEnd": 1706
+        }
+      ],
+      "sha256": "421742959aaa702b87b9369e2d3a78d221c00c6e5db7068a29efa496c5cd8007",
+      "textFile": "text/items/war-pick.md"
+    },
+    {
+      "key": "srd-5.1:whip",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1761,
+          "flatEnd": 1804
+        }
+      ],
+      "sha256": "566275c017e900fa195bf9e5d157f72085b4c73095aef20d683c121352ba999b",
+      "textFile": "text/items/whip.md"
+    },
+    {
+      "key": "srd-5.1:blowgun",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1828,
+          "flatEnd": 1894
+        }
+      ],
+      "sha256": "8707aa819ac6e3153cfb10e133cf0ffd5f8b28d25089f9d79b05d50764aea742",
+      "textFile": "text/items/blowgun.md"
+    },
+    {
+      "key": "srd-5.1:crossbow-hand",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1894,
+          "flatEnd": 1976
+        }
+      ],
+      "sha256": "e5b7a4ed327ee9e71bc52cf0717e80e42b96f6e7e410b28340ee54cb985679d2",
+      "textFile": "text/items/crossbow-hand.md"
+    },
+    {
+      "key": "srd-5.1:crossbow-heavy",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 1976,
+          "flatEnd": 2076
+        }
+      ],
+      "sha256": "695ad7e85e81c8747eb83b0e64c0f3c83fe6ebdbfb99297a535c42c0af6da323",
+      "textFile": "text/items/crossbow-heavy.md"
+    },
+    {
+      "key": "srd-5.1:net",
+      "segments": [
+        {
+          "pdfPage": 66,
+          "flatStart": 2157,
+          "flatEnd": 2203
+        }
+      ],
+      "sha256": "154bae132a05ba17bb3b0f5a921c2a160ea4791a3bf6b0c718cc6ea66f025ee9",
+      "definitionFile": "items/net.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:padded",
+      "segments": [
+        {
+          "pdfPage": 63,
+          "flatStart": 4032,
+          "flatEnd": 4082
+        }
+      ],
+      "sha256": "353f06927201c8c534904be8ff6bca577c6cdf4acc6e8452faaa5f0f143c14aa",
+      "textFile": "text/items/padded.md"
+    },
+    {
+      "key": "srd-5.1:studded-leather",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 76,
+          "flatEnd": 126
+        }
+      ],
+      "sha256": "03f2ccf28b135a7c87ee925b5b8662fad1452ff38191b713984515b19ae57a43",
+      "textFile": "text/items/studded-leather.md"
+    },
+    {
+      "key": "srd-5.1:hide",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 140,
+          "flatEnd": 187
+        }
+      ],
+      "sha256": "1adb39b73b0aae9bc515525095ec4506fb2b8a401b125aacaf193279dc1274e3",
+      "textFile": "text/items/hide.md"
+    },
+    {
+      "key": "srd-5.1:chain-shirt",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 188,
+          "flatEnd": 242
+        }
+      ],
+      "sha256": "43b4045475cff232216e40ff503a4170732222a1667a54dfec90aca9a5d33750",
+      "textFile": "text/items/chain-shirt.md"
+    },
+    {
+      "key": "srd-5.1:scale-mail",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 243,
+          "flatEnd": 307
+        }
+      ],
+      "sha256": "b9c63759dad2134f2536cdc4385fe666d86c30aba4a58616ed5eced92d4ab764",
+      "textFile": "text/items/scale-mail.md"
+    },
+    {
+      "key": "srd-5.1:breastplate",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 308,
+          "flatEnd": 363
+        }
+      ],
+      "sha256": "b765d6398515a9e4adab8beb0d3c4d9d52afa02224e6a6b3724b2390d9447adc",
+      "textFile": "text/items/breastplate.md"
+    },
+    {
+      "key": "srd-5.1:half-plate",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 364,
+          "flatEnd": 429
+        }
+      ],
+      "sha256": "ba82541637f936579951b45a580e8ebb34f883b59a2122ccc42f802488788653",
+      "textFile": "text/items/half-plate.md"
+    },
+    {
+      "key": "srd-5.1:ring-mail",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 442,
+          "flatEnd": 482
+        }
+      ],
+      "sha256": "b3cb9ebdb111f3d7110ac6832b59a9cec05dbec48c5d2130276bbd8651605fbe",
+      "textFile": "text/items/ring-mail.md"
+    },
+    {
+      "key": "srd-5.1:splint",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 530,
+          "flatEnd": 573
+        }
+      ],
+      "sha256": "171c0cc34986d3191e03bb9ea9451094857cd88c1eee915e68de659593f53bad",
+      "textFile": "text/items/splint.md"
+    },
+    {
+      "key": "srd-5.1:plate",
+      "segments": [
+        {
+          "pdfPage": 64,
+          "flatStart": 574,
+          "flatEnd": 618
+        }
+      ],
+      "sha256": "a303fe91d9ec51dafdb916a101805ff6ba9eaa085a0f0a4858b0eebfb7b912ce",
+      "textFile": "text/items/plate.md"
+    },
+    {
+      "key": "srd-5.1:abacus",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 50,
+          "flatEnd": 67
+        }
+      ],
+      "sha256": "d9f591b316c74679be3fc2893c63be3b3df9e02f695cdae1e70671bcb384f298",
+      "definitionFile": "items/abacus.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:acid-vial",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 68,
+          "flatEnd": 91
+        }
+      ],
+      "sha256": "e0c7ed28ff95baf16f070270b2ca4306cd238dfeff259dcdcf4c3b7a893638b4",
+      "definitionFile": "items/acid-vial.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:alchemists-fire-flask",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 92,
+          "flatEnd": 128
+        }
+      ],
+      "sha256": "5d2d5dac4883987b0b68e1e1474ee80c5a5f61e4e6594ac60ec5bffe9c652be4",
+      "definitionFile": "items/alchemists-fire-flask.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:blowgun-needles",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 163,
+          "flatEnd": 194
+        }
+      ],
+      "sha256": "db73c00172720b1c071d64388c04d3d1d4a9134a45912f5991d0203dc3e0fe17",
+      "definitionFile": "items/blowgun-needles.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:sling-bullets",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 227,
+          "flatEnd": 257
+        }
+      ],
+      "sha256": "dfb5f84d9300830c06111c5e685429acb2c1db6e207f9801b02defe82d6c339e",
+      "definitionFile": "items/sling-bullets.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:antitoxin-vial",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 258,
+          "flatEnd": 282
+        }
+      ],
+      "sha256": "90f9d00cbe22b3c1eef2e2cb43b0850350c629d4b7614b90f97744f326ace388",
+      "definitionFile": "items/antitoxin-vial.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:crystal",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 296,
+          "flatEnd": 315
+        }
+      ],
+      "sha256": "d7a871cf8236e679397ce30ae7e623c442dda245806d63dde235449596b62f48",
+      "definitionFile": "items/crystal.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:orb",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 316,
+          "flatEnd": 331
+        }
+      ],
+      "sha256": "389959be467b9ea38d67b7ec730a5c9fc9293f8db423eff12a2ccdb3c24beb5b",
+      "definitionFile": "items/orb.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:rod",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 332,
+          "flatEnd": 347
+        }
+      ],
+      "sha256": "3ef186fbc637502790c3432c4bb6f2512cbee7211ffce81d3000d331d728f27c",
+      "definitionFile": "items/rod.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:staff",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 348,
+          "flatEnd": 364
+        }
+      ],
+      "sha256": "9dffd085fe776057bdec00fa118fd2f8b0889218e3b87d8d466f9675e1636ba8",
+      "definitionFile": "items/staff.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:wand",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 365,
+          "flatEnd": 381
+        }
+      ],
+      "sha256": "36b986384dc831631ecbeb6af9595218d254a003417701d23c097b9290efa883",
+      "definitionFile": "items/wand.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:backpack",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 382,
+          "flatEnd": 401
+        }
+      ],
+      "sha256": "c635ab33d8f5ce73f058b6b1b3afea74b8751e52fdf6fd33b74787cf50972e36",
+      "definitionFile": "items/backpack.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:ball-bearings-bag-of-1-000",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 402,
+          "flatEnd": 441
+        }
+      ],
+      "sha256": "26935aabf00b65c9416f37dc0f7b060ecd45c467b5538fe991d5533faae9bcab",
+      "definitionFile": "items/ball-bearings-bag-of-1-000.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:barrel",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 442,
+          "flatEnd": 460
+        }
+      ],
+      "sha256": "60991b807fc44c2ea4ab1e7df6eaebb83f49af33e29775a68161011d467577ce",
+      "definitionFile": "items/barrel.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:basket",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 461,
+          "flatEnd": 478
+        }
+      ],
+      "sha256": "b868766571ed78ec5c8dc93f6b495b5053f16c08d9e033bfd231fac6e6f20799",
+      "definitionFile": "items/basket.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:bedroll",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 479,
+          "flatEnd": 497
+        }
+      ],
+      "sha256": "6dc734ad1948e133351e840f5538817945ed77cb4fcc7bd4619ca18fe932c079",
+      "definitionFile": "items/bedroll.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:bell",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 498,
+          "flatEnd": 509
+        }
+      ],
+      "sha256": "58735be074d021feb6f086ef7e5ab3136409041a757f51f7ba9dbac4652af7e6",
+      "definitionFile": "items/bell.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:blanket",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 510,
+          "flatEnd": 528
+        }
+      ],
+      "sha256": "71486d0bb81e214eb73100c28ef55dfb7328781ff5600d39c9a913e404a82636",
+      "definitionFile": "items/blanket.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:block-and-tackle",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 529,
+          "flatEnd": 556
+        }
+      ],
+      "sha256": "ac82cf5e46b14a2ca9b5eb2c7ac9a07898a5fb9c02315a1f3863f49cb1ddfd91",
+      "definitionFile": "items/block-and-tackle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:book",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 557,
+          "flatEnd": 573
+        }
+      ],
+      "sha256": "78f615eeb0139d8f577d3a8240d2f17d856a17768557e2b0501221ca4ef8619c",
+      "definitionFile": "items/book.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:bottle-glass",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 574,
+          "flatEnd": 598
+        }
+      ],
+      "sha256": "8fd21a2c7e2ba27dc367b5c7dd630203a4c1a8dbd88a9ac2bb5e4216e72863c6",
+      "definitionFile": "items/bottle-glass.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:bucket",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 599,
+          "flatEnd": 616
+        }
+      ],
+      "sha256": "eb487c493bf7fca8a875cbf5c7ad2a61c4248ace84fb766d83476a7b37b721f1",
+      "definitionFile": "items/bucket.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:caltrops-bag-of-20",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 617,
+          "flatEnd": 648
+        }
+      ],
+      "sha256": "a3c04a5a54f68474f64122f830af85b1583c93696213194d6e29a561344adb2b",
+      "definitionFile": "items/caltrops-bag-of-20.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:candle",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 649,
+          "flatEnd": 662
+        }
+      ],
+      "sha256": "f1d1ae22e3b7c30723aceb82a595eed5cf69687a8823391b4126be926249173a",
+      "definitionFile": "items/candle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:case-crossbow-bolt",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 663,
+          "flatEnd": 693
+        }
+      ],
+      "sha256": "274dae7e1474639d9c75958d3e732daf7463d48d527c56143112572a28eb0d25",
+      "definitionFile": "items/case-crossbow-bolt.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:case-map-or-scroll",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 694,
+          "flatEnd": 724
+        }
+      ],
+      "sha256": "00893cab53acb64bcda037637ffbf3de026a8c3bcedd8a89110676a711346878",
+      "definitionFile": "items/case-map-or-scroll.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:chain-10-feet",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 725,
+          "flatEnd": 752
+        }
+      ],
+      "sha256": "a1b1740716c23df9f69a090c48146a77191141bebd85826b42fb79b2b4c26802",
+      "definitionFile": "items/chain-10-feet.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:chalk-1-piece",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 753,
+          "flatEnd": 775
+        }
+      ],
+      "sha256": "b75ef083d33cb886aecba2f3b01a212a9708f28529d03469dc3c1ab8888d0b15",
+      "definitionFile": "items/chalk-1-piece.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:chest",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 776,
+          "flatEnd": 793
+        }
+      ],
+      "sha256": "12bc6b4a4aed2566b8f112b9181ff78b6ddaf750b4865c07d91caef47cdb5f39",
+      "definitionFile": "items/chest.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:climbers-kit",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 794,
+          "flatEnd": 820
+        }
+      ],
+      "sha256": "ff6809eeb227ae10fd1d45887f9e8e86fa99dab1a16317a08f395d4b632b69f2",
+      "definitionFile": "items/climbers-kit.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:clothes-costume",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 848,
+          "flatEnd": 875
+        }
+      ],
+      "sha256": "82a924fb922d626f69a85082ca9fabab980fe23a5b45942ea5b1606b1e2e8e49",
+      "definitionFile": "items/clothes-costume.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:clothes-fine",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 876,
+          "flatEnd": 901
+        }
+      ],
+      "sha256": "d041a73d07e86bef21b399fd26ddee7fcf3b5bed8b4abd57fc19273e1434f2f0",
+      "definitionFile": "items/clothes-fine.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:clothes-travelers",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 902,
+          "flatEnd": 932
+        }
+      ],
+      "sha256": "38ddbd6743b0514590592e80cb1b367a43ff178a940fba9efa50f7674e4ab297",
+      "definitionFile": "items/clothes-travelers.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:crowbar",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 961,
+          "flatEnd": 979
+        }
+      ],
+      "sha256": "c7444924c648d8edbebbb58deed43628af30fda89486c6eb2225783d7b8411ab",
+      "definitionFile": "items/crowbar.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:sprig-of-mistletoe",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 994,
+          "flatEnd": 1019
+        }
+      ],
+      "sha256": "20e9ad0259c21ad68755cc2a1a756f0558f05ed8f4e22e4f4925c30746b73930",
+      "definitionFile": "items/sprig-of-mistletoe.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:totem",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1020,
+          "flatEnd": 1032
+        }
+      ],
+      "sha256": "97be2f4d83703b35100e3c9a4f1b7c57511a00c714e2af7c34a4a8b16871565b",
+      "definitionFile": "items/totem.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:wooden-staff",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1033,
+          "flatEnd": 1056
+        }
+      ],
+      "sha256": "8cebb0266a10e4dda69ea1719accb1e3179a2971b6c4843d2da69c4f08e55b06",
+      "definitionFile": "items/wooden-staff.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:yew-wand",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1057,
+          "flatEnd": 1077
+        }
+      ],
+      "sha256": "fa65c22f29f52cf3c6ab7a511bd688bc1ffbfdcb6ccb6d06cc2a6a5f637923e8",
+      "definitionFile": "items/yew-wand.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:fishing-tackle",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1078,
+          "flatEnd": 1103
+        }
+      ],
+      "sha256": "8d9ef5c4b7a423951aa15c061cf3d24e664824a6ec1e6f2d81bbe79e3aa98f47",
+      "definitionFile": "items/fishing-tackle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:flask-or-tankard",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1104,
+          "flatEnd": 1131
+        }
+      ],
+      "sha256": "aeefe2b53f60a458101d2d7c6231c848aa94d06c18710019e55187d2bb18240c",
+      "definitionFile": "items/flask-or-tankard.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:grappling-hook",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1132,
+          "flatEnd": 1157
+        }
+      ],
+      "sha256": "558f949580bebf8f21f86a6588e2ead19cb4037acd46cc2542e6b7964e265711",
+      "definitionFile": "items/grappling-hook.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:hammer",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1158,
+          "flatEnd": 1175
+        }
+      ],
+      "sha256": "f02b43eda1c990507dba6df81fe81a36accc47aef19f0a6f279af587adb9838f",
+      "definitionFile": "items/hammer.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:hammer-sledge",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1176,
+          "flatEnd": 1202
+        }
+      ],
+      "sha256": "a3883960a7bc366e633f8904113f50f53d06f06a67138caaebd708ae725fe228",
+      "definitionFile": "items/hammer-sledge.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:amulet",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1239,
+          "flatEnd": 1256
+        }
+      ],
+      "sha256": "eba8ca934ce0fadd41a25a54ed0ed8885b0daa89bce4b0dbadff804102d3f62f",
+      "definitionFile": "items/amulet.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:emblem",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1257,
+          "flatEnd": 1270
+        }
+      ],
+      "sha256": "0fac01ec81876db9fd4ed1bbcb9dd71c4f5263e8155a8371d77b92dac6f7f6ec",
+      "definitionFile": "items/emblem.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:reliquary",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1271,
+          "flatEnd": 1291
+        }
+      ],
+      "sha256": "521519d60d1fb39656bcdc19453f9dee0d4c572ceb28fa80588cf803c7481a08",
+      "definitionFile": "items/reliquary.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:holy-water-flask",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1292,
+          "flatEnd": 1322
+        }
+      ],
+      "sha256": "b02157564dcbf30dbc382d928980c688237013eb55c089d94c202204a5dd2674",
+      "definitionFile": "items/holy-water-flask.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:hourglass",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1323,
+          "flatEnd": 1344
+        }
+      ],
+      "sha256": "4f169073d96a56a8edc616df2c461376adff2e4061a32051f7b405833c03d704",
+      "definitionFile": "items/hourglass.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:hunting-trap",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1345,
+          "flatEnd": 1369
+        }
+      ],
+      "sha256": "b00fb9fbfab3272ed348f5ffb00ec37ee4aae18812bd04a0a51a0fbdba707aa5",
+      "definitionFile": "items/hunting-trap.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:ink-1-ounce-bottle",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1370,
+          "flatEnd": 1398
+        }
+      ],
+      "sha256": "bbb88d74950a15cd9a52e9b0cbc6f9835d2d2866ca229625207e54290282158c",
+      "definitionFile": "items/ink-1-ounce-bottle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:ink-pen",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1399,
+          "flatEnd": 1413
+        }
+      ],
+      "sha256": "6b7bcde93aac2b1272bb8d2a7a0fefc833e143a660606d8bd031e6e2bbd2d205",
+      "definitionFile": "items/ink-pen.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:jug-or-pitcher",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1414,
+          "flatEnd": 1439
+        }
+      ],
+      "sha256": "a14009cd265ccef021acd710c60fbc17dc7454fba9419908337c05be9cd8b880",
+      "definitionFile": "items/jug-or-pitcher.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:ladder-10-foot",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1440,
+          "flatEnd": 1470
+        }
+      ],
+      "sha256": "16904e5cef8217a4e9c7e8eb4aac9deab6773825b126dd6c10dce8d03c3ae8c7",
+      "definitionFile": "items/ladder-10-foot.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:lamp",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1471,
+          "flatEnd": 1486
+        }
+      ],
+      "sha256": "30e946aecd466ef2b08c3ae79ea92aeb3d6ff382c4c49f062750cc5ba7a2d26c",
+      "definitionFile": "items/lamp.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:lantern-bullseye",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1487,
+          "flatEnd": 1516
+        }
+      ],
+      "sha256": "8d344b6d7a04fc5b9090f0673a22a04a230393af1c5ba2667fc99da842be5dad",
+      "definitionFile": "items/lantern-bullseye.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:lantern-hooded",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1517,
+          "flatEnd": 1543
+        }
+      ],
+      "sha256": "aa7dff162886b0aa4a455e45f2430359dc8f9c2c2e4d0c7205eb78faf194166a",
+      "definitionFile": "items/lantern-hooded.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:lock",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1544,
+          "flatEnd": 1560
+        }
+      ],
+      "sha256": "06e5c251e33df417ac9617a2d540a17dfef9e015975df8a20296e4418f124b7e",
+      "definitionFile": "items/lock.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:magnifying-glass",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1561,
+          "flatEnd": 1586
+        }
+      ],
+      "sha256": "d2cfca59487afb048e7dc685fb01cc6595a8609452ad9f267ba27bf8c656ab13",
+      "definitionFile": "items/magnifying-glass.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:manacles",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1587,
+          "flatEnd": 1606
+        }
+      ],
+      "sha256": "3c0130db4eacf8b750aca5377aa76bca85d915169dea492bc818addec4834279",
+      "definitionFile": "items/manacles.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:mess-kit",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1607,
+          "flatEnd": 1626
+        }
+      ],
+      "sha256": "df0bf1c2d7aebcf749e2d7483ec3c4d1c975d1a372f058da8cf1d761ca302a01",
+      "definitionFile": "items/mess-kit.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:mirror-steel",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1627,
+          "flatEnd": 1653
+        }
+      ],
+      "sha256": "fc90107552a60cfec773d00a971b0c327e83d778043b562c8ec46da2fe22f820",
+      "definitionFile": "items/mirror-steel.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:oil-flask",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1654,
+          "flatEnd": 1676
+        }
+      ],
+      "sha256": "afd5d17be25b4e52c8e2cea70ecc8084f2b35f13cde777e827202e9b26be7339",
+      "definitionFile": "items/oil-flask.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:paper-one-sheet",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1677,
+          "flatEnd": 1701
+        }
+      ],
+      "sha256": "b71e321b79b8d02782474bcd7b40accbef5db9099e7fc8664bb7dbf93e69ae85",
+      "definitionFile": "items/paper-one-sheet.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:parchment-one-sheet",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1702,
+          "flatEnd": 1730
+        }
+      ],
+      "sha256": "3564da052b49887c43e32db4ce55fad071fd4aba60f451e802d0f04334ea7af1",
+      "definitionFile": "items/parchment-one-sheet.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:perfume-vial",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1731,
+          "flatEnd": 1752
+        }
+      ],
+      "sha256": "fca8b9510400baaf4b329af03700f1f2d85a423d703f3d2590706a3e817189f2",
+      "definitionFile": "items/perfume-vial.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:pick-miners",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1753,
+          "flatEnd": 1778
+        }
+      ],
+      "sha256": "07450dcdd756b1f2296a9f536ab5ea050009dedc778aeb7b4d6876dd4f111630",
+      "definitionFile": "items/pick-miners.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:piton",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1779,
+          "flatEnd": 1797
+        }
+      ],
+      "sha256": "2ebe87bb065de25208b42dc420ccefb3e27ae2f3099923f720ba9483b157ad6f",
+      "definitionFile": "items/piton.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:poison-basic-vial",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1798,
+          "flatEnd": 1827
+        }
+      ],
+      "sha256": "1bcab482c3bec054a09966695f808ce44df04bd84516ae6114b74846db62b480",
+      "definitionFile": "items/poison-basic-vial.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:pole-10-foot",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1828,
+          "flatEnd": 1855
+        }
+      ],
+      "sha256": "e94e80b1a0af1bca71d9b0699cafcd37031696c44c97c660403db7a5b7054f3f",
+      "definitionFile": "items/pole-10-foot.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:pot-iron",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1856,
+          "flatEnd": 1877
+        }
+      ],
+      "sha256": "660fe97a34c617f6e46af6c7c5bd22935ef29f8f512f03a8d160bf75293bb7a2",
+      "definitionFile": "items/pot-iron.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:ram-portable",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1945,
+          "flatEnd": 1970
+        }
+      ],
+      "sha256": "259bf67c3142150fac65e19f7071535954948c983b5d99a0b74fd6f498d1a30a",
+      "definitionFile": "items/ram-portable.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:rations",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1971,
+          "flatEnd": 1997
+        }
+      ],
+      "sha256": "14cbe40545779792a1b9c1469e5947a88dc1ed071534734e7dc5bc4118f5e298",
+      "definitionFile": "items/rations.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:robes",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 1998,
+          "flatEnd": 2014
+        }
+      ],
+      "sha256": "0bf47bfc91a681dafe68618a9194cda726a6e99196c7649b7490883a4a971b2b",
+      "definitionFile": "items/robes.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:rope",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2015,
+          "flatEnd": 2049
+        }
+      ],
+      "sha256": "797a975702ac60b00a7686b90fe6c1a0539c072ea3270f206b55596e103346a2",
+      "definitionFile": "items/rope.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:rope-silk-50-feet",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2050,
+          "flatEnd": 2082
+        }
+      ],
+      "sha256": "a5684c694201163324f2d68cde0bcbd5a438adee4c38e00b76750023fcd3116a",
+      "definitionFile": "items/rope-silk-50-feet.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:sack",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2083,
+          "flatEnd": 2100
+        }
+      ],
+      "sha256": "390a171b0773d9aa9a3f8fdc2770f4bd330006b34ca7c53227633c25f5f6076e",
+      "definitionFile": "items/sack.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:scale-merchants",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2101,
+          "flatEnd": 2129
+        }
+      ],
+      "sha256": "307bb9c165d007062acbcbc03c1f50be8de4a606ca0d7c28777ac75edffcbaf3",
+      "definitionFile": "items/scale-merchants.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:sealing-wax",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2130,
+          "flatEnd": 2148
+        }
+      ],
+      "sha256": "a8a3f3d94bb87c435678396122a59c6100bd93ddd06902fef49f2d3f4aeea446",
+      "definitionFile": "items/sealing-wax.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:shovel",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2149,
+          "flatEnd": 2166
+        }
+      ],
+      "sha256": "995ef2848259898684f49878a031be798fb87076e4f64bc335024d747e4e1789",
+      "definitionFile": "items/shovel.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:signal-whistle",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2167,
+          "flatEnd": 2188
+        }
+      ],
+      "sha256": "790ff916fdc0e7c0bfa38e318668d68fce1166a0ba47328eeef7341a75532c54",
+      "definitionFile": "items/signal-whistle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:signet-ring",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2189,
+          "flatEnd": 2207
+        }
+      ],
+      "sha256": "f7d03fd125f5e49e06c4493a1b43e219c221cd90c0da105034bdf2d33e07bbe6",
+      "definitionFile": "items/signet-ring.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:soap",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2208,
+          "flatEnd": 2219
+        }
+      ],
+      "sha256": "5018f6e583ce721410f5af8bff6f52a883e1bb2d07feb29a13e21f024cc6dd7a",
+      "definitionFile": "items/soap.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:spikes-iron-10",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2242,
+          "flatEnd": 2270
+        }
+      ],
+      "sha256": "32906a27ce56717e415cbc8899aeafe9042770b85fed0a1522049f9891dcc88b",
+      "definitionFile": "items/spikes-iron-10.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:spyglass",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2271,
+          "flatEnd": 2294
+        }
+      ],
+      "sha256": "6646fce6751bd2f71c3c65e57e327aa8939af13b313170c53c77184d60d85137",
+      "definitionFile": "items/spyglass.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:tent-two-person",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2295,
+          "flatEnd": 2325
+        }
+      ],
+      "sha256": "a8a8898dc3335beb19c7d02c2020787d5d67d190776a71a85f1f119dc876e7cb",
+      "definitionFile": "items/tent-two-person.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:tinderbox",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2326,
+          "flatEnd": 2346
+        }
+      ],
+      "sha256": "44674216772a4f6a05432f632d60c2a4827b205a72d63a78c501e78ff1e2e2da",
+      "definitionFile": "items/tinderbox.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:torch",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2347,
+          "flatEnd": 2363
+        }
+      ],
+      "sha256": "c2bceee092931d64be4f5eeeac6ed6fe8cf6bfb94c1490e0d6e17de0edb56004",
+      "definitionFile": "items/torch.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:vial",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2364,
+          "flatEnd": 2375
+        }
+      ],
+      "sha256": "73e089dd4da81b1552dc18801c57c19e6a5719874a299e24d8cd76ee82dec87e",
+      "definitionFile": "items/vial.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:waterskin",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2376,
+          "flatEnd": 2403
+        }
+      ],
+      "sha256": "58050743856446ae281a7ff9293ccbaab22392af345e49e9ad041318ac32e722",
+      "definitionFile": "items/waterskin.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:whetstone",
+      "segments": [
+        {
+          "pdfPage": 69,
+          "flatStart": 2404,
+          "flatEnd": 2424
+        }
+      ],
+      "sha256": "a64b241a5083cc0a696bffa2f0603e366b60097ed8b555a7f358522a118b195e",
+      "definitionFile": "items/whetstone.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:alchemists-supplies",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2702,
+          "flatEnd": 2734
+        }
+      ],
+      "sha256": "2ccfd6535395de09bcb6111c2f16c5524a95aedbb6537f24a677c29662d3107a",
+      "definitionFile": "items/alchemists-supplies.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:brewers-supplies",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2735,
+          "flatEnd": 2764
+        }
+      ],
+      "sha256": "d59a961d57dbd26e7d215cfd303baa364ab98f4189ec9ed2a273e1afdf22d434",
+      "definitionFile": "items/brewers-supplies.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:calligraphers-supplies",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2765,
+          "flatEnd": 2800
+        }
+      ],
+      "sha256": "51789ee4927b77636f56724f74f5d332ba2eaab70c34de27958945f062b3b140",
+      "definitionFile": "items/calligraphers-supplies.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:carpenters-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2801,
+          "flatEnd": 2829
+        }
+      ],
+      "sha256": "d7d983f073aee9135f1054ebf00d23dc5cd13aa4c8b126aacdf363f4bc08b171",
+      "definitionFile": "items/carpenters-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:cartographers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2830,
+          "flatEnd": 2862
+        }
+      ],
+      "sha256": "9f37d32d8d7a73c8223c80c7a8d98fe651ae98c5cb43e77447fca929e6590396",
+      "definitionFile": "items/cartographers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:cobblers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2863,
+          "flatEnd": 2889
+        }
+      ],
+      "sha256": "df5bc7c08cd6751a32c2e7a79596070b117648d488b36d293e34e58b33cdbeb3",
+      "definitionFile": "items/cobblers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:cooks-utensils",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2890,
+          "flatEnd": 2916
+        }
+      ],
+      "sha256": "74be47aafc6fff25435ae3e4da5a7fd582bc4780da1dc299c8b44feadd60633c",
+      "definitionFile": "items/cooks-utensils.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:glassblowers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2917,
+          "flatEnd": 2948
+        }
+      ],
+      "sha256": "34f7ed42c96a99eb37ea18e1045de4c48fb8992154b3ed19fe2484b3550f70e3",
+      "definitionFile": "items/glassblowers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:jewelers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2949,
+          "flatEnd": 2976
+        }
+      ],
+      "sha256": "65e5bf7986eea658e1a15a7ce69563cf913f56ece0cc6e23daf51489c71de02c",
+      "definitionFile": "items/jewelers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:leatherworkers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 2977,
+          "flatEnd": 3009
+        }
+      ],
+      "sha256": "9f7e88c64e3478c74cda9aa3c7609d4af32e9ce73c543784c271560691f5c07e",
+      "definitionFile": "items/leatherworkers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:masons-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3010,
+          "flatEnd": 3035
+        }
+      ],
+      "sha256": "c3127c4577f3ce6ab7ca3c288390c96efe8356419731159255ffc05f56703dd9",
+      "definitionFile": "items/masons-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:painters-supplies",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3036,
+          "flatEnd": 3066
+        }
+      ],
+      "sha256": "a04681eab49e2850907a263daa5f50f2ac188b4c923c53c962483025608bbf1d",
+      "definitionFile": "items/painters-supplies.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:potters-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3067,
+          "flatEnd": 3093
+        }
+      ],
+      "sha256": "5a78c7e90124d9008ed58221790b9971ef1060c0f207e8ef82fbacfb64eeb671",
+      "definitionFile": "items/potters-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:smiths-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3094,
+          "flatEnd": 3119
+        }
+      ],
+      "sha256": "e72693386d854ebd33dec90654f466f095b2019c8b26052b632f20f09142d08a",
+      "definitionFile": "items/smiths-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:tinkers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3120,
+          "flatEnd": 3147
+        }
+      ],
+      "sha256": "c30995e1600e094c865f98db4ae51447e92638fd07112aca3053c957a9ac8b82",
+      "definitionFile": "items/tinkers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:weavers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3148,
+          "flatEnd": 3173
+        }
+      ],
+      "sha256": "57126d3e17c327ba7e21092e36a8955c412a0adefad45ae304f88d9e7d3b4bfe",
+      "definitionFile": "items/weavers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:woodcarvers-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3174,
+          "flatEnd": 3203
+        }
+      ],
+      "sha256": "feb5dd5c7a97aa53825cc5f47f2310a7e3b1381e3af294ee76f31eadf6efaa94",
+      "definitionFile": "items/woodcarvers-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:disguise-kit",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3204,
+          "flatEnd": 3228
+        }
+      ],
+      "sha256": "b22868103364b5f79486a49cd07b0f47e34cd4eff849d7fd9d02ad1c072e81d9",
+      "definitionFile": "items/disguise-kit.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:forgery-kit",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3229,
+          "flatEnd": 3252
+        }
+      ],
+      "sha256": "abf46ba91ac8d8d91419ff6035e784414fc6e9bb4e99bef0a55bce98964ed6ac",
+      "definitionFile": "items/forgery-kit.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:dice-set",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3264,
+          "flatEnd": 3279
+        }
+      ],
+      "sha256": "cc825ebc49df5e42eaa4593c5218655894b7072f493691c31ec500c36e1afacf",
+      "definitionFile": "items/dice-set.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:playing-card-set",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3280,
+          "flatEnd": 3303
+        }
+      ],
+      "sha256": "71d943bd882a43bc3505706a5f29210f2459f632e75b05bb55fe8188da2a0bc9",
+      "definitionFile": "items/playing-card-set.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:herbalism-kit",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3304,
+          "flatEnd": 3328
+        }
+      ],
+      "sha256": "922b585e5d83fdcd0b30a5209ff15e0da13c93225946732a3d74acc2d730b3a7",
+      "definitionFile": "items/herbalism-kit.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:navigators-tools",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3530,
+          "flatEnd": 3559
+        }
+      ],
+      "sha256": "4b4bdef9429c318cb8c71cf4ba5d717f48186247912d1ea9450c7c978d2ad61a",
+      "definitionFile": "items/navigators-tools.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:poisoners-kit",
+      "segments": [
+        {
+          "pdfPage": 70,
+          "flatStart": 3560,
+          "flatEnd": 3586
+        }
+      ],
+      "sha256": "6eec445104d763473964f17a4c5450933c3e305ebc1f83c2e3f37b29f92b9eec",
+      "definitionFile": "items/poisoners-kit.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:item-cost-weight-barding-4-2-bit-and-bridle",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 222,
+          "flatEnd": 278
+        }
+      ],
+      "sha256": "3d5b88fe3439300abdbaf16b722fb8f576e79694779242b5457e2287396d2dbb",
+      "definitionFile": "items/item-cost-weight-barding-4-2-bit-and-bridle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:carriage",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 279,
+          "flatEnd": 302
+        }
+      ],
+      "sha256": "f6fa0ca89795d63f59ebef0d5c23a643869712ec46a9f88275b3366608331a3f",
+      "definitionFile": "items/carriage.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:cart",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 303,
+          "flatEnd": 321
+        }
+      ],
+      "sha256": "f9c37c5c01417ff00158a522ca9ada998d01be414f01031924edd8cda3c5dc39",
+      "definitionFile": "items/cart.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:chariot",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 322,
+          "flatEnd": 344
+        }
+      ],
+      "sha256": "0919bbe1ad51ccdb93c978033dddf3e978b5ec11199a7537ac2e784d4e14fd72",
+      "definitionFile": "items/chariot.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:feed-per-day",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 345,
+          "flatEnd": 371
+        }
+      ],
+      "sha256": "59a0193ebdc40b720f2d5a63f16692d24538b31f86355ce4f74c66c133b1c10d",
+      "definitionFile": "items/feed-per-day.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:exotic-saddle",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 379,
+          "flatEnd": 398
+        }
+      ],
+      "sha256": "bbdc3e783ee8adbdc1902692331977c6ee4d1d17d375a09b39a31f3d014914b5",
+      "definitionFile": "items/exotic-saddle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:military-saddle",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 399,
+          "flatEnd": 420
+        }
+      ],
+      "sha256": "a10cdb2614b284e4d5916f364533de23d817cc34a896ccc01f6aec6dffb65b18",
+      "definitionFile": "items/military-saddle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:pack-saddle",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 421,
+          "flatEnd": 437
+        }
+      ],
+      "sha256": "7ef155287e32b5d60af6af8bcad6bb080f27646341f9a62215d25b9846410951",
+      "definitionFile": "items/pack-saddle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:riding-saddle",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 438,
+          "flatEnd": 457
+        }
+      ],
+      "sha256": "59b4cc4c74add1d91a980fd8cb1a0725e3bc6ed45a79bda66f3ac0b16d16c518",
+      "definitionFile": "items/riding-saddle.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:saddlebags",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 458,
+          "flatEnd": 479
+        }
+      ],
+      "sha256": "ed7232476ddfe7d63cf3fbfe0aeec92b6dd929236ded00b1aba12d04abc1408a",
+      "definitionFile": "items/saddlebags.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:sled",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 480,
+          "flatEnd": 498
+        }
+      ],
+      "sha256": "26abc0148ba1a4c7ef25513e90c102868ca55326baab3be2accef1051971c414",
+      "definitionFile": "items/sled.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:stabling-per-day",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 499,
+          "flatEnd": 524
+        }
+      ],
+      "sha256": "3a5f90adcd2ea850d5552c469c766f7cacdc7233f5901b5958c488410046286b",
+      "definitionFile": "items/stabling-per-day.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:wagon",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 525,
+          "flatEnd": 544
+        }
+      ],
+      "sha256": "69c852d6bd8408b5c5c7ffc6425fa4e626d87d6ce84889fab592e41282965c8c",
+      "definitionFile": "items/wagon.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:camel",
+      "segments": [
+        {
+          "pdfPage": 71,
+          "flatStart": 4739,
+          "flatEnd": 4765
+        }
+      ],
+      "sha256": "f8c0d586636b817c2437b35734d3164fcb7663b6e9c17f6cb2b53c8bf359c9cd",
+      "definitionFile": "items/camel.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:donkey-or-mule",
+      "segments": [
+        {
+          "pdfPage": 71,
+          "flatStart": 4766,
+          "flatEnd": 4800
+        }
+      ],
+      "sha256": "ebaab0bfb021d37e88b1577f8aececac101873004754417bc81a3cb98c486ef8",
+      "definitionFile": "items/donkey-or-mule.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:elephant",
+      "segments": [
+        {
+          "pdfPage": 71,
+          "flatStart": 4801,
+          "flatEnd": 4833
+        }
+      ],
+      "sha256": "2632a2f615dfea715000ffd77848e0ecf06f1cd28609d97539800188b870363d",
+      "definitionFile": "items/elephant.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:horse-draft",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 33,
+          "flatEnd": 66
+        }
+      ],
+      "sha256": "42ed0e020b456081a3831b7f794a6049646190e2328f162acf350c29ec5892ff",
+      "definitionFile": "items/horse-draft.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:horse-riding",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 67,
+          "flatEnd": 101
+        }
+      ],
+      "sha256": "0ce1f9d43ab816605d4843a465ae62bfeff56c587d8b2358928820416a62f1b2",
+      "definitionFile": "items/horse-riding.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:mastiff",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 102,
+          "flatEnd": 130
+        }
+      ],
+      "sha256": "e599e8f7c3775dec7c861ce631b050040695b90c373ce7dbb19bcba5778a4706",
+      "definitionFile": "items/mastiff.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:pony",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 131,
+          "flatEnd": 156
+        }
+      ],
+      "sha256": "c9521f12032427e6114c85ecad3808da29a4f4e353428687c22943c8a3fdac76",
+      "definitionFile": "items/pony.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:warhorse",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 157,
+          "flatEnd": 187
+        }
+      ],
+      "sha256": "63962e8d7b6cbdc4cf0947d2ebf3ff931748220984c85d30728f157b7a58a3f0",
+      "definitionFile": "items/warhorse.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:galley",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 581,
+          "flatEnd": 603
+        }
+      ],
+      "sha256": "4e2ca7aeb705f6977bf89ed3131f60dd7fd2a88ab85d9c50f712809bf08e9cbc",
+      "definitionFile": "items/galley.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:keelboat",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 604,
+          "flatEnd": 627
+        }
+      ],
+      "sha256": "2a7fadb0b131f2b48520b44fd687ed0fd8104cb8ffd5b25fa30980a4ba8be644",
+      "definitionFile": "items/keelboat.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:longship",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 628,
+          "flatEnd": 652
+        }
+      ],
+      "sha256": "88ef960664788842421b5045691ecd5f0e264a9ecd526778b10f6182ae613b57",
+      "definitionFile": "items/longship.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:rowboat",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 653,
+          "flatEnd": 673
+        }
+      ],
+      "sha256": "b85cffe027ad1eeae4a7d3189d68bc196a51a29e0088cfad476ec4fd3db30421",
+      "definitionFile": "items/rowboat.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:sailing-ship",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 674,
+          "flatEnd": 702
+        }
+      ],
+      "sha256": "5194bec5184f2bbd00cf8503a0fbdb324d5364283c33165015697457e32419b7",
+      "definitionFile": "items/sailing-ship.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:warship",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 703,
+          "flatEnd": 727
+        }
+      ],
+      "sha256": "93b293ea3f3eab0e67a2efceaf75d1c6a9c43d43b4a646e6bfc299a34654c48f",
+      "definitionFile": "items/warship.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-wheat",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1368,
+          "flatEnd": 1387
+        }
+      ],
+      "sha256": "5fde046073abb615d97b080b45c2b5db457d71ace4759c3f993d079d6456bd65",
+      "definitionFile": "items/trade-1-lb-of-wheat.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-flour-or-one-chicken",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1388,
+          "flatEnd": 1422
+        }
+      ],
+      "sha256": "e34801c02ec7282845dba08a0f09681fafce32f126e5ef9780fc262e63428ded",
+      "definitionFile": "items/trade-1-lb-of-flour-or-one-chicken.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-salt",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1423,
+          "flatEnd": 1441
+        }
+      ],
+      "sha256": "3711bcd33c4ec76063468a0fd4012434a7284612975118f2730f5ddfecd95859",
+      "definitionFile": "items/trade-1-lb-of-salt.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-iron-or-1-sq-yd-of-canvas",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1442,
+          "flatEnd": 1483
+        }
+      ],
+      "sha256": "e70660f320593f8a41821505e3c7bd83631d8fe0eb8e39a1ee812f65d29db2eb",
+      "definitionFile": "items/trade-1-lb-of-iron-or-1-sq-yd-of-canvas.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-copper-or-1-sq-yd-of-cotton-cloth",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1484,
+          "flatEnd": 1533
+        }
+      ],
+      "sha256": "d10dfaec3e9fab00d5d76d2f761f0126c0d415f811970f674ed56694cd26f4d1",
+      "definitionFile": "items/trade-1-lb-of-copper-or-1-sq-yd-of-cotton-cloth.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-ginger-or-one-goat",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1534,
+          "flatEnd": 1566
+        }
+      ],
+      "sha256": "08d5bd89115db7cb8cbb7569096a8808cda1dce9bac5d16d3289f0d594af4db3",
+      "definitionFile": "items/trade-1-lb-of-ginger-or-one-goat.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-cinnamon-or-pepper-or-one-sheep",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1567,
+          "flatEnd": 1613
+        }
+      ],
+      "sha256": "75b1572fa2626acf87fb17e96e7e2dcc2cf4e912888402670d72a9f06ba7d79d",
+      "definitionFile": "items/trade-1-lb-of-cinnamon-or-pepper-or-one-sheep.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-cloves-or-one-pig",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1614,
+          "flatEnd": 1645
+        }
+      ],
+      "sha256": "13491bb13f422251944da1b9a73638fab7821d7d5f9913fbdfdfbf259cdd685b",
+      "definitionFile": "items/trade-1-lb-of-cloves-or-one-pig.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-silver-or-1-sq-yd-of-linen",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1646,
+          "flatEnd": 1688
+        }
+      ],
+      "sha256": "496fbf7a2f41829840b3cf6c4832dd13ef130b9cf66fd2714a1f8b9612325108",
+      "definitionFile": "items/trade-1-lb-of-silver-or-1-sq-yd-of-linen.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-sq-yd-of-silk-or-one-cow",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1689,
+          "flatEnd": 1723
+        }
+      ],
+      "sha256": "01697a2b9bd51ab188e3f20dd25f3e3d221398ca9b783b659f2bc2b5fe25910a",
+      "definitionFile": "items/trade-1-sq-yd-of-silk-or-one-cow.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-saffron-or-one-ox",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1724,
+          "flatEnd": 1756
+        }
+      ],
+      "sha256": "c7d11eac18cfc5701c75116eeef0331fb1f063d4c6eb0a3c051e04f364276dae",
+      "definitionFile": "items/trade-1-lb-of-saffron-or-one-ox.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-gold",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1757,
+          "flatEnd": 1776
+        }
+      ],
+      "sha256": "42630752309b868ebaea8d0e76abb48e2a2a841d77cc05d6b052edb790288a39",
+      "definitionFile": "items/trade-1-lb-of-gold.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:trade-1-lb-of-platinum",
+      "segments": [
+        {
+          "pdfPage": 72,
+          "flatStart": 1777,
+          "flatEnd": 1802
+        }
+      ],
+      "sha256": "6355b9f46421091cef5911b2f57633908753d9ebd9a28a2afef3a760e1fec2a6",
+      "definitionFile": "items/trade-1-lb-of-platinum.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:service-coach-cab-between-towns",
+      "segments": [
+        {
+          "pdfPage": 74,
+          "flatStart": 1765,
+          "flatEnd": 1792
+        }
+      ],
+      "sha256": "d053ff4589793a4ee82a53b8613b94540c3422477cde900fb7c1b4efe89c5002",
+      "definitionFile": "items/service-coach-cab-between-towns.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:service-coach-cab-within-a-city",
+      "segments": [
+        {
+          "pdfPage": 74,
+          "flatStart": 1793,
+          "flatEnd": 1811
+        }
+      ],
+      "sha256": "a24fa80b8f127e7548767d8b781bbdd7f3030b22270f21e04000084d39cc7ebd",
+      "definitionFile": "items/service-coach-cab-within-a-city.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:service-skilled-hireling",
+      "segments": [
+        {
+          "pdfPage": 74,
+          "flatStart": 1821,
+          "flatEnd": 1841
+        }
+      ],
+      "sha256": "7dea16fed9421b598fa9ca1e0d7a7641d1305e6b90e04b8a6cd29105b0ce16f7",
+      "definitionFile": "items/service-skilled-hireling.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:service-untrained-hireling",
+      "segments": [
+        {
+          "pdfPage": 74,
+          "flatStart": 1842,
+          "flatEnd": 1864
+        }
+      ],
+      "sha256": "9c8f2b124f0baa302d25dc43ba919030bcc1e65d5a304f5f2e66873a2ea41edd",
+      "definitionFile": "items/service-untrained-hireling.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:service-messenger",
+      "segments": [
+        {
+          "pdfPage": 74,
+          "flatStart": 1865,
+          "flatEnd": 1888
+        }
+      ],
+      "sha256": "78675c7b9247170aac1e0e275e29008c7763ffb0efa3aa75fab4a1921709f3e5",
+      "definitionFile": "items/service-messenger.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:service-road-or-gate-toll",
+      "segments": [
+        {
+          "pdfPage": 74,
+          "flatStart": 1889,
+          "flatEnd": 1911
+        }
+      ],
+      "sha256": "f59906acdf6dd5a9432ff2fc3540a6779b8f77c615450f831123c46018ff3991",
+      "definitionFile": "items/service-road-or-gate-toll.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:service-ships-passage",
+      "segments": [
+        {
+          "pdfPage": 74,
+          "flatStart": 1912,
+          "flatEnd": 1940
+        }
+      ],
+      "sha256": "253f85f2532c234d5525659be8ae119e595533b15ba0590b2a969f02dcf5b709",
+      "definitionFile": "items/service-ships-passage.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:amulet-of-health",
+      "pdfPage": 207,
+      "flatStart": 2853,
+      "flatEnd": 3040,
+      "sha256": "c0f0319ee8e7b3c305ed35ac44e379f2bc01f6c4d07bc4778abd8538cba9442c",
+      "textFile": "text/items/amulet-of-health.md"
+    },
+    {
+      "key": "srd-5.1:bag-of-holding",
+      "pdfPage": 210,
+      "flatStart": 2021,
+      "flatEnd": 3246,
+      "sha256": "57afce527d5a093bc8b80eb8f46efa312c931fa8f9c1db308b1802bfc984837e",
+      "textFile": "text/items/bag-of-holding.md"
+    },
+    {
+      "key": "srd-5.1:cloak-of-protection",
+      "pdfPage": 214,
+      "flatStart": 2039,
+      "flatEnd": 2176,
+      "sha256": "6dcabdf6709cdcf8599aaaa29ae967752734668fd29a8414cf0825478628dc45",
+      "textFile": "text/items/cloak-of-protection.md"
+    },
+    {
+      "key": "srd-5.1:gauntlets-of-ogre-power",
+      "pdfPage": 223,
+      "flatStart": 2374,
+      "flatEnd": 2571,
+      "sha256": "db883530fc498c28f6ca53fd144f236184ad13664dccc1e3ec589f7e457ec80f",
+      "textFile": "text/items/gauntlets-of-ogre-power.md"
+    },
+    {
+      "key": "srd-5.1:ring-of-protection",
+      "pdfPage": 237,
+      "flatStart": 34,
+      "flatEnd": 155,
+      "sha256": "75b6f113f40535b38bb7d10f1770d2c6a5626c5148e0f67f48be30ce66b138a0",
+      "textFile": "text/items/ring-of-protection.md"
+    },
+    {
+      "key": "srd-5.1:bracers-of-defense",
+      "pdfPage": 212,
+      "flatStart": 3028,
+      "flatEnd": 3193,
+      "sha256": "c9777b0361c69661b39fe6f2533b38ec817876b415ca999d1c96db1c27071ddb",
+      "definitionFile": "items/bracers-of-defense.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:flame-tongue",
+      "pdfPage": 223,
+      "flatStart": 196,
+      "flatEnd": 661,
+      "sha256": "3e2127a28f108ffb8ad546f87ba2a832458ab73c62db633989a986c5cbfc1a5d",
+      "definitionFile": "items/flame-tongue.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:wand-of-magic-missiles",
+      "pdfPage": 249,
+      "flatStart": 843,
+      "flatEnd": 1330,
+      "sha256": "42f1ae76063cc1fb96d116541e533814f599a551c5f945d2abc7c7d92f2d8ec7",
+      "textFile": "text/items/wand-of-magic-missiles.md"
+    },
+    {
+      "key": "srd-5.1:healers-kit",
+      "pdfPage": 67,
+      "flatStart": 2944,
+      "flatEnd": 3196,
+      "sha256": "368dc339e34895135e32ebf78510140d42dec46fbc43fe601e7ee3d30211a28c",
+      "definitionFile": "items/healers-kit.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:potion-of-healing",
+      "pdfPage": 234,
+      "flatStart": 1627,
+      "flatEnd": 2058,
+      "sha256": "8bb23bbf5c66c8ce3ea9dfd8d03e334f9087b66f233eb8b80d279f387d8039fb",
+      "textFile": "text/items/potion-of-healing.md"
+    },
+    {
+      "key": "srd-5.1:potion-of-healing-greater",
+      "pdfPage": 234,
+      "flatStart": 1627,
+      "flatEnd": 2058,
+      "sha256": "8bb23bbf5c66c8ce3ea9dfd8d03e334f9087b66f233eb8b80d279f387d8039fb",
+      "textFile": "text/items/potion-of-healing-greater.md"
+    },
+    {
+      "key": "srd-5.1:potion-of-healing-superior",
+      "pdfPage": 234,
+      "flatStart": 1627,
+      "flatEnd": 2058,
+      "sha256": "8bb23bbf5c66c8ce3ea9dfd8d03e334f9087b66f233eb8b80d279f387d8039fb",
+      "textFile": "text/items/potion-of-healing-superior.md"
+    },
+    {
+      "key": "srd-5.1:potion-of-healing-supreme",
+      "pdfPage": 234,
+      "flatStart": 1627,
+      "flatEnd": 2058,
+      "sha256": "8bb23bbf5c66c8ce3ea9dfd8d03e334f9087b66f233eb8b80d279f387d8039fb",
+      "textFile": "text/items/potion-of-healing-supreme.md"
+    },
+    {
+      "key": "srd-5.1:longsword-plus-1",
+      "pdfPage": 250,
+      "flatStart": 3465,
+      "flatEnd": 3666,
+      "sha256": "f099335da1d3792b4e77e3ce058def2a3ab8a6d2b8813437b50832ac082e98f3",
+      "definitionFile": "items/longsword-plus-1.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:plate-plus-1",
+      "pdfPage": 208,
+      "flatStart": 3147,
+      "flatEnd": 3334,
+      "sha256": "fe51b6033d47790ec60e037325d7bb26c0e9f7b7d0d8227730dc16fc00844a90",
+      "definitionFile": "items/plate-plus-1.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:shield-plus-1",
+      "pdfPage": 242,
+      "flatStart": 34,
+      "flatEnd": 263,
+      "sha256": "16c504a790f3650ba2c44d03d890c49e54c1d721b99d1863d6b1aa5bf6099a65",
+      "definitionFile": "items/shield-plus-1.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:longsword-plus-2",
+      "pdfPage": 250,
+      "flatStart": 3465,
+      "flatEnd": 3666,
+      "sha256": "f099335da1d3792b4e77e3ce058def2a3ab8a6d2b8813437b50832ac082e98f3",
+      "definitionFile": "items/longsword-plus-2.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:plate-plus-2",
+      "pdfPage": 208,
+      "flatStart": 3147,
+      "flatEnd": 3334,
+      "sha256": "fe51b6033d47790ec60e037325d7bb26c0e9f7b7d0d8227730dc16fc00844a90",
+      "definitionFile": "items/plate-plus-2.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:shield-plus-2",
+      "pdfPage": 242,
+      "flatStart": 34,
+      "flatEnd": 263,
+      "sha256": "16c504a790f3650ba2c44d03d890c49e54c1d721b99d1863d6b1aa5bf6099a65",
+      "definitionFile": "items/shield-plus-2.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:longsword-plus-3",
+      "pdfPage": 250,
+      "flatStart": 3465,
+      "flatEnd": 3666,
+      "sha256": "f099335da1d3792b4e77e3ce058def2a3ab8a6d2b8813437b50832ac082e98f3",
+      "definitionFile": "items/longsword-plus-3.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:plate-plus-3",
+      "pdfPage": 208,
+      "flatStart": 3147,
+      "flatEnd": 3334,
+      "sha256": "fe51b6033d47790ec60e037325d7bb26c0e9f7b7d0d8227730dc16fc00844a90",
+      "definitionFile": "items/plate-plus-3.json",
+      "field": "text"
+    },
+    {
+      "key": "srd-5.1:shield-plus-3",
+      "pdfPage": 242,
+      "flatStart": 34,
+      "flatEnd": 263,
+      "sha256": "16c504a790f3650ba2c44d03d890c49e54c1d721b99d1863d6b1aa5bf6099a65",
+      "definitionFile": "items/shield-plus-3.json",
+      "field": "text"
     }
   ]
 }

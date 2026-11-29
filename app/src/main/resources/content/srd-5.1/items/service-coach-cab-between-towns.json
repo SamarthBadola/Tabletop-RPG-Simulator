@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:service-coach-cab-between-towns",
+  "name": "Coach cab between towns",
+  "cost": 3,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Between towns 3 cp per mile"
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:warhorse",
+  "name": "Warhorse",
+  "cost": 40000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Warhorse 400 gp 60 ft. 540 lb."
+}

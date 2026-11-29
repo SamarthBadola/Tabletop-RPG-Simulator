@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:mirror-steel",
+  "name": "Mirror, steel",
+  "cost": 500,
+  "weight": 50,
+  "tier": 0,
+  "category": "gear",
+  "text": "Mirror, steel 5 gp 1/2 lb."
+}

@@ -69,15 +69,25 @@ public class CombatActions {
             .filter(option -> option.key().equals(request.key()))
             .findFirst()
             .orElseThrow(EncounterCommands::invalid);
-    resolveAttack(context, request, attacker, weapon, false);
+    resolveAttack(context, request, attacker, weapon, false, null);
   }
 
-  private static void resolveAttack(
+  static boolean resolveItemThrow(
       Context context,
       Attack request,
       Creature attacker,
       CombatRoster.AttackOption weapon,
-      boolean opportunity) {
+      com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item consumable) {
+    return resolveAttack(context, request, attacker, weapon, false, consumable);
+  }
+
+  private static boolean resolveAttack(
+      Context context,
+      Attack request,
+      Creature attacker,
+      CombatRoster.AttackOption weapon,
+      boolean opportunity,
+      com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item consumable) {
     var target = target(context, request.target());
     context.geometry.validateEnemyNearTarget(
         request.enemyNearTarget(), attacker.features().contains(RogueFeatures.SNEAK_ATTACK));
@@ -89,7 +99,15 @@ public class CombatActions {
     if (sourced(attacker, "srd-5.1:charmed", target.entry().id()))
       throw new CampaignException(Code.INVALID_TARGET);
     if (!Encounters.ties(context.entries.values()).isEmpty()) throw invalid();
-    if (Boolean.TRUE.equals(request.hasteAction())) {
+    var equipment = weapon.equipment();
+    if (equipment.lance() && !attacker.conditions().contains("srd-5.1:mounted")) {
+      var worn = context.equipment(attacker);
+      if (worn.containsValue("MAIN_HAND") && worn.containsValue("OFF_HAND")) throw invalid();
+    }
+    if (equipment.ammunition() != null) ammunition(context, attacker, equipment.ammunition());
+    if (consumable != null) {
+      spend(context, TurnBudget::action);
+    } else if (Boolean.TRUE.equals(request.hasteAction())) {
       if (weapon.offHand() || opportunity) throw invalidHasteAction();
       spendHasteAction(context, attacker, "attack_one_weapon", weapon.light());
     } else if (!opportunity) {
@@ -99,11 +117,16 @@ public class CombatActions {
               weapon.offHand()
                   ? budget.offHand()
                   : budget.attack(
-                      attacker.conditions().contains(SpellConditions.SLOWED)
+                      equipment.limited() || attacker.conditions().contains(SpellConditions.SLOWED)
                           ? 1
                           : attacker.attacksPerAction(),
                       weapon.light()));
     }
+
+    if (consumable == null
+        && !opportunity
+        && context.setting("objectInteraction", String.class).equals("PER_ATTACK"))
+      spend(context, TurnBudget::refreshInteraction);
 
     boolean seeTarget =
         CombatConditions.canSee(
@@ -152,6 +175,11 @@ public class CombatActions {
     penalties.addAll(ownSources.disadvantages());
     if (SpellConditions.chilledUndeadAttacksCaster(attacker, target)) penalties.add("Chill Touch");
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
+    if (equipment.heavy() && (attacker.size().equals("small") || attacker.size().equals("tiny")))
+      penalties.add("Heavy weapon");
+    if (equipment.lance() && request.distance() <= 5) penalties.add("Lance at close range");
+    if (attacker.heavilyEncumbered()) penalties.add("Encumbrance");
+    if (!context.proficientArmor(attacker)) penalties.add("Armor proficiency");
     if (Exhaustion.disadvantagesAttacksAndSaves(attacker.vitals().exhaustion()))
       penalties.add("Exhaustion");
     if (attacker.conditions().contains(SpellConditions.MOCKED)) penalties.add("Vicious Mockery");
@@ -181,6 +209,40 @@ public class CombatActions {
             && !weapon.offHand()
             && OathFeatures.sacredActive(context, attacker);
     boolean magicalWeapon = weapon.magical() || sacred;
+    if (equipment.ammunition() != null) spendAmmunition(context, attacker, equipment.ammunition());
+    if (equipment.thrown()) {
+      var item = attackItem(context, attacker, equipment.item());
+      UUID groundId = context.groundItem(attacker, item);
+      context.dm(
+          "WeaponThrown",
+          Map.of(
+              "actorId",
+              request.actor(),
+              "itemId",
+              item.id(),
+              "itemKey",
+              item.key(),
+              "groundItemId",
+              groundId,
+              "targetId",
+              request.target()));
+    }
+    if (consumable != null) {
+      context.consumeMaterial(attacker, consumable);
+      context.dm(
+          "ItemConsumed",
+          Map.of(
+              "combatantId",
+              request.actor(),
+              "targetId",
+              request.target(),
+              "itemId",
+              consumable.id(),
+              "itemKey",
+              consumable.key(),
+              "units",
+              1));
+    }
     var attack =
         CombatRolls.attack(
             weapon.bonus() + (sacred ? Math.max(1, attacker.abilities().get(Ability.CHA)) : 0),
@@ -257,7 +319,23 @@ public class CombatActions {
     context.result("action", "attack");
     context.result("outcome", hit ? (attack.critical() ? "critical-hit" : "hit") : "miss");
     context.result("hit", hit);
-    if (hit) {
+    if (hit && equipment.net()) {
+      if (!List.of("huge", "gargantuan").contains(target.size())
+          && !target.conditions().contains("srd-5.1:formless")) {
+        CombatEffects.add(
+            context,
+            target,
+            new com.github.sbadolankaur.rpg.engine.combat.ConditionInstance(
+                "srd-5.1:restrained",
+                context.rootActionId,
+                new com.github.sbadolankaur.rpg.engine.combat.ConditionInstance.End(
+                    com.github.sbadolankaur.rpg.engine.kernel.DurationKind.UNTIL_DISPELLED,
+                    null,
+                    null,
+                    null)));
+      }
+    }
+    if (hit && !equipment.net() && (consumable == null || !weapon.damage().isEmpty())) {
       var damage = new LinkedHashMap<String, Integer>();
       var smite =
           DivineSmite.onConfirmedHit(
@@ -269,11 +347,27 @@ public class CombatActions {
               smiteTiming,
               slots);
       var sneak =
-          RogueFeatures.sneakAttack(
-              context, currentAttacker, weapon, mode, request.enemyNearTarget());
+          consumable == null
+              ? RogueFeatures.sneakAttack(
+                  context, currentAttacker, weapon, mode, request.enemyNearTarget())
+              : null;
       boolean halve = RogueFeatures.uncannyDodge(context, target, seenByTarget);
       var defender = context.creature(request.target());
-      for (var part : weapon.damage()) {
+      var parts = new ArrayList<>(weapon.damage());
+      if (equipment.item() != null && !equipment.thrown()) {
+        var held = attackItem(context, attacker, equipment.item());
+        if (held.lit() && attacker.entry().character().equals(held.attunedTo())) {
+          var definition = context.content.find("item", held.key()).orElseThrow();
+          var activation =
+              com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.object(
+                  definition.fields().get("activation"));
+          String extra =
+              com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text(
+                  activation, "igniteDamage");
+          if (!extra.isEmpty()) parts.add(new CombatRoster.DamageDice(extra, "fire"));
+        }
+      }
+      for (var part : parts) {
         var roll =
             CombatRolls.damage(
                 CombatRolls.weaponDamage(weapon.label(), weapon.key(), part.notation()),
@@ -298,8 +392,9 @@ public class CombatActions {
         damage.merge(weapon.damage().getFirst().type(), roll.total(), Math::addExact);
       }
       boolean spellRider =
-          SpellConditions.weaponRider(
-              context, request.actor(), request.target(), attack.critical(), damage);
+          consumable == null
+              && SpellConditions.weaponRider(
+                  context, request.actor(), request.target(), attack.critical(), damage);
       CuttingWords.lowerDamage(context, request.actor(), damage);
       var applied = new LinkedHashMap<String, Integer>();
       int total = 0;
@@ -307,7 +402,7 @@ public class CombatActions {
         String type = value.getKey();
         boolean magical = magicalWeapon || (smite != null || spellRider) && "radiant".equals(type);
         boolean resistant =
-            defense(target, "resistance", type, magical)
+            defense(target, "resistance", type, magical, equipment.silvered())
                 || target.conditions().contains("srd-5.1:petrified");
         int amount =
             CombatHealth.damageAmount(
@@ -374,6 +469,40 @@ public class CombatActions {
             hit,
             "critical",
             hit && attack.critical()));
+    return hit;
+  }
+
+  private static com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item attackItem(
+      Context context, Creature attacker, UUID id) {
+    return context.inventory(attacker).stream()
+        .filter(item -> item.id().equals(id))
+        .findFirst()
+        .orElseThrow(EncounterCommands::invalid);
+  }
+
+  private static com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item ammunition(
+      Context context, Creature attacker, String key) {
+    return context.inventory(attacker).stream()
+        .filter(entry -> entry.key().equals(key) && entry.container() == null)
+        .findFirst()
+        .orElseThrow(
+            () ->
+                CampaignException.ruleRefusal(
+                    new CampaignException.FieldError("attackKey", "INCORRECT")));
+  }
+
+  private static void spendAmmunition(Context context, Creature attacker, String key) {
+    var item = ammunition(context, attacker, key);
+    context.consumeMaterial(attacker, item);
+    context.dm(
+        "AmmunitionSpent",
+        Map.of(
+            "characterId",
+            attacker.entry().character(),
+            "itemId",
+            item.id(),
+            "itemKey",
+            item.key()));
   }
 
   public Reply featureUse(
@@ -587,7 +716,7 @@ public class CombatActions {
         .nested(
             "opportunity-attack",
             () -> {
-              resolveAttack(context, attack, context.creature(reactorId), weapon, true);
+              resolveAttack(context, attack, context.creature(reactorId), weapon, true, null);
               return null;
             });
   }
@@ -870,14 +999,71 @@ public class CombatActions {
         context -> {
           var acting = context.canAct(form.actor());
           if (form.note() == null || form.note().length() > 200) throw invalid();
+          if (form.distanceFeet() != null
+              && (form.equipmentSlot() != null || Boolean.TRUE.equals(form.extinguish())))
+            throw CombatSpellcasting.invalid("distanceFeet", "INCORRECT");
+          if (Boolean.TRUE.equals(form.extinguish())) {
+            ThrownItems.extinguish(context, acting, form);
+            return;
+          }
+          var equipment =
+              form.equipmentSlot() == null ? null : ItemUses.equip(context, acting, form);
+          if (equipment != null) {
+            if (form.hasteAction() == Boolean.TRUE || form.bonusAction() == Boolean.TRUE)
+              throw invalid();
+            if (equipment.action()) spend(context, TurnBudget::action);
+            else useObjectBudget(context, form.usesAction());
+            var next =
+                equipment.item().container() == null
+                    ? equipment.item().equipped(equipment.slot(), equipment.overrideNote())
+                    : equipment.item().storedIn(null);
+            context.changeItem(acting, equipment.item(), next);
+            context.dm(
+                "EquipmentChanged",
+                Map.of(
+                    "combatantId",
+                    form.actor(),
+                    "itemId",
+                    equipment.item().id(),
+                    "slot",
+                    java.util.Objects.toString(equipment.slot(), "CARRIED"),
+                    "note",
+                    form.note()));
+            return;
+          }
+          if (form.distanceFeet() == null && ItemUses.toggleLight(context, acting, form)) return;
+          var use = ItemUses.select(context, acting, form);
+          if (!use.throwRule().isEmpty()) {
+            ThrownItems.use(context, acting, form, use.item(), use.throwRule());
+            return;
+          }
+          if (form.distanceFeet() != null)
+            throw CombatSpellcasting.invalid("distanceFeet", "INCORRECT");
+          if (Boolean.TRUE.equals(form.hasteAction())) {
+            if (use.requiresAction()) throw invalidHasteAction();
+          }
           if (Boolean.TRUE.equals(form.hasteAction())) {
             if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
             spendHasteAction(context, acting, "use_object", false);
-          } else if (Boolean.TRUE.equals(form.bonusAction()))
+          } else if (Boolean.TRUE.equals(form.bonusAction())) {
+            if (use.requiresAction()) throw invalid();
             spendRogueAction(context, acting, true, "srd-5.1:fast-hands");
-          else spend(context, budget -> budget.interact(form.usesAction()));
-          context.dm("ObjectUsed", Map.of("combatantId", form.actor(), "note", form.note()));
+          } else if (use.requiresAction()) {
+            spend(context, TurnBudget::action);
+          } else {
+            useObjectBudget(context, form.usesAction());
+          }
+          if (!ItemUses.resolve(context, acting, use))
+            context.dm("ObjectUsed", Map.of("combatantId", form.actor(), "note", form.note()));
         });
+  }
+
+  private static void useObjectBudget(Context context, boolean usesAction) {
+    context.preflight(List.of("objectInteraction"));
+    context.setting("objectInteraction", String.class);
+    if (!usesAction && !context.table.budget().interactionAvailable())
+      throw new CampaignException(Code.NO_ACTIONS_LEFT);
+    spend(context, budget -> budget.interact(usesAction));
   }
 
   public Reply releaseGrapple(UUID campaign, UUID id, UUID actor, Envelope envelope, Help form) {
@@ -1115,6 +1301,20 @@ public class CombatActions {
             form.save()
                 ? new AdvantageSources(saveAdvantages, savePenalties)
                 : assistedCheck(context, creature, form.skill(), form.fearSourceVisible());
+        if ((form.ability() == Ability.STR || form.ability() == Ability.DEX)
+            && !context.proficientArmor(creature)) {
+          var penalties = new ArrayList<>(sources.disadvantages());
+          penalties.add("Armor proficiency");
+          sources = new AdvantageSources(sources.advantages(), penalties);
+        }
+        if (creature.heavilyEncumbered()
+            && (form.ability() == Ability.STR
+                || form.ability() == Ability.DEX
+                || form.ability() == Ability.CON)) {
+          var penalties = new ArrayList<>(sources.disadvantages());
+          penalties.add("Encumbrance");
+          sources = new AdvantageSources(sources.advantages(), penalties);
+        }
         Cover cover = form.cover().getOrDefault(subject, Cover.NONE);
         var roll = CombatRolls.coveredSave(bonus, cover, sources.mode(), context.random());
         if (form.save()
@@ -1264,8 +1464,17 @@ public class CombatActions {
   }
 
   static boolean defense(Creature target, String kind, String type, boolean magical) {
+    return defense(target, kind, type, magical, false);
+  }
+
+  private static boolean defense(
+      Creature target, String kind, String type, boolean magical, boolean silvered) {
     return target.defenses().stream()
-        .anyMatch(defense -> defense.kind().equals(kind) && defense.applies(type, magical));
+        .anyMatch(
+            defense ->
+                defense.kind().equals(kind)
+                    && defense.applies(type, magical)
+                    && !(silvered && defense.unless().contains("silver")));
   }
 
   private static CampaignException invalidHasteAction() {
@@ -1394,5 +1603,11 @@ public class CombatActions {
       String note,
       boolean usesAction,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction) {}
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String itemKey,
+      @JsonInclude(JsonInclude.Include.NON_NULL) UUID itemId,
+      @JsonInclude(JsonInclude.Include.NON_NULL) UUID targetId,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String equipmentSlot,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean extinguish,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer distanceFeet) {}
 }

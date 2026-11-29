@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:rowboat",
+  "name": "Rowboat",
+  "cost": 5000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Rowboat 50 gp 1½ mph"
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:painters-supplies",
+  "name": "Painter’s supplies",
+  "cost": 1000,
+  "weight": 500,
+  "tier": 0,
+  "category": "tool",
+  "text": "Painter's supplies 10 gp 5 lb."
+}

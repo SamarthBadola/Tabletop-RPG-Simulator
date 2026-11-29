@@ -134,6 +134,12 @@ The DM casts spells at POST ~/scenes/{sceneId}/spells with the campaign version 
 
 The Step 10 acceptance tests cover both casting orders under all four bonus-action rules. They run WE-1 with a grid projection supplied as the DM's target selection and WE-4 with two damage instances in one encounter command. The tests also check Counterspell priority and undecided settings during replay, ritual eligibility and encounter refusals, and Haste token spending, renewal and removal. An explicit `hasteAction=false` spends the regular action.
 
+## Step 11 equipment implementation
+
+The equipment branch follows the Step 10 spellbook migration. Item instances and coin denominations use V22 and V23. V24 adds ammunition recovery, container and ignition state, and the encounter ground location. The expanded SRD equipment catalog uses pack 0.5.1. Campaigns pinned to earlier versions keep their installed definitions.
+
+The character inventory shows the five coin denominations and uses the campaign command envelope for payments, attunement and DM identification. Unidentified items show their plain name to players and omit attunement controls and concealed attack details. The underlying item still contributes to rules resolution. The DM can search the campaign’s installed items from the rules reference. In encounters, the selected inventory stack pays a charge or unit when used. Wand casts also work from a scene. The DM can recover ammunition per stack after an encounter. Identify reveals a selected unidentified item in a scene or ritual, and a completed short rest reveals one selected item per participant. A thrown item is recorded on the encounter ground. Coordinates and grid-based pickup belong to the map step.
+
 ## CI status
 
 The active \`.github/workflows/ci.yml\` defines \`repo-hygiene\`, \`unit\`, \`integration\`, \`secrets\`, and \`compose-smoke\`. All five jobs passed on [PR #12 run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260399502) and [post-merge run on `main`](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260733720). Compose smoke runs on pull requests and branch pushes after integration tests; it is not main-only. The live \`main-quality-gates\` ruleset requires all five jobs plus \`DCO\`.

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:lamp",
+  "name": "Lamp",
+  "cost": 50,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "Lamp 5 sp 1 lb."
+}

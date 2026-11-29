@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:brewers-supplies",
+  "name": "Brewer’s supplies",
+  "cost": 2000,
+  "weight": 900,
+  "tier": 0,
+  "category": "tool",
+  "text": "Brewer's supplies 20 gp 9 lb."
+}

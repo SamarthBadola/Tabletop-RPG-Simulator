@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:scale-merchants",
+  "name": "Scale, merchant’s",
+  "cost": 500,
+  "weight": 300,
+  "tier": 0,
+  "category": "gear",
+  "text": "Scale, merchant's 5 gp 3 lb."
+}

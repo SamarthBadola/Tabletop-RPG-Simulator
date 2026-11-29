@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:elephant",
+  "name": "Elephant",
+  "cost": 20000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Elephant 200 gp 40 ft. 1,320 lb."
+}

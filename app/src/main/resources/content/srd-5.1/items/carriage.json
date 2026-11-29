@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:carriage",
+  "name": "Carriage",
+  "cost": 10000,
+  "weight": 60000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Carriage 100 gp 600 lb."
+}

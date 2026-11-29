@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:ram-portable",
+  "name": "Ram, portable",
+  "cost": 400,
+  "weight": 3500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Ram, portable 4 gp 35 lb."
+}

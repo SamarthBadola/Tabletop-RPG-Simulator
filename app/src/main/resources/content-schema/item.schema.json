@@ -63,6 +63,15 @@
               "$ref": "common.schema.json#/$defs/distance",
               "x-visibility": "dm"
             },
+            "ammunitionKey": {
+              "type": "string",
+              "x-reference": "item",
+              "x-visibility": "dm"
+            },
+            "special": {
+              "enum": ["lance", "net"],
+              "x-visibility": "dm"
+            },
             "versatileDamage": {
               "$ref": "common.schema.json#/$defs/roll",
               "x-visibility": "dm"
@@ -153,6 +162,52 @@
           "required": [
             "max"
           ],
+          "additionalProperties": false,
+          "x-visibility": "dm"
+        },
+        "wornSlot": {
+          "enum": ["HEAD", "NECK", "CLOAK", "ARMS", "HANDS", "FEET", "WAIST", "RING"],
+          "x-visibility": "revealed"
+        },
+        "magical": { "type": "boolean", "x-visibility": "dm" },
+        "activation": {
+          "type": "object",
+          "properties": {
+            "spellKey": { "type": "string", "x-reference": "spell", "x-visibility": "dm" },
+            "chargeCost": { "$ref": "common.schema.json#/$defs/expression", "x-visibility": "dm" },
+            "rechargeAtDawn": { "$ref": "common.schema.json#/$defs/roll", "x-visibility": "dm" },
+            "destroyOnEmpty": {
+              "type": "object",
+              "properties": {
+                "die": { "type": "integer", "minimum": 2, "maximum": 100, "x-visibility": "dm" },
+                "face": { "type": "integer", "minimum": 1, "maximum": 100, "x-visibility": "dm" }
+              },
+              "required": ["die", "face"],
+              "additionalProperties": false,
+              "x-visibility": "dm"
+            },
+            "heal": { "$ref": "common.schema.json#/$defs/roll", "x-visibility": "dm" },
+            "consumeUnit": { "type": "boolean", "x-visibility": "dm" },
+            "igniteDamage": { "$ref": "common.schema.json#/$defs/roll", "x-visibility": "dm" },
+            "throwOnUse": {
+              "type": "object",
+              "properties": {
+                "amount": { "$ref": "common.schema.json#/$defs/roll", "x-visibility": "dm" },
+                "damageType": { "$ref": "vocabulary.json#/$defs/damageType", "x-visibility": "dm" },
+                "creatureTypes": {
+                  "type": "array",
+                  "items": { "$ref": "vocabulary.json#/$defs/creatureType" },
+                  "uniqueItems": true,
+                  "x-visibility": "dm"
+                },
+                "extinguishDc": { "type": "integer", "minimum": 1, "maximum": 30, "x-visibility": "dm" }
+              },
+              "required": ["amount", "damageType"],
+              "additionalProperties": false,
+              "x-visibility": "dm"
+            },
+            "stabilizes": { "type": "boolean", "x-visibility": "dm" }
+          },
           "additionalProperties": false,
           "x-visibility": "dm"
         },
