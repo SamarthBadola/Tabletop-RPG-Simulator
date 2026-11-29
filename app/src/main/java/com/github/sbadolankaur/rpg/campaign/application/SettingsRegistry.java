@@ -23,7 +23,8 @@ public final class SettingsRegistry {
   }
 
   public static final List<String> WIZARD_KEYS =
-      List.of("ruleset", "distanceMetric", "restVariant", "advancement", "hitPointMethod");
+      List.of(
+          "ruleset", "distanceMetric", "restVariant", "advancement", "hitPointMethod", "monsterHp");
 
   private static final Map<String, Definition> DEFINITIONS = definitions();
 
@@ -102,6 +103,17 @@ public final class SettingsRegistry {
             "Use the fixed class average.",
             "ROLLED",
             "Roll the class Hit Die."));
+    add(
+        all,
+        choice(
+            "monsterHp",
+            "Starting monster hit points",
+            "AVERAGE",
+            Tier.STRUCTURAL,
+            "AVERAGE",
+            "Use the monster's printed average.",
+            "ROLLED",
+            "Roll a separate set of hit points when each monster is added."));
     add(
         all,
         choice(

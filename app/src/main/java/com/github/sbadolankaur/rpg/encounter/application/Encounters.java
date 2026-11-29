@@ -27,6 +27,8 @@ import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance.Boundary;
 import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
+import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner;
+import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner.HitPointMethod;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.time.Instant;
@@ -277,6 +279,8 @@ public class Encounters {
                   && form.monster() != null
                   && form.count() > 1
                   && context.setting("groupInitiative", Boolean.class);
+          var monster =
+              form.monster() == null ? null : roster.monster(context.content, form.monster());
           var added = new ArrayList<UUID>();
           for (int i = 0; i < form.count(); i++) {
             var tactics =
@@ -295,14 +299,17 @@ public class Encounters {
             }
             UUID row = ServerIds.at(Instant.now());
             Vitals npc = null;
-            if (form.monster() != null) {
-              int maximum =
-                  roster
-                      .monster(context.content, form.monster())
-                      .path("hp")
-                      .path("average")
-                      .asInt();
+            if (monster != null) {
+              var hp = monster.path("hp");
+              var starting =
+                  MonsterSpawner.hitPoints(
+                      hp.path("average").asInt(),
+                      hp.path("dice").asString(),
+                      HitPointMethod.valueOf(context.setting("monsterHp", String.class)),
+                      context.random());
+              int maximum = starting.maximum();
               npc = new Vitals(CombatHealth.of(maximum, maximum, 0), null, Set.of());
+              if (starting.roll() != null) context.dice("Monster hit points", row, starting.roll());
             }
             int ordinal =
                 context.entries.values().stream().mapToInt(Entry::ordinal).max().orElse(0) + 1;

@@ -540,6 +540,59 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void rolledMonsterHitPointsAreIndependentAuditedAndIdempotent() throws Exception {
+    var bout = combatFixture(true);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "monsterHp",
+        "ROLLED");
+    forceCombatDice(1, 6);
+    var add =
+        combatAction(bout.url() + "/combatants", bout.id())
+            .param("monsterKey", "step7-test:training-creature")
+            .param("count", "2");
+    mockMvc.perform(add).andExpect(status().isSeeOther());
+    mockMvc.perform(add).andExpect(status().isSeeOther());
+
+    var fight = encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50);
+    assertThat(
+            fight.combatants().stream()
+                .filter(creature -> creature.name().startsWith("Training creature"))
+                .map(creature -> creature.health().maximum()))
+        .containsExactlyInAnyOrder(1, 6);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'roll'->>'total')::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'DiceRolled' AND payload->>'purpose' = 'Monster hit points'
+        ORDER BY seq
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(1, 6);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(2)).nextInt(8);
+  }
+
+  @Test
+  void averageMonsterHitPointsDoNotRollDice() throws Exception {
+    var bout = combatFixture(true);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "step7-test:training-creature"))
+        .andExpect(status().isSeeOther());
+    var fight = encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50);
+    assertThat(
+            fight.combatants().stream()
+                .filter(creature -> creature.name().startsWith("Training creature"))
+                .map(creature -> creature.health().maximum()))
+        .containsExactly(4);
+    org.mockito.Mockito.verifyNoInteractions(combatDice);
+  }
+
+  @Test
   void manualClockExpiresNpcAndPlayerEffectsInTheSameOrderDuringCombat() throws Exception {
     var bout = combatFixture(true);
     mockMvc
