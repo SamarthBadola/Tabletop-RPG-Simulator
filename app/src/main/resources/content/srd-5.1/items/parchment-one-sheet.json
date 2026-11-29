@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:parchment-one-sheet",
+  "name": "Parchment (one sheet)",
+  "cost": 10,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Parchment (one sheet) 1 sp —"
+}

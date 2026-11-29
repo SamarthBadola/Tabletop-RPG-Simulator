@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:glassblowers-tools",
+  "name": "Glassblower’s tools",
+  "cost": 3000,
+  "weight": 500,
+  "tier": 0,
+  "category": "tool",
+  "text": "Glassblower's tools 30 gp 5 lb."
+}

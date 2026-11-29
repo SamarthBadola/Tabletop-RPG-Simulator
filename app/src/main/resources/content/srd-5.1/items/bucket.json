@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:bucket",
+  "name": "Bucket",
+  "cost": 5,
+  "weight": 200,
+  "tier": 0,
+  "category": "gear",
+  "text": "Bucket 5 cp 2 lb."
+}

@@ -1,0 +1,27 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:bracers-of-defense",
+  "name": "Bracers of Defense",
+  "text": "Bracers of Defense Wondrous item, rare (requires attunement) While wearing these bracers, you gain a +2 bonus to AC if you are wearing no armor and using no shield.",
+  "cost": 0,
+  "weight": 0,
+  "tier": 2,
+  "category": "magic",
+  "rarity": "rare",
+  "requiresAttunement": true,
+  "wornSlot": "ARMS",
+  "effects": [
+    {
+      "type": "modifier",
+      "stat": "ac",
+      "operation": "ADD",
+      "value": 2,
+      "appliesWhen": "attuned",
+      "activeWhen": "no_armor_or_shield"
+    }
+  ],
+  "unidentified": {
+    "name": "Bracers",
+    "text": "A pair of bracers."
+  }
+}

@@ -43,7 +43,8 @@ class RestInputTest {
             Map.of(PARTICIPANT, Map.of(10, 1, 8, 0)),
             Map.of(),
             List.of(),
-            List.of());
+            List.of(),
+            Map.of());
     assertThat(command.ateAndDrank().keySet()).containsExactly(OTHER, PARTICIPANT);
     assertThat(command.recoverHitDice().get(PARTICIPANT).keySet()).containsExactly(8, 10);
     assertThat(command.toRequest(false).plans())
@@ -68,7 +69,8 @@ class RestInputTest {
         recovery,
         slots,
         List.of(),
-        excluded);
+        excluded,
+        Map.of());
   }
 
   private static void invalid(RestInput input, String field) {

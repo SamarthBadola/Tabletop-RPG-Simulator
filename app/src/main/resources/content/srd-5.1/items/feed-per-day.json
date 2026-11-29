@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:feed-per-day",
+  "name": "Feed (per day)",
+  "cost": 5,
+  "weight": 1000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Feed (per day) 5 cp 10 lb."
+}

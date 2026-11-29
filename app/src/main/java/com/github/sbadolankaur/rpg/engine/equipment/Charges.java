@@ -9,8 +9,6 @@ import com.github.sbadolankaur.rpg.engine.dice.RollPlan;
  * dawn, and an item can be destroyed when its last charge is spent.
  */
 public final class Charges {
-  private static final String SOURCE = "srd-5.1:magic-items";
-
   private Charges() {}
 
   /** The current and maximum charges, and whether the item has been destroyed. */
@@ -62,7 +60,7 @@ public final class Charges {
   private static int roll(RandomSource dice, String expression, int bonus) {
     var plan =
         RollPlan.builder()
-            .bonusDice("Charges", SOURCE, DiceExpression.parse(expression))
+            .fromExpression(DiceExpression.parse(expression))
             .fixed("Bonus", null, bonus)
             .build();
     return plan.roll(dice).total();

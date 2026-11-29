@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:stabling-per-day",
+  "name": "Stabling (per day)",
+  "cost": 50,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Stabling (per day) 5 sp —"
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:spikes-iron-10",
+  "name": "Spikes, iron (10)",
+  "cost": 100,
+  "weight": 500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Spikes, iron (10) 1 gp 5 lb."
+}

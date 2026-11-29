@@ -11,6 +11,7 @@
   "category": "magic",
   "rarity": "rare",
   "requiresAttunement": true,
+  "wornSlot": "NECK",
   "effects": [
     {
       "type": "modifier",

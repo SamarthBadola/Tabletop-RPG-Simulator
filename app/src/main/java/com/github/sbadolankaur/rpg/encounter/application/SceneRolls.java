@@ -302,6 +302,7 @@ public class SceneRolls {
                       sheet.name(),
                       spellbook.castOptions(content, sheet.id(), true),
                       spellbook.materialOptions(content, sheet.id()),
+                      spellbook.equipmentOptions(content, sheet.id()),
                       effects,
                       conditions(sheet, metadata, clock.gameSeconds()));
                 })
@@ -575,6 +576,7 @@ public class SceneRolls {
       String name,
       List<CampaignSpellcasting.Option> spells,
       List<CampaignSpellcasting.Target> materials,
+      List<CampaignSpellcasting.EquipmentOption> equipment,
       List<CampaignSpellcasting.Target> effects,
       Set<String> conditions) {}
 

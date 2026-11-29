@@ -136,9 +136,9 @@ The Step 10 acceptance tests cover both casting orders under all four bonus-acti
 
 ## Step 11 equipment implementation
 
-The equipment branch follows the Step 10 spellbook migration. Item instances and coin denominations use V22 and V23. The expanded SRD equipment catalog uses pack 0.5.0 so campaigns pinned to 0.4.1 keep their installed definitions.
+The equipment branch follows the Step 10 spellbook migration. Item instances and coin denominations use V22 and V23. V24 adds ammunition recovery, container and ignition state, and the encounter ground location. The expanded SRD equipment catalog uses pack 0.5.1. Campaigns pinned to earlier versions keep their installed definitions.
 
-The character inventory shows the five coin denominations and uses the campaign command envelope for payments, attunement and DM identification. Unidentified items show their plain name to players and omit attunement controls and concealed attack details. The underlying item still contributes to rules resolution. The DM can search the campaign’s installed items from the rules reference.
+The character inventory shows the five coin denominations and uses the campaign command envelope for payments, attunement and DM identification. Unidentified items show their plain name to players and omit attunement controls and concealed attack details. The underlying item still contributes to rules resolution. The DM can search the campaign’s installed items from the rules reference. In encounters, the selected inventory stack pays a charge or unit when used. Wand casts also work from a scene. The DM can recover ammunition per stack after an encounter. Identify reveals a selected unidentified item in a scene or ritual, and a completed short rest reveals one selected item per participant. A thrown item is recorded on the encounter ground. Coordinates and grid-based pickup belong to the map step.
 
 ## CI status
 

@@ -61,6 +61,23 @@ class CombatRoster {
     this.json = json;
   }
 
+  void saveInventoryItem(Creature creature, CharacterStore.Item item) {
+    characterStore.saveInventoryItem(creature.entry().character(), item);
+  }
+
+  void groundItem(UUID encounter, UUID id, CharacterStore.Item item) {
+    characterStore.groundItem(encounter, id, item);
+  }
+
+  boolean removeGroundItem(UUID encounter, UUID item) {
+    return characterStore.removeGroundItem(encounter, item);
+  }
+
+  void requireCarryCapacity(UUID campaign, UUID dm, Creature creature, CharacterStore.Item item) {
+    characters.requireCarryCapacity(
+        campaign, dm, creature.entry().character(), item.key(), item.quantity());
+  }
+
   List<SpellBooks.Selection> spells(Creature creature) {
     var character = creature.entry().character();
     return character == null ? List.of() : books.selections(character);
@@ -198,6 +215,8 @@ class CombatRoster {
         sheet.initiative(),
         sheet.baseSpeed(),
         sheet.baseMaximumHp(),
+        sheet.inventory().stream().anyMatch(item -> "ARMOR".equals(item.slot())),
+        sheet.heavilyEncumbered(),
         sheet.attacksPerAction(),
         size,
         new Vitals(
@@ -267,8 +286,115 @@ class CombatRoster {
               ranged ? range.path("long").asInt(range.path("normal").asInt(5)) : reach,
               light,
               false,
+              main != null && main.magical(),
+              mainData.path("special").asString().equals("net")
+                  ? List.of()
+                  : List.of(new DamageDice(line.damage(), line.damageType())),
+              equipment(main, mainData, ranged, thrown)));
+    }
+    if (main != null) {
+      boolean twoHanded = "BOTH_HANDS".equals(main.slot());
+      boolean otherHandFree =
+          sheet.inventory().stream().noneMatch(item -> "OFF_HAND".equals(item.slot()));
+      if (!twoHanded && otherHandFree && mainData.has("versatileDamage")) {
+        var one = options.getFirst();
+        String dice =
+            one.damage()
+                .getFirst()
+                .notation()
+                .replaceFirst(
+                    "^" + java.util.regex.Pattern.quote(mainData.path("damage").asString()),
+                    mainData.path("versatileDamage").asString());
+        options.add(
+            new AttackOption(
+                main.key() + "-two-handed",
+                main.name() + " (two hands)",
+                one.bonus(),
+                one.criticalOn(),
+                false,
+                one.normalRange(),
+                one.longRange(),
+                false,
+                false,
+                one.magical(),
+                List.of(new DamageDice(dice, one.damage().getFirst().type())),
+                one.equipment()));
+      }
+    }
+    for (var item : sheet.inventory()) {
+      var data =
+          item.category().equals("weapon") ? weapon(content, item.key()) : json.createObjectNode();
+      var properties = data.path("properties");
+      boolean held =
+          "MAIN_HAND".equals(item.slot())
+              || "OFF_HAND".equals(item.slot())
+              || "BOTH_HANDS".equals(item.slot());
+      if (held && !item.category().equals("shield")) {
+        int str = sheet.abilities().get(Ability.STR).modifier();
+        if (!item.category().equals("weapon") || data.path("kind").asString().equals("ranged"))
+          options.add(
+              new AttackOption(
+                  item.key() + "-improvised",
+                  item.name() + " (improvised)",
+                  str,
+                  20,
+                  false,
+                  5,
+                  5,
+                  false,
+                  false,
+                  false,
+                  List.of(new DamageDice("1d4" + signed(str), "bludgeoning"))));
+        if (!contains(properties, "thrown")
+            && ThrownItems.throwRule(content.find("item", item.key()).orElseThrow().fields())
+                .isEmpty())
+          options.add(
+              new AttackOption(
+                  item.key() + "-improvised-thrown",
+                  item.name() + " (improvised, thrown)",
+                  str,
+                  20,
+                  true,
+                  20,
+                  60,
+                  false,
+                  false,
+                  false,
+                  List.of(new DamageDice("1d4" + signed(str), "bludgeoning")),
+                  new EquipmentAttack(item.id(), null, true, false, false, false, false, false)));
+      }
+      if (item.slot() != null || item.container() != null || !contains(properties, "thrown"))
+        continue;
+      int ability = sheet.abilities().get(Ability.STR).modifier();
+      if (contains(properties, "finesse"))
+        ability = Math.max(ability, sheet.abilities().get(Ability.DEX).modifier());
+      if (data.path("kind").asString().equals("ranged") && !contains(properties, "finesse"))
+        ability = sheet.abilities().get(Ability.DEX).modifier();
+      var range = data.path("range");
+      var use = equipment(item, data, true, true);
+      options.add(
+          new AttackOption(
+              item.key() + "-thrown",
+              item.name() + " (thrown)",
+              ability
+                  + (sheet.weaponTraining().contains(data.path("proficiencyGroup").asString())
+                          || sheet.weaponTraining().contains(item.key())
+                      ? sheet.proficiency()
+                      : 0),
+              sheet.attacks().getFirst().criticalOn(),
+              true,
+              range.path("normal").asInt(),
+              range.path("long").asInt(),
               false,
-              List.of(new DamageDice(line.damage(), line.damageType()))));
+              false,
+              false,
+              use.net()
+                  ? List.of()
+                  : List.of(
+                      new DamageDice(
+                          data.path("damage").asString() + signed(ability),
+                          data.path("damageType").asString())),
+              use));
     }
     if (contains(mainData.path("properties"), "light")
         && mainData.path("kind").asString().equals("melee")) {
@@ -325,11 +451,54 @@ class CombatRoster {
                   false,
                   true,
                   false,
-                  damage));
+                  damage,
+                  equipment(item, data, true, true)));
         }
       }
     }
+    if (options.stream().noneMatch(option -> option.key().equals("unarmed"))) {
+      int strength = sheet.abilities().get(Ability.STR).modifier();
+      options.add(
+          new AttackOption(
+              "unarmed",
+              "Unarmed strike",
+              strength + sheet.proficiency(),
+              20,
+              false,
+              5,
+              5,
+              false,
+              false,
+              false,
+              List.of(new DamageDice(Integer.toString(1 + strength), "bludgeoning"))));
+    }
     return List.copyOf(options);
+  }
+
+  private static String signed(int modifier) {
+    return (modifier < 0 ? "" : "+") + modifier;
+  }
+
+  private static EquipmentAttack equipment(
+      com.github.sbadolankaur.rpg.character.application.CharacterSheets.InventoryLine item,
+      JsonNode data,
+      boolean ranged,
+      boolean thrown) {
+    if (item == null) return EquipmentAttack.NONE;
+    var properties = data.path("properties");
+    String special = data.path("special").asString();
+    boolean net = special.equals("net");
+    return new EquipmentAttack(
+        item.id(),
+        ranged && contains(properties, "ammunition")
+            ? data.path("ammunitionKey").asString(null)
+            : null,
+        thrown || net || ranged && contains(properties, "thrown"),
+        ranged && contains(properties, "loading") || net,
+        contains(properties, "heavy"),
+        special.equals("lance"),
+        net,
+        item.silvered());
   }
 
   private JsonNode weapon(ContentSet content, String key) {
@@ -406,6 +575,8 @@ class CombatRoster {
         abilities.get(Ability.DEX),
         monster.path("speeds").path("walk").asInt(),
         monster.path("hp").path("average").asInt(),
+        true,
+        false,
         1,
         monster.path("size").asString(),
         entry.npcVitals(),
@@ -446,6 +617,8 @@ class CombatRoster {
         next.effects(),
         next.inspiration(),
         next.recoveryOrder());
+    if (health.state() == State.DEAD && current.vitals().health().state() != State.DEAD)
+      characterStore.endAttunements(player);
     for (String key : current.vitals().conditions()) {
       if (!next.conditions().contains(key)) characterStore.condition(player, key, false);
     }
@@ -512,6 +685,8 @@ class CombatRoster {
       int initiative,
       int baseSpeed,
       int baseMaximumHp,
+      boolean wearsArmor,
+      boolean heavilyEncumbered,
       int attacksPerAction,
       String size,
       Vitals vitals,
@@ -550,6 +725,8 @@ class CombatRoster {
           initiative,
           baseSpeed,
           baseMaximumHp,
+          wearsArmor,
+          heavilyEncumbered,
           attacksPerAction,
           size,
           state,
@@ -610,7 +787,48 @@ class CombatRoster {
       boolean light,
       boolean offHand,
       boolean magical,
-      List<DamageDice> damage) {}
+      List<DamageDice> damage,
+      EquipmentAttack equipment) {
+    AttackOption(
+        String key,
+        String label,
+        int bonus,
+        int criticalOn,
+        boolean ranged,
+        int normalRange,
+        int longRange,
+        boolean light,
+        boolean offHand,
+        boolean magical,
+        List<DamageDice> damage) {
+      this(
+          key,
+          label,
+          bonus,
+          criticalOn,
+          ranged,
+          normalRange,
+          longRange,
+          light,
+          offHand,
+          magical,
+          damage,
+          EquipmentAttack.NONE);
+    }
+  }
+
+  record EquipmentAttack(
+      UUID item,
+      String ammunition,
+      boolean thrown,
+      boolean limited,
+      boolean heavy,
+      boolean lance,
+      boolean net,
+      boolean silvered) {
+    static final EquipmentAttack NONE =
+        new EquipmentAttack(null, null, false, false, false, false, false, false);
+  }
 
   record DamageDice(String notation, String type) {}
 

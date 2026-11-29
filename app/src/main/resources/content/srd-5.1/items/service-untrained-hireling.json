@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:service-untrained-hireling",
+  "name": "Untrained hireling",
+  "cost": 20,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Untrained 2 sp per day"
+}

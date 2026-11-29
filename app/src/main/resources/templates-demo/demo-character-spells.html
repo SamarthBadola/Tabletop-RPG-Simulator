@@ -46,6 +46,12 @@
                 </label>
             </div>
         </fieldset>
+        <label th:unless="${spells.unidentified.isEmpty()}">Item for Identify
+            <select name="identifyItemId">
+                <option value="">Choose an item</option>
+                <option th:each="stack : ${spells.unidentified}" th:value="${stack.id}" th:text="${stack.name}"></option>
+            </select>
+        </label>
         <label th:unless="${spells.materials.isEmpty()}">Priced material
             <select name="materialItemId">
                 <option value="">DM confirms the material</option>
@@ -82,6 +88,12 @@
                 </label>
             </div>
         </fieldset>
+        <label th:unless="${spells.unidentified.isEmpty()}">Item for Identify
+            <select name="identifyItemId">
+                <option value="">Choose an item</option>
+                <option th:each="stack : ${spells.unidentified}" th:value="${stack.id}" th:text="${stack.name}"></option>
+            </select>
+        </label>
         <label th:unless="${spells.materials.isEmpty()}">Priced material
             <select name="materialItemId">
                 <option value="">DM confirms the material</option>

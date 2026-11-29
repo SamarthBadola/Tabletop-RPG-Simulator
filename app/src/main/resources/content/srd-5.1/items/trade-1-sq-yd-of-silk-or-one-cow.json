@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-sq-yd-of-silk-or-one-cow",
+  "name": "1 sq. yd. of silk or one cow",
+  "cost": 1000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "10 gp 1 sq. yd. of silk or one cow"
+}

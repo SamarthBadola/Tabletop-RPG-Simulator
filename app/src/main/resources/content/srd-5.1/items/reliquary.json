@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:reliquary",
+  "name": "Reliquary",
+  "cost": 500,
+  "weight": 200,
+  "tier": 0,
+  "category": "gear",
+  "text": "Reliquary 5 gp 2 lb."
+}

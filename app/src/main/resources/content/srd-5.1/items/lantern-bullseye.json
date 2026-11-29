@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:lantern-bullseye",
+  "name": "Lantern, bullseye",
+  "cost": 1000,
+  "weight": 200,
+  "tier": 0,
+  "category": "gear",
+  "text": "Lantern, bullseye 10 gp 2 lb."
+}

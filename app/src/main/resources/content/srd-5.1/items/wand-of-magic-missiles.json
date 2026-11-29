@@ -16,5 +16,14 @@
   "unidentified": {
     "name": "Wand",
     "text": "A slender wooden wand."
+  },
+  "activation": {
+    "spellKey": "srd-5.1:magic-missile",
+    "chargeCost": "slot_level",
+    "rechargeAtDawn": "1d6+1",
+    "destroyOnEmpty": {
+      "die": 20,
+      "face": 1
+    }
   }
 }

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:hammer-sledge",
+  "name": "Hammer, sledge",
+  "cost": 200,
+  "weight": 1000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Hammer, sledge 2 gp 10 lb."
+}

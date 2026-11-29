@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:horse-riding",
+  "name": "Horse, riding",
+  "cost": 7500,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Horse, riding 75 gp 60 ft. 480 lb."
+}

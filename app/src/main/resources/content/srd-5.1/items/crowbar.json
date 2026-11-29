@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:crowbar",
+  "name": "Crowbar",
+  "cost": 200,
+  "weight": 500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Crowbar 2 gp 5 lb."
+}

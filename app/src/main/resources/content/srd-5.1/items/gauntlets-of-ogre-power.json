@@ -11,6 +11,7 @@
   "category": "magic",
   "rarity": "uncommon",
   "requiresAttunement": true,
+  "wornSlot": "HANDS",
   "effects": [
     {
       "type": "modifier",

@@ -86,11 +86,13 @@ public class CampaignRests implements CampaignTimeEffects {
   public PreviewResult preview(UUID campaign, UUID actor, RestInput input) {
     campaigns.requireDm(campaign, actor);
     var clock = commands.readClock(campaign, actor);
-    return new PreviewResult(
-        prepare(campaign, actor, clock.gameSeconds(), input).preview(), clock.version());
+    var prepared = prepare(campaign, actor, clock.gameSeconds(), input);
+    return new PreviewResult(prepared.preview(), prepared.studyItems(), clock.version());
   }
 
-  public record PreviewResult(Preview preview, long version) {}
+  public record PreviewResult(Preview preview, Map<UUID, StudyItem> studyItems, long version) {}
+
+  public record StudyItem(UUID item, String name, boolean reveals) {}
 
   public Reply submit(
       UUID campaign, UUID actor, Envelope envelope, RestInput input, boolean confirmWarnings) {
@@ -112,14 +114,37 @@ public class CampaignRests implements CampaignTimeEffects {
                   prepared.rules(),
                   random);
           party.save(prepared.party(), result.participants());
+          var equipmentEvents =
+              new ArrayList<>(
+                  party.rechargeItems(
+                      campaigns.contentFor(campaign, actor),
+                      prepared.party(),
+                      result.events(),
+                      random));
+          var reportEvents = new ArrayList<>(result.events());
+          prepared
+              .studyItems()
+              .forEach(
+                  (character, study) -> {
+                    if (study.reveals()) {
+                      party.revealStudyItem(study.item());
+                      var data =
+                          Map.<String, Object>of(
+                              "itemId", study.item(), "characterId", character, "source", "STUDY");
+                      equipmentEvents.add(
+                          new Event("ItemIdentified", result.end(), Audience.DM, data));
+                      reportEvents.add(
+                          new RestResolver.Event("ItemIdentified", result.end(), character, data));
+                    }
+                  });
           var report =
               Map.of(
                   "gameTimeSeconds", result.end(),
                   "timeOfDaySeconds",
                       GameClock.timeOfDay(result.end(), prepared.rules().startTimeOfDay()),
-                  "events", result.events(),
+                  "events", reportEvents,
                   "interruptionOutcome", prepared.preview().interruptionOutcome());
-          return change(result, report, prepared.reads(), Set.of());
+          return change(result, report, prepared.reads(), Set.of(), equipmentEvents);
         });
   }
 
@@ -169,14 +194,31 @@ public class CampaignRests implements CampaignTimeEffects {
                         || plan.spendCount() != null && plan.spendCount() > 0))
       reads.add("hitDiceMethod");
     settings.requireDecisions(campaign, actor, reads);
-    return new Prepared(request, participants, rules, preview, readValues(effective, reads));
+    var studies = new LinkedHashMap<UUID, StudyItem>();
+    if (!input.studyItemId().isEmpty()) {
+      var content = campaigns.contentFor(campaign, actor);
+      input
+          .studyItemId()
+          .forEach(
+              (character, id) ->
+                  studies.put(
+                      character, party.studyItem(content, character, id, !input.interrupted())));
+    }
+    return new Prepared(
+        request,
+        participants,
+        rules,
+        preview,
+        readValues(effective, reads),
+        java.util.Collections.unmodifiableMap(studies));
   }
 
   @Override
   public Change advance(UUID campaign, UUID actor, long start, long seconds) {
     var effective = settings.effective(campaign, actor);
     var rules = restRules(effective);
-    var characters = participants(campaign, actor);
+    var characters =
+        party.clockParticipants(campaign, actor, campaigns.contentFor(campaign, actor));
     var combat =
         encounters.list(campaign).stream()
             .filter(table -> table.phase() == Phase.ACTIVE || table.phase() == Phase.INITIATIVE)
@@ -211,7 +253,12 @@ public class CampaignRests implements CampaignTimeEffects {
             GameClock.timeOfDay(result.end(), rules.startTimeOfDay()));
     var npcIds = npcs.stream().map(Entry::id).collect(java.util.stream.Collectors.toSet());
     return change(
-        result, report, readValues(effective, List.of("startTimeOfDay", "dawnTime")), npcIds);
+        result,
+        report,
+        readValues(effective, List.of("startTimeOfDay", "dawnTime")),
+        npcIds,
+        party.rechargeItems(
+            campaigns.contentFor(campaign, actor), characters, result.events(), random));
   }
 
   private static Participant npcTimers(Entry npc) {
@@ -267,13 +314,29 @@ public class CampaignRests implements CampaignTimeEffects {
       RandomSource dice) {
     var before = party.outsideEncounter(campaign, actor, roster, content, pinned);
     var result = RestResolver.advance(start, seconds, before, restRules(pinned), dice);
+    var recharges = party.planCharges(content, before, result.events(), dice);
     var deltas = new ArrayList<Delta>();
     for (int i = 0; i < before.size(); i++) {
       var old = RestParty.clockState(before.get(i));
       var next = RestParty.clockState(result.participants().get(i));
-      if (!old.equals(next)) deltas.add(new Delta(before.get(i).id(), old, next));
+      UUID id = before.get(i).id();
+      var charges =
+          recharges.stream()
+              .filter(change -> change.character().equals(id))
+              .map(RestParty.Recharge::change)
+              .toList();
+      if (!old.equals(next) || !charges.isEmpty()) deltas.add(new Delta(id, old, next, charges));
     }
-    return new Sweep(List.copyOf(deltas), result.events());
+    var events = new ArrayList<com.github.sbadolankaur.rpg.engine.rest.RestResolver.Event>();
+    for (var event : result.events()) {
+      events.add(event);
+      if (event.type().equals("DawnReached"))
+        recharges.stream()
+            .filter(change -> change.seconds() == event.seconds())
+            .map(RestParty.Recharge::event)
+            .forEach(events::add);
+    }
+    return new Sweep(List.copyOf(deltas), List.copyOf(events));
   }
 
   @Override
@@ -286,7 +349,11 @@ public class CampaignRests implements CampaignTimeEffects {
   }
 
   private static Change change(
-      Resolution result, Object report, Map<String, Object> reads, Set<UUID> npcs) {
+      Resolution result,
+      Object report,
+      Map<String, Object> reads,
+      Set<UUID> npcs,
+      List<Event> equipmentEvents) {
     var events =
         result.events().stream()
             .map(
@@ -309,7 +376,21 @@ public class CampaignRests implements CampaignTimeEffects {
                   return new Event(event.type(), event.seconds(), audience, payload);
                 })
             .toList();
-    return new Change(result.end(), null, Audience.DM, Map.of(), report, reads, events);
+    var ordered = new ArrayList<Event>();
+    for (var event : events) {
+      ordered.add(event);
+      if (event.type().equals("DawnReached"))
+        equipmentEvents.stream()
+            .filter(
+                recharge ->
+                    recharge.type().equals("ItemChargesRestored")
+                        && recharge.seconds() == event.seconds())
+            .forEach(ordered::add);
+    }
+    equipmentEvents.stream()
+        .filter(event -> !event.type().equals("ItemChargesRestored"))
+        .forEach(ordered::add);
+    return new Change(result.end(), null, Audience.DM, Map.of(), report, reads, ordered);
   }
 
   private static Map<String, Object> readValues(SettingsView effective, List<String> keys) {
@@ -358,5 +439,6 @@ public class CampaignRests implements CampaignTimeEffects {
       List<Participant> party,
       Settings rules,
       Preview preview,
-      Map<String, Object> reads) {}
+      Map<String, Object> reads,
+      Map<UUID, StudyItem> studyItems) {}
 }

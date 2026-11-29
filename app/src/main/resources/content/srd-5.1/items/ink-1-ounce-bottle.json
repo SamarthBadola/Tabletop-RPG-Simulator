@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:ink-1-ounce-bottle",
+  "name": "Ink (1 ounce bottle)",
+  "cost": 1000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Ink (1 ounce bottle) 10 gp —"
+}

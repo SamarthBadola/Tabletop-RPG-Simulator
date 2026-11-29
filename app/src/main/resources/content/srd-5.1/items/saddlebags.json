@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:saddlebags",
+  "name": "Saddlebags",
+  "cost": 400,
+  "weight": 800,
+  "tier": 0,
+  "category": "gear",
+  "text": "Saddlebags 4 gp 8 lb."
+}

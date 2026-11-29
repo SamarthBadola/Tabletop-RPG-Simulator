@@ -1,0 +1,31 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:plate-plus-2",
+  "name": "Plate +2",
+  "text": "Armor, +1, +2, or +3 Armor (light, medium, or heavy), rare (+1), very rare (+2), or legendary (+3) You have a bonus to AC while wearing this armor. The bonus is determined by its rarity.",
+  "cost": 0,
+  "weight": 6500,
+  "tier": 2,
+  "category": "armor",
+  "armorData": {
+    "baseAc": 18,
+    "dexterity": "none",
+    "strengthRequired": 15,
+    "stealthDisadvantage": true
+  },
+  "magical": true,
+  "rarity": "very_rare",
+  "effects": [
+    {
+      "type": "modifier",
+      "stat": "ac",
+      "operation": "ADD",
+      "value": 2,
+      "appliesWhen": "equipped"
+    }
+  ],
+  "unidentified": {
+    "name": "Plate",
+    "text": "Plate."
+  }
+}

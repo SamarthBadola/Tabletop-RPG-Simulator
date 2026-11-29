@@ -97,6 +97,20 @@ public final class AbilityScores {
     return new AbilityScores(baseScores, updated, modifiers, maximumScores, ceiling);
   }
 
+  /** Adds currently active modifiers without changing the advancement inputs. */
+  public AbilityScores withModifiers(Map<Ability, List<Modifier>> active) {
+    var combined = new java.util.EnumMap<Ability, List<Modifier>>(Ability.class);
+    combined.putAll(modifiers);
+    active.forEach(
+        (ability, extra) ->
+            combined.merge(
+                ability,
+                extra,
+                (existing, added) ->
+                    java.util.stream.Stream.concat(existing.stream(), added.stream()).toList()));
+    return new AbilityScores(baseScores, improvements, combined, maximumScores, ceiling);
+  }
+
   public record ImprovementPreview(int requested, int applied, int lost, int resultingScore) {}
 
   private static void validateRange(

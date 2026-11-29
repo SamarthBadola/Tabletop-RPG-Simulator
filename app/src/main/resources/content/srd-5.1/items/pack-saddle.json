@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:pack-saddle",
+  "name": "Pack",
+  "cost": 500,
+  "weight": 1500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Pack 5 gp 15 lb."
+}

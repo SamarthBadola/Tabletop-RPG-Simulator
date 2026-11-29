@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:playing-card-set",
+  "name": "Playing card set",
+  "cost": 50,
+  "weight": 0,
+  "tier": 0,
+  "category": "tool",
+  "text": "Playing card set 5 sp —"
+}

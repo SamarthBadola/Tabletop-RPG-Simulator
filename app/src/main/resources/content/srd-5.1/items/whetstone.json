@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:whetstone",
+  "name": "Whetstone",
+  "cost": 1,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "Whetstone 1 cp 1 lb."
+}

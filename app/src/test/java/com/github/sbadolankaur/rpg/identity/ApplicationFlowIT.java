@@ -347,7 +347,8 @@ class ApplicationFlowIT {
             java.util.Map.of(),
             java.util.Map.of(),
             java.util.List.of(),
-            java.util.List.of());
+            java.util.List.of(),
+            java.util.Map.of());
     var envelope = combatCampaignEnvelope(campaign, dm);
     long nextVersion = envelope.expectedVersion() + 1;
     org.mockito.Mockito.doAnswer(
@@ -806,7 +807,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.5.0"))
+                    .param("targetVersion", "0.5.1"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -816,20 +817,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.5.0")
+                .param("targetVersion", "0.5.1")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.5.0")
+                .param("targetVersion", "0.5.1")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.5.0")
+                .param("targetVersion", "0.5.1")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -2124,7 +2125,15 @@ class ApplicationFlowIT {
                 "SELECT budget->>'movementSpent' FROM encounter", Integer.class))
         .isZero();
     String key =
-        waiting.path("reaction").path("prompt").path("options").get(0).path("key").asString();
+        waiting
+            .path("reaction")
+            .path("prompt")
+            .path("options")
+            .valueStream()
+            .map(option -> option.path("key").asString())
+            .filter(option -> option.equals("opportunity:unarmed"))
+            .findFirst()
+            .orElseThrow();
     String answer =
         "/campaigns/"
             + bout.campaign()
@@ -6787,6 +6796,14 @@ class ApplicationFlowIT {
         "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:components-identify', 1, NULL)",
         pearl,
         wizard);
+    UUID unidentified = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        INSERT INTO inventory_item (id, player_character_id, item_key, quantity, identified)
+        VALUES (?, ?, 'srd-5.1:amulet-of-health', 1, FALSE)
+        """,
+        unidentified,
+        wizard);
     String ritual = sheet + "/ritual-casts";
     mockMvc
         .perform(
@@ -6808,12 +6825,17 @@ class ApplicationFlowIT {
         .perform(
             action(ritual, "spell-dm", campaign, dm)
                 .param("spellKey", "srd-5.1:identify")
-                .param("materialItemId", pearl.toString()))
+                .param("materialItemId", pearl.toString())
+                .param("identifyItemId", unidentified.toString()))
         .andExpect(status().isSeeOther());
     assertThat(
             jdbcTemplate.queryForObject(
                 "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, pearl))
         .isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT identified FROM inventory_item WHERE id = ?", Boolean.class, unidentified))
+        .isTrue();
     assertThat(spentSpellSlots(wizard, 1)).isOne();
     assertThat(commands.readClock(campaign, dm).gameSeconds()).isEqualTo(2_052);
   }
@@ -7004,6 +7026,671 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void anAmmunitionShotSpendsTheStackAndRecoversItOnlyOnceAfterBattle() throws Exception {
+    var bout = combatFixture(false);
+    UUID bow = UUID.randomUUID();
+    UUID arrows = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:shortbow', 1, 'BOTH_HANDS')",
+        bow,
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:arrows', 1, NULL)", arrows, bout.left());
+    forceCombatDice(18, 12, 5);
+    submitBout(bout, "/start");
+    String recovery = bout.url() + "/ammunition-recoveries";
+    mockMvc
+        .perform(
+            action(recovery, "combat-dm", bout.campaign(), bout.dm())
+                .param("characterId", bout.left().toString())
+                .param("itemId", arrows.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ENCOUNTER_ACTIVE"));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", bout.second().toString())
+                .param("attackKey", "srd-5.1:shortbow")
+                .param("distanceFeet", "20"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory_item WHERE id = ?", Integer.class, arrows))
+        .isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT payload->>'itemId' FROM combat_event WHERE type = 'AmmunitionSpent' AND encounter_id = ?",
+                String.class,
+                bout.id()))
+        .isEqualTo(arrows.toString());
+    submitBout(bout, "/end");
+    long before = commands.readClock(bout.campaign(), bout.dm()).gameSeconds();
+
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "ammunitionRecovery",
+        "NONE");
+    mockMvc
+        .perform(
+            action(recovery, "combat-dm", bout.campaign(), bout.dm())
+                .param("characterId", bout.left().toString())
+                .param("itemId", arrows.toString()))
+        .andExpect(status().isUnprocessableContent());
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "ammunitionRecovery",
+        "HALF");
+    var form =
+        action(recovery, "combat-dm", bout.campaign(), bout.dm())
+            .param("characterId", bout.left().toString())
+            .param("itemId", arrows.toString());
+    mockMvc.perform(form).andExpect(status().isSeeOther());
+    mockMvc.perform(form).andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, arrows))
+        .isOne();
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(before + 60);
+    mockMvc
+        .perform(
+            action(recovery, "combat-dm", bout.campaign(), bout.dm())
+                .param("characterId", bout.left().toString())
+                .param("itemId", arrows.toString()))
+        .andExpect(status().isUnprocessableContent());
+  }
+
+  @Test
+  void anAlchemistsFireFlaskBurnsAtTurnStartAndCanBeExtinguished() throws Exception {
+    var bout = combatFixture(false);
+    UUID flask = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:alchemists-fire-flask', 1, NULL)",
+        flask,
+        bout.left());
+    forceCombatDice(18, 12, 17, 3, 15);
+    submitBout(bout, "/start");
+    String objects = bout.url() + "/object-uses";
+    mockMvc
+        .perform(
+            combatAction(objects, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", flask.toString())
+                .param("targetId", bout.second().toString())
+                .param("distanceFeet", "21")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("distanceFeet"));
+    mockMvc
+        .perform(
+            combatAction(objects, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", flask.toString())
+                .param("targetId", bout.second().toString())
+                .param("distanceFeet", "15"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory_item WHERE id = ?", Integer.class, flask))
+        .isZero();
+    UUID victim =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    int before =
+        jdbcTemplate.queryForObject(
+            "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, victim);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, victim))
+        .isEqualTo(before - 3);
+    mockMvc
+        .perform(
+            combatAction(objects, bout.id())
+                .param("actorId", bout.second().toString())
+                .param("extinguish", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(conditionEffects(victim)).doesNotContain("equipment:ongoing:");
+  }
+
+  @Test
+  void identifyInASceneRevealsTheSelectedStackAndSpendsTheSlot() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 1, "identify");
+    String scene = createSpellScene(bout) + "/spells";
+    UUID bearer =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    UUID unknownRing = storeUnidentifiedRing(bearer);
+    mockMvc
+        .perform(sceneIdentify(bout, scene).accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("identifyItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            action(scene, "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:detect-magic")
+                .param("identifyItemId", unknownRing.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("identifyItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    UUID otherCampaign = campaigns.create(bout.dm(), "Other campaign").id();
+    UUID otherOwner = characterAccount("other-equipment-owner", false);
+    joinFixture(otherCampaign, otherOwner);
+    UUID otherCharacter =
+        createCombatFighter(
+            "/campaigns/" + otherCampaign + "/characters",
+            otherCampaign,
+            otherOwner,
+            "other-equipment-owner");
+    UUID otherRing = storeUnidentifiedRing(otherCharacter);
+    mockMvc
+        .perform(
+            sceneIdentify(bout, scene)
+                .param("identifyItemId", otherRing.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("identifyItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    assertThat(itemIdentified(otherRing)).isFalse();
+    assertThat(spentSpellSlots(bout.left(), 1)).isZero();
+
+    mockMvc
+        .perform(sceneIdentify(bout, scene).param("identifyItemId", unknownRing.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(itemIdentified(unknownRing)).isTrue();
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(60);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM campaign_event WHERE campaign_id = ? AND type = 'SceneSpellEvent' AND payload->>'eventType' = 'ItemIdentified'",
+                Integer.class,
+                bout.campaign()))
+        .isOne();
+    mockMvc
+        .perform(
+            sceneIdentify(bout, scene)
+                .param("identifyItemId", unknownRing.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("identifyItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:identify")
+                .param("identifyItemId", unknownRing.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("CAST_TIME_TOO_LONG"));
+  }
+
+  @Test
+  void onlyACompletedShortRestRevealsAStudyItem() throws Exception {
+    var bout = combatFixture(false);
+    String rests = "/campaigns/" + bout.campaign() + "/rests";
+    UUID ring = storeUnidentifiedRing(bout.left());
+    UUID anotherBearer =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    UUID anotherRing = storeUnidentifiedRing(anotherBearer);
+    mockMvc
+        .perform(
+            studyRest(bout, rests + "/previews", ring, "long", "480")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("studyItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            studyRest(bout, rests, anotherRing, "short", "60").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("studyItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            studyRest(bout, rests + "/previews", ring, "short", "40").param("interrupted", "true"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.containsString(
+                        "The interrupted rest will not identify the item")));
+    mockMvc
+        .perform(
+            studyRest(bout, rests, ring, "short", "40")
+                .param("interrupted", "true")
+                .param("confirmWarnings", "true"))
+        .andExpect(status().isOk());
+    assertThat(itemIdentified(ring)).isFalse();
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(2_400);
+
+    mockMvc
+        .perform(studyRest(bout, rests + "/previews", ring, "short", "60"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("Completing the rest identifies")));
+    assertThat(itemIdentified(ring)).isFalse();
+    var completed = studyRest(bout, rests, ring, "short", "60");
+    mockMvc.perform(completed).andExpect(status().isOk());
+    mockMvc.perform(completed).andExpect(status().isOk());
+    assertThat(itemIdentified(ring)).isTrue();
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(6_000);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM campaign_event WHERE campaign_id = ? AND type = 'ItemIdentified'",
+                Integer.class,
+                bout.campaign()))
+        .isOne();
+    mockMvc
+        .perform(studyRest(bout, rests, ring, "short", "60").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("studyItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+  }
+
+  private MockHttpServletRequestBuilder sceneIdentify(CombatFixture bout, String url) {
+    return action(url, "combat-dm", bout.campaign(), bout.dm())
+        .param("casterId", bout.left().toString())
+        .param("spellKey", "srd-5.1:identify");
+  }
+
+  private MockHttpServletRequestBuilder studyRest(
+      CombatFixture bout, String url, UUID item, String kind, String duration) {
+    return action(url, "combat-dm", bout.campaign(), bout.dm())
+        .param("kind", kind)
+        .param("durationMinutes", duration)
+        .param("participantIds", bout.left().toString())
+        .param("studyItemId[" + bout.left() + "]", item.toString());
+  }
+
+  private UUID storeUnidentifiedRing(UUID character) {
+    UUID ring = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        INSERT INTO inventory_item (id, player_character_id, item_key, quantity, identified)
+        VALUES (?, ?, 'srd-5.1:ring-of-protection', 1, FALSE)
+        """,
+        ring,
+        character);
+    return ring;
+  }
+
+  private boolean itemIdentified(UUID item) {
+    return Boolean.TRUE.equals(
+        jdbcTemplate.queryForObject(
+            "SELECT identified FROM inventory_item WHERE id = ?", Boolean.class, item));
+  }
+
+  @Test
+  void aThrownWeaponLandsOnTheEncounterGroundAndUndoRestoresIt() throws Exception {
+    var bout = combatFixture(false);
+    UUID javelin = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:javelin', 1, 'MAIN_HAND')",
+        javelin,
+        bout.left());
+    forceCombatDice(18, 12, 17, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", bout.second().toString())
+                .param("attackKey", "srd-5.1:javelin-thrown")
+                .param("distanceFeet", "20"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT ground_encounter_id FROM inventory_item WHERE id = ?", UUID.class, javelin))
+        .isEqualTo(bout.id());
+    UUID latest =
+        encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50).reversible();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "undo-last")
+                .param("entryId", latest.toString())
+                .param("reason", "Rewind the thrown attack"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT equipment_slot FROM inventory_item WHERE id = ? AND player_character_id = ?",
+                String.class,
+                javelin,
+                bout.left()))
+        .isEqualTo("MAIN_HAND");
+  }
+
+  @Test
+  void wandCastsMagicMissileWithoutSlotsAndDestroysItOnTheLastChargeRoll() throws Exception {
+    var bout = combatFixture(false);
+    UUID wand = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        INSERT INTO inventory_item(id, player_character_id, item_key, quantity, equipment_slot, charges)
+        VALUES (?, ?, 'srd-5.1:wand-of-magic-missiles', 1, 'MAIN_HAND', 3)
+        """,
+        wand,
+        bout.left());
+    forceCombatDice(18, 12, 1, 1, 1, 1, 1, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetIds", bout.second().toString())
+                .param("spellKey", "srd-5.1:magic-missile")
+                .param("itemId", wand.toString())
+                .param("slotLevel", "4"))
+        .andExpect(status().isUnprocessableContent());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetIds", bout.second().toString())
+                .param("spellKey", "srd-5.1:magic-missile")
+                .param("itemId", wand.toString())
+                .param("slotLevel", "3"))
+        .andExpect(status().isSeeOther());
+    assertThat(spentSpellSlots(bout.left(), 3)).isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory_item WHERE id = ?", Integer.class, wand))
+        .isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT payload->>'spent' FROM combat_event WHERE type = 'ItemChargeSpent' AND encounter_id = ?",
+                String.class,
+                bout.id()))
+        .isEqualTo("3");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'DamageTaken'",
+                Integer.class,
+                bout.id()))
+        .isEqualTo(5);
+  }
+
+  @Test
+  void potionUseRequiresTheChosenStackAndSpendsOneUnitWithItsHealing() throws Exception {
+    var bout = combatFixture(false);
+    UUID potion = UUID.randomUUID();
+    jdbcTemplate.update("UPDATE player_character SET hp_current = 1 WHERE id = ?", bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:potion-of-healing', 2, NULL)",
+        potion,
+        bout.left());
+    forceCombatDice(18, 12, 2, 3);
+    submitBout(bout, "/start");
+    String use = bout.url() + "/object-uses";
+    mockMvc
+        .perform(
+            combatAction(use, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemKey", "srd-5.1:potion-of-healing")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("itemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            combatAction(use, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemKey", "srd-5.1:rope")
+                .param("itemId", potion.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            combatAction(use, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", potion.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, potion))
+        .isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, bout.left()))
+        .isEqualTo(8);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE type = 'ItemConsumed' AND encounter_id = ?",
+                Integer.class,
+                bout.id()))
+        .isOne();
+  }
+
+  @Test
+  void donningHeavyArmorAdvancesCampaignTimeAndCannotBeChangedDuringCombat() throws Exception {
+    var bout = combatFixture(false);
+    UUID armor = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:plate', 1, NULL)", armor, bout.left());
+    String sheet = "/campaigns/" + bout.campaign() + "/characters/" + bout.left() + "/edits";
+    mockMvc
+        .perform(
+            action(sheet, "combat-dm", bout.campaign(), bout.dm())
+                .param("section", "inventory")
+                .param("equipment", armor + "=ARMOR"))
+        .andExpect(status().isSeeOther());
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(600);
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            action(sheet, "combat-dm", bout.campaign(), bout.dm())
+                .param("section", "inventory")
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ENCOUNTER_ACTIVE"));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT equipment_slot FROM inventory_item WHERE id = ?", String.class, armor))
+        .isEqualTo("ARMOR");
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isEqualTo(600);
+  }
+
+  @Test
+  void shieldEquipInCombatSpendsAnActionAndKeepsTheOtherHandFree() throws Exception {
+    var bout = combatFixture(false);
+    UUID shield = inventory(bout.left(), "srd-5.1:shield");
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", shield.toString())
+                .param("equipmentSlot", "OFF_HAND"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT equipment_slot FROM inventory_item WHERE id = ?", String.class, shield))
+        .isEqualTo("OFF_HAND");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (budget->>'actions')::integer FROM encounter WHERE id = ?",
+                Integer.class,
+                bout.id()))
+        .isZero();
+  }
+
+  @Test
+  void anEquippedRingAndCloakStackButASecondCopyDoesNot() throws Exception {
+    var bout = combatFixture(false);
+    String path = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    var baseline =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            mockMvc
+                .perform(get(path).with(user("combat-one")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getModelAndView()
+                .getModel()
+                .get("sheet");
+    var definitions =
+        Map.of(
+            "RING_1",
+            "ring-of-protection",
+            "RING_2",
+            "ring-of-protection",
+            "CLOAK",
+            "cloak-of-protection");
+    for (var placement : definitions.entrySet())
+      jdbcTemplate.update(
+          """
+          INSERT INTO inventory_item(id, player_character_id, item_key, quantity, equipment_slot,
+                                     identified, attuned_to)
+          VALUES (?, ?, ?, 1, ?, FALSE, ?)
+          """,
+          UUID.randomUUID(),
+          bout.left(),
+          "srd-5.1:" + placement.getValue(),
+          placement.getKey(),
+          bout.left());
+    var response =
+        mockMvc
+            .perform(get(path).with(user("combat-one")))
+            .andExpect(status().isOk())
+            .andExpect(
+                content()
+                    .string(
+                        org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString("Ring of Protection"))))
+            .andReturn();
+    var sheet =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            response.getModelAndView().getModel().get("sheet");
+    assertThat(sheet.armorClass()).isEqualTo(baseline.armorClass() + 2);
+    for (var ability : com.github.sbadolankaur.rpg.engine.kernel.Ability.values())
+      assertThat(sheet.abilities().get(ability).save())
+          .isEqualTo(baseline.abilities().get(ability).save() + 2);
+  }
+
+  @Test
+  void wandCastsInASceneAndRecoversChargesAtTheNextDawn() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    UUID wand = UUID.randomUUID();
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    jdbcTemplate.update(
+        """
+        INSERT INTO inventory_item(id, player_character_id, item_key, quantity, equipment_slot, charges)
+        VALUES (?, ?, 'srd-5.1:wand-of-magic-missiles', 1, 'MAIN_HAND', 2)
+        """,
+        wand,
+        bout.left());
+    forceCombatDice(1, 1, 1, 4);
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("targetIds", target.toString())
+                .param("spellKey", "srd-5.1:magic-missile")
+                .param("itemId", wand.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT charges FROM inventory_item WHERE id = ?", Integer.class, wand))
+        .isOne();
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isZero();
+    play.advance(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        24,
+        ClockUnit.HOURS);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT charges FROM inventory_item WHERE id = ?", Integer.class, wand))
+        .isEqualTo(6);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM campaign_event WHERE campaign_id = ? AND type = 'ItemChargesRestored'",
+                Integer.class,
+                bout.campaign()))
+        .isOne();
+    assertThat(spentSpellSlots(bout.left(), 1)).isZero();
+  }
+
+  @Test
+  void flameTongueUsesABonusActionAddsFireDiceAndGoesOutWhenStowed() throws Exception {
+    var bout = combatFixture(false);
+    UUID sword = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        INSERT INTO inventory_item(id, player_character_id, item_key, quantity, equipment_slot, attuned_to)
+        VALUES (?, ?, 'srd-5.1:flame-tongue', 1, 'MAIN_HAND', ?)
+        """,
+        sword,
+        bout.left(),
+        bout.left());
+    forceCombatDice(18, 12, 17, 4, 3, 4);
+    submitBout(bout, "/start");
+    String objects = bout.url() + "/object-uses";
+    mockMvc
+        .perform(
+            combatAction(objects, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", sword.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT lit FROM inventory_item WHERE id = ?", Boolean.class, sword))
+        .isTrue();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", bout.second().toString())
+                .param("attackKey", "srd-5.1:flame-tongue"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT (payload->'damage'->>'fire')::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'DamageTaken'
+        """,
+                Integer.class,
+                bout.id()))
+        .isEqualTo(7);
+    mockMvc
+        .perform(
+            combatAction(objects, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", sword.toString())
+                .param("equipmentSlot", "CARRIED"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT lit FROM inventory_item WHERE id = ?", Boolean.class, sword))
+        .isFalse();
+  }
+
+  @Test
   void itemReferenceSearchShowsCampaignItemsToTheDmOnly() throws Exception {
     UUID dm = characterAccount("reference-items-dm", true);
     UUID player = characterAccount("reference-items-player", false);
@@ -7025,6 +7712,53 @@ class ApplicationFlowIT {
     mockMvc
         .perform(get(items).param("q", "Flail").with(user("reference-items-player")))
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void onlyTheDmCanOverrideAWornSlotAndTheNoteSurvivesLaterEdits() throws Exception {
+    UUID dm = characterAccount("slot-dm", true);
+    UUID owner = characterAccount("slot-owner", false);
+    UUID campaign = campaigns.create(dm, "Worn-slot table").id();
+    joinFixture(campaign, owner);
+    String collection = "/campaigns/" + campaign + "/characters";
+    UUID character = createCombatFighter(collection, campaign, owner, "slot-owner");
+    String edits = collection + "/" + character + "/edits";
+    UUID first = storeUnidentifiedRing(character);
+    UUID second = storeUnidentifiedRing(character);
+    UUID third = storeUnidentifiedRing(character);
+    String[] rings = {first + "=RING_1", second + "=RING_2", third + "=RING_2"};
+    mockMvc
+        .perform(
+            action(edits, "slot-owner", campaign, owner)
+                .param("section", "inventory")
+                .param("equipment", rings)
+                .param("slotOverrideNote", "The third ring is allowed"))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            action(edits, "slot-dm", campaign, dm)
+                .param("section", "inventory")
+                .param("equipment", rings))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            action(edits, "slot-dm", campaign, dm)
+                .param("section", "inventory")
+                .param("equipment", rings)
+                .param("slotOverrideNote", "The third ring is allowed"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            action(edits, "slot-owner", campaign, owner)
+                .param("section", "inventory")
+                .param("equipment", rings))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT slot_override_note FROM inventory_item WHERE player_character_id = ? AND equipment_slot = 'RING_2'",
+                String.class,
+                character))
+        .containsExactlyInAnyOrder(null, "The third ring is allowed");
   }
 
   @Test
@@ -7136,6 +7870,14 @@ class ApplicationFlowIT {
         .andExpect(content().string(org.hamcrest.Matchers.containsString("Ring of Protection")))
         .andExpect(content().string(org.hamcrest.Matchers.containsString("End attunement")));
 
+    mockMvc
+        .perform(
+            action(edits, "equip-player", campaign, owner)
+                .param("section", "study")
+                .param("itemId", secondRing.toString()))
+        .andExpect(status().isBadRequest());
+    assertThat(itemIdentified(secondRing)).isFalse();
+
     String total =
         "SELECT copper + silver * 10 + electrum * 50 + gold * 100 + platinum * 1000"
             + " FROM player_character";
@@ -7200,14 +7942,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.1'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.5.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.5.1'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -7223,18 +7965,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.1'",
                 String.class))
-        .isEqualTo("0.5.0");
+        .isEqualTo("0.5.1");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.1'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.5.0",
+            "0.5.1",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

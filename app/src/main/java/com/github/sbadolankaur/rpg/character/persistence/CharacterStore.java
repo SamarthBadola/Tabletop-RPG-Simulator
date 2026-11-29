@@ -396,7 +396,7 @@ public class CharacterStore {
     return jdbc.sql(
             """
             SELECT id, item_key, quantity, equipment_slot, identified, silvered, corrosion,
-                   charges, attuned_to
+                   charges, attuned_to, lit, container_id, slot_override_note
             FROM inventory_item
             WHERE player_character_id = ? ORDER BY item_key, id
             """)
@@ -412,7 +412,10 @@ public class CharacterStore {
                     row.getBoolean(6),
                     row.getInt(7),
                     row.getObject(8) == null ? null : Integer.valueOf(row.getInt(8)),
-                    row.getObject(9, UUID.class)))
+                    row.getObject(9, UUID.class),
+                    row.getBoolean(10),
+                    row.getObject(11, UUID.class),
+                    row.getString(12)))
         .list();
   }
 
@@ -432,6 +435,77 @@ public class CharacterStore {
         """)
         .params(entry.id(), character, entry.key(), quantity)
         .update();
+  }
+
+  public void saveInventoryItem(UUID character, Item item) {
+    jdbc.sql(
+            """
+        INSERT INTO inventory_item (
+          id, player_character_id, item_key, quantity, equipment_slot,
+          identified, silvered, corrosion, charges, attuned_to, lit, container_id, slot_override_note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET quantity = EXCLUDED.quantity, charges = EXCLUDED.charges,
+            equipment_slot = EXCLUDED.equipment_slot, lit = EXCLUDED.lit, container_id = EXCLUDED.container_id,
+            slot_override_note = EXCLUDED.slot_override_note,
+            attuned_to = EXCLUDED.attuned_to, identified = EXCLUDED.identified,
+            silvered = EXCLUDED.silvered, corrosion = EXCLUDED.corrosion
+        WHERE inventory_item.player_character_id = EXCLUDED.player_character_id
+        """)
+        .params(
+            item.id(),
+            character,
+            item.key(),
+            item.quantity(),
+            item.slot(),
+            item.identified(),
+            item.silvered(),
+            item.corrosion(),
+            item.charges(),
+            item.attunedTo(),
+            item.lit(),
+            item.container(),
+            item.slotOverrideNote())
+        .update();
+  }
+
+  public void groundItem(UUID encounter, UUID id, Item item) {
+    jdbc.sql(
+            """
+            INSERT INTO inventory_item (
+              id, ground_encounter_id, item_key, quantity, identified, silvered, corrosion, charges, attuned_to)
+            VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)
+            """)
+        .params(
+            id,
+            encounter,
+            item.key(),
+            item.identified(),
+            item.silvered(),
+            item.corrosion(),
+            item.charges(),
+            item.attunedTo())
+        .update();
+  }
+
+  public boolean removeGroundItem(UUID encounter, UUID item) {
+    return jdbc.sql("DELETE FROM inventory_item WHERE id = ? AND ground_encounter_id = ?")
+            .params(item, encounter)
+            .update()
+        == 1;
+  }
+
+  public boolean restoreAmmunition(UUID character, UUID item, String key, int quantity) {
+    return jdbc.sql(
+                """
+        INSERT INTO inventory_item (id, player_character_id, item_key, quantity)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET quantity = inventory_item.quantity + EXCLUDED.quantity
+        WHERE inventory_item.player_character_id = EXCLUDED.player_character_id
+          AND inventory_item.item_key = EXCLUDED.item_key
+        """)
+            .params(item, character, key, quantity)
+            .update()
+        == 1;
   }
 
   public Map<UUID, String> equippedSlots(UUID id) {
@@ -482,17 +556,32 @@ public class CharacterStore {
       long recoveryOrder) {}
 
   public void equip(UUID id, Map<UUID, String> slots) {
-    jdbc.sql("UPDATE inventory_item SET equipment_slot = NULL WHERE player_character_id = ?")
+    var overrides = new java.util.HashMap<UUID, String>();
+    for (var item : inventory(id)) {
+      if (item.slotOverrideNote() != null && item.slot().equals(slots.get(item.id())))
+        overrides.put(item.id(), item.slotOverrideNote());
+    }
+    equip(id, slots, overrides);
+  }
+
+  public void equip(UUID id, Map<UUID, String> slots, Map<UUID, String> overrides) {
+    jdbc.sql(
+            "UPDATE inventory_item SET equipment_slot = NULL, slot_override_note = NULL WHERE player_character_id = ?")
         .param(id)
         .update();
     slots.forEach(
         (item, slot) ->
             jdbc.sql(
                     """
-            UPDATE inventory_item SET equipment_slot = ? WHERE id = ? AND player_character_id = ?
+            UPDATE inventory_item SET equipment_slot = ?, slot_override_note = ?
+            WHERE id = ? AND player_character_id = ?
             """)
-                .params(slot, item, id)
+                .params(slot, overrides.get(item), item, id)
                 .update());
+    jdbc.sql(
+            "UPDATE inventory_item SET lit = FALSE WHERE player_character_id = ? AND equipment_slot IS NULL AND lit")
+        .param(id)
+        .update();
   }
 
   public void updateAbilities(UUID id, Map<Ability, Integer> scores) {
@@ -602,14 +691,36 @@ public class CharacterStore {
         .update();
   }
 
+  public void endAttunements(UUID character) {
+    jdbc.sql("UPDATE inventory_item SET attuned_to = NULL, lit = FALSE WHERE attuned_to = ?")
+        .param(character)
+        .update();
+  }
+
+  public boolean hasUnidentifiedItem(UUID campaign, UUID item) {
+    return jdbc.sql(
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM inventory_item i JOIN player_character pc ON pc.id = i.player_character_id
+              WHERE pc.campaign_id = ? AND i.id = ? AND NOT i.identified)
+            """)
+        .params(campaign, item)
+        .query(Boolean.class)
+        .single();
+  }
+
   public void setIdentified(UUID item, boolean identified) {
     jdbc.sql("UPDATE inventory_item SET identified = ? WHERE id = ?")
         .params(identified, item)
         .update();
   }
 
-  public void setCharges(UUID item, Integer charges) {
-    jdbc.sql("UPDATE inventory_item SET charges = ? WHERE id = ?").params(charges, item).update();
+  public boolean changeCharges(UUID character, UUID item, int expected, int charges) {
+    return jdbc.sql(
+                "UPDATE inventory_item SET charges = ? WHERE id = ? AND player_character_id = ? AND charges = ?")
+            .params(charges, item, character, expected)
+            .update()
+        == 1;
   }
 
   private static Header header(ResultSet row, int index) throws SQLException {
@@ -688,9 +799,108 @@ public class CharacterStore {
       boolean silvered,
       int corrosion,
       Integer charges,
-      UUID attunedTo) {
+      UUID attunedTo,
+      boolean lit,
+      UUID container,
+      String slotOverrideNote) {
     public Item(UUID id, String key, int quantity, String slot) {
-      this(id, key, quantity, slot, true, false, 0, null, null);
+      this(id, key, quantity, slot, true, false, 0, null, null, false, null, null);
+    }
+
+    public Item quantity(int count) {
+      return new Item(
+          id,
+          key,
+          count,
+          slot,
+          identified,
+          silvered,
+          corrosion,
+          charges,
+          attunedTo,
+          lit,
+          container,
+          slotOverrideNote);
+    }
+
+    public Item charges(int count) {
+      return new Item(
+          id,
+          key,
+          quantity,
+          slot,
+          identified,
+          silvered,
+          corrosion,
+          count,
+          attunedTo,
+          lit,
+          container,
+          slotOverrideNote);
+    }
+
+    public Item equipped(String position, String overrideNote) {
+      return new Item(
+          id,
+          key,
+          quantity,
+          position,
+          identified,
+          silvered,
+          corrosion,
+          charges,
+          attunedTo,
+          lit && position != null,
+          container,
+          overrideNote);
+    }
+
+    public Item identifiedItem() {
+      return new Item(
+          id,
+          key,
+          quantity,
+          slot,
+          true,
+          silvered,
+          corrosion,
+          charges,
+          attunedTo,
+          lit,
+          container,
+          slotOverrideNote);
+    }
+
+    public Item lit(boolean active) {
+      return new Item(
+          id,
+          key,
+          quantity,
+          slot,
+          identified,
+          silvered,
+          corrosion,
+          charges,
+          attunedTo,
+          active,
+          container,
+          slotOverrideNote);
+    }
+
+    public Item storedIn(UUID bag) {
+      return new Item(
+          id,
+          key,
+          quantity,
+          null,
+          identified,
+          silvered,
+          corrosion,
+          charges,
+          attunedTo,
+          false,
+          bag,
+          null);
     }
   }
 

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:ladder-10-foot",
+  "name": "Ladder (10--foot)",
+  "cost": 10,
+  "weight": 2500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Ladder (10--foot) 1 sp 25 lb."
+}

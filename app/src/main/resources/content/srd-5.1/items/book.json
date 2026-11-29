@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:book",
+  "name": "Book",
+  "cost": 2500,
+  "weight": 500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Book 25 gp 5 lb."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:perfume-vial",
+  "name": "Perfume (vial)",
+  "cost": 500,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Perfume (vial) 5 gp —"
+}

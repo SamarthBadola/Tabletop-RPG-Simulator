@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-cloves-or-one-pig",
+  "name": "1 lb. of cloves or one pig",
+  "cost": 300,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "3 gp 1 lb. of cloves or one pig"
+}

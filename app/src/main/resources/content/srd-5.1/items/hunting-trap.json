@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:hunting-trap",
+  "name": "Hunting trap",
+  "cost": 500,
+  "weight": 2500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Hunting trap 5 gp 25 lb."
+}

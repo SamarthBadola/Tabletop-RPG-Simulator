@@ -183,6 +183,21 @@ public record TurnBudget(
         hasteActionSpent);
   }
 
+  public TurnBudget refreshInteraction() {
+    return new TurnBudget(
+        actions,
+        attacksLeft,
+        bonusAvailable,
+        true,
+        movementSpent,
+        dashes,
+        disengaged,
+        mainHandLightAttack,
+        actionSurged,
+        sneakAttackUsed,
+        hasteActionSpent);
+  }
+
   public TurnBudget interact(boolean usesAction) {
     if (usesAction || !interactionAvailable) return action();
     return new TurnBudget(

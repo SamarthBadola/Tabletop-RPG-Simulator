@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:rod",
+  "name": "Rod",
+  "cost": 1000,
+  "weight": 200,
+  "tier": 0,
+  "category": "gear",
+  "text": "Rod 10 gp 2 lb."
+}

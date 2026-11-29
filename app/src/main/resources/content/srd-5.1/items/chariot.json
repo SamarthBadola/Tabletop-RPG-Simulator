@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:chariot",
+  "name": "Chariot",
+  "cost": 25000,
+  "weight": 10000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Chariot 250 gp 100 lb."
+}

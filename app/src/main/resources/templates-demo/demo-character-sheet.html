@@ -19,6 +19,11 @@
         <dt>Hit Dice spent</dt><dd th:each="die : ${sheet.hitDice}" th:text="|${die.spent} / ${die.maximum} d${die.size}|"></dd>
         <dt>Experience points</dt><dd th:text="${sheet.xp}"></dd>
     </dl>
+    <details th:if="${sheet.dm}">
+        <summary>Armor class breakdown</summary>
+        <ul><li th:each="line : ${sheet.armorBreakdown.lines}"
+                th:text="|${line.label} ${line.amount}|"></li></ul>
+    </details>
     <h2>Abilities and saves</h2>
     <table><thead><tr><th>Ability</th><th>Score</th><th>Modifier</th><th>Save</th></tr></thead>
     <tbody><tr th:each="entry : ${sheet.abilities}">
@@ -64,11 +69,12 @@
                    th:value="|${item.id}=${item.slot}|">
             <select th:unless="${item.concealed}" name="equipment">
                 <option th:value="|${item.id}=|" th:selected="${item.slot == null}">Carried</option>
-                <option th:if="${item.category == 'armor'}" th:value="|${item.id}=ARMOR|" th:selected="${item.slot == 'ARMOR'}">Worn</option>
-                <option th:if="${item.category == 'weapon'}" th:value="|${item.id}=MAIN_HAND|" th:selected="${item.slot == 'MAIN_HAND'}">Main hand</option>
-                <option th:if="${item.category == 'weapon' or item.category == 'shield'}" th:value="|${item.id}=OFF_HAND|" th:selected="${item.slot == 'OFF_HAND'}">Off hand</option>
-                <option th:if="${item.category == 'weapon'}" th:value="|${item.id}=BOTH_HANDS|" th:selected="${item.slot == 'BOTH_HANDS'}">Both hands</option>
+                <option th:each="slot : ${item.slots}" th:value="|${item.id}=${slot}|"
+                        th:selected="${item.slot == slot}" th:text="${#strings.replace(slot, '_', ' ')}"></option>
             </select>
+        </label>
+        <label th:if="${sheet.dm}">Reason for overriding a worn slot
+            <input type="text" name="slotOverrideNote" maxlength="200">
         </label>
         <button type="submit">Equip items</button>
     </form>
@@ -85,6 +91,21 @@
             <input type="hidden" name="itemId" th:value="${item.id}">
             <input type="hidden" name="section" value="identify">
             <button type="submit">Identify item</button>
+        </form>
+    </div>
+    <div th:if="${sheet.inventory.?[carriesItems].size() > 0}">
+        <form th:each="item : ${sheet.inventory}" th:unless="${item.carriesItems}"
+              th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{demo-character-sheet :: commandFields}"></th:block>
+            <input type="hidden" name="section" value="container">
+            <input type="hidden" name="itemId" th:value="${item.id}">
+            <label th:text="${item.name}" th:for="|${item.id}-bag|"></label>
+            <select name="containerId" th:id="|${item.id}-bag|">
+                <option value="">Carry outside container</option>
+                <option th:each="bag : ${sheet.inventory.?[carriesItems]}" th:value="${bag.id}"
+                        th:text="${bag.name}" th:selected="${item.container == bag.id}"></option>
+            </select>
+            <button type="submit">Move item</button>
         </form>
     </div>
     <h2>Conditions</h2>

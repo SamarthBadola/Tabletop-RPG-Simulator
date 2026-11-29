@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:service-ships-passage",
+  "name": "Ship’s passage",
+  "cost": 10,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Ship's passage 1 sp per mile"
+}

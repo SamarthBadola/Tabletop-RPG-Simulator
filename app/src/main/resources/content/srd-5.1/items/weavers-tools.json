@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:weavers-tools",
+  "name": "Weaver’s tools",
+  "cost": 100,
+  "weight": 500,
+  "tier": 0,
+  "category": "tool",
+  "text": "Weaver's tools 1 gp 5 lb."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:tent-two-person",
+  "name": "Tent, two--person",
+  "cost": 200,
+  "weight": 2000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Tent, two--person 2 gp 20 lb."
+}

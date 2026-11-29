@@ -8,12 +8,14 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
+import com.github.sbadolankaur.rpg.encounter.application.AmmunitionRecoveries;
 import com.github.sbadolankaur.rpg.encounter.application.CampaignSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatFeatures;
 import com.github.sbadolankaur.rpg.encounter.application.CombatOverrides;
 import com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
@@ -47,6 +49,7 @@ class EncounterController {
   private final EncounterCommands commands;
   private final Encounters encounters;
   private final CombatActions combat;
+  private final AmmunitionRecoveries ammunition;
   private final CombatSpellcasting spells;
   private final CampaignSpellcasting spellbook;
   private final CombatOverrides overrides;
@@ -59,6 +62,7 @@ class EncounterController {
       EncounterCommands commands,
       Encounters encounters,
       CombatActions combat,
+      AmmunitionRecoveries ammunition,
       CombatSpellcasting spells,
       CampaignSpellcasting spellbook,
       CombatOverrides overrides,
@@ -69,6 +73,7 @@ class EncounterController {
     this.commands = commands;
     this.encounters = encounters;
     this.combat = combat;
+    this.ammunition = ammunition;
     this.spells = spells;
     this.spellbook = spellbook;
     this.overrides = overrides;
@@ -356,7 +361,9 @@ class EncounterController {
         form.ids("sculptedTargetIds"),
         form.flag("nearbyHostile"),
         trigger,
-        form.spellChoiceId("materialItemId"));
+        form.spellChoiceId("materialItemId"),
+        form.spellChoiceId("itemId"),
+        form.spellChoiceId("identifyItemId"));
   }
 
   @PostMapping("/{id}/readied-spell-triggers")
@@ -774,7 +781,13 @@ class EncounterController {
                 java.util.Objects.toString(form.optional("note"), ""),
                 form.flag("usesAction"),
                 form.optionalFlag("bonusAction"),
-                form.hasteAction()));
+                form.hasteAction(),
+                form.optional("itemKey"),
+                form.spellChoiceId("itemId"),
+                form.uuid("targetId"),
+                form.optional("equipmentSlot"),
+                form.optionalFlag("extinguish"),
+                form.integer("distanceFeet")));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 
@@ -1055,6 +1068,25 @@ class EncounterController {
     }
   }
 
+  @PostMapping("/{id}/ammunition-recoveries")
+  Object recoverAmmunition(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      Principal principal,
+      @RequestParam MultiValueMap<String, String> values,
+      HttpServletRequest request) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(values);
+    UUID character = form.uuid("characterId");
+    UUID item = form.uuid("itemId");
+    if (character == null)
+      throw new CampaignException(new CampaignException.FieldError("characterId", "REQUIRED"));
+    if (item == null)
+      throw new CampaignException(new CampaignException.FieldError("itemId", "REQUIRED"));
+    ammunition.recover(campaign, id, actor, form.envelope(), character, item);
+    return CampaignWeb.go(request, "/campaigns/" + campaign + "/encounters/" + id);
+  }
+
   Object updated(
       UUID campaign,
       UUID id,
@@ -1116,7 +1148,17 @@ class EncounterController {
                 .equals(settings.effective(campaign, actor).value("divineSmiteTiming")));
     model.addAttribute("campaignId", campaign);
     model.addAttribute("commandPath", path(campaign, id));
-    model.addAttribute("gameSeconds", campaignCommands.readClock(campaign, actor).gameSeconds());
+    var campaignClock = campaignCommands.readClock(campaign, actor);
+    model.addAttribute("gameSeconds", campaignClock.gameSeconds());
+    model.addAttribute("campaignVersion", campaignClock.version());
+    model.addAttribute(
+        "recoverableAmmunition",
+        view.table().phase() == EncounterState.Phase.FINISHED
+            ? ammunition.available(campaign, id, actor)
+            : List.of());
+    model.addAttribute(
+        "equipmentOptions",
+        acting == null ? List.of() : spellbook.encounterItems(campaign, actor, id, acting.id()));
     model.addAttribute("conditions", view.conditionNames());
     model.addAttribute("covers", Cover.values());
     model.addAttribute("abilities", Ability.values());

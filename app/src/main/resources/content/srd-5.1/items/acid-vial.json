@@ -1,0 +1,17 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:acid-vial",
+  "name": "Acid (vial)",
+  "cost": 2500,
+  "weight": 100,
+  "tier": 1,
+  "category": "gear",
+  "text": "Acid (vial) 25 gp 1 lb.",
+  "activation": {
+    "consumeUnit": true,
+    "throwOnUse": {
+      "amount": "2d6",
+      "damageType": "acid"
+    }
+  }
+}

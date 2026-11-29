@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:longship",
+  "name": "Longship",
+  "cost": 1000000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Longship 10,000 gp 3 mph"
+}

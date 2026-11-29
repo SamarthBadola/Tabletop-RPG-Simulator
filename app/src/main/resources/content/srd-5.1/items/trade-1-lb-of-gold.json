@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-gold",
+  "name": "1 lb. of gold",
+  "cost": 5000,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "50 gp 1 lb. of gold"
+}

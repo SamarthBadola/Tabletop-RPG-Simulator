@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:galley",
+  "name": "Galley",
+  "cost": 3000000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Galley 30,000 gp 4 mph"
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:wooden-staff",
+  "name": "Wooden staff",
+  "cost": 500,
+  "weight": 400,
+  "tier": 0,
+  "category": "gear",
+  "text": "Wooden staff 5 gp 4 lb."
+}

@@ -895,6 +895,7 @@ public class EncounterCommands {
     private final Map<String, Object> settingsRead = new LinkedHashMap<>();
     private final List<PendingEvent> events = new ArrayList<>();
     private final List<Delta> clockChanges = new ArrayList<>();
+    final List<UUID> groundedItems = new ArrayList<>();
     private final List<Warning> criticalWarnings = new ArrayList<>();
     final Set<UUID> concentrationFailed = new HashSet<>();
     private final List<JsonNode> rolls = new ArrayList<>();
@@ -1309,19 +1310,51 @@ public class EncounterCommands {
       return baseline == null ? roster.inventory(creature) : baseline;
     }
 
+    UUID groundItem(Creature creature, Item item) {
+      UUID encounter = table.id();
+      UUID id =
+          item.quantity() == 1
+              ? item.id()
+              : UUID.nameUUIDFromBytes(
+                  (encounter + ":" + rootActionId + ":ground:" + groundedItems.size())
+                      .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      consumeMaterial(creature, item);
+      groundedItems.add(id);
+      write(() -> roster.groundItem(encounter, id, item));
+      return id;
+    }
+
+    void removeGroundItem(UUID item) {
+      UUID encounter = table.id();
+      write(
+          () -> {
+            if (!roster.removeGroundItem(encounter, item))
+              throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
+          });
+    }
+
+    void requireCarryCapacity(Creature creature, Item item) {
+      setting("encumbranceRule", String.class);
+      roster.requireCarryCapacity(table.campaign(), actor, creature, item);
+    }
+
     void consumeMaterial(Creature creature, Item item) {
+      changeItem(creature, item, item.quantity(item.quantity() - 1));
+    }
+
+    void changeItem(Creature creature, Item item, Item next) {
       UUID id = creature.entry().id();
       remember(id);
       materialBefore.computeIfAbsent(id, ignored -> roster.inventory(creature));
       var remaining = new ArrayList<>(inventory(creature));
-      remaining.replaceAll(
-          entry ->
-              entry.id().equals(item.id())
-                  ? new Item(entry.id(), entry.key(), entry.quantity() - 1, entry.slot())
-                  : entry);
+      remaining.replaceAll(entry -> entry.id().equals(item.id()) ? next : entry);
       remaining.removeIf(entry -> entry.quantity() == 0);
       pendingInventory.put(id, List.copyOf(remaining));
-      write(() -> roster.itemQuantity(creature, item, item.quantity() - 1));
+      write(
+          () -> {
+            if (next.quantity() == 0) roster.itemQuantity(creature, item, 0);
+            else roster.saveInventoryItem(creature, next);
+          });
     }
 
     void restoreInventory(Creature creature, List<Item> desired) {
@@ -1331,14 +1364,13 @@ public class EncounterCommands {
 
     private void reviseInventory(Creature creature, List<Item> previous, List<Item> desired) {
       var after =
-          desired.stream().collect(java.util.stream.Collectors.toMap(Item::id, Item::quantity));
+          desired.stream().collect(java.util.stream.Collectors.toMap(Item::id, item -> item));
       var before =
-          previous.stream().collect(java.util.stream.Collectors.toMap(Item::id, Item::quantity));
+          previous.stream().collect(java.util.stream.Collectors.toMap(Item::id, item -> item));
       for (var old : previous)
         if (!after.containsKey(old.id())) roster.itemQuantity(creature, old, 0);
       for (var item : desired)
-        if (item.quantity() != before.getOrDefault(item.id(), 0))
-          roster.itemQuantity(creature, item, item.quantity());
+        if (!item.equals(before.get(item.id()))) roster.saveInventoryItem(creature, item);
     }
 
     void endPreviousFocus(UUID caster) {
@@ -1583,7 +1615,31 @@ public class EncounterCommands {
             || event.type().equals("StableRecovered")) continue;
         recordClockEvents(List.of(event));
         if ("DawnReached".equals(event.type())) {
-          for (var entry : present) recharge(creature(entry.id()), Trigger.DAWN, event.seconds());
+          for (var entry : present) {
+            var creature = creature(entry.id());
+            recharge(creature, Trigger.DAWN, event.seconds());
+            for (var item : inventory(creature)) {
+              if (item.charges() == null) continue;
+              var definition = content.find("item", item.key()).orElseThrow();
+              int restored =
+                  com.github.sbadolankaur.rpg.engine.equipment.ItemRecharge.atDawn(
+                      definition.fields(), item.charges(), random());
+              if (restored == item.charges()) continue;
+              changeItem(creature, item, item.charges(restored));
+              dmAt(
+                  "ItemChargesRestored",
+                  event.seconds(),
+                  Map.of(
+                      "combatantId",
+                      entry.id(),
+                      "itemId",
+                      item.id(),
+                      "restored",
+                      restored - item.charges(),
+                      "remaining",
+                      restored));
+            }
+          }
         }
       }
     }
@@ -1629,6 +1685,7 @@ public class EncounterCommands {
     boolean auditedDuringPause() {
       return type.equals("SpellCast")
           || type.equals("SpellMaterialConsumed")
+          || type.equals("ItemChargeSpent")
           || type.equals("DiceRolled")
           || type.equals("ReactionRollRevealed")
           || type.equals("CounterspellAlert")

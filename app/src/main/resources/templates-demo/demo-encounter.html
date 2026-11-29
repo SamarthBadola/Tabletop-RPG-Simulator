@@ -19,6 +19,16 @@
         <ul th:unless="${fight.recap.resourcesSpent.isEmpty()}"><li th:each="resource : ${fight.recap.resourcesSpent}"
             th:text="|${resource.key} × ${resource.value}|"></li></ul>
     </section>
+    <section th:if="${recoverableAmmunition != null and !recoverableAmmunition.isEmpty()}">
+        <h2>Recover ammunition</h2>
+        <form th:each="stack : ${recoverableAmmunition}" th:action="@{${commandPath + '/ammunition-recoveries'}}" method="post">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+            <input type="hidden" name="characterId" th:value="${stack.character}">
+            <input type="hidden" name="itemId" th:value="${stack.item}">
+            <button type="submit" th:text="|Recover ${stack.key} (1 minute)|"></button>
+        </form>
+    </section>
     <section id="reaction" th:fragment="reaction" aria-live="polite">
         <div th:if="${reaction != null}">
             <h2>Reaction decision</h2>
@@ -416,14 +426,43 @@
             <label>Response <select name="actionKind"><option>attack</option><option>move</option><option>other</option></select></label>
             <button type="submit">Ready action</button>
         </form>
+        <form th:each="item : ${equipmentOptions}" th:if="${!item.spellKey.isEmpty() and item.slot != null}"
+              th:action="@{${commandPath + '/spells'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <input type="hidden" name="spellKey" th:value="${item.spellKey}">
+            <input type="hidden" name="itemId" th:value="${item.id}">
+            <label>Cast at level <input type="number" name="slotLevel" min="1" max="9" value="1" required></label>
+            <label>Targets <select name="targetIds" required multiple>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+            </select></label>
+            <button type="submit" th:text="|Cast from ${item.label}|"></button>
+        </form>
         <form th:action="@{${commandPath + '/object-uses'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
             <label>Object use <input name="note" maxlength="200"></label>
+            <label>Item <select name="itemId">
+                <option value="">Choose an item</option>
+                <option th:each="item : ${equipmentOptions}" th:value="${item.id}" th:text="${item.label}"></option>
+            </select></label>
+            <label>Equipment change <select name="equipmentSlot">
+                <option value="">Use item</option><option value="CARRIED">Stow item</option>
+                <option value="MAIN_HAND">Main hand</option><option value="OFF_HAND">Off hand</option>
+                <option value="BOTH_HANDS">Both hands</option><option value="ARMOR">Armor</option>
+            </select></label>
+            <label>Target <select name="targetId">
+                <option value="">Acting creature</option>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+            </select></label>
+            <label>Distance in feet for a thrown vial <input name="distanceFeet" type="number" min="0" max="20"></label>
             <label><input type="checkbox" name="usesAction" value="true">Object requires an action</label>
             <th:block th:replace="~{demo-encounter :: haste-action}"></th:block>
             <button type="submit">Use object</button>
             <button th:if="${acting.features.contains('srd-5.1:fast-hands')}"
                     type="submit" name="bonusAction" value="true">Use object as a bonus action</button>
+        </form>
+        <form th:if="${acting.burningFromItem}" th:action="@{${commandPath + '/object-uses'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>
+            <button type="submit" name="extinguish" value="true">Try to extinguish the flames</button>
         </form>
         <form th:if="${acting.webRestrained}" th:action="@{${commandPath + '/web-escapes'}}" method="post">
             <th:block th:replace="~{demo-encounter :: turn-command}"></th:block>

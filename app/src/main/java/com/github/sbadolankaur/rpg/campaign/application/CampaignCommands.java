@@ -179,7 +179,8 @@ public class CampaignCommands {
     CHARACTER_LEVEL_GRANT,
     CHARACTER_LEVEL_UP,
     PACK_UPGRADE,
-    ENCOUNTER_CREATE
+    ENCOUNTER_CREATE,
+    AMMUNITION_RECOVERY
   }
 
   public enum Audience {

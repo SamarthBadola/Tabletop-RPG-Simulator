@@ -11,6 +11,7 @@
   "category": "weapon",
   "weaponData": {
     "kind": "ranged",
+    "ammunitionKey": "srd-5.1:blowgun-needles",
     "proficiencyGroup": "martial",
     "damage": "1",
     "damageType": "piercing",

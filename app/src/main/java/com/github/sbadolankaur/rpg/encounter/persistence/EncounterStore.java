@@ -58,6 +58,39 @@ public class EncounterStore {
         .optional();
   }
 
+  public record AmmunitionStack(UUID character, UUID item, String key, int spent) {}
+
+  public List<AmmunitionStack> expendedAmmunition(UUID campaign, UUID encounter) {
+    return jdbc.sql(
+            """
+        SELECT a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey', count(*)
+        FROM combat_event a
+        WHERE a.encounter_id = ? AND a.type = 'AmmunitionSpent'
+          AND NOT EXISTS (
+            SELECT 1 FROM combat_event u
+            JOIN combat_event x ON x.id::text = u.payload->>'entryId'
+            WHERE u.encounter_id = a.encounter_id AND u.type = 'ActionUndone'
+              AND x.encounter_id = a.encounter_id AND x.action_id = a.action_id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM campaign_event e
+            WHERE e.campaign_id = ? AND e.type = 'AmmunitionRecovered'
+              AND e.payload->>'encounterId' = a.encounter_id::text
+              AND e.payload->>'characterId' = a.payload->>'characterId'
+              AND e.payload->>'itemId' = a.payload->>'itemId'
+          )
+        GROUP BY a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey'
+        ORDER BY a.payload->>'characterId', a.payload->>'itemId'
+        """)
+        .params(encounter, campaign)
+        .query(
+            (row, index) ->
+                new AmmunitionStack(
+                    UUID.fromString(row.getString(1)), UUID.fromString(row.getString(2)),
+                    row.getString(3), row.getInt(4)))
+        .list();
+  }
+
   public Long timeOfDeath(UUID encounter, UUID combatant) {
     return jdbc.sql(
             """

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:sling-bullets",
+  "name": "Sling bullets",
+  "text": "Sling bullets (20) 4 cp 1½ lb.",
+  "cost": 4,
+  "weight": 150,
+  "tier": 0,
+  "category": "ammunition"
+}

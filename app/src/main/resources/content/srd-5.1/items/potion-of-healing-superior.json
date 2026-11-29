@@ -7,15 +7,13 @@
   },
   "cost": 0,
   "weight": 50,
-  "tier": 2,
+  "tier": 1,
   "category": "consumable",
   "rarity": "rare",
-  "effects": [
-    {
-      "type": "heal",
-      "amount": "8d4+8"
-    }
-  ],
+  "activation": {
+    "consumeUnit": true,
+    "heal": "8d4+8"
+  },
   "unidentified": {
     "name": "Potion",
     "text": "A small vial of liquid."

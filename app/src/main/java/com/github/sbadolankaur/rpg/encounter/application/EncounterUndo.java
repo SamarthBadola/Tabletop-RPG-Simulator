@@ -24,10 +24,12 @@ record EncounterUndo(
     List<Change> changes,
     boolean publicChange,
     Map<UUID, String> privateChanges,
-    List<Delta> clockChanges) {
+    List<Delta> clockChanges,
+    List<UUID> groundedItems) {
 
   EncounterUndo {
     clockChanges = clockChanges == null ? List.of() : List.copyOf(clockChanges);
+    groundedItems = groundedItems == null ? List.of() : List.copyOf(groundedItems);
   }
 
   boolean visible() {
@@ -48,6 +50,7 @@ record EncounterUndo(
       }
     }
     context.disableUndo();
+    groundedItems.forEach(context::removeGroundItem);
     for (Change change : changes) {
       if (change.before() == null) context.remove(change.id());
     }
@@ -147,7 +150,8 @@ record EncounterUndo(
         changes,
         visible,
         Map.copyOf(privateChanges),
-        clockChanges);
+        clockChanges,
+        context.groundedItems);
   }
 
   private static java.util.Set<String> presentConditions(Snapshot snapshot) {

@@ -1,0 +1,21 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:holy-water-flask",
+  "name": "Holy water (flask)",
+  "cost": 2500,
+  "weight": 100,
+  "tier": 1,
+  "category": "gear",
+  "text": "Holy water (flask) 25 gp 1 lb.",
+  "activation": {
+    "consumeUnit": true,
+    "throwOnUse": {
+      "amount": "2d6",
+      "damageType": "radiant",
+      "creatureTypes": [
+        "fiend",
+        "undead"
+      ]
+    }
+  }
+}

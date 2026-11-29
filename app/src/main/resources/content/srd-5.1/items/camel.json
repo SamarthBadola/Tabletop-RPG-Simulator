@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:camel",
+  "name": "Camel",
+  "cost": 5000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Camel 50 gp 50 ft. 480 lb."
+}

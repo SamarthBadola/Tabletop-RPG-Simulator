@@ -11,6 +11,7 @@
   "category": "weapon",
   "weaponData": {
     "kind": "ranged",
+    "ammunitionKey": "srd-5.1:arrows",
     "proficiencyGroup": "martial",
     "damage": "1d8",
     "damageType": "piercing",

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:manacles",
+  "name": "Manacles",
+  "cost": 200,
+  "weight": 600,
+  "tier": 0,
+  "category": "gear",
+  "text": "Manacles 2 gp 6 lb."
+}

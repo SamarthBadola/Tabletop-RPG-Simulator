@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-copper-or-1-sq-yd-of-cotton-cloth",
+  "name": "1 lb. of copper or 1 sq. yd. of cotton cloth",
+  "cost": 50,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "5 sp 1 lb. of copper or 1 sq. yd. of cotton cloth"
+}

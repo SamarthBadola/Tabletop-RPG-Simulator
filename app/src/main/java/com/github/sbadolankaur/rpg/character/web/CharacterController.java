@@ -414,7 +414,9 @@ class CharacterController {
           integer("used"),
           optional("itemId") == null ? null : uuid(optional("itemId")),
           integer("cost"),
-          flag("useElectrum"));
+          flag("useElectrum"),
+          optional("containerId") == null ? null : uuid(optional("containerId")),
+          optional("slotOverrideNote"));
     }
   }
 }

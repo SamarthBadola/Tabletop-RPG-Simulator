@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:service-road-or-gate-toll",
+  "name": "Road or gate toll",
+  "cost": 1,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Road or gate toll 1 cp"
+}

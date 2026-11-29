@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:candle",
+  "name": "Candle",
+  "cost": 1,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Candle 1 cp —"
+}

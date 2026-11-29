@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:potters-tools",
+  "name": "Potter’s tools",
+  "cost": 1000,
+  "weight": 300,
+  "tier": 0,
+  "category": "tool",
+  "text": "Potter's tools 10 gp 3 lb."
+}

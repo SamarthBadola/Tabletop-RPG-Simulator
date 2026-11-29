@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-flour-or-one-chicken",
+  "name": "1 lb. of flour or one chicken",
+  "cost": 2,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "2 cp 1 lb. of flour or one chicken"
+}

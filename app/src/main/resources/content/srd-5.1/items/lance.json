@@ -11,6 +11,7 @@
   "category": "weapon",
   "weaponData": {
     "kind": "melee",
+    "special": "lance",
     "proficiencyGroup": "martial",
     "damage": "1d12",
     "damageType": "piercing",

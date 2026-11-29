@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:barrel",
+  "name": "Barrel",
+  "cost": 200,
+  "weight": 7000,
+  "tier": 0,
+  "category": "gear",
+  "text": "Barrel 2 gp 70 lb."
+}

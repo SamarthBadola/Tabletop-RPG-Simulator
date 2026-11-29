@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-salt",
+  "name": "1 lb. of salt",
+  "cost": 5,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "5 cp 1 lb. of salt"
+}

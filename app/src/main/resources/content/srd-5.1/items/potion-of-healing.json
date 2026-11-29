@@ -5,17 +5,15 @@
   "text": {
     "file": "text/items/potion-of-healing.md"
   },
-  "cost": 0,
+  "cost": 5000,
   "weight": 50,
-  "tier": 2,
+  "tier": 1,
   "category": "consumable",
   "rarity": "common",
-  "effects": [
-    {
-      "type": "heal",
-      "amount": "2d4+2"
-    }
-  ],
+  "activation": {
+    "consumeUnit": true,
+    "heal": "2d4+2"
+  },
   "unidentified": {
     "name": "Potion",
     "text": "A small vial of liquid."

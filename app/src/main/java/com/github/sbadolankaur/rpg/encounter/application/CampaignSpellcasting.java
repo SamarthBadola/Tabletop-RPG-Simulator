@@ -127,8 +127,21 @@ public class CampaignSpellcasting {
         characters.list(campaign, actor, true).stream()
             .map(characterRow -> new Target(characterRow.id(), characterRow.name()))
             .toList();
+    var unidentified =
+        targets.stream()
+            .flatMap(
+                target ->
+                    equipmentOptions(content, target.id()).stream()
+                        .filter(EquipmentOption::unidentified)
+                        .map(item -> new Target(item.id(), target.name() + " — " + item.label())))
+            .toList();
     return new Options(
-        preparation, rituals, longCasts, targets, materialOptions(content, character));
+        preparation,
+        rituals,
+        longCasts,
+        targets,
+        materialOptions(content, character),
+        unidentified);
   }
 
   @Transactional(readOnly = true)
@@ -142,6 +155,37 @@ public class CampaignSpellcasting {
         .findFirst()
         .map(entry -> materialOptions(campaigns.contentFor(campaign, dm), entry.character()))
         .orElse(List.of());
+  }
+
+  public List<EquipmentOption> encounterItems(
+      UUID campaign, UUID dm, UUID encounter, UUID combatant) {
+    campaigns.requireDm(campaign, dm);
+    if (encounters.find(campaign, encounter, false).isEmpty())
+      throw new CampaignException(Code.NOT_FOUND);
+    return encounters.entries(encounter).stream()
+        .filter(entry -> entry.id().equals(combatant) && entry.character() != null)
+        .findFirst()
+        .map(entry -> equipmentOptions(campaigns.contentFor(campaign, dm), entry.character()))
+        .orElse(List.of());
+  }
+
+  List<EquipmentOption> equipmentOptions(ContentSet content, UUID character) {
+    return characters.inventory(character).stream()
+        .flatMap(
+            item ->
+                content.find("item", item.key()).stream()
+                    .map(
+                        definition -> {
+                          var activation =
+                              SpellDefinition.object(definition.fields().get("activation"));
+                          return new EquipmentOption(
+                              item.id(),
+                              definition.name(),
+                              item.slot(),
+                              SpellDefinition.text(activation, "spellKey"),
+                              !item.identified());
+                        }))
+        .toList();
   }
 
   List<Target> materialOptions(ContentSet content, UUID character) {
@@ -322,6 +366,10 @@ public class CampaignSpellcasting {
               throw invalid("targetIds", "INCORRECT");
 
           validateOutsideTargets(campaign, spell, request, clock.gameSeconds());
+          ItemIdentification.validate(spell, request.identifyItemId(), request.targets());
+          if (request.identifyItemId() != null
+              && !characters.hasUnidentifiedItem(campaign, request.identifyItemId()))
+            throw ItemIdentification.invalid();
           var state = characters.read(characters.find(campaign, character).orElseThrow());
           var conditions = new java.util.HashSet<>(state.conditions());
           state.combat().effects().stream()
@@ -375,6 +423,8 @@ public class CampaignSpellcasting {
             if (!request.ritual() && slot > 0)
               characters.spellSlot(
                   character, slot, caster.slots().spend(spell.level(), slot).used().get(slot));
+            if (request.identifyItemId() != null)
+              characters.setIdentified(request.identifyItemId(), true);
             if (material.consumed())
               characters.inventoryQuantity(
                   character, material.item(), material.item().quantity() - 1);
@@ -396,8 +446,11 @@ public class CampaignSpellcasting {
           if (request.effectId() != null) payload.put("effectId", request.effectId());
           if (material.untracked()) payload.put("material", "Material was not tracked");
           else if (material.item() != null) payload.put("materialItemId", material.item().id());
-          if (!request.interrupted())
-            payload.put("manualEffectText", spell.definition().fields().get("text"));
+          if (!request.interrupted()) {
+            if (request.identifyItemId() != null)
+              payload.put("identifiedItemId", request.identifyItemId());
+            else payload.put("manualEffectText", spell.definition().fields().get("text"));
+          }
           var events = new java.util.ArrayList<>(advance.events());
           if (!request.interrupted() && material.consumed())
             events.add(
@@ -406,6 +459,13 @@ public class CampaignSpellcasting {
                     advance.gameSeconds(),
                     Audience.DM,
                     material.event(character)));
+          if (!request.interrupted() && request.identifyItemId() != null)
+            events.add(
+                new CampaignCommands.Event(
+                    "ItemIdentified",
+                    advance.gameSeconds(),
+                    Audience.DM,
+                    Map.of("itemId", request.identifyItemId(), "casterId", character)));
           String event =
               request.ritual()
                   ? (request.interrupted() ? "RitualInterrupted" : "RitualCast")
@@ -558,6 +618,9 @@ public class CampaignSpellcasting {
     return spell.castingKind().equals("minutes") || spell.castingKind().equals("hours");
   }
 
+  public record EquipmentOption(
+      UUID id, String label, String slot, String spellKey, boolean unidentified) {}
+
   public record Target(UUID id, String name) {}
 
   public record Options(
@@ -565,7 +628,8 @@ public class CampaignSpellcasting {
       List<Option> rituals,
       List<Option> longCasts,
       List<Target> targets,
-      List<Target> materials) {}
+      List<Target> materials,
+      List<Target> unidentified) {}
 
   public record Option(String key, String name, int level, boolean selected) {}
 
@@ -585,7 +649,10 @@ public class CampaignSpellcasting {
       UUID materialItemId,
       String targetCell,
       Map<UUID, Integer> distances,
-      Map<UUID, com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover> cover) {
+      Map<UUID, com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover> cover,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID identifyItemId) {
     public OutsideCast {
       targets = List.copyOf(targets);
       distances = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(distances));

@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:trade-1-lb-of-wheat",
+  "name": "1 lb. of wheat",
+  "cost": 1,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "1 cp 1 lb. of wheat"
+}

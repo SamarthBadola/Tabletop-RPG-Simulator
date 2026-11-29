@@ -28,16 +28,29 @@ final class RestForm {
     var food = new HashMap<UUID, Boolean>();
     var dice = new HashMap<UUID, Map<Integer, Integer>>();
     var slots = new HashMap<UUID, Map<Integer, Integer>>();
+    var study = new HashMap<UUID, UUID>();
     for (String name : fields.keySet()) {
       var match = CHOICE.matcher(name);
       if (!match.matches()) {
         String field = name.split("\\[", 2)[0];
-        if (List.of("spendCount", "spendUntil", "ateAndDrank", "recoverHitDice", "arcaneRecovery")
+        if (List.of(
+                "spendCount",
+                "spendUntil",
+                "ateAndDrank",
+                "recoverHitDice",
+                "arcaneRecovery",
+                "studyItemId")
             .contains(field)) throw invalid(field, "INCORRECT");
         continue;
       }
       String field = match.group(1);
-      if (!List.of("spendCount", "spendUntil", "ateAndDrank", "recoverHitDice", "arcaneRecovery")
+      if (!List.of(
+              "spendCount",
+              "spendUntil",
+              "ateAndDrank",
+              "recoverHitDice",
+              "arcaneRecovery",
+              "studyItemId")
           .contains(field)) continue;
       String value = single(name, field);
       if (value == null || value.isBlank()) continue;
@@ -50,6 +63,7 @@ final class RestForm {
         case "ateAndDrank" -> put(food, id, yesNo(field, value), field);
         case "recoverHitDice" -> nested(dice, id, match.group(3), value, field);
         case "arcaneRecovery" -> nested(slots, id, match.group(3), value, field);
+        case "studyItemId" -> put(study, id, parse(field, value, UUID::fromString), field);
         default -> throw new IllegalStateException("Unknown rest choice");
       }
     }
@@ -68,7 +82,8 @@ final class RestForm {
         dice,
         slots,
         ids("songOfRestPerformerIds"),
-        ids("songOfRestExcludedIds"));
+        ids("songOfRestExcludedIds"),
+        study);
   }
 
   static Kind kind(String value) {

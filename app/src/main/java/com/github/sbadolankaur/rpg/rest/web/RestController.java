@@ -64,8 +64,9 @@ class RestController {
             Map.of(),
             Map.of(),
             List.of(),
-            List.of());
-    page(id, actor, input, null, commands.readClock(id, actor).version(), model);
+            List.of(),
+            Map.of());
+    page(id, actor, input, null, Map.of(), commands.readClock(id, actor).version(), model);
     return "demo-rests";
   }
 
@@ -79,7 +80,7 @@ class RestController {
     campaigns.requireDm(id, actor);
     var input = new RestForm(fields).input();
     var preview = rests.preview(id, actor, input);
-    page(id, actor, input, preview.preview(), preview.version(), model);
+    page(id, actor, input, preview.preview(), preview.studyItems(), preview.version(), model);
     return "demo-rests :: rest-preview";
   }
 
@@ -108,12 +109,19 @@ class RestController {
   }
 
   private void page(
-      UUID id, UUID actor, RestInput input, Preview preview, long version, Model model) {
+      UUID id,
+      UUID actor,
+      RestInput input,
+      Preview preview,
+      Map<UUID, CampaignRests.StudyItem> studyItems,
+      long version,
+      Model model) {
     model.addAttribute("campaign", campaigns.requireDm(id, actor));
     model.addAttribute("characters", rests.characters(id, actor));
     model.addAttribute("input", input);
     model.addAttribute("longRest", input.kind() == Kind.LONG);
     model.addAttribute("preview", preview);
+    model.addAttribute("studyItems", studyItems);
     var rows = new HashMap<UUID, PreviewRow>();
     if (preview != null) preview.participants().forEach(row -> rows.put(row.id(), row));
     model.addAttribute("rows", rows);

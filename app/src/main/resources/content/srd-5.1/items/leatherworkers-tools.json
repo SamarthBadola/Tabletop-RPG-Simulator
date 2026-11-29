@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:leatherworkers-tools",
+  "name": "Leatherworker’s tools",
+  "cost": 500,
+  "weight": 500,
+  "tier": 0,
+  "category": "tool",
+  "text": "Leatherworker's tools 5 gp 5 lb."
+}

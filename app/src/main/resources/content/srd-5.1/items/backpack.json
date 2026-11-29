@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:backpack",
+  "name": "Backpack",
+  "cost": 200,
+  "weight": 500,
+  "tier": 0,
+  "category": "gear",
+  "text": "Backpack 2 gp 5 lb."
+}

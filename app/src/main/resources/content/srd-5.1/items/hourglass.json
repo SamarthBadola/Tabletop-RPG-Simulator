@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:hourglass",
+  "name": "Hourglass",
+  "cost": 2500,
+  "weight": 100,
+  "tier": 0,
+  "category": "gear",
+  "text": "Hourglass 25 gp 1 lb."
+}

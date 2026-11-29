@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:clothes-costume",
+  "name": "Clothes, costume",
+  "cost": 500,
+  "weight": 400,
+  "tier": 0,
+  "category": "gear",
+  "text": "Clothes, costume 5 gp 4 lb."
+}

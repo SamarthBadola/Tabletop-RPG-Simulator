@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:signal-whistle",
+  "name": "Signal whistle",
+  "cost": 5,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Signal whistle 5 cp —"
+}

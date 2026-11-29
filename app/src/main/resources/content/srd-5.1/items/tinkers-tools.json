@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:tinkers-tools",
+  "name": "Tinker’s tools",
+  "cost": 5000,
+  "weight": 1000,
+  "tier": 0,
+  "category": "tool",
+  "text": "Tinker's tools 50 gp 10 lb."
+}

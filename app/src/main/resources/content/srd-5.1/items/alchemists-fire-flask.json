@@ -1,0 +1,18 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:alchemists-fire-flask",
+  "name": "Alchemist’s fire (flask)",
+  "cost": 5000,
+  "weight": 100,
+  "tier": 1,
+  "category": "gear",
+  "text": "Alchemist's fire (flask) 50 gp 1 lb.",
+  "activation": {
+    "consumeUnit": true,
+    "throwOnUse": {
+      "amount": "1d4",
+      "damageType": "fire",
+      "extinguishDc": 10
+    }
+  }
+}

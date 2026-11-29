@@ -1,0 +1,10 @@
+{
+  "kind": "item",
+  "key": "srd-5.1:pony",
+  "name": "Pony",
+  "cost": 3000,
+  "weight": 0,
+  "tier": 0,
+  "category": "gear",
+  "text": "Pony 30 gp 40 ft. 225 lb."
+}
