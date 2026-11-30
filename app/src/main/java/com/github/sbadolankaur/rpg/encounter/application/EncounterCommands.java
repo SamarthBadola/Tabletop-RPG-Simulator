@@ -1409,6 +1409,19 @@ public class EncounterCommands {
       return id;
     }
 
+    void corrodeGroundItem(UUID item, int corrosion) {
+      UUID encounter = table.id();
+      write(() -> roster.groundCorrosion(encounter, item, corrosion));
+    }
+
+    /**
+     * A thrown item that a rust monster destroyed: it never lands, so undo has nothing to remove.
+     */
+    void destroyGroundItem(UUID item) {
+      groundedItems.remove(item);
+      removeGroundItem(item);
+    }
+
     void removeGroundItem(UUID item) {
       UUID encounter = table.id();
       write(

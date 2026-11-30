@@ -115,6 +115,26 @@ final class MonsterTraits {
     return metal && !Boolean.TRUE.equals(fields.get("magical"));
   }
 
+  /**
+   * A thrown weapon that hit a rust monster corrodes where it fell, or is destroyed (RS-MON-026).
+   */
+  static void corrodeThrown(
+      Context context, Creature owner, CharacterStore.Item item, UUID groundId) {
+    if (!corrodible(context, item.key())) return;
+    int next = item.corrosion() + 1;
+    UUID id = owner.entry().id();
+    if (next >= 5) {
+      context.destroyGroundItem(groundId);
+      context.dm(
+          "ItemDestroyed", Map.of("combatantId", id, "itemId", groundId, "itemKey", item.key()));
+    } else {
+      context.corrodeGroundItem(groundId, next);
+      context.dm(
+          "ItemCorroded",
+          Map.of("combatantId", id, "itemId", groundId, "itemKey", item.key(), "penalty", next));
+    }
+  }
+
   static void corrode(Context context, Creature owner, CharacterStore.Item item) {
     var fields = context.content.find("item", item.key()).orElseThrow().fields();
     boolean metal =

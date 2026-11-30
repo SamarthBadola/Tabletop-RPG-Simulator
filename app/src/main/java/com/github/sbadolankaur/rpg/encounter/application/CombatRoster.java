@@ -69,6 +69,10 @@ class CombatRoster {
     characterStore.groundItem(encounter, id, item);
   }
 
+  void groundCorrosion(UUID encounter, UUID item, int corrosion) {
+    characterStore.groundCorrosion(encounter, item, corrosion);
+  }
+
   boolean removeGroundItem(UUID encounter, UUID item) {
     return characterStore.removeGroundItem(encounter, item);
   }

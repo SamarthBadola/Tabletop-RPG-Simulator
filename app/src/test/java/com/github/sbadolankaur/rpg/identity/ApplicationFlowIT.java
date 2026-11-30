@@ -8939,6 +8939,70 @@ class ApplicationFlowIT {
             "SELECT identified FROM inventory_item WHERE id = ?", Boolean.class, item));
   }
 
+  private UUID throwJavelinAtRustMonster(CombatFixture bout, int priorCorrosion) throws Exception {
+    UUID rust = addLairMonster(bout, "srd-5.1:rust-monster");
+    UUID javelin = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item (id, player_character_id, item_key, quantity, equipment_slot, corrosion) VALUES (?, ?, 'srd-5.1:javelin', 1, 'MAIN_HAND', ?)",
+        javelin,
+        bout.left(),
+        priorCorrosion);
+    forceCombatDice(18, 12, 2, 15, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", rust.toString())
+                .param("attackKey", "srd-5.1:javelin-thrown")
+                .param("distanceFeet", "20"))
+        .andExpect(status().isSeeOther());
+    return javelin;
+  }
+
+  @Test
+  void aThrownMetalWeaponThatHitsARustMonsterCorrodesWhereItLands() throws Exception {
+    var bout = combatFixture(false);
+    UUID javelin = throwJavelinAtRustMonster(bout, 0);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT ground_encounter_id FROM inventory_item WHERE id = ?", UUID.class, javelin))
+        .isEqualTo(bout.id());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT corrosion FROM inventory_item WHERE id = ?", Integer.class, javelin))
+        .isOne();
+  }
+
+  @Test
+  void aThrownMetalWeaponAtItsCorrosionLimitIsDestroyedAndUndoGivesItBack() throws Exception {
+    var bout = combatFixture(false);
+    UUID javelin = throwJavelinAtRustMonster(bout, 4);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory_item WHERE id = ?", Integer.class, javelin))
+        .isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'ItemDestroyed'",
+                Integer.class,
+                bout.id()))
+        .isOne();
+    UUID latest =
+        encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50).reversible();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "undo-last")
+                .param("entryId", latest.toString())
+                .param("reason", "Rewind the thrown attack"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT player_character_id FROM inventory_item WHERE id = ?", UUID.class, javelin))
+        .isEqualTo(bout.left());
+  }
+
   @Test
   void aThrownWeaponLandsOnTheEncounterGroundAndUndoRestoresIt() throws Exception {
     var bout = combatFixture(false);

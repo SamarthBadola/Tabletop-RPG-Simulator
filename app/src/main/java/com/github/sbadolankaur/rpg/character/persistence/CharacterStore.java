@@ -487,6 +487,12 @@ public class CharacterStore {
         .update();
   }
 
+  public void groundCorrosion(UUID encounter, UUID item, int corrosion) {
+    jdbc.sql("UPDATE inventory_item SET corrosion = ? WHERE id = ? AND ground_encounter_id = ?")
+        .params(corrosion, item, encounter)
+        .update();
+  }
+
   public boolean removeGroundItem(UUID encounter, UUID item) {
     return jdbc.sql("DELETE FROM inventory_item WHERE id = ? AND ground_encounter_id = ?")
             .params(item, encounter)

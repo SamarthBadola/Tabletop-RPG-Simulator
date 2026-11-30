@@ -218,9 +218,13 @@ public class CombatActions {
         equipment.ammunition() != null
             ? spendAmmunition(context, attacker, equipment.ammunition())
             : null;
+    UUID thrownGround = null;
+    com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item thrownItem = null;
     if (equipment.thrown()) {
       var item = attackItem(context, attacker, equipment.item());
       UUID groundId = context.groundItem(attacker, item);
+      thrownGround = groundId;
+      thrownItem = item;
       context.dm(
           "WeaponThrown",
           Map.of(
@@ -461,6 +465,12 @@ public class CombatActions {
             "OwnHitPointsChanged",
             target.owner(),
             target.name() + " now has " + after.health().current() + " hit points.");
+    }
+    if (hit
+        && thrownItem != null
+        && !magicalWeapon
+        && !MonsterTraits.effects(context, target.entry(), "rust_metal").isEmpty()) {
+      MonsterTraits.corrodeThrown(context, attacker, thrownItem, thrownGround);
     }
     if (hit
         && consumable == null
