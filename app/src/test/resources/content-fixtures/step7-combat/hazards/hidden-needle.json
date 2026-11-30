@@ -1,0 +1,12 @@
+{
+  "kind": "hazard",
+  "key": "step7-test:hidden-needle",
+  "name": "Hidden practice needle",
+  "text": "A concealed training hazard.",
+  "area": {"shape": "square", "size": 5},
+  "trigger": "ACTION",
+  "detection": {"check": "perception", "dc": "15"},
+  "visibility": "hidden",
+  "resets": false,
+  "effects": [{"type": "damage", "amount": "1d4", "damageType": "piercing"}]
+}

@@ -96,4 +96,13 @@ class HazardEffectVocabularyTest {
     assertRejected("{\"type\":\"start_fall\"}", null);
     assertRejected("{\"type\":\"start_fall\",\"distanceFeet\":10,\"extra\":true}", null);
   }
+
+  @Test
+  void aHiddenHazardWithDetectionAndDamageLoads() throws Exception {
+    try {
+      loader.loadFolder(Path.of("src/test/resources/content-fixtures/step7-combat"), List.of());
+    } catch (ContentInvalid error) {
+      throw new AssertionError(error.findings().toString(), error);
+    }
+  }
 }

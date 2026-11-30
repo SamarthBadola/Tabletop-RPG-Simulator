@@ -14,14 +14,18 @@ import tools.jackson.databind.JsonNode;
 
 final class ContentVocabulary {
   static final int VERSION = 3;
+  private static final List<String> ABILITIES = names("str dex con int wis cha");
   private static final List<String> SKILLS =
       names(
           "acrobatics animal_handling arcana athletics deception history insight intimidation "
               + "investigation medicine nature perception performance persuasion religion sleight_of_hand stealth survival");
   private static final Map<String, List<String>> ENUMS =
       Map.ofEntries(
-          Map.entry("ability", names("str dex con int wis cha")),
+          Map.entry("ability", ABILITIES),
           Map.entry("skill", SKILLS),
+          Map.entry(
+              "hazardCheck",
+              java.util.stream.Stream.concat(ABILITIES.stream(), SKILLS.stream()).toList()),
           Map.entry("duration", Arrays.stream(DurationKind.values()).map(Enum::name).toList()),
           Map.entry("operation", Arrays.stream(ModOp.values()).map(Enum::name).toList()),
           Map.entry(

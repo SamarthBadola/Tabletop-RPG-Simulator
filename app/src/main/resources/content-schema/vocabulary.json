@@ -918,6 +918,9 @@
     "equipmentPick" : {
       "enum" : [ "martial_weapon", "simple_weapon", "armor", "gear" ]
     },
+    "hazardCheck" : {
+      "enum" : [ "str", "dex", "con", "int", "wis", "cha", "acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival" ]
+    },
     "hazardTrigger" : {
       "enum" : [ "STEP_ON", "ENTER_AREA", "START_TURN_IN_AREA", "ACTION", "DM" ]
     },

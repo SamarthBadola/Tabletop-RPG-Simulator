@@ -24,14 +24,7 @@
           "type": "object",
           "properties": {
             "check": {
-              "anyOf": [
-                {
-                  "$ref": "vocabulary.json#/$defs/ability"
-                },
-                {
-                  "$ref": "vocabulary.json#/$defs/skill"
-                }
-              ],
+              "$ref": "vocabulary.json#/$defs/hazardCheck",
               "x-visibility": "dm"
             },
             "dc": {
@@ -50,14 +43,7 @@
           "type": "object",
           "properties": {
             "check": {
-              "anyOf": [
-                {
-                  "$ref": "vocabulary.json#/$defs/ability"
-                },
-                {
-                  "$ref": "vocabulary.json#/$defs/skill"
-                }
-              ],
+              "$ref": "vocabulary.json#/$defs/hazardCheck",
               "x-visibility": "dm"
             },
             "dc": {
