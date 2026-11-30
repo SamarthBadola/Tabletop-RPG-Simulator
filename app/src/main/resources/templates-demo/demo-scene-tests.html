@@ -70,6 +70,8 @@
                     <option value="">Choose an effect</option>
                     <optgroup th:each="target : ${view.subjects}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
                         <option th:each="effect : ${target.effects}" th:value="${effect.id}" th:text="${effect.name}"></option>
+                        <option th:each="affliction : ${view.afflictions.get(target.id)}"
+                                th:value="${affliction.id}" th:text="${affliction.name}"></option>
                     </optgroup>
                 </select></label>
                 <label th:if="${caster.spells.?[key == 'srd-5.1:identify'].size() > 0}">Item for Identify

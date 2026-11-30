@@ -1066,7 +1066,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.8.0"))
+                    .param("targetVersion", "0.9.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1076,20 +1076,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.8.0")
+                .param("targetVersion", "0.9.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.8.0")
+                .param("targetVersion", "0.9.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.8.0")
+                .param("targetVersion", "0.9.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -5700,6 +5700,97 @@ class ApplicationFlowIT {
                 String.class,
                 bout.id()))
         .containsExactly("DISPELLED");
+  }
+
+  @Test
+  void restorationSpellsEndOnlyTheirOwnMadnessKinds() throws Exception {
+    var bout = combatFixture(false);
+    UUID bard =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(bard, "bard", 9, "lesser-restoration", "greater-restoration");
+    forceCombatDice(19, 8);
+    submitBout(bout, "/start");
+    UUID shortMadness =
+        afflictionId(
+            result(
+                mockMvc
+                    .perform(srdAffliction(bout, "madness-short-paralysis"))
+                    .andExpect(status().isOk())
+                    .andReturn()));
+    UUID indefinite =
+        afflictionId(
+            result(
+                mockMvc
+                    .perform(
+                        combatAction(bout.url() + "/afflictions", bout.id())
+                            .header("HX-Request", "true")
+                            .param("targetId", bout.first().toString())
+                            .param("definitionKey", "srd-5.1:madness-indefinite-friend")
+                            .param("source", "Madness test"))
+                    .andExpect(status().isOk())
+                    .andReturn()));
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(restoreMadness(bout, "lesser-restoration", indefinite))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(restoreMadness(bout, "lesser-restoration", shortMadness))
+        .andExpect(status().isSeeOther());
+    assertThat(afflictionState(shortMadness)).isEqualTo("ENDED");
+    assertThat(afflictionState(indefinite)).isEqualTo("ACTIVE");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(restoreMadness(bout, "greater-restoration", indefinite))
+        .andExpect(status().isSeeOther());
+    assertThat(afflictionState(indefinite)).isEqualTo("ENDED");
+  }
+
+  private static UUID afflictionId(tools.jackson.databind.JsonNode receipt) {
+    return UUID.fromString(receipt.path("affliction").path("afflictionId").asString());
+  }
+
+  private String afflictionState(UUID id) {
+    return jdbcTemplate.queryForObject(
+        "SELECT state FROM affliction WHERE id = ?", String.class, id);
+  }
+
+  private MockHttpServletRequestBuilder restoreMadness(
+      CombatFixture bout, String spell, UUID instance) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .param("actorId", bout.second().toString())
+        .param("targetIds", bout.first().toString())
+        .param("spellKey", "srd-5.1:" + spell)
+        .param("effectId", instance.toString());
+  }
+
+  @Test
+  void madnessBabblingHidesSpellsAndRefusesCastOnTheServer() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 5, "cure-wounds");
+    forceCombatDice(19, 8);
+    submitBout(bout, "/start");
+    var action = srdAffliction(bout, "madness-short-babbling");
+    mockMvc.perform(action).andExpect(status().isOk());
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Cure Wounds"))));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .accept("application/problem+json")
+                .param("actorId", bout.first().toString())
+                .param("targetIds", bout.second().toString())
+                .param("spellKey", "srd-5.1:cure-wounds"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("CAST_COMPONENTS_MISSING")));
   }
 
   @Test
@@ -10515,14 +10606,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.8.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.9.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.8.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.9.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -10538,18 +10629,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.8.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.9.0'",
                 String.class))
-        .isEqualTo("0.8.0");
+        .isEqualTo("0.9.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.8.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.9.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.8.0",
+            "0.9.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

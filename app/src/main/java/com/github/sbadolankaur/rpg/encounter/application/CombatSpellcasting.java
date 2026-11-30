@@ -329,6 +329,8 @@ public class CombatSpellcasting {
     ItemIdentification.select(context, request.identifyItemId());
     var targets = targets(context, request, spell, slot);
     var itemCast = ItemCasts.select(context, caster, request, spell, slot);
+    if (!speechPermits(caster.conditions(), itemCast == null && spell.verbal()))
+      throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
     Caster casting = itemCast == null ? known(context, caster, spell) : ItemCasts.profile(caster);
     if (casting == null) throw invalid("spellKey", "INCORRECT");
     if (itemCast == null && !casting.slots().canSpend(spell.level(), slot))
@@ -577,6 +579,11 @@ public class CombatSpellcasting {
         selected);
   }
 
+  static boolean speechPermits(java.util.Set<String> conditions, boolean needsSpeech) {
+    return !conditions.contains("srd-5.1:madness-babbling")
+        && !(needsSpeech && conditions.contains("srd-5.1:madness-mute"));
+  }
+
   static boolean componentsAvailable(
       String enforcement,
       java.util.Set<String> conditions,
@@ -584,6 +591,7 @@ public class CombatSpellcasting {
       SpellDefinition spell,
       String classKey,
       com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item selected) {
+    if (!speechPermits(conditions, spell.verbal())) return false;
     if (enforcement.equals("OFF")) return true;
     if (spell.verbal()
         && (conditions.contains("srd-5.1:silenced") || conditions.contains("srd-5.1:gagged")))

@@ -34,7 +34,7 @@
       "choice": {
         "kind": "condition_or_effect",
         "conditionKeys": ["srd-5.1:blinded", "srd-5.1:deafened", "srd-5.1:paralyzed", "srd-5.1:poisoned"],
-        "afflictionKinds": ["DISEASE"]
+        "afflictionKinds": ["DISEASE", "MADNESS_SHORT", "MADNESS_LONG"]
       }
     }
   ],

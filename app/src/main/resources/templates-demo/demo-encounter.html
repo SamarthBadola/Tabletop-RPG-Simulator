@@ -429,15 +429,14 @@
                         </optgroup>
                     </select>
                 </label>
-                <label>Disease to cure or spell effect to dispel
+                <label>Affliction to cure or spell effect to dispel
                     <select name="effectId">
                         <option value="">Choose an effect</option>
                         <optgroup th:each="target : ${fight.combatants}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
                             <option th:each="active : ${target.removableSpellEffects}"
                                     th:value="${active.key}" th:text="${active.label}"></option>
-                            <option th:each="cure : ${fight.cureChoices.get(target.id)}"
-                                    th:if="${cure.kind.name() == 'DISEASE'}"
-                                    th:value="${cure.id}" th:text="${cure.definitionKey + ' (disease)'}"></option>
+                            <option th:each="affliction : ${fight.afflictions.get(target.id)}"
+                                    th:value="${affliction.id}" th:text="${affliction.name}"></option>
                         </optgroup>
                     </select>
                 </label>
