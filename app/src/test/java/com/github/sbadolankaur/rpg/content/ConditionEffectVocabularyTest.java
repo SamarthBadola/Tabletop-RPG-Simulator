@@ -17,9 +17,12 @@ class ConditionEffectVocabularyTest {
   private final PackLoader loader = new PackLoader();
 
   private static Map<String, byte[]> withEffect(String replacement) throws Exception {
-    var files = new HashMap<>(PackInput.readFolder(Path.of("src/test/resources/content-fixtures/sample-v1")));
-    var poison = (tools.jackson.databind.node.ObjectNode)
-        PackJson.parse(new String(files.get(POISON), StandardCharsets.UTF_8));
+    var files =
+        new HashMap<>(
+            PackInput.readFolder(Path.of("src/test/resources/content-fixtures/sample-v1")));
+    var poison =
+        (tools.jackson.databind.node.ObjectNode)
+            PackJson.parse(new String(files.get(POISON), StandardCharsets.UTF_8));
     poison.set("effects", PackJson.parse("[" + replacement + "]"));
     files.put(POISON, poison.toString().getBytes(StandardCharsets.UTF_8));
     return files;
