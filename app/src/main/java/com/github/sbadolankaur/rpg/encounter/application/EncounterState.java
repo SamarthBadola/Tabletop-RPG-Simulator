@@ -64,7 +64,8 @@ public final class EncounterState {
       Tactics tactics,
       Vitals npcVitals,
       MonsterState state,
-      Breath breath) {
+      Breath breath,
+      boolean underwater) {
     private static final int REMOVED = Integer.MAX_VALUE;
 
     public Entry {
@@ -104,12 +105,38 @@ public final class EncounterState {
           tactics,
           npcVitals,
           state,
-          Breath.NORMAL);
+          Breath.NORMAL,
+          false);
     }
 
     public Entry breath(Breath next) {
       return new Entry(
-          id, character, monster, ordinal, initiative, tie, tactics, npcVitals, state, next);
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          next,
+          underwater);
+    }
+
+    public Entry underwater(boolean next) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          next);
     }
 
     public boolean present() {
@@ -122,22 +149,62 @@ public final class EncounterState {
 
     public Entry initiative(Integer next, Integer tie) {
       return new Entry(
-          id, character, monster, ordinal, next, tie, tactics, npcVitals, state, breath);
+          id,
+          character,
+          monster,
+          ordinal,
+          next,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          underwater);
     }
 
     public Entry tactics(Tactics next) {
       return new Entry(
-          id, character, monster, ordinal, initiative, tie, next, npcVitals, state, breath);
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          next,
+          npcVitals,
+          state,
+          breath,
+          underwater);
     }
 
     public Entry vitals(Vitals next) {
       return new Entry(
-          id, character, monster, ordinal, initiative, tie, tactics, next, state, breath);
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          next,
+          state,
+          breath,
+          underwater);
     }
 
     public Entry state(MonsterState next) {
       return new Entry(
-          id, character, monster, ordinal, initiative, tie, tactics, npcVitals, next, breath);
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          next,
+          breath,
+          underwater);
     }
   }
 

@@ -77,7 +77,8 @@
             "damageType": "piercing"
           }
         ],
-        "reach": 5
+        "reach": 5,
+        "weaponKey": "srd-5.1:dagger"
       }
     },
     {

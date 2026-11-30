@@ -219,7 +219,7 @@ public class EncounterStore {
             """
         SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text,
                form, legendary_points, controller_user_id, created, regen_suppressed, dying_by_trait, in_sunlight,
-               resources_spent::text, breath_state, breath_started_at_clock, breath_rounds_left, suffocating
+               resources_spent::text, breath_state, breath_started_at_clock, breath_rounds_left, suffocating, underwater
         FROM combatant WHERE encounter_id = ? ORDER BY ordinal
         """)
         .param(encounter)
@@ -252,7 +252,8 @@ public class EncounterStore {
                       Breath.State.valueOf(row.getString(17)),
                       row.getObject(18, Long.class),
                       rounds == null ? null : Math.toIntExact(rounds),
-                      row.getBoolean(20)));
+                      row.getBoolean(20)),
+                  row.getBoolean(21));
             })
         .list();
   }
@@ -290,7 +291,7 @@ public class EncounterStore {
             """
         UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb),
             form=?, legendary_points=?, controller_user_id=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb),
-            breath_state=?, breath_started_at_clock=?, breath_rounds_left=?, suffocating=?
+            breath_state=?, breath_started_at_clock=?, breath_rounds_left=?, suffocating=?, underwater=?
         WHERE id=?
         """)
         .params(
@@ -309,6 +310,7 @@ public class EncounterStore {
             entry.breath().heldSince(),
             entry.breath().roundsLeft(),
             entry.breath().suffocating(),
+            entry.underwater(),
             entry.id())
         .update();
   }

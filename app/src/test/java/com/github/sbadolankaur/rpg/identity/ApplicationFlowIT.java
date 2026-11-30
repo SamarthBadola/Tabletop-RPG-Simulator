@@ -1066,7 +1066,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.6.0"))
+                    .param("targetVersion", "0.7.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1076,20 +1076,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.6.0")
+                .param("targetVersion", "0.7.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.6.0")
+                .param("targetVersion", "0.7.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.6.0")
+                .param("targetVersion", "0.7.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -1913,6 +1913,126 @@ class ApplicationFlowIT {
             jdbcTemplate.queryForObject(
                 "SELECT ended_at_clock FROM affliction WHERE id = ?", Long.class, instance))
         .isEqualTo(5L);
+  }
+
+  @Test
+  void underwaterArrowsBeyondNormalRangeMissWithoutARollAndStillSpendAmmunition() throws Exception {
+    var bout = combatFixture(false);
+    jdbcTemplate.update(
+        """
+        UPDATE inventory_item SET equipment_slot = NULL WHERE player_character_id = ?
+        """,
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:shortbow', 1, 'BOTH_HANDS')",
+        UUID.randomUUID(),
+        bout.left());
+    UUID arrows = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:arrows', 2, NULL)", arrows, bout.left());
+    forceCombatDice(19, 8);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/underwater-settings", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("underwater", "true"))
+        .andExpect(status().isSeeOther());
+    var shot =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/attacks", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("targetId", bout.second().toString())
+                        .param("attackKey", "srd-5.1:shortbow")
+                        .param("distanceFeet", "100"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(shot.path("hit").asBoolean()).isFalse();
+    assertThat(shot.path("missReason").asString()).isEqualTo("UNDERWATER_RANGE");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, arrows))
+        .isOne();
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(2)).nextInt(20);
+  }
+
+  @Test
+  void underwaterMeleeUsesWeaponExceptionsAndImmersedCreaturesResistFire() throws Exception {
+    var bout = combatFixture(true);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "step7-test:fire-plume"))
+        .andExpect(status().isSeeOther());
+    UUID plume =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = 'step7-test:fire-plume'",
+            UUID.class);
+    jdbcTemplate.update(
+        """
+        UPDATE inventory_item SET equipment_slot = NULL
+        WHERE player_character_id = ? AND equipment_slot IN ('MAIN_HAND', 'BOTH_HANDS')
+        """,
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:longsword', 1, 'MAIN_HAND')",
+        UUID.randomUUID(),
+        bout.left());
+    forceCombatDice(19, 8, 18, 3, 18, 4, 8);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/underwater-settings", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("underwater", "true"))
+        .andExpect(status().isSeeOther());
+    var longsword = underwaterMelee(bout, "longsword");
+    assertThat(longsword.path("attack").path("roll").path("mode").asString())
+        .isEqualTo("DISADVANTAGE");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    jdbcTemplate.update(
+        """
+        UPDATE inventory_item SET equipment_slot = NULL
+        WHERE player_character_id = ? AND equipment_slot = 'MAIN_HAND'
+        """,
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:dagger', 1, 'MAIN_HAND')",
+        UUID.randomUUID(),
+        bout.left());
+    var dagger = underwaterMelee(bout, "dagger");
+    assertThat(dagger.path("attack").path("roll").path("mode").asString()).isEqualTo("NORMAL");
+    int before = fighterHp(bout.left());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-triggers", bout.id())
+                .param("hazardId", plume.toString())
+                .param("targetIds", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(fighterHp(bout.left())).isEqualTo(before - 4);
+  }
+
+  private tools.jackson.databind.JsonNode underwaterMelee(CombatFixture bout, String weapon)
+      throws Exception {
+    return result(
+        mockMvc
+            .perform(
+                combatAction(bout.url() + "/attacks", bout.id())
+                    .header("HX-Request", "true")
+                    .param("actorId", bout.first().toString())
+                    .param("targetId", bout.second().toString())
+                    .param("attackKey", "srd-5.1:" + weapon)
+                    .param("distanceFeet", "5"))
+            .andExpect(status().isOk())
+            .andReturn());
   }
 
   @Test
@@ -10073,14 +10193,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.6.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.7.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.6.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.7.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -10096,18 +10216,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.6.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.7.0'",
                 String.class))
-        .isEqualTo("0.6.0");
+        .isEqualTo("0.7.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.6.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.7.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.6.0",
+            "0.7.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

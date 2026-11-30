@@ -1,0 +1,10 @@
+{
+  "kind": "hazard",
+  "key": "step7-test:fire-plume",
+  "name": "Practice fire plume",
+  "text": "A visible training hazard.",
+  "area": {"shape": "square", "size": 5},
+  "trigger": "ACTION",
+  "visibility": "visible",
+  "effects": [{"type": "damage", "amount": "1d10", "damageType": "fire"}]
+}

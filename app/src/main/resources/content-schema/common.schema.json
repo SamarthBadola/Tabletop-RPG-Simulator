@@ -638,6 +638,11 @@
         "attack": {
           "type": "object",
           "properties": {
+            "weaponKey": {
+              "$ref": "common.schema.json#/$defs/key",
+              "x-reference": "item",
+              "x-visibility": "dm"
+            },
             "kind": {
               "enum": [
                 "melee_weapon",

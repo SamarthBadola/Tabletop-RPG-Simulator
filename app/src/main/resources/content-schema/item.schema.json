@@ -76,6 +76,14 @@
               "enum": ["lance", "net"],
               "x-visibility": "dm"
             },
+            "underwaterMelee": {
+              "type": "boolean",
+              "x-visibility": "dm"
+            },
+            "underwaterRanged": {
+              "type": "boolean",
+              "x-visibility": "dm"
+            },
             "versatileDamage": {
               "$ref": "common.schema.json#/$defs/roll",
               "x-visibility": "dm"

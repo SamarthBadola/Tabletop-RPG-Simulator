@@ -17,7 +17,8 @@
     "properties": [
       "finesse",
       "light"
-    ]
+    ],
+    "underwaterMelee": true
   },
   "metal": true
 }

@@ -374,6 +374,21 @@ def parse_action(name, text, entry_cost=False):
         action["cost"] = int(cost.group(1))
     attack = parse_attack(text)
     if attack:
+        # Link printed weapon actions to item data for underwater exceptions (RS-ENV-047).
+        weapon_keys = {
+            "Dagger": "dagger",
+            "Javelin": "javelin",
+            "Shortsword": "shortsword",
+            "Spear": "spear",
+            "Trident": "trident",
+            "Dart": "dart",
+            "Net": "net",
+            "Light Crossbow": "crossbow-light",
+            "Heavy Crossbow": "crossbow-heavy",
+            "Hand Crossbow": "crossbow-hand",
+        }
+        if attack["kind"].endswith("weapon") and name in weapon_keys:
+            attack["weaponKey"] = "srd-5.1:" + weapon_keys[name]
         action["attack"] = attack
     return action
 

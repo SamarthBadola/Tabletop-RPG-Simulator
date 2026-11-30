@@ -253,6 +253,18 @@
             <button type="submit">Apply affliction</button>
         </form>
     </section>
+    <section id="underwater-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2>Underwater</h2>
+        <form th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
+              th:action="@{${commandPath + '/underwater-settings'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <span th:text="${creature.name}"></span>
+            <span th:if="${creature.underwater}">Fully immersed</span>
+            <button name="underwater" type="submit" th:value="${!creature.underwater}"
+                    th:text="${creature.underwater ? 'Mark out of water' : 'Mark underwater'}"></button>
+        </form>
+    </section>
     <section id="breath-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
         <h2>Breath</h2>
         <form th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"

@@ -106,7 +106,8 @@
         "range": {
           "normal": 20,
           "long": 60
-        }
+        },
+        "weaponKey": "srd-5.1:spear"
       }
     }
   ]

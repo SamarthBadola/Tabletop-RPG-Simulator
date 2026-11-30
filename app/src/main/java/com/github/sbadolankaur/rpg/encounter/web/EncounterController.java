@@ -304,6 +304,33 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/underwater-settings")
+  Object underwater(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    String state = form.optional("underwater");
+    if (!List.of("true", "false").contains(state == null ? "" : state))
+      throw new CampaignException(
+          new CampaignException.FieldError("underwater", state == null ? "REQUIRED" : "INCORRECT"));
+    var input =
+        new Encounters.UnderwaterChange(
+            form.spellChoiceId("targetId"), Boolean.parseBoolean(state));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.underwater(campaign, id, actor, form.envelope(), input),
+        "workspace");
+  }
+
   @PostMapping("/{id}/breath-changes")
   Object changeBreath(
       @PathVariable UUID campaign,

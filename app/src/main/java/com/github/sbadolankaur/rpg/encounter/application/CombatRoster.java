@@ -203,12 +203,14 @@ class CombatRoster {
               abilities.put(ability, score.modifier());
               saves.put(ability, score.save());
             });
-    String size =
+    var species =
         content
             .find(
                 "species", characterStore.find(campaign, entry.character()).orElseThrow().species())
-            .map(value -> String.valueOf(value.fields().getOrDefault("size", "medium")))
-            .orElse("medium");
+            .map(def -> def.fields())
+            .orElse(Map.of());
+    String size = String.valueOf(species.getOrDefault("size", "medium"));
+    int swim = species.get("swimSpeed") instanceof Number speed ? speed.intValue() : 0;
     Map<String, Integer> resources = new TreeMap<>();
     sheet.resources().forEach(resource -> resources.put(resource.key(), resource.used()));
     return new Creature(
@@ -218,6 +220,7 @@ class CombatRoster {
         sheet.armorClass(),
         sheet.initiative(),
         sheet.baseSpeed(),
+        swim,
         sheet.baseMaximumHp(),
         sheet.inventory().stream().anyMatch(item -> "ARMOR".equals(item.slot())),
         sheet.heavilyEncumbered(),
@@ -440,7 +443,8 @@ class CombatRoster {
                 false,
                 true,
                 false,
-                damage));
+                damage,
+                EquipmentAttack.NONE.exempt(data.path("underwaterMelee").asBoolean())));
         if (contains(data.path("properties"), "thrown")) {
           var range = data.path("range");
           options.add(
@@ -502,7 +506,8 @@ class CombatRoster {
         contains(properties, "heavy"),
         special.equals("lance"),
         net,
-        item.silvered());
+        item.silvered(),
+        data.path(ranged ? "underwaterRanged" : "underwaterMelee").asBoolean());
   }
 
   private JsonNode weapon(ContentSet content, String key) {
@@ -527,6 +532,7 @@ class CombatRoster {
       if (attack.isMissingNode()) continue;
       attacks.add(
           MonsterActions.attack(
+              content,
               entry.monster() + "-attack-" + count++,
               json.convertValue(action, Map.class),
               Integer.parseInt(attack.path("bonus").asString())));
@@ -552,13 +558,15 @@ class CombatRoster {
         .properties()
         .forEach(pair -> skills.put(pair.getKey(), pair.getValue().asInt()));
     JsonNode form = formNode(monster, entry.state().form());
+    var speeds = (form.path("speeds").isMissingNode() ? monster : form).path("speeds");
     return new Creature(
         entry,
         monster.path("name").asString(),
         null,
         (form.path("ac").isMissingNode() ? monster : form).path("ac").path("value").asInt(),
         abilities.get(Ability.DEX),
-        (form.path("speeds").isMissingNode() ? monster : form).path("speeds").path("walk").asInt(),
+        speeds.path("walk").asInt(),
+        speeds.path("swim").asInt(),
         monster.path("hp").path("average").asInt(),
         true,
         false,
@@ -688,6 +696,7 @@ class CombatRoster {
       int armor,
       int initiative,
       int baseSpeed,
+      int swimSpeed,
       int baseMaximumHp,
       boolean wearsArmor,
       boolean heavilyEncumbered,
@@ -728,6 +737,7 @@ class CombatRoster {
           armor,
           initiative,
           baseSpeed,
+          swimSpeed,
           baseMaximumHp,
           wearsArmor,
           heavilyEncumbered,
@@ -792,7 +802,37 @@ class CombatRoster {
       boolean offHand,
       boolean magical,
       List<DamageDice> damage,
-      EquipmentAttack equipment) {
+      EquipmentAttack equipment,
+      boolean spellAttack) {
+    AttackOption(
+        String key,
+        String label,
+        int bonus,
+        int criticalOn,
+        boolean ranged,
+        int normalRange,
+        int longRange,
+        boolean light,
+        boolean offHand,
+        boolean magical,
+        List<DamageDice> damage,
+        EquipmentAttack equipment) {
+      this(
+          key,
+          label,
+          bonus,
+          criticalOn,
+          ranged,
+          normalRange,
+          longRange,
+          light,
+          offHand,
+          magical,
+          damage,
+          equipment,
+          false);
+    }
+
     AttackOption(
         String key,
         String label,
@@ -829,7 +869,25 @@ class CombatRoster {
       boolean heavy,
       boolean lance,
       boolean net,
-      boolean silvered) {
+      boolean silvered,
+      boolean underwaterExempt) {
+    EquipmentAttack(
+        UUID item,
+        String ammunition,
+        boolean thrown,
+        boolean limited,
+        boolean heavy,
+        boolean lance,
+        boolean net,
+        boolean silvered) {
+      this(item, ammunition, thrown, limited, heavy, lance, net, silvered, false);
+    }
+
+    EquipmentAttack exempt(boolean value) {
+      return new EquipmentAttack(
+          item, ammunition, thrown, limited, heavy, lance, net, silvered, value);
+    }
+
     static final EquipmentAttack NONE =
         new EquipmentAttack(null, null, false, false, false, false, false, false);
   }

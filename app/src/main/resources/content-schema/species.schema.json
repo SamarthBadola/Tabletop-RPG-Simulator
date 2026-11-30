@@ -16,6 +16,12 @@
           "$ref": "vocabulary.json#/$defs/size",
           "x-visibility": "dm"
         },
+        "swimSpeed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "x-visibility": "public"
+        },
         "speed": {
           "type": "integer",
           "minimum": 0,

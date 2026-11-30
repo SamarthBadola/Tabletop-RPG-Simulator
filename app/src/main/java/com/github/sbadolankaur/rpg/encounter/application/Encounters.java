@@ -104,6 +104,7 @@ public class Encounters {
                       entry.initiative(),
                       creature.vitals().health(),
                       entry.breath(),
+                      entry.underwater(),
                       creature.speed(),
                       creature.vitals().exhaustion(),
                       entry.tactics().stealth() == null
@@ -607,6 +608,34 @@ public class Encounters {
         context -> CombatEnvironment.changeBreath(context, breath));
   }
 
+  public record UnderwaterChange(UUID targetId, boolean underwater) {
+    public UnderwaterChange {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+    }
+  }
+
+  public Reply underwater(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, UnderwaterChange input) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "underwater-settings",
+        input,
+        false,
+        context -> {
+          if (context.table.phase() != Phase.ACTIVE)
+            throw new CampaignException(Code.NOT_YOUR_TURN);
+          var target = CombatActions.target(context, input.targetId());
+          context.update(target.entry().underwater(input.underwater()));
+          context.dm(
+              "UnderwaterChanged",
+              Map.of("combatantId", input.targetId(), "underwater", input.underwater()));
+          context.result("underwater", input.underwater());
+        });
+  }
+
   public Reply applyAffliction(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
     return commands.run(
@@ -978,6 +1007,7 @@ public class Encounters {
       Integer initiative,
       CombatHealth health,
       Breath breath,
+      boolean underwater,
       int speed,
       int exhaustion,
       Set<UUID> stealthTies,
