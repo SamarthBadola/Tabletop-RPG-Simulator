@@ -21,6 +21,37 @@
           "minimum": 0,
           "x-visibility": "dm"
         },
+        "senses": {
+          "type": "object",
+          "properties": {
+            "darkvision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "x-visibility": "revealed"
+            },
+            "blindsight": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "x-visibility": "revealed"
+            },
+            "tremorsense": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "x-visibility": "revealed"
+            },
+            "truesight": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "x-visibility": "revealed"
+            }
+          },
+          "additionalProperties": false,
+          "x-visibility": "revealed"
+        },
         "abilityBonuses": {
           "type": "array",
           "items": {

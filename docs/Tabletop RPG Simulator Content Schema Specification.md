@@ -545,6 +545,7 @@ This section lists the fields of each kind. What a field means in play is the Ru
 | `species` | `text` | `Text` | Yes | The description |
 |  | `size` | `Enum<size>` | Yes |  |
 |  | `speed` | `Int` | Yes | In feet |
+|  | `senses` | object | No | Darkvision, blindsight, tremorsense and truesight ranges in feet. Normal sight is implicit (RS-ENV-010). |
 |  | `abilityBonuses` | list | No | `{ability, amount}` entries, or a `Choice` |
 |  | `languages`, `features` | list | No | Languages and `Ref<feature>[]` |
 | `subspecies` | `species` | `Ref<species>` | Yes | The species it varies |

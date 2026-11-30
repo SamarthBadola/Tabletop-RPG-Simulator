@@ -1858,6 +1858,24 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void characterSheetsAndMonsterCardsShowTheirSenses() throws Exception {
+    var bout = combatFixture(false);
+    mockMvc
+        .perform(
+            get("/campaigns/" + bout.campaign() + "/characters/" + bout.left())
+                .with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Normal sight")));
+    mockMvc
+        .perform(
+            get("/campaigns/" + bout.campaign() + "/rules/monsters")
+                .param("q", "Goblin")
+                .with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Darkvision 60 ft.")));
+  }
+
+  @Test
   void scenePerceptionUsesThePerceivedCreaturesOverrideBeforeAmbientLight() throws Exception {
     var bout = combatFixture(false);
     String scene = createSpellScene(bout);

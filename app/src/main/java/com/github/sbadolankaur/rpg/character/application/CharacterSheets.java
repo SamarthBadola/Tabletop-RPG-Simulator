@@ -22,6 +22,7 @@ import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AbilityScores;
 import com.github.sbadolankaur.rpg.engine.kernel.ProficiencyBonus;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
+import com.github.sbadolankaur.rpg.engine.vision.Senses;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -265,7 +266,15 @@ public final class CharacterSheets {
                 modifiers,
                 List.of()));
     int armorClass = breakdown.total();
-    int speed = catalog.require("species", header.species()).number("speed");
+    var species = catalog.require("species", header.species());
+    int speed = species.number("speed");
+    var perception = species.object("senses");
+    var senses =
+        new Senses(
+            perception.number("darkvision"),
+            perception.number("blindsight"),
+            perception.number("tremorsense"),
+            perception.number("truesight"));
     boolean armorTooHeavy =
         inventory.stream()
             .filter(item -> "ARMOR".equals(item.slot()))
@@ -440,6 +449,7 @@ public final class CharacterSheets {
         header.id(),
         header.name(),
         catalog.choice("species", header.species()).label(),
+        senses,
         header.background() == null
             ? ""
             : catalog.choice("background", header.background()).label(),
@@ -642,6 +652,7 @@ public final class CharacterSheets {
       UUID id,
       String name,
       String species,
+      Senses senses,
       String background,
       int level,
       int proficiency,

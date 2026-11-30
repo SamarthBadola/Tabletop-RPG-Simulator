@@ -21,6 +21,15 @@
             <dt>Size and type</dt><dd th:text="|${monster.fields.get('size')} ${monster.fields.get('type')}|"></dd>
             <dt>Armor class</dt><dd th:text="${monster.fields.get('ac').get('value')}"></dd>
             <dt>Hit points</dt><dd th:text="|${monster.fields.get('hp').get('average')} (${monster.fields.get('hp').get('dice')})|"></dd>
+            <dt>Senses</dt><dd th:with="senses=${monster.fields.get('senses')}">Normal sight
+                <th:block th:if="${senses != null}">
+                    <span th:if="${senses.get('darkvision') != null}" th:text="|· Darkvision ${senses.get('darkvision')} ft.|"></span>
+                    <span th:if="${senses.get('blindsight') != null}" th:text="|· Blindsight ${senses.get('blindsight')} ft.|"></span>
+                    <span th:if="${senses.get('tremorsense') != null}" th:text="|· Tremorsense ${senses.get('tremorsense')} ft.|"></span>
+                    <span th:if="${senses.get('truesight') != null}" th:text="|· Truesight ${senses.get('truesight')} ft.|"></span>
+                    <span th:if="${senses.get('passivePerception') != null}" th:text="|· Passive Perception ${senses.get('passivePerception')}|"></span>
+                </th:block>
+            </dd>
             <dt>Challenge</dt><dd th:text="|${challenge.get('cr')} (${challenge.get('xp')} XP)|"></dd>
         </dl>
         <div th:each="group : ${#strings.arraySplit('traits,actions,bonusActions,reactions', ',')}" th:if="${monster.fields.get(group) != null}">

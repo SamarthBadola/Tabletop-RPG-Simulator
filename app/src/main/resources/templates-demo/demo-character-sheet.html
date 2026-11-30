@@ -14,6 +14,12 @@
         <dt>Armor class</dt><dd th:text="${sheet.armorClass}"></dd>
         <dt>Proficiency bonus</dt><dd th:text="|+${sheet.proficiency}|"></dd>
         <dt>Initiative</dt><dd th:text="${sheet.initiative}"></dd>
+        <dt>Senses</dt><dd>Normal sight
+            <span th:if="${sheet.senses.darkvisionFt > 0}" th:text="|· Darkvision ${sheet.senses.darkvisionFt} ft.|"></span>
+            <span th:if="${sheet.senses.blindsightFt > 0}" th:text="|· Blindsight ${sheet.senses.blindsightFt} ft.|"></span>
+            <span th:if="${sheet.senses.tremorsenseFt > 0}" th:text="|· Tremorsense ${sheet.senses.tremorsenseFt} ft.|"></span>
+            <span th:if="${sheet.senses.truesightFt > 0}" th:text="|· Truesight ${sheet.senses.truesightFt} ft.|"></span>
+        </dd>
         <dt>Speed</dt><dd th:text="|${sheet.speed} ft.|"></dd>
         <dt>Attacks per Attack action</dt><dd th:text="${sheet.attacksPerAction}"></dd>
         <dt>Hit Dice spent</dt><dd th:each="die : ${sheet.hitDice}" th:text="|${die.spent} / ${die.maximum} d${die.size}|"></dd>
