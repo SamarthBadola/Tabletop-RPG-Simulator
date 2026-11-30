@@ -10,10 +10,12 @@ import org.junit.jupiter.api.Test;
 
 /** T-79: Life Drain reductions add up and kill at zero. */
 class SpellHealthReductionTest {
+  private static final UUID SOURCE = UUID.fromString("00000000-0000-7000-8000-000000000001");
+
   private static ConditionInstance drain(int amount) {
     return new ConditionInstance(
         SpellHealth.HP_MAX_REDUCTION + amount,
-        UUID.randomUUID(),
+        SOURCE,
         new ConditionInstance.End(DurationKind.UNTIL_LONG_REST, null, null, null));
   }
 

@@ -7,7 +7,9 @@ COPY src src
 RUN ./mvnw -B -ntp -DskipTests package
 
 FROM eclipse-temurin:25.0.5.1_2-jre-noble
-RUN useradd --system --uid 10001 app
+RUN useradd --system --uid 10001 app \
+    && mkdir -p /data/assets \
+    && chown app:app /data/assets
 WORKDIR /app
 COPY --from=build --chown=app:app /src/target/tabletop-rpg-simulator.jar /app/app.jar
 USER app
