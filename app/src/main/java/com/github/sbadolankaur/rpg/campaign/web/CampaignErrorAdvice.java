@@ -3,6 +3,7 @@ package com.github.sbadolankaur.rpg.campaign.web;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
+import java.security.Principal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -20,13 +21,16 @@ import org.springframework.web.servlet.ModelAndView;
     })
 class CampaignErrorAdvice {
   @ExceptionHandler(exception = CampaignException.class, produces = "text/html")
-  ModelAndView browserError(CampaignException failure, HttpServletResponse response) {
+  ModelAndView browserError(
+      CampaignException failure, HttpServletResponse response, Principal principal) {
     retryHeader(failure, response);
     ProblemDetail problem = asProblem(failure);
     var view = new ModelAndView("demo-campaign-error");
     view.setStatus(HttpStatus.valueOf(problem.getStatus()));
     view.addObject("code", failure.code().name());
     view.addObject("detail", problem.getDetail());
+    // The account menu on the error page names the person, as it does on every other page.
+    view.addObject("viewerName", principal == null ? null : principal.getName());
     return view;
   }
 

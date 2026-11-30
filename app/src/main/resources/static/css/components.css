@@ -355,6 +355,33 @@ fieldset.group > legend {
     letter-spacing: var(--track-label-large);
 }
 
+/* A fieldset that is also a card keeps the card padding. The plain group rule above would remove it
+   and leave the legend and the controls touching the edge of the tinted block. */
+fieldset.group.card {
+    padding: var(--space-5);
+}
+
+/* Floating the legend makes it an ordinary child inside the padding, instead of sitting on the border. */
+fieldset.group.card > legend {
+    float: left;
+    width: 100%;
+    margin: 0 0 var(--space-1);
+    color: var(--md-sys-color-on-surface);
+    font: var(--type-title-small);
+}
+
+/* Long lists of checkboxes use as many columns as fit, instead of one long column. */
+.choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+    gap: 0 var(--space-4);
+}
+
+.choice-grid .choice {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 /* Cards and sections */
 .card {
     --field-surface: var(--md-sys-color-surface-container-low);

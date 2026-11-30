@@ -6,7 +6,11 @@
 <header th:replace="~{fragments/shell :: header (heading='Request not completed')}"></header>
 <main id="main" class="page page--narrow page--stack">
     <p class="banner banner--danger" role="alert" th:attr="data-error-code=${code}" th:text="${detail}">The request could not be completed.</p>
-    <div class="btn-row"><a class="btn btn--tonal" th:href="@{/campaigns}">Back to campaigns</a></div>
+    <div class="btn-row">
+        <!-- Shown by app.js when there is a page to go back to, so a refused form can be corrected. -->
+        <button class="btn" type="button" data-history-back hidden>Go back and try again</button>
+        <a class="btn btn--tonal" th:href="@{/campaigns}">Back to campaigns</a>
+    </div>
 </main>
 <footer th:replace="~{fragments/shell :: footer}"></footer>
 </body>

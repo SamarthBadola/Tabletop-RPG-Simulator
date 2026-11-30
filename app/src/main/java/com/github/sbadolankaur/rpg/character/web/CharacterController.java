@@ -17,6 +17,7 @@ import com.github.sbadolankaur.rpg.engine.character.AbilityGeneration;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.security.Principal;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.MultiValueMap;
@@ -80,6 +82,7 @@ class CharacterController {
       @RequestParam MultiValueMap<String, String> parameters,
       Principal principal,
       HttpServletRequest request,
+      HttpServletResponse response,
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     campaigns.requireMember(id, actor);
@@ -87,25 +90,70 @@ class CharacterController {
     var form = input.creation();
     Step step = input.enumValue(Step.class, "step");
     if (step == null) throw invalid();
+    boolean htmx = CampaignWeb.htmx(request);
 
-    if (input.flag("rollSet")) {
-      if (step != Step.ABILITIES) throw invalid();
-      characters.validateCreation(id, actor, form, Step.CLASS);
-      var command = input.command();
-      var result = characters.roll(id, actor, command.envelope(), form);
-      var rolled =
-          result.data().path("scores").valueStream().map(value -> value.intValue()).toList();
-      String page = creation(id, actor, form, Step.ABILITIES, model, rolled);
-      return CampaignWeb.htmx(request) ? page + " :: wizard" : page;
+    try {
+      // A class that takes no fighting style must not carry one over from an earlier pick.
+      if (step.ordinal() >= Step.CLASS.ordinal()
+          && form.classKey() != null
+          && form.fightingStyleKey() != null
+          && characters.wizard(id, actor, form).styles().isEmpty()) {
+        form = form.withFightingStyle(null);
+      }
+      if (input.flag("back")) {
+        if (step == Step.SPECIES) throw invalid();
+        String page = creation(id, actor, form, Step.values()[step.ordinal() - 1], model, null);
+        return htmx ? page + " :: wizard" : page;
+      }
+      if (input.flag("rollSet")) {
+        if (step != Step.ABILITIES) throw invalid();
+        characters.validateCreation(id, actor, form, Step.CLASS);
+        var command = input.command();
+        var result = characters.roll(id, actor, command.envelope(), form);
+        var rolled =
+            result.data().path("scores").valueStream().map(value -> value.intValue()).toList();
+        String page = creation(id, actor, form, Step.ABILITIES, model, rolled);
+        return htmx ? page + " :: wizard" : page;
+      }
+      if (step == Step.REVIEW) {
+        var result = characters.create(id, actor, input.command().envelope(), form);
+        return CampaignWeb.go(
+            request, path(id, UUID.fromString(result.data().path("characterId").asString())));
+      }
+      characters.validateCreation(id, actor, form, step);
+      String page = creation(id, actor, form, Step.values()[step.ordinal() + 1], model, null);
+      return htmx ? page + " :: wizard" : page;
+    } catch (CampaignException failure) {
+      if (!retryable(failure, request)) throw failure;
+      return retry(id, actor, form, step, failure, htmx, response, model);
     }
-    if (step == Step.REVIEW) {
-      var result = characters.create(id, actor, input.command().envelope(), form);
-      return CampaignWeb.go(
-          request, path(id, UUID.fromString(result.data().path("characterId").asString())));
-    }
-    characters.validateCreation(id, actor, form, step);
-    String page = creation(id, actor, form, Step.values()[step.ordinal() + 1], model, null);
-    return CampaignWeb.htmx(request) ? page + " :: wizard" : page;
+  }
+
+  /** A browser that sent a wrong choice gets the same step back, with its choices filled in. */
+  private static boolean retryable(CampaignException failure, HttpServletRequest request) {
+    String accept = request.getHeader("Accept");
+    return failure.code() == Code.VALIDATION_FAILED
+        && (CampaignWeb.htmx(request) || accept != null && accept.contains("text/html"));
+  }
+
+  private String retry(
+      UUID id,
+      UUID actor,
+      Creation form,
+      Step step,
+      CampaignException failure,
+      boolean htmx,
+      HttpServletResponse response,
+      Model model) {
+    var error = failure.fields().isEmpty() ? null : failure.fields().getFirst();
+    Step shown = CreationMessages.stepOf(error == null ? null : error.field(), step);
+    var view = characters.wizard(id, actor, form);
+    model.addAttribute("formError", CreationMessages.of(error, view, form));
+    model.addAttribute("formErrorField", error == null ? null : error.field());
+    // htmx only swaps a successful response, so the fragment travels with 200.
+    if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+    String page = creation(id, actor, form, shown, model, null);
+    return htmx ? page + " :: wizard" : page;
   }
 
   private String creation(

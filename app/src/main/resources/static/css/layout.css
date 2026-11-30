@@ -717,3 +717,38 @@ details.action > form.cmd {
     padding: 0 var(--space-4) var(--space-4);
     border-top: 0;
 }
+
+/* New character wizard */
+.wizard-style {
+    display: none;
+}
+
+form:has(input[name="classKey"][data-styled]:checked) .wizard-style {
+    display: block;
+}
+
+/* Without :has() support the style field stays visible and the page explains when it is needed. */
+@supports not selector(:has(*)) {
+    .wizard-style {
+        display: block;
+    }
+}
+
+.wizard-actions {
+    flex-wrap: nowrap;
+}
+
+/* Next is first in the markup so Enter submits it; Back is drawn on its left. */
+.wizard-back {
+    order: -1;
+}
+
+.kit-fixed {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container-low);
+}
