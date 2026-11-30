@@ -1,0 +1,12 @@
+{
+  "description": "Source of the SRD 5.1 monster and nonplayer character stat blocks",
+  "edition": "SRD 5.1 Creative Commons edition (SRD_CC_v5.1.pdf)",
+  "pdfSha256": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
+  "pages": [
+    261,
+    403
+  ],
+  "statBlocks": 317,
+  "generator": "deploy/scripts/build_srd_monsters.py",
+  "structure": "deploy/scripts/srd-monster-structure.json"
+}

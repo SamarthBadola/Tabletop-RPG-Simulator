@@ -1,0 +1,37 @@
+{
+  "kind": "monster",
+  "key": "srd-5.1:basilisk",
+  "name": "Basilisk",
+  "size": "medium",
+  "type": "monstrosity",
+  "alignment": "unaligned",
+  "ac": {
+    "value": 15,
+    "source": "natural armor"
+  },
+  "hp": {
+    "dice": "8d8 + 16",
+    "average": 52
+  },
+  "speeds": {
+    "walk": 20
+  },
+  "abilities": {
+    "str": 16,
+    "dex": 8,
+    "con": 15,
+    "int": 2,
+    "wis": 8,
+    "cha": 7
+  },
+  "senses": {
+    "darkvision": 60,
+    "passivePerception": 9
+  },
+  "languages": "—",
+  "challenge": {
+    "cr": 3,
+    "xp": 700,
+    "proficiencyBonus": 2
+  }
+}

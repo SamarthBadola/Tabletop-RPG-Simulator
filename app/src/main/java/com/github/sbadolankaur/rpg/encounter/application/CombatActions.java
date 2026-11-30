@@ -81,6 +81,11 @@ public class CombatActions {
     return resolveAttack(context, request, attacker, weapon, false, consumable);
   }
 
+  static boolean resolveMonsterAttack(
+      Context context, Attack request, Creature source, CombatRoster.AttackOption attack) {
+    return resolveAttack(context, request, source, attack, true, null);
+  }
+
   private static boolean resolveAttack(
       Context context,
       Attack request,
@@ -209,10 +214,17 @@ public class CombatActions {
             && !weapon.offHand()
             && OathFeatures.sacredActive(context, attacker);
     boolean magicalWeapon = weapon.magical() || sacred;
-    if (equipment.ammunition() != null) spendAmmunition(context, attacker, equipment.ammunition());
+    var shot =
+        equipment.ammunition() != null
+            ? spendAmmunition(context, attacker, equipment.ammunition())
+            : null;
+    UUID thrownGround = null;
+    com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item thrownItem = null;
     if (equipment.thrown()) {
       var item = attackItem(context, attacker, equipment.item());
       UUID groundId = context.groundItem(attacker, item);
+      thrownGround = groundId;
+      thrownItem = item;
       context.dm(
           "WeaponThrown",
           Map.of(
@@ -420,7 +432,8 @@ public class CombatActions {
               .vitals()
               .health()
               .damage(total, attack.critical(), target.deathMode(), request.knockOut(), absorb);
-      context.health(defender, after.health());
+      context.lastDamage = total;
+      MonsterTraits.applyDamage(context, defender, after, applied, attack.critical());
       if (total > 0 && defender.conditions().contains("srd-5.1:turned"))
         CombatEffects.remove(context, context.creature(request.target()), "srd-5.1:turned", null);
       context.dm(
@@ -452,6 +465,41 @@ public class CombatActions {
             "OwnHitPointsChanged",
             target.owner(),
             target.name() + " now has " + after.health().current() + " hit points.");
+    }
+    if (hit
+        && thrownItem != null
+        && !magicalWeapon
+        && !MonsterTraits.effects(context, target.entry(), "rust_metal").isEmpty()) {
+      MonsterTraits.corrodeThrown(context, attacker, thrownItem, thrownGround);
+    }
+    if (hit
+        && consumable == null
+        && equipment.item() != null
+        && !equipment.thrown()
+        && equipment.ammunition() == null
+        && !magicalWeapon
+        && !MonsterTraits.effects(context, target.entry(), "rust_metal").isEmpty()) {
+      context.inventory(attacker).stream()
+          .filter(item -> item.id().equals(equipment.item()))
+          .findFirst()
+          .ifPresent(held -> MonsterTraits.corrode(context, attacker, held));
+    }
+    if (hit
+        && shot != null
+        && !magicalWeapon
+        && !MonsterTraits.effects(context, target.entry(), "rust_metal").isEmpty()
+        && MonsterTraits.corrodible(context, shot.key())) {
+      // Metal ammunition that hits a rust monster is destroyed after its damage, so the search
+      // for ammunition after the fight cannot recover it (RS-MON-026).
+      context.dm(
+          "AmmunitionDestroyed",
+          Map.of(
+              "characterId",
+              attacker.entry().character(),
+              "itemId",
+              shot.id(),
+              "itemKey",
+              shot.key()));
     }
     SpellConditions.endOnCast(context, request.actor());
     context.dm(
@@ -491,7 +539,8 @@ public class CombatActions {
                     new CampaignException.FieldError("attackKey", "INCORRECT")));
   }
 
-  private static void spendAmmunition(Context context, Creature attacker, String key) {
+  private static com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item
+      spendAmmunition(Context context, Creature attacker, String key) {
     var item = ammunition(context, attacker, key);
     context.consumeMaterial(attacker, item);
     context.dm(
@@ -503,6 +552,7 @@ public class CombatActions {
             item.id(),
             "itemKey",
             item.key()));
+    return item;
   }
 
   public Reply featureUse(
@@ -794,7 +844,12 @@ public class CombatActions {
               if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
               spendHasteAction(context, creature, "hide", false);
             } else
-              spendRogueAction(context, creature, form.bonusAction(), "srd-5.1:cunning-action");
+              spendRogueAction(
+                  context,
+                  creature,
+                  form.bonusAction(),
+                  "srd-5.1:cunning-action",
+                  "monster:bonus-hide");
           } else if (context.table.phase() != EncounterState.Phase.SETUP
               || Boolean.TRUE.equals(form.bonusAction())
               || Boolean.TRUE.equals(form.hasteAction())) throw invalid();
@@ -823,9 +878,10 @@ public class CombatActions {
   }
 
   private static void spendRogueAction(
-      Context context, Creature creature, Boolean bonus, String feature) {
+      Context context, Creature creature, Boolean bonus, String... features) {
     if (Boolean.TRUE.equals(bonus)) {
-      if (!creature.features().contains(feature)) throw invalid();
+      if (java.util.Arrays.stream(features).noneMatch(creature.features()::contains))
+        throw invalid();
       spend(context, TurnBudget::bonusAction);
     } else spend(context, TurnBudget::action);
   }
@@ -877,7 +933,11 @@ public class CombatActions {
           var acting = context.canAct(creature, action == Simple.DASH || action == Simple.DODGE);
           if (bonus
               && ((action != Simple.DASH && action != Simple.DISENGAGE)
-                  || !acting.features().contains("srd-5.1:cunning-action"))) throw invalid();
+                  || !acting.features().contains("srd-5.1:cunning-action")
+                      && !(action == Simple.DISENGAGE
+                          && acting.features().contains("monster:bonus-disengage")))) {
+            throw invalid();
+          }
           if (Boolean.TRUE.equals(haste)) {
             if (bonus || (action != Simple.DASH && action != Simple.DISENGAGE))
               throw invalidHasteAction();
@@ -1202,7 +1262,7 @@ public class CombatActions {
       RollMode selectedMode,
       java.util.Set<UUID> automaticSuccess,
       java.util.Set<UUID> disadvantaged) {
-    context.acting(form.actor());
+    if (!internal) context.acting(form.actor());
     if (form.ability() == null
         || form.combatants().isEmpty()
         || form.combatants().size() > 30
@@ -1301,6 +1361,25 @@ public class CombatActions {
             form.save()
                 ? new AdvantageSources(saveAdvantages, savePenalties)
                 : assistedCheck(context, creature, form.skill(), form.fearSourceVisible());
+        // Keen senses: advantage on a Perception check that relies on the named sense (RS-MON-029).
+        if (form.sense() != null && "perception".equals(form.skill()) && !form.save()) {
+          boolean keen =
+              MonsterTraits.effects(context, creature.entry(), "keen_senses").stream()
+                  .anyMatch(
+                      effect ->
+                          effect.get("senses") instanceof List<?> senses
+                              && senses.contains(form.sense()));
+          if (keen) {
+            var advantages = new ArrayList<>(sources.advantages());
+            advantages.add("Keen senses");
+            sources = new AdvantageSources(advantages, sources.disadvantages());
+          }
+        }
+        if (context.escapeDisadvantage != null && !form.save()) {
+          var penalties = new ArrayList<>(sources.disadvantages());
+          penalties.add("Adhesive");
+          sources = new AdvantageSources(sources.advantages(), penalties);
+        }
         if ((form.ability() == Ability.STR || form.ability() == Ability.DEX)
             && !context.proficientArmor(creature)) {
           var penalties = new ArrayList<>(sources.disadvantages());
@@ -1361,9 +1440,19 @@ public class CombatActions {
                   roll.total(),
                   form.noticedOnTie()));
         result.put("roll", roll);
-        if (form.dc() != null)
-          result.put("success", D20Test.resolve(roll, form.dc(), kind, naturalMode).success());
-      } else result.put("success", false);
+        if (form.dc() != null) {
+          boolean passed = D20Test.resolve(roll, form.dc(), kind, naturalMode).success();
+          if (!passed && form.save() && LegendaryActions.resistance(context, subject, false)) {
+            passed = true;
+            result.put("legendaryResistance", true);
+          }
+          result.put("success", passed);
+        }
+      } else {
+        boolean passed = form.save() && LegendaryActions.resistance(context, subject, true);
+        if (passed) result.put("legendaryResistance", true);
+        result.put("success", passed);
+      }
       outcome.add(result);
     }
     context.result("outcomes", outcome);
@@ -1587,8 +1676,41 @@ public class CombatActions {
       boolean requiresSight,
       boolean requiresHearing,
       boolean fearSourceVisible,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String sense) {
+    public Check(
+        UUID actor,
+        List<UUID> combatants,
+        Ability ability,
+        String skill,
+        Integer dc,
+        boolean save,
+        Map<UUID, Cover> cover,
+        UUID searchTarget,
+        Boolean noticedOnTie,
+        boolean requiresSight,
+        boolean requiresHearing,
+        boolean fearSourceVisible,
+        Boolean bonusAction) {
+      this(
+          actor,
+          combatants,
+          ability,
+          skill,
+          dc,
+          save,
+          cover,
+          searchTarget,
+          noticedOnTie,
+          requiresSight,
+          requiresHearing,
+          fearSourceVisible,
+          bonusAction,
+          null);
+    }
+
     public Check {
+      if (sense != null && !List.of("hearing", "sight", "smell").contains(sense)) throw invalid();
       combatants = List.copyOf(combatants);
       cover = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(cover));
     }

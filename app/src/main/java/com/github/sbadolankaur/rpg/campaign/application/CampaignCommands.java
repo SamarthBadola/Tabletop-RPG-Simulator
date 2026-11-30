@@ -180,7 +180,9 @@ public class CampaignCommands {
     CHARACTER_LEVEL_UP,
     PACK_UPGRADE,
     ENCOUNTER_CREATE,
-    AMMUNITION_RECOVERY
+    AMMUNITION_RECOVERY,
+    MONSTER_IMAGE_SET,
+    MONSTER_IMAGE_REMOVE
   }
 
   public enum Audience {

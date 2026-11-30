@@ -1,6 +1,7 @@
 package com.github.sbadolankaur.rpg.encounter.persistence;
 
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.MonsterState;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Tactics;
@@ -22,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 public class EncounterStore {
   private static final String TABLE_COLUMNS =
-      "id,campaign_id,name,state,round,acting_id,budget::text,version";
+      "id,campaign_id,name,state,round,acting_id,budget::text,version,in_lair";
   private static final String EVENT_COLUMNS =
       """
       id,seq,game_time_seconds,round,type,audience,payload::text,
@@ -63,31 +64,71 @@ public class EncounterStore {
   public List<AmmunitionStack> expendedAmmunition(UUID campaign, UUID encounter) {
     return jdbc.sql(
             """
-        SELECT a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey', count(*)
-        FROM combat_event a
-        WHERE a.encounter_id = ? AND a.type = 'AmmunitionSpent'
-          AND NOT EXISTS (
-            SELECT 1 FROM combat_event u
-            JOIN combat_event x ON x.id::text = u.payload->>'entryId'
-            WHERE u.encounter_id = a.encounter_id AND u.type = 'ActionUndone'
-              AND x.encounter_id = a.encounter_id AND x.action_id = a.action_id
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM campaign_event e
-            WHERE e.campaign_id = ? AND e.type = 'AmmunitionRecovered'
-              AND e.payload->>'encounterId' = a.encounter_id::text
-              AND e.payload->>'characterId' = a.payload->>'characterId'
-              AND e.payload->>'itemId' = a.payload->>'itemId'
-          )
-        GROUP BY a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey'
-        ORDER BY a.payload->>'characterId', a.payload->>'itemId'
+        SELECT s.character_id, s.item_id, s.item_key, s.spent - coalesce(d.destroyed, 0)
+        FROM (
+          SELECT a.payload->>'characterId' AS character_id, a.payload->>'itemId' AS item_id,
+                 a.payload->>'itemKey' AS item_key, count(*) AS spent
+          FROM combat_event a
+          WHERE a.encounter_id = ? AND a.type = 'AmmunitionSpent'
+            AND NOT EXISTS (
+              SELECT 1 FROM combat_event u
+              JOIN combat_event x ON x.id::text = u.payload->>'entryId'
+              WHERE u.encounter_id = a.encounter_id AND u.type = 'ActionUndone'
+                AND x.encounter_id = a.encounter_id AND x.action_id = a.action_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM campaign_event e
+              WHERE e.campaign_id = ? AND e.type = 'AmmunitionRecovered'
+                AND e.payload->>'encounterId' = a.encounter_id::text
+                AND e.payload->>'characterId' = a.payload->>'characterId'
+                AND e.payload->>'itemId' = a.payload->>'itemId'
+            )
+          GROUP BY a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey'
+        ) s
+        LEFT JOIN (
+          -- Metal ammunition that hit a rust monster is gone and cannot be recovered (RS-MON-026).
+          SELECT x.payload->>'characterId' AS character_id, x.payload->>'itemId' AS item_id,
+                 count(*) AS destroyed
+          FROM combat_event x
+          WHERE x.encounter_id = ? AND x.type = 'AmmunitionDestroyed'
+            AND NOT EXISTS (
+              SELECT 1 FROM combat_event u
+              JOIN combat_event y ON y.id::text = u.payload->>'entryId'
+              WHERE u.encounter_id = x.encounter_id AND u.type = 'ActionUndone'
+                AND y.encounter_id = x.encounter_id AND y.action_id = x.action_id
+            )
+          GROUP BY x.payload->>'characterId', x.payload->>'itemId'
+        ) d ON d.character_id = s.character_id AND d.item_id = s.item_id
+        WHERE s.spent - coalesce(d.destroyed, 0) > 0
+        ORDER BY s.character_id, s.item_id
         """)
-        .params(encounter, campaign)
+        .params(encounter, campaign, encounter)
         .query(
             (row, index) ->
                 new AmmunitionStack(
                     UUID.fromString(row.getString(1)), UUID.fromString(row.getString(2)),
                     row.getString(3), row.getInt(4)))
+        .list();
+  }
+
+  public List<Event> lairEvents(UUID encounter, int sinceRound) {
+    return jdbc.sql(
+            "SELECT "
+                + EVENT_COLUMNS
+                + """
+             FROM combat_event event
+             WHERE event.encounter_id = ? AND event.round >= ?
+               AND event.type IN ('LairTurnStarted', 'lair_action_used')
+               AND NOT EXISTS (
+                 SELECT 1 FROM combat_event undo
+                 JOIN combat_event original ON original.id::text = undo.payload->>'entryId'
+                 WHERE undo.encounter_id = event.encounter_id AND undo.type = 'ActionUndone'
+                   AND original.encounter_id = event.encounter_id AND original.action_id = event.action_id
+               )
+             ORDER BY event.seq
+            """)
+        .params(encounter, sinceRound)
+        .query(this::event)
         .list();
   }
 
@@ -146,13 +187,13 @@ public class EncounterStore {
         .single();
   }
 
-  public void create(UUID campaign, UUID id, String name) {
+  public void create(UUID campaign, UUID id, String name, boolean inLair) {
     jdbc.sql(
             """
-        INSERT INTO encounter (id,campaign_id,name,state,round,budget,version)
-        VALUES (?,?,?,'SETUP',0,CAST(? AS jsonb),0)
+        INSERT INTO encounter (id,campaign_id,name,state,round,budget,version,in_lair)
+        VALUES (?,?,?,'SETUP',0,CAST(? AS jsonb),0,?)
         """)
-        .params(id, campaign, name, json.writeValueAsString(TurnBudget.start()))
+        .params(id, campaign, name, json.writeValueAsString(TurnBudget.start()), inLair)
         .update();
   }
 
@@ -175,7 +216,9 @@ public class EncounterStore {
   public List<Entry> entries(UUID encounter) {
     return jdbc.sql(
             """
-        SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text
+        SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text,
+               form, legendary_points, controller_user_id, created, regen_suppressed, dying_by_trait, in_sunlight,
+               resources_spent::text
         FROM combatant WHERE encounter_id = ? ORDER BY ordinal
         """)
         .param(encounter)
@@ -190,7 +233,19 @@ public class EncounterStore {
                   row.getObject(5, Integer.class),
                   row.getObject(6, Integer.class),
                   json.readValue(row.getString(7), Tactics.class),
-                  vitals == null ? null : json.readValue(vitals, Vitals.class));
+                  vitals == null ? null : json.readValue(vitals, Vitals.class),
+                  new MonsterState(
+                      row.getString(9),
+                      row.getInt(10),
+                      row.getObject(11, UUID.class),
+                      row.getBoolean(12),
+                      row.getBoolean(13),
+                      row.getBoolean(14),
+                      row.getBoolean(15),
+                      json.readValue(
+                          row.getString(16),
+                          new tools.jackson.core.type.TypeReference<
+                              java.util.Map<String, Integer>>() {})));
             })
         .list();
   }
@@ -198,8 +253,9 @@ public class EncounterStore {
   public void add(UUID encounter, Entry entry) {
     jdbc.sql(
             """
-        INSERT INTO combatant (id,encounter_id,character_id,monster_key,ordinal,initiative,tie_order,tactics,npc_vitals)
-        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb))
+        INSERT INTO combatant (id,encounter_id,character_id,monster_key,ordinal,initiative,tie_order,tactics,npc_vitals,
+            form,legendary_points,controller_user_id,created,regen_suppressed,dying_by_trait,in_sunlight,resources_spent)
+        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,?,?,?,CAST(? AS jsonb))
         """)
         .params(
             entry.id(),
@@ -210,14 +266,23 @@ public class EncounterStore {
             entry.initiative(),
             entry.tie(),
             json.writeValueAsString(entry.tactics()),
-            entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()))
+            entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()),
+            entry.state().form(),
+            entry.state().legendaryPoints(),
+            entry.state().controller(),
+            entry.state().created(),
+            entry.state().regenSuppressed(),
+            entry.state().dyingByTrait(),
+            entry.state().inSunlight(),
+            json.writeValueAsString(entry.state().spent()))
         .update();
   }
 
   public void update(Entry entry) {
     jdbc.sql(
             """
-        UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb)
+        UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb),
+            form=?, legendary_points=?, controller_user_id=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb)
         WHERE id=?
         """)
         .params(
@@ -225,8 +290,66 @@ public class EncounterStore {
             entry.tie(),
             json.writeValueAsString(entry.tactics()),
             entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()),
+            entry.state().form(),
+            entry.state().legendaryPoints(),
+            entry.state().controller(),
+            entry.state().regenSuppressed(),
+            entry.state().dyingByTrait(),
+            entry.state().inSunlight(),
+            json.writeValueAsString(entry.state().spent()),
             entry.id())
         .update();
+  }
+
+  public record QueuedCreature(
+      UUID id, String monster, int count, UUID controller, boolean vanishes, long controlUntil) {}
+
+  public void queueCreature(
+      UUID campaign,
+      UUID id,
+      String monster,
+      int count,
+      UUID controller,
+      boolean vanishes,
+      long controlUntil,
+      String spell) {
+    jdbc.sql(
+            """
+            INSERT INTO queued_creature (id, campaign_id, monster_key, creature_count, controller_user_id, vanishes, control_until, spell_key, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, now())
+            """)
+        .params(id, campaign, monster, count, controller, vanishes, controlUntil, spell)
+        .update();
+  }
+
+  public List<QueuedCreature> queuedCreatures(UUID campaign) {
+    return jdbc.sql(
+            """
+            SELECT id, monster_key, creature_count, controller_user_id, vanishes, control_until FROM queued_creature
+            WHERE campaign_id = ? ORDER BY created_at, id
+            """)
+        .param(campaign)
+        .query(
+            (row, index) ->
+                new QueuedCreature(
+                    row.getObject(1, UUID.class),
+                    row.getString(2),
+                    row.getInt(3),
+                    row.getObject(4, UUID.class),
+                    row.getBoolean(5),
+                    row.getLong(6)))
+        .list();
+  }
+
+  public void clearQueuedCreatures(UUID campaign, UUID controller, String spell) {
+    jdbc.sql(
+            "DELETE FROM queued_creature WHERE campaign_id = ? AND controller_user_id = ? AND spell_key = ?")
+        .params(campaign, controller, spell)
+        .update();
+  }
+
+  public void clearQueuedCreatures(UUID campaign) {
+    jdbc.sql("DELETE FROM queued_creature WHERE campaign_id = ?").param(campaign).update();
   }
 
   public void remove(UUID encounter, UUID id) {
@@ -434,7 +557,8 @@ public class EncounterStore {
         row.getInt(5),
         row.getObject(6, UUID.class),
         json.readValue(row.getString(7), TurnBudget.class),
-        row.getLong(8));
+        row.getLong(8),
+        row.getBoolean(9));
   }
 
   private Event event(ResultSet row, int index) throws SQLException {

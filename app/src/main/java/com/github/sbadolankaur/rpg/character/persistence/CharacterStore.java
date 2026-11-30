@@ -487,6 +487,12 @@ public class CharacterStore {
         .update();
   }
 
+  public void groundCorrosion(UUID encounter, UUID item, int corrosion) {
+    jdbc.sql("UPDATE inventory_item SET corrosion = ? WHERE id = ? AND ground_encounter_id = ?")
+        .params(corrosion, item, encounter)
+        .update();
+  }
+
   public boolean removeGroundItem(UUID encounter, UUID item) {
     return jdbc.sql("DELETE FROM inventory_item WHERE id = ? AND ground_encounter_id = ?")
             .params(item, encounter)
@@ -805,6 +811,22 @@ public class CharacterStore {
       String slotOverrideNote) {
     public Item(UUID id, String key, int quantity, String slot) {
       this(id, key, quantity, slot, true, false, 0, null, null, false, null, null);
+    }
+
+    public Item corrosion(int next) {
+      return new Item(
+          id,
+          key,
+          quantity,
+          slot,
+          identified,
+          silvered,
+          next,
+          charges,
+          attunedTo,
+          lit,
+          container,
+          slotOverrideNote);
     }
 
     public Item quantity(int count) {

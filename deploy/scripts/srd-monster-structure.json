@@ -1,0 +1,507 @@
+{
+  "goblin": {
+    "traits": {
+      "Nimble Escape": {
+        "effects": [
+          {
+            "type": "grant_bonus_action_option",
+            "actions": [
+              "disengage",
+              "hide"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "wolf": {
+    "traits": {
+      "Keen Hearing and Smell": {
+        "effects": [
+          {
+            "type": "keen_senses",
+            "senses": [
+              "hearing",
+              "smell"
+            ]
+          }
+        ]
+      },
+      "Pack Tactics": {
+        "effects": [
+          {
+            "type": "advantage_near_ally",
+            "roll": "attack"
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Bite": {
+        "save": {
+          "ability": "str",
+          "dc": "11",
+          "onSuccess": "none"
+        },
+        "effects": [
+          {
+            "type": "condition",
+            "condition": "srd-5.1:prone"
+          }
+        ]
+      }
+    }
+  },
+  "zombie": {
+    "traits": {
+      "Undead Fortitude": {
+        "effects": [
+          {
+            "type": "stay_up",
+            "ability": "con",
+            "dcBase": 5,
+            "exceptDamageTypes": [
+              "radiant"
+            ],
+            "exceptCritical": true,
+            "hitPoints": 1
+          }
+        ]
+      }
+    }
+  },
+  "swarm-of-rats": {
+    "traits": {
+      "Keen Smell": {
+        "effects": [
+          {
+            "type": "keen_senses",
+            "senses": [
+              "smell"
+            ]
+          }
+        ]
+      },
+      "Swarm": {
+        "effects": [
+          {
+            "type": "swarm"
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Bites": {
+        "attack": {
+          "bloodiedHits": [
+            {
+              "roll": "1d6",
+              "damageType": "piercing"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "hobgoblin": {
+    "traits": {
+      "Martial Advantage": {
+        "effects": [
+          {
+            "type": "extra_damage_near_ally",
+            "amount": "2d6",
+            "oncePerTurn": true
+          }
+        ]
+      }
+    }
+  },
+  "gnoll": {
+    "traits": {
+      "Rampage": {
+        "effects": [
+          {
+            "type": "grant_bonus_action_option",
+            "actions": [
+              "move_and_attack"
+            ],
+            "afterMeleeKill": true,
+            "attack": "Bite"
+          }
+        ]
+      }
+    }
+  },
+  "rust-monster": {
+    "traits": {
+      "Rust Metal": {
+        "effects": [
+          {
+            "type": "rust_metal"
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Antennae": {
+        "effects": [
+          {
+            "type": "corrode_item"
+          }
+        ],
+        "save": {
+          "ability": "dex",
+          "dc": "11",
+          "onSuccess": "none"
+        }
+      }
+    }
+  },
+  "bugbear": {
+    "traits": {
+      "Surprise Attack": {
+        "effects": [
+          {
+            "type": "surprise_attack_damage",
+            "amount": "2d6"
+          }
+        ]
+      }
+    }
+  },
+  "giant-spider": {
+    "actions": {
+      "Bite": {
+        "save": {
+          "ability": "con",
+          "dc": "11",
+          "onSuccess": "half"
+        },
+        "effects": [
+          {
+            "type": "damage",
+            "amount": "2d8",
+            "damageType": "poison"
+          },
+          {
+            "type": "zero_hp_rider",
+            "damageType": "poison",
+            "stable": true,
+            "conditions": [
+              "srd-5.1:poisoned",
+              "srd-5.1:paralyzed"
+            ],
+            "durationSeconds": 3600
+          }
+        ]
+      },
+      "Web (Recharge 5–6)": {
+        "effects": [
+          {
+            "type": "condition",
+            "condition": "srd-5.1:restrained",
+            "escape": {
+              "ability": "strength",
+              "dc": 12,
+              "object": {
+                "name": "Webbing",
+                "armorClass": 10,
+                "hitPoints": 5,
+                "vulnerable": [
+                  "fire"
+                ],
+                "immune": [
+                  "bludgeoning",
+                  "poison",
+                  "psychic"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "owlbear": {
+    "traits": {
+      "Keen Sight and Smell": {
+        "effects": [
+          {
+            "type": "keen_senses",
+            "senses": [
+              "sight",
+              "smell"
+            ]
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Multiattack": {
+        "attacks": [
+          "Beak",
+          "Claws"
+        ]
+      }
+    }
+  },
+  "werewolf": {
+    "traits": {
+      "Keen Hearing and Smell": {
+        "effects": [
+          {
+            "type": "keen_senses",
+            "senses": [
+              "hearing",
+              "smell"
+            ]
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Multiattack (Humanoid or Hybrid Form Only)": {
+        "attacks": [
+          "Bite (Wolf or Hybrid Form Only)",
+          "Claws (Hybrid Form Only)|Spear (Humanoid Form Only)"
+        ]
+      }
+    }
+  },
+  "wight": {
+    "traits": {
+      "Sunlight Sensitivity": {
+        "effects": [
+          {
+            "type": "sunlight_sensitivity"
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Multiattack": {
+        "attacks": [
+          "Longsword|Longbow",
+          "Longsword|Longbow"
+        ],
+        "replacements": [
+          "Life Drain"
+        ]
+      },
+      "Life Drain": {
+        "save": {
+          "ability": "con",
+          "dc": "13",
+          "onSuccess": "none"
+        },
+        "effects": [
+          {
+            "type": "reduce_hp_max"
+          }
+        ]
+      }
+    }
+  },
+  "troll": {
+    "traits": {
+      "Keen Smell": {
+        "effects": [
+          {
+            "type": "keen_senses",
+            "senses": [
+              "smell"
+            ]
+          }
+        ]
+      },
+      "Regeneration": {
+        "effects": [
+          {
+            "type": "regeneration",
+            "amount": "10",
+            "suppressedBy": [
+              "acid",
+              "fire"
+            ],
+            "delaysDeath": true
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Multiattack": {
+        "attacks": [
+          "Bite",
+          "Claw",
+          "Claw"
+        ]
+      }
+    }
+  },
+  "young-blue-dragon": {
+    "actions": {
+      "Multiattack": {
+        "attacks": [
+          "Bite",
+          "Claw",
+          "Claw"
+        ]
+      },
+      "Lightning Breath (Recharge 5–6)": {
+        "save": {
+          "ability": "dex",
+          "dc": "16",
+          "onSuccess": "half"
+        },
+        "effects": [
+          {
+            "type": "damage",
+            "amount": "10d10",
+            "damageType": "lightning"
+          }
+        ]
+      }
+    }
+  },
+  "adult-red-dragon": {
+    "traits": {
+      "Legendary Resistance (3/Day)": {
+        "effects": [
+          {
+            "type": "legendary_resistance"
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Multiattack": {
+        "attacks": [
+          "Frightful Presence",
+          "Bite",
+          "Claw",
+          "Claw"
+        ]
+      },
+      "Frightful Presence": {
+        "save": {
+          "ability": "wis",
+          "dc": "19",
+          "onSuccess": "none"
+        },
+        "effects": [
+          {
+            "type": "condition",
+            "condition": "srd-5.1:frightened",
+            "repeatSave": "end_turn"
+          }
+        ]
+      },
+      "Fire Breath (Recharge 5–6)": {
+        "save": {
+          "ability": "dex",
+          "dc": "21",
+          "onSuccess": "half"
+        },
+        "effects": [
+          {
+            "type": "damage",
+            "amount": "18d6",
+            "damageType": "fire"
+          }
+        ]
+      }
+    },
+    "legendaryActions": {
+      "Tail Attack": {
+        "attacks": [
+          "Tail"
+        ]
+      },
+      "Wing Attack (Costs 2 Actions)": {
+        "save": {
+          "ability": "dex",
+          "dc": "22",
+          "onSuccess": "none"
+        },
+        "effects": [
+          {
+            "type": "damage",
+            "amount": "2d6 + 8",
+            "damageType": "bludgeoning"
+          },
+          {
+            "type": "condition",
+            "condition": "srd-5.1:prone"
+          }
+        ]
+      }
+    }
+  },
+  "mimic": {
+    "traits": {
+      "Grappler": {
+        "effects": [
+          {
+            "type": "grapple_advantage"
+          }
+        ]
+      }
+    },
+    "actions": {
+      "Pseudopod": {
+        "effects": [
+          {
+            "type": "condition",
+            "condition": "srd-5.1:grappled",
+            "inForm": "object",
+            "escape": {
+              "ability": "strength",
+              "dc": 13,
+              "disadvantage": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  "mage": {
+    "traits": {
+      "Spellcasting": {
+        "effects": [
+          {
+            "type": "spellcasting",
+            "ability": "int",
+            "level": 9,
+            "saveDc": 14,
+            "attackBonus": 6,
+            "slots": {
+              "1": 4,
+              "2": 3,
+              "3": 3,
+              "4": 3,
+              "5": 1
+            },
+            "spells": [
+              "srd-5.1:fire-bolt",
+              "srd-5.1:light",
+              "srd-5.1:mage-hand",
+              "srd-5.1:prestidigitation",
+              "srd-5.1:detect-magic",
+              "srd-5.1:mage-armor",
+              "srd-5.1:magic-missile",
+              "srd-5.1:shield",
+              "srd-5.1:misty-step",
+              "srd-5.1:suggestion",
+              "srd-5.1:counterspell",
+              "srd-5.1:fireball",
+              "srd-5.1:fly",
+              "srd-5.1:greater-invisibility",
+              "srd-5.1:ice-storm",
+              "srd-5.1:cone-of-cold"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

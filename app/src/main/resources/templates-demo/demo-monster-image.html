@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><title>Monster image</title></head>
+<body>
+<div id="monster-image" th:fragment="monster-image">
+    <img th:if="${result != null}" th:src="@{/campaigns/{campaign}/assets/{asset}(campaign=${campaignId},asset=${result.path('assetId').asString()})}"
+         th:width="${result.path('widthPx').asInt()}" th:height="${result.path('heightPx').asInt()}" th:alt="|Image of ${monsterKey}|">
+    <p th:if="${result == null}">No image. The token shows the monster's initials.</p>
+</div>
+</body>
+</html>

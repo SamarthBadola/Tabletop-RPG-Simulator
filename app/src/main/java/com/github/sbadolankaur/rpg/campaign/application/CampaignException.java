@@ -113,6 +113,7 @@ public final class CampaignException extends RuntimeException {
     REST_NOT_ALLOWED,
     REST_TOO_SHORT,
     HIT_DICE_UNAVAILABLE,
-    SETTING_DECISION_REQUIRED
+    SETTING_DECISION_REQUIRED,
+    ASSET_INVALID
   }
 }

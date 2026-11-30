@@ -12,6 +12,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 @ControllerAdvice(
     basePackages = {
+      "com.github.sbadolankaur.rpg.asset.web",
       "com.github.sbadolankaur.rpg.campaign.web",
       "com.github.sbadolankaur.rpg.character.web",
       "com.github.sbadolankaur.rpg.encounter.web",
@@ -82,7 +83,8 @@ class CampaignErrorAdvice {
               FEATURE_USES_EXHAUSTED,
               REST_NOT_ALLOWED,
               REST_TOO_SHORT,
-              HIT_DICE_UNAVAILABLE ->
+              HIT_DICE_UNAVAILABLE,
+              ASSET_INVALID ->
               HttpStatus.UNPROCESSABLE_CONTENT;
         };
     String detail =
@@ -128,6 +130,8 @@ class CampaignErrorAdvice {
           case REST_TOO_SHORT -> "Increase the duration to the minimum for this rest.";
           case HIT_DICE_UNAVAILABLE -> "Choose a number of Hit Dice the character has left.";
           case SETTING_DECISION_REQUIRED -> "Set the campaign rules for this action first.";
+          case ASSET_INVALID ->
+              "Upload a PNG, JPEG or WebP image that is not animated and is within the size limits.";
         };
     var problem = ProblemDetail.forStatusAndDetail(status, detail);
     problem.setType(URI.create("urn:trpg:error:" + failure.code().name()));

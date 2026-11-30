@@ -24,7 +24,7 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
                 response.setHeader("Cache-Control", "no-store");
                 if ("POST".equals(request.getMethod())) {
                   checkOrigin(request);
-                  checkType(request.getContentType());
+                  checkType(request);
                 }
                 return true;
               }
@@ -55,12 +55,22 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
     throw new CampaignException(CampaignException.Code.CSRF_INVALID);
   }
 
-  private static void checkType(String contentType) {
+  /** Only the image upload routes take a file; every other command is a urlencoded form. */
+  private static final java.util.regex.Pattern UPLOAD =
+      java.util.regex.Pattern.compile("/campaigns/[0-9a-f-]{36}/monsters/[^/]+/images");
+
+  private static void checkType(HttpServletRequest request) {
+    String contentType = request.getContentType();
     if (contentType == null) {
       return;
     }
     try {
-      if (MediaType.APPLICATION_FORM_URLENCODED.includes(MediaType.parseMediaType(contentType))) {
+      var type = MediaType.parseMediaType(contentType);
+      if (MediaType.APPLICATION_FORM_URLENCODED.includes(type)) {
+        return;
+      }
+      if (MediaType.MULTIPART_FORM_DATA.includes(type)
+          && UPLOAD.matcher(request.getRequestURI()).matches()) {
         return;
       }
     } catch (IllegalArgumentException ignored) {

@@ -8,6 +8,7 @@ import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.spell.SpellTurn;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -29,9 +30,26 @@ public final class EncounterState {
       int round,
       UUID acting,
       TurnBudget budget,
-      long version) {
+      long version,
+      boolean inLair) {
+    public Table(
+        UUID id,
+        UUID campaign,
+        String name,
+        Phase phase,
+        int round,
+        UUID acting,
+        TurnBudget budget,
+        long version) {
+      this(id, campaign, name, phase, round, acting, budget, version, false);
+    }
+
+    public boolean lairTurn() {
+      return phase == Phase.ACTIVE && acting == null && inLair;
+    }
+
     public Table position(Phase phase, int round, UUID acting, TurnBudget budget) {
-      return new Table(id, campaign, name, phase, round, acting, budget, version);
+      return new Table(id, campaign, name, phase, round, acting, budget, version, inLair);
     }
   }
 
@@ -43,8 +61,25 @@ public final class EncounterState {
       Integer initiative,
       Integer tie,
       Tactics tactics,
-      Vitals npcVitals) {
+      Vitals npcVitals,
+      MonsterState state) {
     private static final int REMOVED = Integer.MAX_VALUE;
+
+    public Entry {
+      if (state == null) state = MonsterState.NONE;
+    }
+
+    public Entry(
+        UUID id,
+        UUID character,
+        String monster,
+        int ordinal,
+        Integer initiative,
+        Integer tie,
+        Tactics tactics,
+        Vitals npcVitals) {
+      this(id, character, monster, ordinal, initiative, tie, tactics, npcVitals, null);
+    }
 
     public boolean present() {
       return tactics.firstRound() != REMOVED;
@@ -55,15 +90,98 @@ public final class EncounterState {
     }
 
     public Entry initiative(Integer next, Integer tie) {
-      return new Entry(id, character, monster, ordinal, next, tie, tactics, npcVitals);
+      return new Entry(id, character, monster, ordinal, next, tie, tactics, npcVitals, state);
     }
 
     public Entry tactics(Tactics next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, next, npcVitals);
+      return new Entry(id, character, monster, ordinal, initiative, tie, next, npcVitals, state);
     }
 
     public Entry vitals(Vitals next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, tactics, next);
+      return new Entry(id, character, monster, ordinal, initiative, tie, tactics, next, state);
+    }
+
+    public Entry state(MonsterState next) {
+      return new Entry(id, character, monster, ordinal, initiative, tie, tactics, npcVitals, next);
+    }
+  }
+
+  /**
+   * What a monster carries beyond hit points and conditions (Ruleset Specification 12.4 to 12.6):
+   * its form, its legendary action points, who decides for it, whether a spell created it, the
+   * trait flags, and the limited-use abilities it has spent.
+   */
+  public record MonsterState(
+      String form,
+      int legendaryPoints,
+      UUID controller,
+      boolean created,
+      boolean regenSuppressed,
+      boolean dyingByTrait,
+      boolean inSunlight,
+      Map<String, Integer> spent) {
+    public static final MonsterState NONE =
+        new MonsterState(null, 0, null, false, false, false, false, Map.of());
+
+    public MonsterState {
+      if (legendaryPoints < 0) throw new IllegalArgumentException("Negative legendary points");
+      spent = spent == null ? Map.of() : Map.copyOf(spent);
+    }
+
+    public MonsterState form(String next) {
+      return new MonsterState(
+          next,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          inSunlight,
+          spent);
+    }
+
+    public MonsterState created(boolean next, UUID by) {
+      return new MonsterState(
+          form, legendaryPoints, by, next, regenSuppressed, dyingByTrait, inSunlight, spent);
+    }
+
+    public MonsterState legendaryPoints(int next) {
+      return new MonsterState(
+          form, next, controller, created, regenSuppressed, dyingByTrait, inSunlight, spent);
+    }
+
+    public MonsterState regenSuppressed(boolean next) {
+      return new MonsterState(
+          form, legendaryPoints, controller, created, next, dyingByTrait, inSunlight, spent);
+    }
+
+    public MonsterState dyingByTrait(boolean next) {
+      return new MonsterState(
+          form, legendaryPoints, controller, created, regenSuppressed, next, inSunlight, spent);
+    }
+
+    public MonsterState inSunlight(boolean next) {
+      return new MonsterState(
+          form, legendaryPoints, controller, created, regenSuppressed, dyingByTrait, next, spent);
+    }
+
+    public MonsterState spent(String key, int uses) {
+      var next = new java.util.HashMap<>(spent);
+      if (uses <= 0) next.remove(key);
+      else next.put(key, uses);
+      return new MonsterState(
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          inSunlight,
+          next);
+    }
+
+    public int spent(String key) {
+      return spent.getOrDefault(key, 0);
     }
   }
 

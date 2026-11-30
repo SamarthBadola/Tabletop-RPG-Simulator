@@ -1,0 +1,73 @@
+{
+  "kind": "monster",
+  "key": "srd-5.1:ogre-zombie",
+  "name": "Ogre Zombie",
+  "size": "large",
+  "type": "undead",
+  "alignment": "neutral_evil",
+  "ac": {
+    "value": 8
+  },
+  "hp": {
+    "dice": "9d10 + 36",
+    "average": 85
+  },
+  "speeds": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 19,
+    "dex": 6,
+    "con": 18,
+    "int": 3,
+    "wis": 6,
+    "cha": 5
+  },
+  "saves": {
+    "wis": 0
+  },
+  "damageModifiers": [
+    {
+      "kind": "immunity",
+      "types": [
+        "poison"
+      ]
+    }
+  ],
+  "conditionImmunities": [
+    "srd-5.1:poisoned"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "passivePerception": 8
+  },
+  "languages": "understands Common and Giant but can’t speak",
+  "challenge": {
+    "cr": 2,
+    "xp": 450,
+    "proficiencyBonus": 2
+  },
+  "traits": [
+    {
+      "name": "Undead Fortitude",
+      "text": "If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead."
+    }
+  ],
+  "actions": [
+    {
+      "name": "Morningstar",
+      "text": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) bludgeoning damage.",
+      "attack": {
+        "kind": "melee_weapon",
+        "bonus": "6",
+        "hits": [
+          {
+            "roll": "2d8 + 4",
+            "damageType": "bludgeoning"
+          }
+        ],
+        "reach": 5
+      }
+    }
+  ]
+}

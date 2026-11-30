@@ -1,6 +1,6 @@
 # Local deployment
 
-The walking skeleton runs the app and PostgreSQL through Docker Compose. PostgreSQL is on the internal network and only the app port (8080) is published. Persistent database data uses the \`pgdata\` named volume.
+The walking skeleton runs the app and PostgreSQL through Docker Compose. PostgreSQL is on the internal network and only the app port (8080) is published. Persistent database data uses the \`pgdata\` named volume, and uploaded monster images use the \`assets\` named volume mounted at `/data/assets`.
 
 From the repository root, using Bash (Git Bash or WSL on Windows):
 

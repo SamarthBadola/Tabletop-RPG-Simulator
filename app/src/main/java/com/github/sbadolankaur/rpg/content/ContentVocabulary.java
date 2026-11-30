@@ -13,7 +13,7 @@ import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 
 final class ContentVocabulary {
-  static final int VERSION = 2;
+  static final int VERSION = 3;
   private static final List<String> SKILLS =
       names(
           "acrobatics animal_handling arcana athletics deception history insight intimidation "
@@ -159,7 +159,17 @@ final class ContentVocabulary {
         "properties":{"type":{"const":"condition"},"condition":{"type":"string","minLength":1,"maxLength":120},
         "repeatSave":{"enum":["end_turn","end_turn_or_damage"]},
         "endsOn":{"enum":["attack_or_cast","attack_roll","damage"]},
-        "creature":{"enum":["target","caster"]}}}
+        "creature":{"enum":["target","caster"]},
+        "inForm":{"type":"string","minLength":1,"maxLength":40},
+        "escape":{"type":"object","additionalProperties":false,"required":["ability","dc"],
+          "properties":{"ability":{"enum":["strength","dexterity"]},"dc":{"type":"integer","minimum":1,"maximum":40},
+            "disadvantage":{"type":"boolean"},
+            "object":{"type":"object","additionalProperties":false,"required":["name","armorClass","hitPoints"],
+              "properties":{"name":{"type":"string","minLength":1,"maxLength":60},
+                "armorClass":{"type":"integer","minimum":1,"maximum":30},
+                "hitPoints":{"type":"integer","minimum":1,"maximum":1000},
+                "vulnerable":{"type":"array","items":{"type":"string"},"maxItems":12},
+                "immune":{"type":"array","items":{"type":"string"},"maxItems":12}}}}}}}
         """,
             node -> new FeatureAmount(node.path("condition").asString())));
     entries.put(
@@ -204,6 +214,7 @@ final class ContentVocabulary {
         "damageType":{"$ref":"#/$defs/damageType"},"once":{"type":"boolean"}}}
         """,
             node -> new FeatureAmount(node.path("amount").asString())));
+    monsterEffects(entries);
     entries.put(
         "spell_attack",
         new Entry(
@@ -221,7 +232,6 @@ final class ContentVocabulary {
             "proficiency_fraction",
             "condition_immunity",
             "turned",
-            "grant_bonus_action_option",
             "off_hand_ability_damage",
             "rest_option",
             "evocation_savant",
@@ -238,6 +248,110 @@ final class ContentVocabulary {
               node -> Boolean.TRUE));
     }
     return Map.copyOf(entries);
+  }
+
+  /** The monster mechanics of Ruleset Specification 12.4 to 12.8 (vocabulary 3). */
+  private static void monsterEffects(Map<String, Entry> entries) {
+    monster(
+        entries,
+        "stay_up",
+        "\"ability\",\"dcBase\"",
+        """
+        "ability":{"$ref":"#/$defs/ability"},"dcBase":{"type":"integer","minimum":0,"maximum":30},
+        "exceptDamageTypes":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/damageType"}},
+        "exceptCritical":{"type":"boolean"},"hitPoints":{"type":"integer","minimum":1,"maximum":10}
+        """);
+    monster(
+        entries,
+        "regeneration",
+        "\"amount\"",
+        """
+        "amount":{"type":"string","pattern":"^[0-9]{1,3}$"},
+        "suppressedBy":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/damageType"}},
+        "delaysDeath":{"type":"boolean"}
+        """);
+    monster(
+        entries,
+        "zero_hp_rider",
+        "\"damageType\"",
+        """
+        "damageType":{"$ref":"#/$defs/damageType"},"stable":{"type":"boolean"},
+        "conditions":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":120}},
+        "durationSeconds":{"type":"integer","minimum":1,"maximum":864000}
+        """);
+    monster(
+        entries,
+        "spellcasting",
+        "\"ability\",\"level\",\"slots\",\"spells\"",
+        """
+        "ability":{"$ref":"#/$defs/ability"},"level":{"type":"integer","minimum":1,"maximum":20},
+        "saveDc":{"type":"integer","minimum":1,"maximum":30},"attackBonus":{"type":"integer","minimum":-5,"maximum":30},
+        "slots":{"type":"object","additionalProperties":false,
+         "patternProperties":{"^[1-9]$":{"type":"integer","minimum":1,"maximum":9}}},
+        "spells":{"type":"array","uniqueItems":true,"minItems":1,"items":{"$ref":"common.schema.json#/$defs/key"}}
+        """);
+    monster(entries, "legendary_resistance", "", "");
+    monster(entries, "grapple_advantage", "", "");
+    monster(entries, "advantage_near_ally", "\"roll\"", "\"roll\":{\"$ref\":\"#/$defs/rollKind\"}");
+    monster(
+        entries,
+        "extra_damage_near_ally",
+        "\"amount\"",
+        """
+        "amount":{"$ref":"common.schema.json#/$defs/roll"},"oncePerTurn":{"type":"boolean"}
+        """);
+    monster(
+        entries,
+        "surprise_attack_damage",
+        "\"amount\"",
+        "\"amount\":{\"$ref\":\"common.schema.json#/$defs/roll\"}");
+    monster(entries, "sunlight_sensitivity", "", "");
+    monster(
+        entries,
+        "keen_senses",
+        "\"senses\"",
+        """
+        "senses":{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["hearing","sight","smell"]}}
+        """);
+    monster(entries, "swarm", "", "");
+    monster(entries, "reduce_hp_max", "", "");
+    monster(entries, "rust_metal", "", "");
+    monster(entries, "corrode_item", "", "");
+    monster(
+        entries,
+        "create_creature",
+        "\"monsters\"",
+        """
+        "monsters":{"type":"array","minItems":1,"uniqueItems":true,
+         "items":{"$ref":"common.schema.json#/$defs/key"}},
+        "count":{"type":"integer","minimum":1,"maximum":20},
+        "extraPerSlot":{"type":"integer","minimum":0,"maximum":10},
+        "vanishesAtZero":{"type":"boolean"},
+        "controlSeconds":{"type":"integer","minimum":1,"maximum":31536000},
+        "controller":{"enum":["dm","caster"]}
+        """);
+    monster(
+        entries,
+        "grant_bonus_action_option",
+        "",
+        """
+        "actions":{"type":"array","minItems":1,"uniqueItems":true,
+         "items":{"enum":["dash","disengage","hide","move_and_attack"]}},
+        "afterMeleeKill":{"type":"boolean"},"attack":{"type":"string","minLength":1,"maxLength":120}
+        """);
+  }
+
+  private static void monster(
+      Map<String, Entry> entries, String name, String required, String properties) {
+    String schema =
+        "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"type\""
+            + (required.isEmpty() ? "" : "," + required)
+            + "],\"properties\":{\"type\":{\"const\":\""
+            + name
+            + "\"}"
+            + (properties.isBlank() ? "" : "," + properties.strip())
+            + "}}";
+    entries.put(name, new Entry(schema, node -> Boolean.TRUE));
   }
 
   private static final Map<String, Entry> PARTS =

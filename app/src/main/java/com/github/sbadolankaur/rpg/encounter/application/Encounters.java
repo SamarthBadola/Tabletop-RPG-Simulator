@@ -27,6 +27,9 @@ import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance.Boundary;
 import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
+import com.github.sbadolankaur.rpg.engine.monster.EncounterXp;
+import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner;
+import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner.HitPointMethod;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.time.Instant;
@@ -147,7 +150,20 @@ public class Encounters {
                               spell ->
                                   new Choice(
                                       spell.instance().toString(), spell.cast().readiedTrigger()))
-                          .toList());
+                          .toList(),
+                      entry.monster() == null
+                          ? List.of()
+                          : MonsterTraits.usableActions(
+                              content.find("monster", entry.monster()).orElseThrow().fields(),
+                              entry),
+                      entry.state().form(),
+                      entry.monster() == null
+                          ? List.of()
+                          : MonsterTraits.formKeys(
+                              content.find("monster", entry.monster()).orElseThrow().fields()),
+                      entry.state().legendaryPoints(),
+                      !MonsterTraits.effects(content, entry, "sunlight_sensitivity").isEmpty(),
+                      entry.state().inSunlight());
                 })
             .toList();
     var players =
@@ -176,26 +192,48 @@ public class Encounters {
         CombatStealth.suggestions(entries),
         conditionNames(content),
         table.phase() == Phase.FINISHED ? store.latestRecap(id).orElse(null) : null,
-        afflictions.activeCures(id).stream().collect(Collectors.groupingBy(CureChoice::target)));
+        afflictions.activeCures(id).stream().collect(Collectors.groupingBy(CureChoice::target)),
+        table.inLair() && table.phase() == Phase.ACTIVE
+            ? MonsterLairs.entries(content, entries, entry -> entry.npcVitals().health().state())
+            : List.of(),
+        EncounterXp.total(
+            entries.stream()
+                .filter(Encounters::present)
+                .filter(entry -> entry.monster() != null)
+                .map(
+                    entry ->
+                        new EncounterXp.Participant(
+                            ((Map<?, ?>)
+                                    content
+                                        .find("monster", entry.monster())
+                                        .orElseThrow()
+                                        .fields()
+                                        .get("challenge"))
+                                .get("cr"),
+                            entry.state().created(),
+                            false))
+                .toList()));
   }
 
   @Transactional(readOnly = true)
   public String currentTurn(UUID campaign, UUID actor) {
     campaigns.requireDm(campaign, actor);
     return store.list(campaign).stream()
-        .filter(table -> table.phase() == Phase.ACTIVE && table.acting() != null)
+        .filter(table -> table.phase() == Phase.ACTIVE)
         .findFirst()
         .map(
             table ->
-                store.entries(table.id()).stream()
-                    .filter(entry -> entry.id().equals(table.acting()) && present(entry))
-                    .findFirst()
-                    .map(
-                        entry ->
-                            roster
-                                .load(campaign, actor, entry, roster.content(campaign, actor))
-                                .name())
-                    .orElse(null))
+                table.lairTurn()
+                    ? "Lair"
+                    : store.entries(table.id()).stream()
+                        .filter(entry -> entry.id().equals(table.acting()) && present(entry))
+                        .findFirst()
+                        .map(
+                            entry ->
+                                roster
+                                    .load(campaign, actor, entry, roster.content(campaign, actor))
+                                    .name())
+                        .orElse(null))
         .orElse(null);
   }
 
@@ -270,13 +308,20 @@ public class Encounters {
           if (existing != null && present(existing)) throw EncounterCommands.invalid();
 
           Integer shared = null;
-          if (active && form.monster() != null && form.count() > 1)
+          if (active && form.monster() != null && form.count() > 1 && !form.created())
             context.preflight(List.of("groupInitiative"));
+          if (form.created() && form.monster() == null) throw EncounterCommands.invalid();
+          if (form.controller() != null
+              && (!form.created() || !campaigns.isMember(campaign, form.controller())))
+            throw EncounterCommands.invalid();
+          // A group made at once rolls once and acts as one entry (RS-MON-039).
           boolean group =
               active
                   && form.monster() != null
                   && form.count() > 1
-                  && context.setting("groupInitiative", Boolean.class);
+                  && (form.created() || context.setting("groupInitiative", Boolean.class));
+          var monster =
+              form.monster() == null ? null : roster.monster(context.content, form.monster());
           var added = new ArrayList<UUID>();
           for (int i = 0; i < form.count(); i++) {
             var tactics =
@@ -295,19 +340,39 @@ public class Encounters {
             }
             UUID row = ServerIds.at(Instant.now());
             Vitals npc = null;
-            if (form.monster() != null) {
-              int maximum =
-                  roster
-                      .monster(context.content, form.monster())
-                      .path("hp")
-                      .path("average")
-                      .asInt();
+            if (monster != null) {
+              var hp = monster.path("hp");
+              var starting =
+                  MonsterSpawner.hitPoints(
+                      hp.path("average").asInt(),
+                      hp.path("dice").asString(),
+                      HitPointMethod.valueOf(context.setting("monsterHp", String.class)),
+                      context.random());
+              int maximum = starting.maximum();
               npc = new Vitals(CombatHealth.of(maximum, maximum, 0), null, Set.of());
+              if (starting.roll() != null) context.dice("Monster hit points", row, starting.roll());
             }
             int ordinal =
                 context.entries.values().stream().mapToInt(Entry::ordinal).max().orElse(0) + 1;
             var entry =
-                new Entry(row, form.character(), form.monster(), ordinal, null, null, tactics, npc);
+                new Entry(
+                    row,
+                    form.character(),
+                    form.monster(),
+                    ordinal,
+                    null,
+                    null,
+                    tactics,
+                    npc,
+                    monster == null
+                        ? null
+                        : MonsterTraits.initial(
+                                context
+                                    .content
+                                    .find("monster", form.monster())
+                                    .orElseThrow()
+                                    .fields())
+                            .created(form.created(), form.controller()));
             context.add(entry);
             var creature = context.creature(row);
             if (active) {
@@ -331,7 +396,7 @@ public class Encounters {
         });
   }
 
-  private static void scheduleArrival(Context context, UUID row, boolean nextRound) {
+  static void scheduleArrival(Context context, UUID row, boolean nextRound) {
     var entry = context.entries.get(row);
     var current = context.entries.get(context.table.acting());
     boolean passed = current != null && ORDER.compare(entry, current) <= 0;
@@ -381,6 +446,7 @@ public class Encounters {
           if (context.table.phase() != Phase.SETUP)
             throw new CampaignException(Code.ENCOUNTER_STARTED);
           if (store.hasRunning(cp, id)) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
+          context.joinQueuedCreatures();
           if (context.entries.size() < 2 || !context.entries.keySet().containsAll(chosen))
             throw EncounterCommands.invalid();
           if (context.entries.values().stream()
@@ -419,7 +485,7 @@ public class Encounters {
         });
   }
 
-  private static int initiative(Context context, UUID id, int modifier, RollMode mode) {
+  static int initiative(Context context, UUID id, int modifier, RollMode mode) {
     var roll = CombatRolls.d20("Initiative modifier", modifier, mode, context.random());
     context.dice("Initiative", id, roll);
     context.recharge(
@@ -428,7 +494,7 @@ public class Encounters {
     return roll.total();
   }
 
-  private static void assignInitiative(Context context, Entry entry, int initiative) {
+  static void assignInitiative(Context context, Entry entry, int initiative) {
     for (var other : List.copyOf(context.entries.values())) {
       if (other.id().equals(entry.id()) || !present(other)) continue;
       if (Integer.valueOf(initiative).equals(other.initiative()))
@@ -482,6 +548,64 @@ public class Encounters {
         });
   }
 
+  public Reply lairAction(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, MonsterLairs.Use use) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "lair-actions",
+        use,
+        true,
+        context -> MonsterLairs.execute(context, use));
+  }
+
+  public Reply monsterAction(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, MonsterActions.Use use) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "monster-actions", use, true, context -> {});
+  }
+
+  public record FormChange(UUID actorId, String form) {}
+
+  public record Sunlight(UUID combatantId, boolean inSunlight) {}
+
+  /** Lighting is a DM-set flag in version 1 (E-132); a creature with sensitivity reads it. */
+  public Reply sunlight(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, Sunlight setting) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "sunlight",
+        setting,
+        false,
+        context -> {
+          var entry = context.entries.get(setting.combatantId());
+          if (entry == null || entry.monster() == null || !present(entry))
+            throw EncounterCommands.invalid();
+          context.update(entry.state(entry.state().inSunlight(setting.inSunlight())));
+          context.dm(
+              "SunlightSet", Map.of("combatantId", entry.id(), "inSunlight", setting.inSunlight()));
+        });
+  }
+
+  /** Changing form takes an action (RS-MON-024). Nothing else about the stat block is swapped. */
+  public Reply formChange(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, FormChange change) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "form-changes",
+        change,
+        true,
+        context -> MonsterTraits.changeForm(context, change.actorId(), change.form()));
+  }
+
   public Reply endTurn(UUID cp, UUID id, UUID actor, Envelope envelope, UUID combatant) {
     return commands.run(
         cp,
@@ -495,6 +619,12 @@ public class Encounters {
   }
 
   static void resolveEndTurn(Context context, UUID combatant) {
+    if (context.table.lairTurn() && combatant == null) {
+      context.dm("LairTurnEnded", Map.of());
+      nextTurn(context);
+      return;
+    }
+    if (combatant == null) throw new CampaignException(Code.NOT_YOUR_TURN);
     var entry = context.acting(combatant).entry();
     if (!ties(context.entries.values()).isEmpty()) throw EncounterCommands.invalid();
     var current = context.creature(combatant);
@@ -507,6 +637,7 @@ public class Encounters {
     CombatSpellcasting.expireDelayed(context, combatant);
     CombatEffects.expire(context, combatant, Boundary.END);
     context.dm("TurnEnded", Map.of("combatantId", combatant));
+    LegendaryActions.afterTurnEnd(context, combatant);
     nextTurn(context);
   }
 
@@ -595,12 +726,20 @@ public class Encounters {
     int round = context.table.round();
     long previous = context.seconds;
     var possible = eligible(remaining, round);
+    if (MonsterLairs.due(context, remaining, possible, round)) {
+      MonsterLairs.start(context, round, previous);
+      return;
+    }
     if (possible.isEmpty()) {
       round++;
       long seconds = context.setting("roundAdvanceSeconds", Long.class);
       context.seconds = Math.addExact(context.seconds, seconds);
       context.dm("RoundEnded", Map.of("advanceSeconds", seconds));
       possible = eligible(remaining, round);
+      if (MonsterLairs.due(context, remaining, possible, round)) {
+        MonsterLairs.start(context, round, previous);
+        return;
+      }
     }
     Entry next = possible.getFirst();
     context.update(next.tactics(next.tactics().start(round)));
@@ -611,8 +750,10 @@ public class Encounters {
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
     ThrownItems.atTurnStart(context, next.id());
     SpellConditions.startTurn(context, next.id());
+    MonsterTraits.startOfTurn(context, next.id());
     var creature = context.creature(next.id());
-    if (creature.vitals().health().state() == State.DYING) {
+    if (creature.vitals().health().state() == State.DYING
+        && !creature.entry().state().dyingByTrait()) {
       context.update(creature.entry().tactics(creature.entry().tactics().deathSave(true)));
     }
   }
@@ -677,7 +818,37 @@ public class Encounters {
       boolean surprised,
       DeathMode deathMode,
       List<UUID> hiddenFrom,
-      List<UUID> caughtOffGuard) {
+      List<UUID> caughtOffGuard,
+      boolean created,
+      UUID controller) {
+    public Join(
+        UUID character,
+        String monster,
+        int count,
+        RollMode mode,
+        Integer fixed,
+        boolean nextRound,
+        String condition,
+        boolean surprised,
+        DeathMode deathMode,
+        List<UUID> hiddenFrom,
+        List<UUID> caughtOffGuard) {
+      this(
+          character,
+          monster,
+          count,
+          mode,
+          fixed,
+          nextRound,
+          condition,
+          surprised,
+          deathMode,
+          hiddenFrom,
+          caughtOffGuard,
+          false,
+          null);
+    }
+
     public Join {
       hiddenFrom = List.copyOf(hiddenFrom);
       caughtOffGuard = List.copyOf(caughtOffGuard);
@@ -701,7 +872,19 @@ public class Encounters {
       Set<UUID> surpriseSuggestions,
       Map<String, String> conditionNames,
       Recap recap,
-      Map<UUID, List<CureChoice>> cureChoices) {}
+      Map<UUID, List<CureChoice>> cureChoices,
+      List<MonsterLairs.Source> lairSources,
+      long encounterXp) {
+    public int lairOrderIndex() {
+      if (lairSources.isEmpty() && !table.lairTurn()) return -1;
+      return (int)
+          combatants.stream()
+              .takeWhile(
+                  entry ->
+                      entry.initiative() != null && entry.initiative() >= MonsterLairs.INITIATIVE)
+              .count();
+    }
+  }
 
   public record Recap(int rounds, List<String> fallen, Map<String, Integer> resourcesSpent) {}
 
@@ -725,7 +908,13 @@ public class Encounters {
       boolean concentrating,
       List<Choice> removableSpellEffects,
       List<Choice> delayedSpells,
-      List<Choice> readiedSpells) {}
+      List<Choice> readiedSpells,
+      List<String> monsterActions,
+      String form,
+      List<String> forms,
+      int legendaryPoints,
+      boolean sunlightSensitive,
+      boolean inSunlight) {}
 
   public record PlayerEvent(String type, String text, long gameSeconds, int round) {}
 }

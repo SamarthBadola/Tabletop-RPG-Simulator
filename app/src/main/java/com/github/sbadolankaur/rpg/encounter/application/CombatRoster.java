@@ -69,6 +69,10 @@ class CombatRoster {
     characterStore.groundItem(encounter, id, item);
   }
 
+  void groundCorrosion(UUID encounter, UUID item, int corrosion) {
+    characterStore.groundCorrosion(encounter, item, corrosion);
+  }
+
   boolean removeGroundItem(UUID encounter, UUID item) {
     return characterStore.removeGroundItem(encounter, item);
   }
@@ -521,31 +525,11 @@ class CombatRoster {
     for (var action : monster.path("actions")) {
       var attack = action.path("attack");
       if (attack.isMissingNode()) continue;
-      boolean ranged = attack.path("kind").asString().startsWith("ranged");
-      int normal =
-          ranged ? attack.path("range").path("normal").asInt(5) : attack.path("reach").asInt(5);
-      var dice =
-          attack
-              .path("hits")
-              .valueStream()
-              .map(
-                  hit ->
-                      new DamageDice(
-                          hit.path("roll").asString(), hit.path("damageType").asString()))
-              .toList();
       attacks.add(
-          new AttackOption(
+          MonsterActions.attack(
               entry.monster() + "-attack-" + count++,
-              action.path("name").asString(),
-              Integer.parseInt(attack.path("bonus").asString()),
-              20,
-              ranged,
-              normal,
-              ranged ? attack.path("range").path("long").asInt(normal) : normal,
-              false,
-              false,
-              attack.path("kind").asString().endsWith("spell"),
-              dice));
+              json.convertValue(action, Map.class),
+              Integer.parseInt(attack.path("bonus").asString())));
     }
     var modifiers =
         monster
@@ -567,13 +551,14 @@ class CombatRoster {
         .path("skills")
         .properties()
         .forEach(pair -> skills.put(pair.getKey(), pair.getValue().asInt()));
+    JsonNode form = formNode(monster, entry.state().form());
     return new Creature(
         entry,
         monster.path("name").asString(),
         null,
-        monster.path("ac").path("value").asInt(),
+        (form.path("ac").isMissingNode() ? monster : form).path("ac").path("value").asInt(),
         abilities.get(Ability.DEX),
-        monster.path("speeds").path("walk").asInt(),
+        (form.path("speeds").isMissingNode() ? monster : form).path("speeds").path("walk").asInt(),
         monster.path("hp").path("average").asInt(),
         true,
         false,
@@ -598,9 +583,28 @@ class CombatRoster {
             .map(JsonNode::asString)
             .collect(Collectors.toUnmodifiableSet()),
         entry.tactics().deathMode() == null ? DeathMode.DIE_AT_ZERO : entry.tactics().deathMode(),
-        Set.of(),
+        bonusActionMoves(monster),
         false,
         Map.of());
+  }
+
+  /** Nimble Escape and its kind (RS-MON-017): a bonus-action Disengage or Hide. */
+  private static Set<String> bonusActionMoves(JsonNode monster) {
+    var moves = new java.util.TreeSet<String>();
+    for (var trait : monster.path("traits"))
+      for (var effect : trait.path("effects"))
+        if (effect.path("type").asString().equals("grant_bonus_action_option"))
+          for (var action : effect.path("actions")) {
+            String name = action.asString();
+            if (name.equals("disengage") || name.equals("hide")) moves.add("monster:bonus-" + name);
+          }
+    return Set.copyOf(moves);
+  }
+
+  /** The form's own armor class and speeds replace the base ones; nothing else changes (E-124). */
+  private static JsonNode formNode(JsonNode monster, String key) {
+    for (var form : monster.path("forms")) if (form.path("key").asString().equals(key)) return form;
+    return tools.jackson.databind.node.MissingNode.getInstance();
   }
 
   void writePlayer(Creature current, Vitals next) {
@@ -634,7 +638,7 @@ class CombatRoster {
 
   Map<Integer, Integer> spentSlots(Creature creature) {
     return creature.entry().character() == null
-        ? Map.of()
+        ? MonsterSpellcasting.spent(creature.entry())
         : characterStore.spentSlots(creature.entry().character());
   }
 

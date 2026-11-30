@@ -7,27 +7,73 @@ import java.util.UUID;
 
 /** One source of a condition. Its end is an absolute deadline or an event. */
 public record ConditionInstance(
-    String key, UUID source, End end, Long creationOrder, SpellTag spell) {
+    String key, UUID source, End end, Long creationOrder, SpellTag spell, Escape escape) {
   public ConditionInstance {
     Objects.requireNonNull(key);
     if (end == null) end = End.untilDispelled();
     if (creationOrder == null) creationOrder = 0L;
   }
 
+  public ConditionInstance(String key, UUID source, End end, Long creationOrder, SpellTag spell) {
+    this(key, source, end, creationOrder, spell, null);
+  }
+
   public ConditionInstance(String key, UUID source, End end) {
-    this(key, source, end, 0L, null);
+    this(key, source, end, 0L, null, null);
   }
 
   public ConditionInstance(String key, UUID source, End end, Long creationOrder) {
-    this(key, source, end, creationOrder, null);
+    this(key, source, end, creationOrder, null, null);
   }
 
   public ConditionInstance created(long order) {
-    return new ConditionInstance(key, source, end, order, spell);
+    return new ConditionInstance(key, source, end, order, spell, escape);
   }
 
   public ConditionInstance fromSpell(SpellTag tag) {
-    return new ConditionInstance(key, source, end, creationOrder, tag);
+    return new ConditionInstance(key, source, end, creationOrder, tag, escape);
+  }
+
+  /** The way out of a restraint a monster causes (RS-MON-025, RS-MON-027). */
+  public ConditionInstance escaping(Escape way) {
+    return new ConditionInstance(key, source, end, creationOrder, spell, way);
+  }
+
+  /**
+   * An ability check against a difficulty class that frees the creature, with disadvantage for
+   * Adhesive, and optionally an object (a web) that frees it when its hit points are gone.
+   */
+  public record Escape(
+      com.github.sbadolankaur.rpg.engine.kernel.Ability ability,
+      int dc,
+      boolean disadvantage,
+      WebObject object) {
+    public Escape {
+      Objects.requireNonNull(ability);
+      if (dc < 1 || dc > 40) throw new IllegalArgumentException("Escape DC out of range");
+    }
+  }
+
+  /** The object that holds a creature: armor class, hit points, vulnerabilities and immunities. */
+  public record WebObject(
+      String name,
+      int armorClass,
+      int hitPoints,
+      java.util.List<String> vulnerable,
+      java.util.List<String> immune) {
+    public WebObject {
+      vulnerable = vulnerable == null ? java.util.List.of() : java.util.List.copyOf(vulnerable);
+      immune = immune == null ? java.util.List.of() : java.util.List.copyOf(immune);
+      if (hitPoints < 0) throw new IllegalArgumentException("Negative object hit points");
+    }
+
+    /** Hit points left after damage of one type: vulnerability doubles it, immunity removes it. */
+    public WebObject damaged(String damageType, int amount) {
+      int taken =
+          immune.contains(damageType) ? 0 : vulnerable.contains(damageType) ? amount * 2 : amount;
+      return new WebObject(
+          name, armorClass, Math.max(0, hitPoints - Math.max(0, taken)), vulnerable, immune);
+    }
   }
 
   public boolean internal() {
@@ -54,7 +100,7 @@ public record ConditionInstance(
   }
 
   public ConditionInstance until(End next) {
-    return new ConditionInstance(key, source, next, creationOrder, spell);
+    return new ConditionInstance(key, source, next, creationOrder, spell, escape);
   }
 
   public ConditionInstance(String key, UUID source) {

@@ -288,6 +288,12 @@ public class CombatSpellcasting {
   }
 
   static void support(Context context, Support request) {
+    if (request.webTarget() != null) {
+      if (request.amount() == null) throw invalid("amount", "REQUIRED");
+      SpellConditions.strikeWeb(
+          context, request.webTarget(), request.damageType(), request.amount());
+      return;
+    }
     if (request.actor() == null) throw invalid("actorId", "INCORRECT");
     if (request.wakeTarget() == null) SpellConditions.escapeWeb(context, request.actor());
     else SpellConditions.shake(context, request.actor(), request.wakeTarget());
@@ -331,7 +337,8 @@ public class CombatSpellcasting {
         SpellMaterials.select(
             context.content, context.inventory(caster), spell, request.materialItemId());
     if (itemCast == null) {
-      if (!componentsAvailable(context, caster, spell, casting.classKey(), material.item()))
+      if (caster.entry().monster() == null
+          && !componentsAvailable(context, caster, spell, casting.classKey(), material.item()))
         throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
       if (!context.proficientArmor(caster))
         throw new CampaignException(Code.CAST_ARMOR_NOT_PROFICIENT);
@@ -536,6 +543,8 @@ public class CombatSpellcasting {
   }
 
   static Caster known(Context context, Creature creature, SpellDefinition spell) {
+    if (creature.entry().monster() != null)
+      return MonsterSpellcasting.profile(context, creature, spell);
     for (var spellSelection : context.spells(creature)) {
       if (!spellSelection.castable() || !spellSelection.spellKey().equals(spell.key())) continue;
       String cls = spellSelection.classKey();
@@ -906,6 +915,8 @@ public class CombatSpellcasting {
         SpellRemedies.dispel(context, request, caster, slot, effect);
       } else if (type.equals("revive")) {
         SpellRemedies.revive(context, targets.getFirst());
+      } else if (type.equals("create_creature")) {
+        MonsterSpawns.create(context, request, spell, slot, effect);
       } else if (type.equals("teleport")) {
         context.dm("TeleportResolved", Map.of("combatantId", request.actor(), "distanceLimit", 30));
       } else if (type.equals("hp_pool")) {
@@ -1091,7 +1102,7 @@ public class CombatSpellcasting {
             && context.setting("temporaryHpAbsorbsDeathSaveFailure", Boolean.class);
     var after =
         creature.vitals().health().damage(amount, critical, creature.deathMode(), false, absorb);
-    context.health(creature, after.health());
+    MonsterTraits.applyDamage(context, creature, after, Map.of(type, amount), critical);
     context.dm(
         amount > 0 ? "DamageTaken" : "DamageBlocked",
         Map.of(
@@ -1179,7 +1190,12 @@ public class CombatSpellcasting {
 
   public record Concentration(UUID caster, Integer dc) {}
 
-  public record Support(UUID actor, UUID wakeTarget) {}
+  public record Support(
+      UUID actor, UUID wakeTarget, UUID webTarget, Integer amount, String damageType) {
+    public Support(UUID actor, UUID wakeTarget) {
+      this(actor, wakeTarget, null, null, null);
+    }
+  }
 
   public record ApplyRoll(UUID rollId, UUID targetId, Integer amount, String damageType) {}
 
@@ -1212,7 +1228,10 @@ public class CombatSpellcasting {
           UUID itemId,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          UUID identifyItemId) {
+          UUID identifyItemId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String creatureKey) {
     public Cast {
       targetIds = List.copyOf(targetIds);
       sculptedTargetIds =

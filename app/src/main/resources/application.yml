@@ -16,6 +16,10 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
   thymeleaf:
     cache: true
     check-template: true
@@ -23,6 +27,7 @@ spring:
 
 app:
   instance-key: ${APP_INSTANCE_KEY}
+  asset-dir: ${APP_ASSET_DIR:/data/assets}
 
 server:
   shutdown: graceful

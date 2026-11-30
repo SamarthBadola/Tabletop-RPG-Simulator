@@ -329,6 +329,10 @@ public class EncounterCommands {
       SpellPayments payments) {}
 
   public Reply create(UUID campaign, UUID actor, Envelope envelope, String name) {
+    return create(campaign, actor, envelope, name, false);
+  }
+
+  public Reply create(UUID campaign, UUID actor, Envelope envelope, String name, boolean inLair) {
     campaigns.requireDm(campaign, actor);
     String title = name == null ? "" : name.strip();
     if (title.isEmpty() || title.codePointCount(0, title.length()) > 80) throw invalid();
@@ -337,10 +341,10 @@ public class EncounterCommands {
         actor,
         envelope,
         CampaignCommands.Kind.ENCOUNTER_CREATE,
-        title,
+        inLair ? Map.of("name", title, "inLair", true) : title,
         clock -> {
           UUID id = ServerIds.at(Instant.now());
-          store.create(campaign, id, title);
+          store.create(campaign, id, title, inLair);
           return CampaignCommands.Change.unchanged(clock, Map.of("encounterId", id));
         });
   }
@@ -400,6 +404,8 @@ public class EncounterCommands {
         || request instanceof CombatSpellcasting.ApplyRoll
         || request instanceof CombatSpellcasting.CompleteDelayed
         || request instanceof CombatSpellcasting.TriggerReadied
+        || request instanceof MonsterLairs.Use
+        || request instanceof MonsterActions.Use
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -422,7 +428,10 @@ public class EncounterCommands {
               request instanceof CombatSpellcasting.Support support ? support : null,
               request instanceof CombatSpellcasting.ApplyRoll application ? application : null,
               request instanceof CombatSpellcasting.CompleteDelayed completion ? completion : null,
-              request instanceof CombatSpellcasting.TriggerReadied trigger ? trigger : null);
+              request instanceof CombatSpellcasting.TriggerReadied trigger ? trigger : null,
+              endTurn && request == null,
+              request instanceof MonsterLairs.Use lair ? lair : null,
+              request instanceof MonsterActions.Use monsterAction ? monsterAction : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -673,7 +682,10 @@ public class EncounterCommands {
             saved.support(),
             saved.applyRoll(),
             saved.completeDelayed(),
-            saved.triggerReadied());
+            saved.triggerReadied(),
+            saved.lairEnd(),
+            saved.lair(),
+            saved.monsterAction());
     var next =
         new Window(
             id,
@@ -777,7 +789,10 @@ public class EncounterCommands {
       CombatSpellcasting.Support support,
       CombatSpellcasting.ApplyRoll applyRoll,
       CombatSpellcasting.CompleteDelayed completeDelayed,
-      CombatSpellcasting.TriggerReadied triggerReadied) {
+      CombatSpellcasting.TriggerReadied triggerReadied,
+      boolean lairEnd,
+      MonsterLairs.Use lair,
+      MonsterActions.Use monsterAction) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -787,9 +802,11 @@ public class EncounterCommands {
       if (triggerReadied != null) return "readied-spell-triggers";
       if (action != null) return "attack";
       if (move != null) return "move";
+      if (lair != null) return "lair-actions";
+      if (monsterAction != null) return "monster-actions";
       if (check != null) return check.save() ? "save" : "check";
       if (feature != null) return "turn-unholy";
-      return endTurn != null ? "end-turn" : "death-save";
+      return endTurn != null || lairEnd ? "end-turn" : "death-save";
     }
 
     void resolve(Context context) {
@@ -802,9 +819,11 @@ public class EncounterCommands {
       else if (triggerReadied != null) CombatSpellcasting.triggerReadied(context, triggerReadied);
       else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
+      else if (lair != null) MonsterLairs.execute(context, lair);
+      else if (monsterAction != null) MonsterActions.run(context, monsterAction);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
-      else if (endTurn != null) Encounters.resolveEndTurn(context, endTurn);
+      else if (endTurn != null || lairEnd) Encounters.resolveEndTurn(context, endTurn);
       else Encounters.resolveExplicitDeathSave(context, deathSave);
     }
   }
@@ -863,8 +882,13 @@ public class EncounterCommands {
     UUID rootActionId;
     UUID spellEffectSource;
 
+    /** Set while a creature tries to escape an Adhesive grapple: its checks have disadvantage. */
+    String escapeDisadvantage;
+
     private int spellCasts;
     private int damageInstances;
+    int lastDamage;
+    UUID chosenItem;
     final long clockVersion;
     private final Map<UUID, EncounterUndo.Snapshot> originals = new LinkedHashMap<>();
     private boolean captureUndo = true;
@@ -992,6 +1016,10 @@ public class EncounterCommands {
           : String.valueOf(content.find("monster", monster).orElseThrow().fields().get("type"));
     }
 
+    List<EncounterStore.Event> lairEvents(int sinceRound) {
+      return store.lairEvents(table.id(), sinceRound);
+    }
+
     Creature acting(UUID id) {
       if (table.phase() != EncounterState.Phase.ACTIVE || id == null || !id.equals(table.acting()))
         throw new CampaignException(Code.NOT_YOUR_TURN);
@@ -1088,6 +1116,42 @@ public class EncounterCommands {
       write(() -> store.add(encounter, entry));
     }
 
+    void queueCreatures(
+        String monster, int count, UUID controller, MonsterSpawns.Tie tie, String spell) {
+      UUID campaign = table.campaign();
+      UUID id = ServerIds.at(Instant.now());
+      // One familiar at a time: a new cast replaces the one that is still waiting.
+      if (tie.vanishes() && controller != null)
+        write(() -> store.clearQueuedCreatures(campaign, controller, spell));
+      write(
+          () ->
+              store.queueCreature(
+                  campaign,
+                  id,
+                  monster,
+                  count,
+                  controller,
+                  tie.vanishes(),
+                  tie.controlUntil(),
+                  spell));
+      dm("CreatureQueued", Map.of("monsterKey", monster, "count", count, "spellKey", spell));
+    }
+
+    /** Creatures that spells made outside an encounter join when the encounter starts. */
+    void joinQueuedCreatures() {
+      UUID campaign = table.campaign();
+      var queued = store.queuedCreatures(campaign);
+      if (queued.isEmpty()) return;
+      for (var creature : queued)
+        MonsterSpawns.spawn(
+            this,
+            creature.monster(),
+            creature.count(),
+            creature.controller(),
+            new MonsterSpawns.Tie(creature.vanishes(), null, creature.controlUntil()));
+      write(() -> store.clearQueuedCreatures(campaign));
+    }
+
     void remove(UUID id) {
       remember(id);
       entries.remove(id);
@@ -1102,6 +1166,9 @@ public class EncounterCommands {
 
     void exhaustion(Creature current, int level) {
       if (level < 0 || level > 6) throw invalid();
+      // A creature immune to exhaustion gains no level of it (monster condition immunities).
+      if (level > current.vitals().exhaustion()
+          && current.immunities().contains("srd-5.1:exhaustion")) return;
       var old = current.vitals().health();
       int max =
           com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
@@ -1118,6 +1185,23 @@ public class EncounterCommands {
     private Vitals health(Creature current, CombatHealth next, int exhaustion) {
       remember(current.entry().id());
       var before = current.vitals();
+      if (!MonsterTraits.effects(this, current.entry(), "swarm").isEmpty()
+          && (next.current() > before.health().current()
+              || next.temporary() > before.health().temporary())) {
+        // A swarm cannot regain hit points or gain temporary hit points (RS-MON-023).
+        next =
+            new CombatHealth(
+                Math.min(next.current(), before.health().current()),
+                next.maximum(),
+                Math.min(next.temporary(), before.health().temporary()),
+                next.current() > before.health().current() ? before.health().state() : next.state(),
+                next.current() > before.health().current()
+                    ? before.health().successes()
+                    : next.successes(),
+                next.current() > before.health().current()
+                    ? before.health().failures()
+                    : next.failures());
+      }
       var conditions = new HashSet<>(before.conditions());
       Long recoveryAt = null;
       long recoveryOrder = 0;
@@ -1178,8 +1262,9 @@ public class EncounterCommands {
 
     void vitals(Creature current, Vitals next) {
       remember(current.entry().id());
-      if (com.github.sbadolankaur.rpg.engine.spell.SpellHealth.aidBonus(current.vitals().effects())
-          != com.github.sbadolankaur.rpg.engine.spell.SpellHealth.aidBonus(next.effects())) {
+      if (com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximumShift(
+              current.vitals().effects())
+          != com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximumShift(next.effects())) {
         var health =
             com.github.sbadolankaur.rpg.engine.spell.SpellHealth.adjust(
                 next.health(),
@@ -1296,7 +1381,7 @@ public class EncounterCommands {
                 roster.spentSlots(caster), baseline.spellTurn(), baseline.reactionAvailable());
           });
       if (level > 0) spellSlot(caster, level, count);
-      update(caster.entry().tactics(tactics));
+      update(entries.get(id).tactics(tactics));
       paidSpells.put(
           id,
           new SpellPayment(spellSlots(caster), tactics.spellTurn(), tactics.reactionAvailable()));
@@ -1322,6 +1407,19 @@ public class EncounterCommands {
       groundedItems.add(id);
       write(() -> roster.groundItem(encounter, id, item));
       return id;
+    }
+
+    void corrodeGroundItem(UUID item, int corrosion) {
+      UUID encounter = table.id();
+      write(() -> roster.groundCorrosion(encounter, item, corrosion));
+    }
+
+    /**
+     * A thrown item that a rust monster destroyed: it never lands, so undo has nothing to remove.
+     */
+    void destroyGroundItem(UUID item) {
+      groundedItems.remove(item);
+      removeGroundItem(item);
     }
 
     void removeGroundItem(UUID item) {
@@ -1454,10 +1552,14 @@ public class EncounterCommands {
             .slots()
             .forEach(
                 (level, used) -> {
-                  if (used != baseline.getOrDefault(level, 0))
+                  if (used != baseline.getOrDefault(level, 0)
+                      && creature.entry().character() != null)
                     roster.spellSlot(creature, level, used);
                 });
         var stored = storedEntries.get(id);
+        if (stored.character() == null)
+          for (var slot : payment.slots().entrySet())
+            stored = MonsterSpellcasting.withSlot(stored, slot.getKey(), slot.getValue());
         if (!scene)
           store.update(
               stored.tactics(
@@ -1507,7 +1609,9 @@ public class EncounterCommands {
         else slots.put(level, used);
         pendingSlots.put(id, Map.copyOf(slots));
       }
-      write(() -> roster.spellSlot(creature, level, used));
+      if (creature.entry().character() == null)
+        update(MonsterSpellcasting.withSlot(entries.get(id), level, used));
+      else write(() -> roster.spellSlot(creature, level, used));
     }
 
     boolean alwaysPass(Creature creature, String feature) {

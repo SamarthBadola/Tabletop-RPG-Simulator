@@ -14,5 +14,6 @@
     "proficiencyGroup": "martial",
     "damage": "1d8",
     "damageType": "bludgeoning"
-  }
+  },
+  "metal": true
 }

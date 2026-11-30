@@ -682,6 +682,29 @@
               },
               "minItems": 1,
               "x-visibility": "dm"
+            },
+            "bloodiedHits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "roll": {
+                    "$ref": "common.schema.json#/$defs/roll",
+                    "x-visibility": "dm"
+                  },
+                  "damageType": {
+                    "$ref": "vocabulary.json#/$defs/damageType",
+                    "x-visibility": "dm"
+                  }
+                },
+                "required": [
+                  "roll",
+                  "damageType"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "x-visibility": "dm"
             }
           },
           "required": [
@@ -731,6 +754,11 @@
           "$ref": "common.schema.json#/$defs/limit",
           "x-visibility": "dm"
         },
+        "noRepeat": {
+          "type": "boolean",
+          "default": false,
+          "x-visibility": "dm"
+        },
         "cost": {
           "type": "integer",
           "minimum": 1,
@@ -754,6 +782,16 @@
             "maxLength": 120
           },
           "minItems": 0,
+          "x-visibility": "dm"
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "minItems": 1,
           "x-visibility": "dm"
         }
       },

@@ -98,7 +98,9 @@ class EncounterController {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
     if (form.optional("mapId") != null) throw invalid();
-    var result = commands.create(campaign, actor, form.envelope(), form.optional("name"));
+    var result =
+        commands.create(
+            campaign, actor, form.envelope(), form.optional("name"), form.flag("inLair"));
     return CampaignWeb.go(
         request, path(campaign, UUID.fromString(result.data().path("encounterId").asString())));
   }
@@ -151,7 +153,9 @@ class EncounterController {
                 form.flag("surprised"),
                 form.choice("deathMode", DeathMode.class, null),
                 form.ids("obscuredFromIds"),
-                form.ids("caughtOffGuardIds")));
+                form.ids("caughtOffGuardIds"),
+                form.flag("created"),
+                form.uuid("controllerId")));
     return updated(campaign, id, actor, request, model, result, "turn-order");
   }
 
@@ -218,6 +222,107 @@ class EncounterController {
             actor,
             form.envelope(),
             new Encounters.Tie(form.ids("order"), form.flag("rollOff"))),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/monster-actions")
+  Object monsterAction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var use =
+        new com.github.sbadolankaur.rpg.encounter.application.MonsterActions.Use(
+            form.uuid("actorId"),
+            form.optional("actionName"),
+            java.util.Objects.requireNonNullElse(fields.get("attackNames"), List.<String>of()),
+            form.ids("targetIds"),
+            form.optional("allyNearTarget") == null ? null : form.flag("allyNearTarget"),
+            form.uuid("itemId"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.monsterAction(campaign, id, actor, form.envelope(), use),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/sunlight-settings")
+  Object sunlight(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.sunlight(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.Sunlight(form.uuid("combatantId"), form.flag("inSunlight"))),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/form-changes")
+  Object formChange(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.formChange(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.FormChange(form.uuid("actorId"), form.optional("form"))),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/lair-actions")
+  Object lairAction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var use =
+        new com.github.sbadolankaur.rpg.encounter.application.MonsterLairs.Use(
+            form.spellChoiceId("creatureId"), form.optional("optionName"), form.ids("targetIds"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.lairAction(campaign, id, actor, form.envelope(), use),
         "workspace");
   }
 
@@ -363,7 +468,8 @@ class EncounterController {
         trigger,
         form.spellChoiceId("materialItemId"),
         form.spellChoiceId("itemId"),
-        form.spellChoiceId("identifyItemId"));
+        form.spellChoiceId("identifyItemId"),
+        form.optional("creatureKey"));
   }
 
   @PostMapping("/{id}/readied-spell-triggers")
@@ -436,7 +542,7 @@ class EncounterController {
         "workspace");
   }
 
-  @PostMapping("/{id}/{operation:wake-ups|web-escapes}")
+  @PostMapping("/{id}/{operation:wake-ups|web-escapes|web-strikes}")
   Object spellSupport(
       @PathVariable UUID campaign,
       @PathVariable UUID id,
@@ -449,7 +555,8 @@ class EncounterController {
     var form = new Fields(fields);
     UUID target = form.uuid("targetId");
     boolean waking = operation.equals("wake-ups");
-    if (waking != (target != null))
+    boolean striking = operation.equals("web-strikes");
+    if (!striking && waking != (target != null))
       throw new CampaignException(new CampaignException.FieldError("targetId", "INCORRECT"));
     return updated(
         campaign,
@@ -462,7 +569,10 @@ class EncounterController {
             id,
             dm,
             form.envelope(),
-            new CombatSpellcasting.Support(form.uuid("actorId"), target)),
+            striking
+                ? new CombatSpellcasting.Support(
+                    null, null, target, form.integer("amount"), form.optional("damageType"))
+                : new CombatSpellcasting.Support(form.uuid("actorId"), target)),
         "workspace");
   }
 
@@ -968,7 +1078,8 @@ class EncounterController {
                 form.flag("requiresSight"),
                 form.flag("requiresHearing"),
                 form.flag("fearSourceVisible"),
-                form.optionalFlag("bonusAction")));
+                form.optionalFlag("bonusAction"),
+                form.optional("sense")));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 

@@ -1,0 +1,32 @@
+{
+  "kind": "monster",
+  "key": "step7-test:text-lair-sentinel",
+  "name": "Text-only lair sentinel",
+  "size": "medium",
+  "type": "construct",
+  "alignment": "unaligned",
+  "ac": {
+    "value": 10
+  },
+  "hp": {
+    "dice": "4d8",
+    "average": 18
+  },
+  "speeds": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 10,
+    "dex": 10,
+    "con": 10,
+    "int": 10,
+    "wis": 10,
+    "cha": 10
+  },
+  "challenge": {
+    "cr": 1,
+    "xp": 200,
+    "proficiencyBonus": 2
+  },
+  "lairActions": "The sentinel makes the stone floor resonate."
+}

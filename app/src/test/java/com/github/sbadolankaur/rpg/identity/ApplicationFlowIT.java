@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -74,6 +75,17 @@ class ApplicationFlowIT {
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
     registry.add("app.instance-key", () -> INSTANCE_KEY);
+    registry.add("app.asset-dir", () -> ASSETS.toString());
+  }
+
+  private static final java.nio.file.Path ASSETS = temporaryAssetDirectory();
+
+  private static java.nio.file.Path temporaryAssetDirectory() {
+    try {
+      return java.nio.file.Files.createTempDirectory("rpg-assets");
+    } catch (java.io.IOException failure) {
+      throw new java.io.UncheckedIOException(failure);
+    }
   }
 
   @Autowired private MockMvc mockMvc;
@@ -540,6 +552,253 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void rolledMonsterHitPointsAreIndependentAuditedAndIdempotent() throws Exception {
+    var bout = combatFixture(true);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "monsterHp",
+        "ROLLED");
+    forceCombatDice(1, 6);
+    var add =
+        combatAction(bout.url() + "/combatants", bout.id())
+            .param("monsterKey", "step7-test:training-creature")
+            .param("count", "2");
+    mockMvc.perform(add).andExpect(status().isSeeOther());
+    mockMvc.perform(add).andExpect(status().isSeeOther());
+
+    var fight = encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50);
+    assertThat(
+            fight.combatants().stream()
+                .filter(creature -> creature.name().startsWith("Training creature"))
+                .map(creature -> creature.health().maximum()))
+        .containsExactlyInAnyOrder(1, 6);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->'roll'->>'total')::integer FROM combat_event
+        WHERE encounter_id = ? AND type = 'DiceRolled' AND payload->>'purpose' = 'Monster hit points'
+        ORDER BY seq
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(1, 6);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(2)).nextInt(8);
+  }
+
+  @Test
+  void averageMonsterHitPointsDoNotRollDice() throws Exception {
+    var bout = combatFixture(true);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "step7-test:training-creature"))
+        .andExpect(status().isSeeOther());
+    var fight = encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50);
+    assertThat(
+            fight.combatants().stream()
+                .filter(creature -> creature.name().startsWith("Training creature"))
+                .map(creature -> creature.health().maximum()))
+        .containsExactly(4);
+    org.mockito.Mockito.verifyNoInteractions(combatDice);
+  }
+
+  @Test
+  void aLairOptionLosesInitiativeTiesAndUsesItsSaveAndEffectsOncePerRound() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8, 1, 4, 1, 4);
+    submitBout(bout, "/start");
+    var first = lairView(bout);
+    assertThat(first.table().acting()).isEqualTo(bout.first());
+    assertThat(first.lairOrderIndex()).isEqualTo(1);
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("id=\"lair-order-entry\"")));
+    assertThat(
+            first.combatants().stream()
+                .filter(row -> row.id().equals(bout.first()))
+                .findFirst()
+                .orElseThrow()
+                .initiative())
+        .isEqualTo(20);
+    mockMvc
+        .perform(lairUse(bout, source, "Tremor").accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("NOT_YOUR_TURN"));
+    endFixtureTurn(bout);
+    var lair = lairView(bout);
+    assertThat(lair.table().lairTurn()).isTrue();
+    assertThat(lair.combatants()).hasSize(3);
+    assertThat(lair.lairSources()).hasSize(1);
+    mockMvc
+        .perform(lairUse(bout, source, "Absent").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("optionName"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+
+    int beforeHp = fighterHp(bout.left());
+    var use = lairUse(bout, source, "Tremor");
+    mockMvc.perform(use).andExpect(status().isSeeOther());
+    mockMvc.perform(use).andExpect(status().isSeeOther());
+    assertThat(fighterHp(bout.left())).isEqualTo(beforeHp - 4);
+    assertThat(lairView(bout).table().budget()).isEqualTo(lair.table().budget());
+    mockMvc.perform(lairUse(bout, source, "Rumble")).andExpect(status().isUnprocessableContent());
+    try (var restarted = restartWithDice(org.mockito.Mockito.mock(EncounterDice.class))) {
+      var service =
+          restarted.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      var useFromRestart =
+          new com.github.sbadolankaur.rpg.encounter.application.MonsterLairs.Use(
+              source, "Rumble", List.of(bout.first()));
+      var envelope =
+          new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+              commands.newActionId(), lairView(bout).table().version());
+      assertThatThrownBy(
+              () ->
+                  service.lairAction(
+                      bout.campaign(), bout.id(), bout.dm(), envelope, useFromRestart))
+          .isInstanceOfSatisfying(
+              com.github.sbadolankaur.rpg.campaign.application.CampaignException.class,
+              failure -> assertThat(failure.ruleRefusal()).isTrue());
+    }
+    advanceToNextLair(bout);
+    mockMvc.perform(lairUse(bout, source, "Tremor")).andExpect(status().isUnprocessableContent());
+    advanceToNextLair(bout);
+    mockMvc.perform(lairUse(bout, source, "Tremor")).andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT round FROM combat_event WHERE encounter_id = ? AND type = 'lair_action_used' ORDER BY seq",
+                Integer.class,
+                bout.id()))
+        .containsExactly(1, 3);
+    assertThat(fighterHp(bout.left())).isEqualTo(beforeHp - 8);
+  }
+
+  @Test
+  void textOnlyLairsOfferOneManualTurn() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:text-lair-sentinel");
+    forceCombatDice(18, 12, 8);
+    submitBout(bout, "/start");
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().lairTurn()).isTrue();
+    assertThat(lairView(bout).lairSources().getFirst().options()).isEmpty();
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.containsString(
+                        "Resolve this by hand, then end the LAIR turn.")));
+    mockMvc
+        .perform(lairUse(bout, source, "Tremor").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("creatureId"));
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+  }
+
+  @Test
+  void anEncounterOutsideALairHasNoLairTurn() throws Exception {
+    var bout = combatFixture(true);
+    addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8);
+    submitBout(bout, "/start");
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+    assertThat(lairView(bout).table().lairTurn()).isFalse();
+  }
+
+  @Test
+  void aSurprisedLairSourceWaitsUntilItsFirstTurnEnds() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/start", bout.id()).param("surprisedIds", source.toString()))
+        .andExpect(status().isSeeOther());
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(source);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.first());
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().lairTurn()).isTrue();
+  }
+
+  @Test
+  void aDeadLairSourceLeavesNoLairTurn() throws Exception {
+    var bout = combatFixture(true, true);
+    UUID source = addLairMonster(bout, "step7-test:lair-sentinel");
+    forceCombatDice(18, 12, 8, 20);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatCorrection(bout.url(), bout.id(), source, 1, "players", "Prepare lethal hit"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatStrike(
+                bout.url(),
+                commands.newActionId(),
+                combatVersion(bout.id()),
+                bout.first(),
+                source,
+                "unarmed"))
+        .andExpect(status().isOk());
+    assertThat(lairView(bout).lairSources()).isEmpty();
+    assertThat(lairView(bout).lairOrderIndex()).isEqualTo(-1);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+  }
+
+  private UUID addLairMonster(CombatFixture bout, String key) throws Exception {
+    mockMvc
+        .perform(combatAction(bout.url() + "/combatants", bout.id()).param("monsterKey", key))
+        .andExpect(status().isSeeOther());
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM combatant WHERE encounter_id = ? AND monster_key = ?",
+        UUID.class,
+        bout.id(),
+        key);
+  }
+
+  private com.github.sbadolankaur.rpg.encounter.application.Encounters.View lairView(
+      CombatFixture bout) {
+    return encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50);
+  }
+
+  private MockHttpServletRequestBuilder lairUse(CombatFixture bout, UUID source, String option) {
+    return combatAction(bout.url() + "/lair-actions", bout.id())
+        .param("creatureId", source.toString())
+        .param("optionName", option)
+        .param("targetIds", bout.first().toString());
+  }
+
+  private void endFixtureTurn(CombatFixture bout) throws Exception {
+    var actor = lairView(bout).table().acting();
+    var form = combatAction(bout.url() + "/end-turn", bout.id());
+    if (actor != null) form.param("actorId", actor.toString());
+    mockMvc.perform(form).andExpect(status().isSeeOther());
+  }
+
+  private void advanceToNextLair(CombatFixture bout) throws Exception {
+    for (int i = 0; i < 4; i++) endFixtureTurn(bout);
+    assertThat(lairView(bout).table().lairTurn()).isTrue();
+  }
+
+  private int fighterHp(UUID character) {
+    return jdbcTemplate.queryForObject(
+        "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, character);
+  }
+
+  @Test
   void manualClockExpiresNpcAndPlayerEffectsInTheSameOrderDuringCombat() throws Exception {
     var bout = combatFixture(true);
     mockMvc
@@ -807,7 +1066,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.5.1"))
+                    .param("targetVersion", "0.6.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -817,20 +1076,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.5.1")
+                .param("targetVersion", "0.6.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.5.1")
+                .param("targetVersion", "0.6.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.5.1")
+                .param("targetVersion", "0.6.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -6863,11 +7122,1351 @@ class ApplicationFlowIT {
         level);
   }
 
+  private int npcHitPoints(UUID combatant) {
+    return jdbcTemplate.queryForObject(
+        "SELECT (npc_vitals->'health'->>'current')::integer FROM combatant WHERE id = ?",
+        Integer.class,
+        combatant);
+  }
+
+  private String npcState(UUID combatant) {
+    return jdbcTemplate.queryForObject(
+        "SELECT npc_vitals->'health'->>'state' FROM combatant WHERE id = ?",
+        String.class,
+        combatant);
+  }
+
+  private void hitMonster(CombatFixture bout, UUID monster, int attackRoll) throws Exception {
+    var actor = lairView(bout).table().acting();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", actor.toString())
+                .param("targetId", monster.toString())
+                .param("attackKey", "unarmed"))
+        .andExpect(status().isSeeOther());
+  }
+
+  @Test
+  void undeadFortitudeKeepsAZombieUpOnASuccessfulConstitutionSave() throws Exception {
+    var bout = combatFixture(false);
+    UUID zombie = addLairMonster(bout, "srd-5.1:zombie");
+    forceCombatDice(18, 12, 2, 15, 20);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), zombie, 1, "quiet", "Set up the zombie"))
+        .andExpect(status().isSeeOther());
+    hitMonster(bout, zombie, 15);
+    assertThat(npcHitPoints(zombie)).isEqualTo(1);
+    assertThat(npcState(zombie)).isEqualTo("ALIVE");
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'purpose' FROM combat_event WHERE encounter_id = ? AND type = 'DiceRolled' ORDER BY seq",
+                String.class,
+                bout.id()))
+        .contains("Saving throw");
+  }
+
+  @Test
+  void aFailedUndeadFortitudeSaveLeavesTheZombieDead() throws Exception {
+    var bout = combatFixture(false);
+    UUID zombie = addLairMonster(bout, "srd-5.1:zombie");
+    forceCombatDice(18, 12, 2, 15, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), zombie, 1, "quiet", "Set up the zombie"))
+        .andExpect(status().isSeeOther());
+    hitMonster(bout, zombie, 15);
+    assertThat(npcState(zombie)).isEqualTo("DEAD");
+  }
+
+  @Test
+  void aTrollAtZeroFallsUnconsciousAndRegeneratesAtTheStartOfItsTurn() throws Exception {
+    var bout = combatFixture(false);
+    UUID troll = addLairMonster(bout, "srd-5.1:troll");
+    forceCombatDice(18, 12, 2, 15);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), troll, 1, "quiet", "Set up the troll"))
+        .andExpect(status().isSeeOther());
+    hitMonster(bout, troll, 15);
+    assertThat(npcHitPoints(troll)).isZero();
+    assertThat(npcState(troll)).isEqualTo("DYING");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT dying_by_trait FROM combatant WHERE id = ?", Boolean.class, troll))
+        .isTrue();
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(troll);
+    assertThat(npcHitPoints(troll)).isEqualTo(10);
+    assertThat(npcState(troll)).isEqualTo("ALIVE");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT dying_by_trait FROM combatant WHERE id = ?", Boolean.class, troll))
+        .isFalse();
+  }
+
+  @Test
+  void aZeroHitPointHookOutcomeSurvivesARestartAndRegenerationRunsFromTheColdInstance()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID troll = addLairMonster(bout, "srd-5.1:troll");
+    UUID zombie = addLairMonster(bout, "srd-5.1:zombie");
+    forceCombatDice(18, 12, 2, 1, 15, 15, 20);
+    submitBout(bout, "/start");
+    for (UUID target : List.of(troll, zombie))
+      mockMvc
+          .perform(combatCorrection(bout.url(), bout.id(), target, 1, "quiet", "Set up"))
+          .andExpect(status().isSeeOther());
+    hitMonster(bout, troll, 15);
+    endFixtureTurn(bout);
+    hitMonster(bout, zombie, 15);
+    assertThat(npcState(troll)).isEqualTo("DYING");
+    assertThat(npcHitPoints(zombie)).isEqualTo(1);
+    var before =
+        lairView(bout).combatants().stream()
+            .filter(c -> c.id().equals(troll) || c.id().equals(zombie))
+            .toList();
+    try (var restarted = restartWithDice(org.mockito.Mockito.mock(EncounterDice.class))) {
+      var service =
+          restarted.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      var cold = service.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 10);
+      assertThat(
+              cold.combatants().stream()
+                  .filter(c -> c.id().equals(troll) || c.id().equals(zombie))
+                  .toList())
+          .isEqualTo(before);
+      for (int turn = 0; turn < 8 && !troll.equals(cold.table().acting()); turn++) {
+        service.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+                commands.newActionId(), cold.table().version()),
+            cold.table().acting());
+        cold = service.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 10);
+      }
+      assertThat(cold.table().acting()).isEqualTo(troll);
+    }
+    assertThat(npcHitPoints(troll)).isEqualTo(10);
+    assertThat(npcState(troll)).isEqualTo("ALIVE");
+    assertThat(npcHitPoints(zombie)).isEqualTo(1);
+  }
+
+  private MockHttpServletRequestBuilder monsterAction(
+      CombatFixture bout, UUID actor, String action, UUID... targets) {
+    var form =
+        combatAction(bout.url() + "/monster-actions", bout.id())
+            .accept("application/problem+json")
+            .param("actorId", actor.toString())
+            .param("actionName", action);
+    for (UUID target : targets) form.param("targetIds", target.toString());
+    return form;
+  }
+
+  private java.util.Map<String, Integer> spentAbilities(UUID combatant) throws Exception {
+    return new tools.jackson.databind.json.JsonMapper()
+        .readValue(
+            jdbcTemplate.queryForObject(
+                "SELECT resources_spent::text FROM combatant WHERE id = ?",
+                String.class,
+                combatant),
+            new tools.jackson.core.type.TypeReference<java.util.Map<String, Integer>>() {});
+  }
+
+  @Test
+  void aDragonRunsMultiattackAsOneActionAndSpendsItsRechargeBreathUntilItRecharges()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:young-blue-dragon");
+    forceCombatDice(
+        2, 1, 18, // initiative: the dragon acts first
+        12, 1, 1, 1, 1, 1, // bite and its lightning hit; the two claws miss
+        20, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, // breath: one save, then ten d10
+        3, 5); // recharge rolls at the start of the dragon's next two turns
+    submitBout(bout, "/start");
+    assertThat(lairView(bout).table().acting()).isEqualTo(dragon);
+
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Multiattack", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'hit' FROM combat_event WHERE encounter_id = ? AND type = 'AttackResolved' ORDER BY seq",
+                String.class,
+                bout.id()))
+        .containsExactly("true", "false", "false");
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Bite", bout.first()))
+        .andExpect(status().isUnprocessableContent());
+
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(dragon);
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Lightning Breath (Recharge 5–6)", bout.second()))
+        .andExpect(status().isSeeOther());
+    assertThat(spentAbilities(dragon)).containsEntry("Lightning Breath (Recharge 5–6)", 1);
+
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(dragon);
+    assertThat(spentAbilities(dragon)).containsEntry("Lightning Breath (Recharge 5–6)", 1);
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Lightning Breath (Recharge 5–6)", bout.first()))
+        .andExpect(status().isUnprocessableContent());
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(dragon);
+    assertThat(spentAbilities(dragon)).isEmpty();
+  }
+
+  private tools.jackson.databind.JsonNode followUpCombatReaction(
+      CombatFixture bout, tools.jackson.databind.JsonNode waiting, UUID decider, String option)
+      throws Exception {
+    var answer =
+        reactionRequest(
+                reactionRoute(bout, waiting) + "/follow-ups",
+                commands.newActionId(),
+                combatVersion(bout.id()))
+            .param("deciderId", decider.toString())
+            .param("optionKey", option);
+    return result(mockMvc.perform(answer).andExpect(status().isOk()).andReturn());
+  }
+
+  private int legendaryPoints(UUID combatant) {
+    return jdbcTemplate.queryForObject(
+        "SELECT legendary_points FROM combatant WHERE id = ?", Integer.class, combatant);
+  }
+
+  private tools.jackson.databind.JsonNode endFixtureTurnForReaction(CombatFixture bout, UUID actor)
+      throws Exception {
+    return result(
+        mockMvc
+            .perform(
+                combatAction(bout.url() + "/end-turn", bout.id())
+                    .header("HX-Request", "true")
+                    .accept("application/problem+json")
+                    .param("actorId", actor.toString()))
+            .andExpect(status().isOk())
+            .andReturn());
+  }
+
+  @Test
+  void aLegendaryCreatureActsAtTheEndOfOtherTurnsSpendsPointsAndRefillsOnItsOwnTurn()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    forceCombatDice(18, 12, 2, 1, 20, 1, 1);
+    submitBout(bout, "/start");
+    assertThat(legendaryPoints(dragon)).isEqualTo(3);
+
+    var waiting = endFixtureTurnForReaction(bout, bout.first());
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_TURN_END");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT point FROM pending_reaction WHERE encounter_id = ?",
+                String.class,
+                bout.id()))
+        .isEqualTo("ON_TURN_END");
+    var target = decideCombatReaction(bout, waiting, dragon, "legendary:Tail Attack");
+    assertThat(target.path("reaction").path("prompt").path("followUp").asBoolean()).isTrue();
+    followUpCombatReaction(bout, target, dragon, bout.first().toString());
+    assertThat(legendaryPoints(dragon)).isEqualTo(2);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.second());
+
+    var second = endFixtureTurnForReaction(bout, bout.second());
+    var wing =
+        decideCombatReaction(bout, second, dragon, "legendary:Wing Attack (Costs 2 Actions)");
+    var more = followUpCombatReaction(bout, wing, dragon, bout.second().toString());
+    followUpCombatReaction(bout, more, dragon, "done");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT sum((payload->>'cost')::integer) FROM combat_event WHERE encounter_id = ? AND type = 'LegendaryActionUsed'",
+                Integer.class,
+                bout.id()))
+        .isEqualTo(3);
+    assertThat(lairView(bout).table().acting()).isEqualTo(dragon);
+    assertThat(legendaryPoints(dragon)).isEqualTo(3);
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'optionName' FROM combat_event WHERE encounter_id = ? AND type = 'LegendaryActionUsed' ORDER BY seq",
+                String.class,
+                bout.id()))
+        .containsExactly("Tail Attack", "Wing Attack (Costs 2 Actions)");
+
+    var own = endFixtureTurnForReaction(bout, dragon);
+    assertThat(own.has("reaction")).isFalse();
+  }
+
+  @Test
+  void aLegendaryActionWindowSurvivesARestartAndResolvesFromTheColdInstance() throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    forceCombatDice(18, 12, 2, 1, 20, 1, 1);
+    submitBout(bout, "/start");
+    var waiting = endFixtureTurnForReaction(bout, bout.first());
+    UUID window = UUID.fromString(waiting.path("reactionWindowId").asString());
+    long version = combatVersion(bout.id());
+    var restartDice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(restartDice.nextInt(20)).thenReturn(14);
+    try (var restarted = restartWithDice(restartDice)) {
+      var service = restarted.getBean(EncounterCommands.class);
+      var pending = service.reaction(bout.campaign(), bout.id(), bout.dm());
+      assertThat(pending.id()).isEqualTo(window);
+      assertThat(pending.prompt().point().name()).isEqualTo("ON_TURN_END");
+      var chosen =
+          service.answer(
+              bout.campaign(),
+              window,
+              bout.dm(),
+              new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+                  commands.newActionId(), version),
+              new ReactionAnswer(AnswerKind.ANSWER, dragon, "legendary:Tail Attack", null));
+      assertThat(chosen.data().path("reaction").path("prompt").path("followUp").asBoolean())
+          .isTrue();
+      UUID next = UUID.fromString(chosen.data().path("reactionWindowId").asString());
+      service.answer(
+          bout.campaign(),
+          next,
+          bout.dm(),
+          new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+              commands.newActionId(), combatVersion(bout.id())),
+          new ReactionAnswer(AnswerKind.FOLLOW_UP, dragon, bout.first().toString(), null));
+      assertThat(service.reaction(bout.campaign(), bout.id(), bout.dm())).isNull();
+    }
+    assertThat(legendaryPoints(dragon)).isEqualTo(2);
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'optionName' FROM combat_event WHERE encounter_id = ? AND type = 'LegendaryActionUsed'",
+                String.class,
+                bout.id()))
+        .containsExactly("Tail Attack");
+  }
+
+  @Test
+  void aSpentRechargeAbilityPersistsAcrossARestartAndRechargesFromTheColdInstance()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:young-blue-dragon");
+    forceCombatDice(2, 1, 18, 20, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Lightning Breath (Recharge 5–6)", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(spentAbilities(dragon)).containsEntry("Lightning Breath (Recharge 5–6)", 1);
+    var restartDice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(restartDice.nextInt(6)).thenReturn(4);
+    try (var restarted = restartWithDice(restartDice)) {
+      var service =
+          restarted.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      for (int turn = 0; turn < 3; turn++) {
+        var table = service.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 10).table();
+        service.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+                commands.newActionId(), table.version()),
+            table.acting());
+      }
+      assertThat(
+              service
+                  .view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 10)
+                  .table()
+                  .acting())
+          .isEqualTo(dragon);
+      org.mockito.Mockito.verify(restartDice).nextInt(6);
+    }
+    assertThat(spentAbilities(dragon)).isEmpty();
+  }
+
+  private tools.jackson.databind.JsonNode dragonSave(CombatFixture bout, UUID dragon)
+      throws Exception {
+    return result(
+        mockMvc
+            .perform(
+                combatAction(bout.url() + "/saving-throws", bout.id())
+                    .header("HX-Request", "true")
+                    .accept("application/problem+json")
+                    .param("actorId", bout.first().toString())
+                    .param("ability", "dexterity")
+                    .param("dc", "20")
+                    .param("targetIds", dragon.toString()))
+            .andExpect(status().isOk())
+            .andReturn());
+  }
+
+  @Test
+  void legendaryResistanceIsOfferedAfterAFailedSaveAndSpendsAUse() throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    forceCombatDice(18, 12, 2, 1, 1, 1, 1, 1);
+    submitBout(bout, "/start");
+
+    var waiting = dragonSave(bout, dragon);
+    assertThat(waiting.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("AFTER_SAVE_FAIL");
+    var saved = decideCombatReaction(bout, waiting, dragon, "legendary-resistance");
+    assertThat(saved.path("outcomes").get(0).path("success").asBoolean()).isTrue();
+    assertThat(spentAbilities(dragon)).containsEntry("Legendary Resistance (3/Day)", 1);
+
+    var again = dragonSave(bout, dragon);
+    var failed = decideCombatReaction(bout, again, dragon, null);
+    assertThat(failed.path("outcomes").get(0).path("success").asBoolean()).isFalse();
+    assertThat(spentAbilities(dragon)).containsEntry("Legendary Resistance (3/Day)", 1);
+  }
+
+  @Test
+  void anAutomaticFailureOffersLegendaryResistanceOnlyWhileTheSettingAllowsIt() throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "legendaryResistanceOverridesAutoFail",
+        "true");
+    forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(conditionCorrection(bout, dragon, "srd-5.1:stunned", dragon, "add-condition"))
+        .andExpect(status().isSeeOther());
+
+    var waiting = dragonSave(bout, dragon);
+    var saved = decideCombatReaction(bout, waiting, dragon, "legendary-resistance");
+    assertThat(saved.path("outcomes").get(0).path("automaticFailure").asBoolean()).isTrue();
+    assertThat(saved.path("outcomes").get(0).path("success").asBoolean()).isTrue();
+  }
+
+  @Test
+  void anAutomaticFailureStandsWhenTheSettingIsOff() throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:adult-red-dragon");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "legendaryResistanceOverridesAutoFail",
+        "false");
+    forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(conditionCorrection(bout, dragon, "srd-5.1:stunned", dragon, "add-condition"))
+        .andExpect(status().isSeeOther());
+    var outcome = dragonSave(bout, dragon);
+    assertThat(outcome.has("reaction")).isFalse();
+    assertThat(outcome.path("outcomes").get(0).path("success").asBoolean()).isFalse();
+  }
+
+  private com.github.sbadolankaur.rpg.encounter.application.Encounters.Combatant combatant(
+      CombatFixture bout, UUID id) {
+    return lairView(bout).combatants().stream()
+        .filter(row -> row.id().equals(id))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @Test
+  void aGiantSpiderPoisonThatReducesATargetToZeroLeavesItStablePoisonedAndParalyzed()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID spider = addLairMonster(bout, "srd-5.1:giant-spider");
+    forceCombatDice(2, 1, 18, 18, 1, 1, 8, 8, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), bout.first(), 8, "players", "Set up"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(monsterAction(bout, spider, "Bite", bout.first()))
+        .andExpect(status().isSeeOther());
+    var target = combatant(bout, bout.first());
+    assertThat(target.health().current()).isZero();
+    assertThat(target.health().state().name()).isEqualTo("STABLE");
+    assertThat(target.conditions()).contains("srd-5.1:poisoned", "srd-5.1:paralyzed");
+  }
+
+  @Test
+  void aWightsLifeDrainReducesTheHitPointMaximumByTheDamageTaken() throws Exception {
+    var bout = combatFixture(false);
+    UUID wight = addLairMonster(bout, "srd-5.1:wight");
+    forceCombatDice(2, 1, 18, 18, 1, 1);
+    submitBout(bout, "/start");
+    int before = combatant(bout, bout.first()).health().maximum();
+    mockMvc
+        .perform(monsterAction(bout, wight, "Life Drain", bout.first()))
+        .andExpect(status().isSeeOther());
+    var drained = combatant(bout, bout.first());
+    assertThat(drained.health().maximum()).isEqualTo(before - 3);
+  }
+
+  private static byte[] png(int width, int height) throws Exception {
+    var out = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(
+        new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB),
+        "png",
+        out);
+    return out.toByteArray();
+  }
+
+  private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder
+      imageUpload(
+          CombatFixture bout, String user, String monster, String name, String type, byte[] bytes) {
+    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+            "/campaigns/" + bout.campaign() + "/monsters/" + monster + "/images")
+        .file(new org.springframework.mock.web.MockMultipartFile("file", name, type, bytes))
+        .with(user(user))
+        .with(csrf())
+        .accept("application/problem+json")
+        .param("actionId", commands.newActionId().toString())
+        .param(
+            "expectedVersion",
+            Long.toString(commands.readClock(bout.campaign(), bout.dm()).version()));
+  }
+
+  @Test
+  void aDmUploadsAMonsterImageThatServesEveryCopyAndOthersCannotTouchIt() throws Exception {
+    var bout = combatFixture(false);
+    String monster = "srd-5.1:goblin";
+    var upload = png(32, 24);
+    var stored =
+        mockMvc
+            .perform(imageUpload(bout, "combat-dm", monster, "any-name.png", "image/png", upload))
+            .andExpect(status().isOk())
+            .andReturn();
+    var data = result(stored);
+    String asset = data.path("assetId").asString();
+    assertThat(asset).matches("[0-9a-f]{64}");
+    assertThat(data.path("widthPx").asInt()).isEqualTo(32);
+    assertThat(data.path("heightPx").asInt()).isEqualTo(24);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT content_hash FROM monster_image WHERE campaign_id = ? AND monster_key = ?",
+                String.class,
+                bout.campaign(),
+                monster))
+        .isEqualTo(asset);
+
+    var again =
+        result(
+            mockMvc
+                .perform(imageUpload(bout, "combat-dm", monster, "other.png", "image/png", upload))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(again.path("assetId").asString()).isEqualTo(asset);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM asset WHERE campaign_id = ?", Integer.class, bout.campaign()))
+        .isOne();
+
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign() + "/assets/" + asset).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+        .andExpect(content().contentType("image/png"));
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign() + "/assets/" + asset).with(user("combat-one")))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(imageUpload(bout, "combat-one", monster, "x.png", "image/png", upload))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            imageUpload(bout, "combat-dm", "srd-5.1:no-such-monster", "x.png", "image/png", upload))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(
+            get("/campaigns/" + bout.campaign() + "/rules/monsters")
+                .with(user("combat-dm"))
+                .param("q", "gob"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Goblin")));
+
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                    "/campaigns/" + bout.campaign() + "/monsters/" + monster + "/images/removals")
+                .with(user("combat-dm"))
+                .with(csrf())
+                .param("actionId", commands.newActionId().toString())
+                .param(
+                    "expectedVersion",
+                    Long.toString(commands.readClock(bout.campaign(), bout.dm()).version())))
+        .andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM monster_image WHERE campaign_id = ?",
+                Integer.class,
+                bout.campaign()))
+        .isZero();
+  }
+
+  @Test
+  void aWebpMonsterImageIsStoredAsAnReencodedPng() throws Exception {
+    var bout = combatFixture(false);
+    byte[] webp;
+    try (var in = getClass().getResourceAsStream("/images/lossy-with-metadata.webp")) {
+      webp = in.readAllBytes();
+    }
+    var data =
+        result(
+            mockMvc
+                .perform(
+                    imageUpload(bout, "combat-dm", "srd-5.1:goblin", "m.webp", "image/webp", webp))
+                .andExpect(status().isOk())
+                .andReturn());
+    var served =
+        mockMvc
+            .perform(
+                get("/campaigns/" + bout.campaign() + "/assets/" + data.path("assetId").asString())
+                    .with(user("combat-dm")))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("image/png"))
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    assertThat(new String(served, java.nio.charset.StandardCharsets.ISO_8859_1))
+        .doesNotContain("location-secret", "creator-secret");
+  }
+
+  @Test
+  void aRefusedMonsterImageStoresNothing() throws Exception {
+    var bout = combatFixture(false);
+    String monster = "srd-5.1:goblin";
+    var svg =
+        "<svg xmlns='http://www.w3.org/2000/svg'/>"
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", monster, "a.png", "image/png", svg))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", monster, "a.png", "image/png", png(4097, 2)))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    mockMvc
+        .perform(
+            imageUpload(
+                bout, "combat-dm", monster, "a.png", "image/png", new byte[5 * 1024 * 1024 + 1]))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM asset WHERE campaign_id = ?", Integer.class, bout.campaign()))
+        .isZero();
+  }
+
+  @Test
+  void imageUploadsAreLimitedToTwentyAnHourForEachUser() throws Exception {
+    var bout = combatFixture(false);
+    var upload = png(4, 4);
+    for (int i = 0; i < 20; i++)
+      mockMvc
+          .perform(imageUpload(bout, "combat-dm", "srd-5.1:goblin", "a.png", "image/png", upload))
+          .andExpect(status().isOk());
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", "srd-5.1:goblin", "a.png", "image/png", upload))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists("Retry-After"));
+  }
+
+  private String damageDealt(CombatFixture bout, UUID target, String type) {
+    return jdbcTemplate.queryForObject(
+        """
+        SELECT payload->'damage'->>? FROM combat_event
+        WHERE encounter_id = ? AND type = 'DamageTaken' AND payload->>'targetId' = ?
+        ORDER BY seq DESC LIMIT 1
+        """,
+        String.class,
+        type,
+        bout.id(),
+        target.toString());
+  }
+
+  @Test
+  void packTacticsGivesAWolfAdvantageOnlyWhenTheDmConfirmsAnAllyNearTheTarget() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    forceCombatDice(2, 1, 18, 3, 18, 1, 1, 20);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(monsterAction(bout, wolf, "Bite", bout.first()).param("allyNearTarget", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(damageDealt(bout, bout.first(), "piercing")).isEqualTo("4");
+  }
+
+  @Test
+  void martialAdvantageAddsItsDiceOnceWhenAnAllyIsNearTheTarget() throws Exception {
+    var bout = combatFixture(false);
+    UUID hobgoblin = addLairMonster(bout, "srd-5.1:hobgoblin");
+    forceCombatDice(2, 1, 18, 18, 1, 1, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            monsterAction(bout, hobgoblin, "Longsword", bout.first())
+                .param("allyNearTarget", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(damageDealt(bout, bout.first(), "slashing")).isEqualTo("4");
+  }
+
+  @Test
+  void aBugbearSurprisesACreatureForExtraDamageInTheFirstRound() throws Exception {
+    var bout = combatFixture(false);
+    UUID bugbear = addLairMonster(bout, "srd-5.1:bugbear");
+    forceCombatDice(2, 1, 18, 18, 1, 1, 1, 1);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/start", bout.id())
+                .param("surprisedIds", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(monsterAction(bout, bugbear, "Morningstar", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(damageDealt(bout, bout.first(), "piercing")).isEqualTo("6");
+  }
+
+  @Test
+  void aGnollMayRampageWithABonusActionAfterAMeleeKill() throws Exception {
+    var bout = combatFixture(false);
+    UUID gnoll = addLairMonster(bout, "srd-5.1:gnoll");
+    forceCombatDice(2, 1, 18, 18, 1, 18, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), bout.first(), 1, "players", "Set up"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(monsterAction(bout, gnoll, "Rampage", bout.second()))
+        .andExpect(status().isUnprocessableContent());
+    mockMvc
+        .perform(monsterAction(bout, gnoll, "Bite", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'RampageOffered'",
+                Integer.class,
+                bout.id()))
+        .isOne();
+    mockMvc
+        .perform(monsterAction(bout, gnoll, "Rampage", bout.second()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'hit' FROM combat_event WHERE encounter_id = ? AND type = 'AttackResolved' ORDER BY seq",
+                String.class,
+                bout.id()))
+        .containsExactly("true", "true");
+    mockMvc
+        .perform(monsterAction(bout, gnoll, "Rampage", bout.second()))
+        .andExpect(status().isUnprocessableContent());
+  }
+
+  @Test
+  void aSwarmBitesForLessAtHalfItsHitPointsAndMayNotRegainThem() throws Exception {
+    var bout = combatFixture(false);
+    UUID rats = addLairMonster(bout, "srd-5.1:swarm-of-rats");
+    forceCombatDice(2, 1, 18, 18, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), rats, 10, "quiet", "Set up the swarm"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(monsterAction(bout, rats, "Bites", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(damageDealt(bout, bout.first(), "piercing")).isEqualTo("1");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "adjust-hit-points")
+                .param("combatantId", rats.toString())
+                .param("amount", "5")
+                .param("reason", "A healing spell has no effect")
+                .param("visibility", "quiet"))
+        .andExpect(status().isSeeOther());
+    assertThat(npcHitPoints(rats)).isEqualTo(10);
+  }
+
+  @Test
+  void aCreatedCreatureHasItsOwnHitPointsAndLeavesTheEncounterTotal() throws Exception {
+    var bout = combatFixture(false);
+    addLairMonster(bout, "srd-5.1:goblin");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "srd-5.1:wolf")
+                .param("created", "true")
+                .param("controllerId", bout.dm().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(lairView(bout).encounterXp()).isEqualTo(50);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT created FROM combatant WHERE encounter_id = ? AND monster_key = 'srd-5.1:wolf'",
+                Boolean.class,
+                bout.id()))
+        .isTrue();
+  }
+
+  @Test
+  void animateDeadCastInASceneQueuesUndeadThatJoinTheNextEncounterWithoutExperience()
+      throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "animate-dead");
+    addLairMonster(bout, "srd-5.1:goblin");
+    String scene = createSpellScene(bout);
+    // A creature the spell does not offer is refused before any slot is spent.
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json")
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:animate-dead")
+                .param("creatureKey", "srd-5.1:wolf"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("creatureKey"));
+    assertThat(spentSpellSlots(bout.left(), 3)).isZero();
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:animate-dead")
+                .param("creatureKey", "srd-5.1:skeleton"))
+        .andExpect(status().isSeeOther());
+    assertThat(spentSpellSlots(bout.left(), 3)).isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT creature_count FROM queued_creature WHERE campaign_id = ?",
+                Integer.class,
+                bout.campaign()))
+        .isEqualTo(1);
+    forceCombatDice(2, 1, 18, 9);
+    submitBout(bout, "/start");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT created FROM combatant WHERE encounter_id = ? AND monster_key = 'srd-5.1:skeleton'",
+                Boolean.class,
+                bout.id()))
+        .isTrue();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM queued_creature WHERE campaign_id = ?",
+                Integer.class,
+                bout.campaign()))
+        .isZero();
+    assertThat(lairView(bout).encounterXp()).isEqualTo(50);
+  }
+
+  @Test
+  void animatedUndeadStayButObeyNoOneOnceTheControlTimeHasPassed() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "animate-dead");
+    UUID owner =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, bout.left());
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:animate-dead")
+                .param("creatureKey", "srd-5.1:zombie"))
+        .andExpect(status().isSeeOther());
+    forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    UUID zombie =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND monster_key = 'srd-5.1:zombie'",
+            UUID.class,
+            bout.id());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT controller_user_id FROM combatant WHERE id = ?", UUID.class, zombie))
+        .isEqualTo(owner);
+    play.advance(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        2,
+        com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.ClockUnit.DAYS);
+    for (int turn = 0; turn < 6 && !zombie.equals(lairView(bout).table().acting()); turn++)
+      endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(zombie);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT controller_user_id FROM combatant WHERE id = ?", UUID.class, zombie))
+        .isNull();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'ControlExpired'",
+                Integer.class,
+                bout.id()))
+        .isOne();
+    assertThat(npcHitPoints(zombie)).isPositive();
+  }
+
+  @Test
+  void aCreatureBoundToAConcentrationLeavesWithoutDyingWhenThatConcentrationEnds()
+      throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "haste");
+    forceCombatDice(18, 12, 10);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:haste")
+                .param("targetIds", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    String focus =
+        jdbcTemplate.queryForObject(
+            "SELECT payload->>'effectId' FROM combat_event WHERE encounter_id = ? AND type = 'SpellCast'",
+            String.class,
+            bout.id());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/combatants", bout.id())
+                .param("monsterKey", "srd-5.1:wolf")
+                .param("created", "true")
+                .param("controllerId", bout.dm().toString()))
+        .andExpect(status().isSeeOther());
+    UUID wolf =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND monster_key = 'srd-5.1:wolf'",
+            UUID.class,
+            bout.id());
+    // The tie is what a create_creature spell with concentration writes when it spawns.
+    jdbcTemplate.update(
+        "UPDATE combatant SET resources_spent = CAST(? AS jsonb) WHERE id = ?",
+        "{\"bound:" + focus + "\": 1}",
+        wolf);
+    assertThat(lairView(bout).combatants()).anyMatch(c -> wolf.equals(c.id()));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "end-concentration")
+                .param("combatantId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(lairView(bout).combatants()).noneMatch(c -> wolf.equals(c.id()));
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT type FROM combat_event WHERE encounter_id = ? AND type IN ('CreatureVanished', 'DeathSave', 'CombatantDied')",
+                String.class,
+                bout.id()))
+        .containsExactly("CreatureVanished");
+  }
+
+  @Test
+  void aFamiliarVanishesAtZeroHitPointsAndANewCastReplacesTheWaitingOne() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "find-familiar");
+    UUID owner =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, bout.left());
+    String scene = createSpellScene(bout);
+    for (String form : List.of("srd-5.1:cat", "srd-5.1:owl"))
+      mockMvc
+          .perform(
+              action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                  .param("casterId", bout.left().toString())
+                  .param("spellKey", "srd-5.1:find-familiar")
+                  .param("creatureKey", form))
+          .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT monster_key FROM queued_creature WHERE campaign_id = ?",
+                String.class,
+                bout.campaign()))
+        .containsExactly("srd-5.1:owl");
+    forceCombatDice(18, 12, 2, 15);
+    submitBout(bout, "/start");
+    UUID owl =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND monster_key = 'srd-5.1:owl'",
+            UUID.class,
+            bout.id());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT controller_user_id FROM combatant WHERE id = ?", UUID.class, owl))
+        .isEqualTo(owner);
+    mockMvc
+        .perform(combatCorrection(bout.url(), bout.id(), owl, 1, "quiet", "Set up the familiar"))
+        .andExpect(status().isSeeOther());
+    hitMonster(bout, owl, 15);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'CreatureVanished'",
+                Integer.class,
+                bout.id()))
+        .isOne();
+    assertThat(lairView(bout).combatants()).noneMatch(c -> owl.equals(c.id()));
+  }
+
+  @Test
+  void aWerewolfChangesFormAndOnlyTheActionsOfThatFormRemain() throws Exception {
+    var bout = combatFixture(false);
+    UUID werewolf = addLairMonster(bout, "srd-5.1:werewolf");
+    forceCombatDice(2, 1, 18);
+    submitBout(bout, "/start");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT form FROM combatant WHERE id = ?", String.class, werewolf))
+        .isEqualTo("humanoid");
+    mockMvc
+        .perform(monsterAction(bout, werewolf, "Bite (Wolf or Hybrid Form Only)", bout.first()))
+        .andExpect(status().isUnprocessableContent());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/form-changes", bout.id())
+                .param("actorId", werewolf.toString())
+                .param("form", "wolf"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT form FROM combatant WHERE id = ?", String.class, werewolf))
+        .isEqualTo("wolf");
+  }
+
+  @Test
+  void aWightInSunlightAttacksWithDisadvantageOnceTheDmSetsTheFlag() throws Exception {
+    var bout = combatFixture(false);
+    UUID wight = addLairMonster(bout, "srd-5.1:wight");
+    forceCombatDice(2, 1, 18, 20, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/sunlight-settings", bout.id())
+                .param("combatantId", wight.toString())
+                .param("inSunlight", "true"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(monsterAction(bout, wight, "Longsword", bout.first()))
+        .andExpect(status().isSeeOther());
+    // Both d20s were rolled and the lower one (3 plus 4) missed the armor class.
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'hit' FROM combat_event WHERE encounter_id = ? AND type = 'AttackResolved'",
+                String.class,
+                bout.id()))
+        .containsExactly("false");
+  }
+
+  @Test
+  void aSkeletonIsImmuneToExhaustion() throws Exception {
+    var bout = combatFixture(false);
+    UUID skeleton = addLairMonster(bout, "srd-5.1:skeleton");
+    forceCombatDice(18, 12, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "set-exhaustion")
+                .param("combatantId", skeleton.toString())
+                .param("amount", "2")
+                .param("reason", "A spell")
+                .param("visibility", "quiet"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (npc_vitals->>'exhaustion')::integer FROM combatant WHERE id = ?",
+                Integer.class,
+                skeleton))
+        .isZero();
+  }
+
+  private int corrosionOf(UUID character, String itemKey) {
+    return jdbcTemplate.queryForObject(
+        "SELECT coalesce(max(corrosion), -1) FROM inventory_item WHERE player_character_id = ? AND item_key = ?",
+        Integer.class,
+        character,
+        itemKey);
+  }
+
+  @Test
+  void aNonmagicalMetalWeaponThatHitsARustMonsterLosesOnePointAndIsDestroyedAtFive()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID rust = addLairMonster(bout, "srd-5.1:rust-monster");
+    equipLongsword(bout.left());
+    String weapon = "srd-5.1:longsword";
+    String item = weapon;
+    var dice = new java.util.ArrayList<Integer>(java.util.List.of(18, 12, 2));
+    for (int round = 0; round < 6; round++) {
+      dice.add(15);
+      dice.add(1);
+    }
+    forceCombatDice(dice.toArray(Integer[]::new));
+    submitBout(bout, "/start");
+    for (int hits = 1; hits <= 4; hits++) {
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/attacks", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("targetId", rust.toString())
+                  .param("attackKey", weapon))
+          .andExpect(status().isSeeOther());
+      assertThat(corrosionOf(bout.left(), item)).isEqualTo(hits);
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+    }
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", rust.toString())
+                .param("attackKey", weapon))
+        .andExpect(status().isSeeOther());
+    assertThat(corrosionOf(bout.left(), item)).isEqualTo(-1);
+  }
+
+  @Test
+  void aRustMonsterAntennaeCorrodeWornMetalArmorUnlessTheWearerSaves() throws Exception {
+    var bout = combatFixture(false);
+    UUID rust = addLairMonster(bout, "srd-5.1:rust-monster");
+    forceCombatDice(2, 1, 18, 20, 1);
+    submitBout(bout, "/start");
+    assertThat(
+            jdbcTemplate.update(
+                "UPDATE inventory_item SET equipment_slot = 'ARMOR' WHERE player_character_id = ? AND item_key = 'srd-5.1:chain-mail'",
+                bout.left()))
+        .isOne();
+    var armor =
+        jdbcTemplate.queryForMap(
+            "SELECT id, item_key FROM inventory_item WHERE player_character_id = ? AND equipment_slot = 'ARMOR'",
+            bout.left());
+    UUID armorId = (UUID) armor.get("id");
+    mockMvc
+        .perform(
+            monsterAction(bout, rust, "Antennae", bout.first()).param("itemId", armorId.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(corrosionOf(bout.left(), (String) armor.get("item_key"))).isZero();
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(
+            monsterAction(bout, rust, "Antennae", bout.first()).param("itemId", armorId.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(corrosionOf(bout.left(), (String) armor.get("item_key"))).isEqualTo(1);
+  }
+
+  @Test
+  void aSpidersWebHoldsATargetUntilTheWebObjectIsDestroyedWithTheRightDamage() throws Exception {
+    var bout = combatFixture(false);
+    UUID spider = addLairMonster(bout, "srd-5.1:giant-spider");
+    forceCombatDice(2, 1, 18, 18);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(monsterAction(bout, spider, "Web (Recharge 5–6)", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:restrained");
+    // Immune to bludgeoning, so this does nothing.
+    webStrike(bout, "bludgeoning", 20);
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:restrained");
+    webStrike(bout, "slashing", 3);
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:restrained");
+    // Vulnerable to fire: 2 doubles to 4, and the 2 hit points that remain are gone.
+    webStrike(bout, "fire", 2);
+    assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:restrained");
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT type FROM combat_event WHERE encounter_id = ? AND type IN ('WebDamaged', 'WebDestroyed') ORDER BY seq",
+                String.class,
+                bout.id()))
+        .containsExactly("WebDamaged", "WebDamaged", "WebDestroyed");
+  }
+
+  private void webStrike(CombatFixture bout, String type, int amount) throws Exception {
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/web-strikes", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("amount", String.valueOf(amount))
+                .param("damageType", type))
+        .andExpect(status().isSeeOther());
+  }
+
+  @Test
+  void aMimicsAdhesiveGrappleIsEscapedWithAStrengthCheckAtDisadvantage() throws Exception {
+    var bout = combatFixture(false);
+    UUID mimic = addLairMonster(bout, "srd-5.1:mimic");
+    // The escape rolls 19 and then 4: with disadvantage the 4 stands and the check fails.
+    forceCombatDice(2, 1, 18, 18, 1, 19, 4);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/form-changes", bout.id())
+                .param("actorId", mimic.toString())
+                .param("form", "object"))
+        .andExpect(status().isSeeOther());
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(monsterAction(bout, mimic, "Pseudopod", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:grappled");
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).table().acting()).isEqualTo(bout.first());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/web-escapes", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:grappled");
+  }
+
+  @Test
+  void metalAmmunitionThatHitsARustMonsterCannotBeRecoveredAfterTheFight() throws Exception {
+    var bout = combatFixture(false);
+    UUID rust = addLairMonster(bout, "srd-5.1:rust-monster");
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:shortbow', 1, 'BOTH_HANDS')",
+        UUID.randomUUID(),
+        bout.left());
+    UUID arrows = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:arrows', 1, NULL)", arrows, bout.left());
+    forceCombatDice(18, 12, 2, 15, 5);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", rust.toString())
+                .param("attackKey", "srd-5.1:shortbow")
+                .param("distanceFeet", "20"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'AmmunitionDestroyed'",
+                Integer.class,
+                bout.id()))
+        .isOne();
+    submitBout(bout, "/end");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "ammunitionRecovery",
+        "HALF");
+    mockMvc
+        .perform(
+            action(bout.url() + "/ammunition-recoveries", "combat-dm", bout.campaign(), bout.dm())
+                .param("characterId", bout.left().toString())
+                .param("itemId", arrows.toString()))
+        .andExpect(status().isUnprocessableContent());
+  }
+
+  @Test
+  void aMimicInObjectFormGrapplesWithItsPseudopodAndOnlyThen() throws Exception {
+    var bout = combatFixture(false);
+    UUID mimic = addLairMonster(bout, "srd-5.1:mimic");
+    forceCombatDice(2, 1, 18, 18, 1);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/form-changes", bout.id())
+                .param("actorId", mimic.toString())
+                .param("form", "object"))
+        .andExpect(status().isSeeOther());
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(monsterAction(bout, mimic, "Pseudopod", bout.first()))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:grappled");
+  }
+
+  @Test
+  void keenSensesGiveAdvantageOnlyOnAChecktheDmMarksAsRelyingOnThatSense() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    forceCombatDice(2, 1, 18, 3, 17);
+    submitBout(bout, "/start");
+    var outcome =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/ability-checks", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", wolf.toString())
+                        .param("ability", "wisdom")
+                        .param("skillKey", "perception")
+                        .param("sense", "hearing")
+                        .param("subjectIds", wolf.toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(outcome.path("outcomes").get(0).path("roll").path("naturalD20").asInt())
+        .isEqualTo(17);
+  }
+
+  @Test
+  void aGoblinMayDisengageAsABonusActionAndAWolfMayNot() throws Exception {
+    var bout = combatFixture(false);
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    forceCombatDice(2, 1, 18, 5);
+    submitBout(bout, "/start");
+    assertThat(lairView(bout).table().acting()).isEqualTo(goblin);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/disengages", bout.id())
+                .param("actorId", goblin.toString())
+                .param("bonusAction", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (budget->>'bonusAvailable')::boolean FROM encounter WHERE id = ?",
+                Boolean.class,
+                bout.id()))
+        .isFalse();
+    assertThat(wolf).isNotNull();
+  }
+
+  @Test
+  void aMageCastsThroughPartEWithItsOwnNumbersAndSpendsItsOwnSlots() throws Exception {
+    var bout = combatFixture(false);
+    UUID mage = addLairMonster(bout, "srd-5.1:mage");
+    forceCombatDice(2, 1, 18, 1, 1, 1);
+    submitBout(bout, "/start");
+    var cast =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", mage.toString())
+                        .param("spellKey", "srd-5.1:magic-missile")
+                        .param("targetIds", bout.first().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(cast.path("outcome").asString()).isEqualTo("resolved");
+    assertThat(spentAbilities(mage)).containsEntry("slot:1", 1);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .accept("application/problem+json")
+                .param("actorId", mage.toString())
+                .param("spellKey", "srd-5.1:bless")
+                .param("targetIds", bout.first().toString()))
+        .andExpect(status().is4xxClientError());
+  }
+
   private void submitBout(CombatFixture bout, String route) throws Exception {
     mockMvc.perform(combatAction(bout.url() + route, bout.id())).andExpect(status().isSeeOther());
   }
 
   private CombatFixture combatFixture(boolean monsterPack) throws Exception {
+    return combatFixture(monsterPack, false);
+  }
+
+  private CombatFixture combatFixture(boolean monsterPack, boolean inLair) throws Exception {
     UUID dm = characterAccount("combat-dm", true);
     UUID p1 = characterAccount("combat-one", false);
     UUID p2 = characterAccount("combat-two", false);
@@ -6895,7 +8494,8 @@ class ApplicationFlowIT {
         mockMvc
             .perform(
                 action(base + "/encounters", "combat-dm", campaign, dm)
-                    .param("name", "Acceptance combat"))
+                    .param("name", "Acceptance combat")
+                    .param("inLair", Boolean.toString(inLair)))
             .andExpect(status().isSeeOther())
             .andReturn()
             .getResponse()
@@ -7337,6 +8937,70 @@ class ApplicationFlowIT {
     return Boolean.TRUE.equals(
         jdbcTemplate.queryForObject(
             "SELECT identified FROM inventory_item WHERE id = ?", Boolean.class, item));
+  }
+
+  private UUID throwJavelinAtRustMonster(CombatFixture bout, int priorCorrosion) throws Exception {
+    UUID rust = addLairMonster(bout, "srd-5.1:rust-monster");
+    UUID javelin = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item (id, player_character_id, item_key, quantity, equipment_slot, corrosion) VALUES (?, ?, 'srd-5.1:javelin', 1, 'MAIN_HAND', ?)",
+        javelin,
+        bout.left(),
+        priorCorrosion);
+    forceCombatDice(18, 12, 2, 15, 3);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("targetId", rust.toString())
+                .param("attackKey", "srd-5.1:javelin-thrown")
+                .param("distanceFeet", "20"))
+        .andExpect(status().isSeeOther());
+    return javelin;
+  }
+
+  @Test
+  void aThrownMetalWeaponThatHitsARustMonsterCorrodesWhereItLands() throws Exception {
+    var bout = combatFixture(false);
+    UUID javelin = throwJavelinAtRustMonster(bout, 0);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT ground_encounter_id FROM inventory_item WHERE id = ?", UUID.class, javelin))
+        .isEqualTo(bout.id());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT corrosion FROM inventory_item WHERE id = ?", Integer.class, javelin))
+        .isOne();
+  }
+
+  @Test
+  void aThrownMetalWeaponAtItsCorrosionLimitIsDestroyedAndUndoGivesItBack() throws Exception {
+    var bout = combatFixture(false);
+    UUID javelin = throwJavelinAtRustMonster(bout, 4);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory_item WHERE id = ?", Integer.class, javelin))
+        .isZero();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'ItemDestroyed'",
+                Integer.class,
+                bout.id()))
+        .isOne();
+    UUID latest =
+        encounters.view(bout.campaign(), bout.id(), bout.dm(), Long.MAX_VALUE, 50).reversible();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "undo-last")
+                .param("entryId", latest.toString())
+                .param("reason", "Rewind the thrown attack"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT player_character_id FROM inventory_item WHERE id = ?", UUID.class, javelin))
+        .isEqualTo(bout.left());
   }
 
   @Test
@@ -7942,14 +9606,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.1'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.6.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.5.1'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.6.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -7965,18 +9629,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.1'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.6.0'",
                 String.class))
-        .isEqualTo("0.5.1");
+        .isEqualTo("0.6.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.5.1'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.6.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.5.1",
+            "0.6.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

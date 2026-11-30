@@ -76,7 +76,30 @@ public final class CombatConditions {
           "srd-5.1:restrained",
           "srd-5.1:stunned");
 
+  private static final Set<String> SRD_CONDITIONS =
+      Set.of(
+          "blinded",
+          "charmed",
+          "deafened",
+          "exhaustion",
+          "frightened",
+          "grappled",
+          "incapacitated",
+          "invisible",
+          "paralyzed",
+          "petrified",
+          "poisoned",
+          "prone",
+          "restrained",
+          "stunned",
+          "unconscious");
+
   private CombatConditions() {}
+
+  /** The fifteen conditions of the SRD 5.1 appendix, whose rules the engine implements by key. */
+  public static boolean isSrdCondition(String key) {
+    return key.startsWith("srd-5.1:") && SRD_CONDITIONS.contains(key.substring(8));
+  }
 
   public static Map<String, String> names() {
     return NAMES;
