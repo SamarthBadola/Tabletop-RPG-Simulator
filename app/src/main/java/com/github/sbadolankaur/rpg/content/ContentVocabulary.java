@@ -160,7 +160,16 @@ final class ContentVocabulary {
         "repeatSave":{"enum":["end_turn","end_turn_or_damage"]},
         "endsOn":{"enum":["attack_or_cast","attack_roll","damage"]},
         "creature":{"enum":["target","caster"]},
-        "inForm":{"type":"string","minLength":1,"maxLength":40}}}
+        "inForm":{"type":"string","minLength":1,"maxLength":40},
+        "escape":{"type":"object","additionalProperties":false,"required":["ability","dc"],
+          "properties":{"ability":{"enum":["strength","dexterity"]},"dc":{"type":"integer","minimum":1,"maximum":40},
+            "disadvantage":{"type":"boolean"},
+            "object":{"type":"object","additionalProperties":false,"required":["name","armorClass","hitPoints"],
+              "properties":{"name":{"type":"string","minLength":1,"maxLength":60},
+                "armorClass":{"type":"integer","minimum":1,"maximum":30},
+                "hitPoints":{"type":"integer","minimum":1,"maximum":1000},
+                "vulnerable":{"type":"array","items":{"type":"string"},"maxItems":12},
+                "immune":{"type":"array","items":{"type":"string"},"maxItems":12}}}}}}}
         """,
             node -> new FeatureAmount(node.path("condition").asString())));
     entries.put(
@@ -318,6 +327,7 @@ final class ContentVocabulary {
         "count":{"type":"integer","minimum":1,"maximum":20},
         "extraPerSlot":{"type":"integer","minimum":0,"maximum":10},
         "vanishesAtZero":{"type":"boolean"},
+        "controlSeconds":{"type":"integer","minimum":1,"maximum":31536000},
         "controller":{"enum":["dm","caster"]}
         """);
     monster(

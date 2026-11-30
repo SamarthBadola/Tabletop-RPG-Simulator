@@ -54,9 +54,45 @@ final class MonsterSpawns {
             ? context.creature(request.actor()).owner()
             : null;
     boolean vanishes = Boolean.TRUE.equals(effect.get("vanishesAtZero"));
+    long controlUntil =
+        effect.containsKey("controlSeconds")
+            ? Math.addExact(context.seconds, number(effect, "controlSeconds"))
+            : 0;
     if (vanishes && controller != null && !context.scene) replaceFamiliar(context, controller);
-    if (context.scene) context.queueCreatures(chosen, count, controller, vanishes, spell.key());
-    else spawn(context, chosen, count, controller, vanishes);
+    if (context.scene)
+      context.queueCreatures(
+          chosen, count, controller, new Tie(vanishes, null, controlUntil), spell.key());
+    else
+      spawn(
+          context,
+          chosen,
+          count,
+          controller,
+          new Tie(
+              vanishes, spell.concentration() ? context.spellEffectSource() : null, controlUntil));
+  }
+
+  /**
+   * What ties a created creature to the spell that made it (RS-MON-040): it vanishes at 0 hit
+   * points, it is removed when the concentration of the spell ends, and its controller obeys only
+   * until the game clock reaches controlUntil.
+   */
+  record Tie(boolean vanishes, UUID bound, long controlUntil) {
+    static final Tie NONE = new Tie(false, null, 0);
+  }
+
+  private static EncounterState.MonsterState tied(
+      EncounterState.MonsterState state, UUID controller, Tie tie, Context context) {
+    if (tie.vanishes()) state = state.spent(MonsterTraits.VANISHES, 1);
+    if (tie.bound() != null) state = state.spent(MonsterTraits.BOUND + tie.bound(), 1);
+    if (tie.controlUntil() > 0) {
+      if (context.seconds >= tie.controlUntil()) state = state.created(true, null);
+      else
+        state =
+            state.spent(
+                MonsterTraits.CONTROL_UNTIL, (int) Math.min(Integer.MAX_VALUE, tie.controlUntil()));
+    }
+    return state;
   }
 
   /** One familiar at a time: casting again makes the caster's familiar take the new form. */
@@ -68,11 +104,10 @@ final class MonsterSpawns {
   }
 
   static List<UUID> spawn(Context context, String key, int count, UUID controller) {
-    return spawn(context, key, count, controller, false);
+    return spawn(context, key, count, controller, Tie.NONE);
   }
 
-  static List<UUID> spawn(
-      Context context, String key, int count, UUID controller, boolean vanishes) {
+  static List<UUID> spawn(Context context, String key, int count, UUID controller, Tie tie) {
     var fields =
         context
             .content
@@ -103,11 +138,11 @@ final class MonsterSpawns {
               null,
               Tactics.initial(active ? context.table.round() : 1, false, List.of()),
               npc,
-              vanishes
-                  ? MonsterTraits.initial(fields)
-                      .created(true, controller)
-                      .spent(MonsterTraits.VANISHES, 1)
-                  : MonsterTraits.initial(fields).created(true, controller));
+              tied(
+                  MonsterTraits.initial(fields).created(true, controller),
+                  controller,
+                  tie,
+                  context));
       context.add(entry);
       if (active) {
         var creature = context.creature(id);

@@ -542,7 +542,7 @@ class EncounterController {
         "workspace");
   }
 
-  @PostMapping("/{id}/{operation:wake-ups|web-escapes}")
+  @PostMapping("/{id}/{operation:wake-ups|web-escapes|web-strikes}")
   Object spellSupport(
       @PathVariable UUID campaign,
       @PathVariable UUID id,
@@ -555,7 +555,8 @@ class EncounterController {
     var form = new Fields(fields);
     UUID target = form.uuid("targetId");
     boolean waking = operation.equals("wake-ups");
-    if (waking != (target != null))
+    boolean striking = operation.equals("web-strikes");
+    if (!striking && waking != (target != null))
       throw new CampaignException(new CampaignException.FieldError("targetId", "INCORRECT"));
     return updated(
         campaign,
@@ -568,7 +569,10 @@ class EncounterController {
             id,
             dm,
             form.envelope(),
-            new CombatSpellcasting.Support(form.uuid("actorId"), target)),
+            striking
+                ? new CombatSpellcasting.Support(
+                    null, null, target, form.integer("amount"), form.optional("damageType"))
+                : new CombatSpellcasting.Support(form.uuid("actorId"), target)),
         "workspace");
   }
 

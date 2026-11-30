@@ -288,6 +288,12 @@ public class CombatSpellcasting {
   }
 
   static void support(Context context, Support request) {
+    if (request.webTarget() != null) {
+      if (request.amount() == null) throw invalid("amount", "REQUIRED");
+      SpellConditions.strikeWeb(
+          context, request.webTarget(), request.damageType(), request.amount());
+      return;
+    }
     if (request.actor() == null) throw invalid("actorId", "INCORRECT");
     if (request.wakeTarget() == null) SpellConditions.escapeWeb(context, request.actor());
     else SpellConditions.shake(context, request.actor(), request.wakeTarget());
@@ -1184,7 +1190,12 @@ public class CombatSpellcasting {
 
   public record Concentration(UUID caster, Integer dc) {}
 
-  public record Support(UUID actor, UUID wakeTarget) {}
+  public record Support(
+      UUID actor, UUID wakeTarget, UUID webTarget, Integer amount, String damageType) {
+    public Support(UUID actor, UUID wakeTarget) {
+      this(actor, wakeTarget, null, null, null);
+    }
+  }
 
   public record ApplyRoll(UUID rollId, UUID targetId, Integer amount, String damageType) {}
 

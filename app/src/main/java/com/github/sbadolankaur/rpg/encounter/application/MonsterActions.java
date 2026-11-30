@@ -266,10 +266,13 @@ public final class MonsterActions {
               CombatEffects.add(
                   context,
                   context.creature(target),
-                  new ConditionInstance(
-                      text(effect, "condition"),
-                      sourced ? actor : context.rootActionId,
-                      new ConditionInstance.End(DurationKind.UNTIL_DISPELLED, null, null, null)));
+                  withEscape(
+                      new ConditionInstance(
+                          text(effect, "condition"),
+                          sourced ? actor : context.rootActionId,
+                          new ConditionInstance.End(
+                              DurationKind.UNTIL_DISPELLED, null, null, null)),
+                      effect));
           }
         }
         case "heal" -> {
@@ -286,6 +289,31 @@ public final class MonsterActions {
                 Map.of("creatureId", actor, "optionName", name, "effect", text(effect, "type")));
       }
     }
+  }
+
+  /** The escape of a restraint a monster causes, from the effect's escape block. */
+  private static ConditionInstance withEscape(ConditionInstance condition, Map<?, ?> effect) {
+    if (!(effect.get("escape") instanceof Map<?, ?> escape)) return condition;
+    ConditionInstance.WebObject object = null;
+    if (escape.get("object") instanceof Map<?, ?> web)
+      object =
+          new ConditionInstance.WebObject(
+              text(web, "name"),
+              number(web, "armorClass"),
+              number(web, "hitPoints"),
+              web.get("vulnerable") instanceof List<?> list
+                  ? list.stream().map(String::valueOf).toList()
+                  : List.of(),
+              web.get("immune") instanceof List<?> list
+                  ? list.stream().map(String::valueOf).toList()
+                  : List.of());
+    return condition.escaping(
+        new ConditionInstance.Escape(
+            Ability.valueOf(
+                text(escape, "ability").toUpperCase(java.util.Locale.ROOT).substring(0, 3)),
+            number(escape, "dc"),
+            Boolean.TRUE.equals(escape.get("disadvantage")),
+            object));
   }
 
   /** One stat-block action named by the DM (RS-MON-008): Multiattack expands into its attacks. */

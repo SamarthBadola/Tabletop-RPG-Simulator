@@ -99,7 +99,12 @@
         {
           "type": "condition",
           "condition": "srd-5.1:grappled",
-          "inForm": "object"
+          "inForm": "object",
+          "escape": {
+            "ability": "strength",
+            "dc": 13,
+            "disadvantage": true
+          }
         }
       ]
     },

@@ -10,6 +10,7 @@ CREATE TABLE queued_creature (
     creature_count BIGINT NOT NULL CHECK (creature_count BETWEEN 1 AND 20),
     controller_user_id UUID REFERENCES app_user (id) ON DELETE SET NULL,
     vanishes BOOLEAN NOT NULL DEFAULT FALSE,
+    control_until BIGINT NOT NULL DEFAULT 0 CHECK (control_until >= 0),
     spell_key TEXT NOT NULL CHECK (char_length(spell_key) BETWEEN 3 AND 105),
     created_at TIMESTAMPTZ NOT NULL
 );

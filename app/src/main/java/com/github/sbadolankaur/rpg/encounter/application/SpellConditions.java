@@ -164,7 +164,7 @@ final class SpellConditions {
     var web =
         creature.vitals().effects().stream()
             .filter(effect -> WEB.equals(effect.key()) && effect.spell() != null)
-            .max(Comparator.comparingInt(effect -> effect.spell().saveDc()))
+            .max(Comparator.comparingInt(SpellConditions::escapeDc))
             .orElse(null);
     if (web != null
         && context.reactions() != null
@@ -197,7 +197,7 @@ final class SpellConditions {
     var heroic =
         creature.vitals().effects().stream()
             .filter(effect -> HEROIC.equals(effect.key()) && effect.spell() != null)
-            .max(Comparator.comparingInt(effect -> effect.spell().saveDc()))
+            .max(Comparator.comparingInt(SpellConditions::escapeDc))
             .orElse(null);
     if (heroic == null) return;
     int amount = Math.max(0, heroic.spell().saveDc());
@@ -257,10 +257,43 @@ final class SpellConditions {
     return creature.vitals().effects().stream().anyMatch(SpellConditions::webRestraint);
   }
 
+  /** A restraint with a way out: the Web spell, or a monster's web or Adhesive grapple. */
   private static boolean webRestraint(ConditionInstance effect) {
-    return effect.key().equals("srd-5.1:restrained")
-        && effect.spell() != null
-        && effect.spell().key().equals("srd-5.1:web");
+    return (effect.key().equals("srd-5.1:restrained") || effect.key().equals("srd-5.1:grappled"))
+        && (effect.escape() != null
+            || effect.spell() != null && effect.spell().key().equals("srd-5.1:web"));
+  }
+
+  private static int escapeDc(ConditionInstance web) {
+    return web.escape() != null ? web.escape().dc() : web.spell().saveDc();
+  }
+
+  /** The DM enters damage dealt to the web that holds a creature; at 0 hit points it is gone. */
+  static void strikeWeb(Context context, UUID held, String damageType, int amount) {
+    var creature = CombatActions.target(context, held);
+    var web =
+        creature.vitals().effects().stream()
+            .filter(effect -> effect.escape() != null && effect.escape().object() != null)
+            .findFirst()
+            .orElseThrow(() -> CombatSpellcasting.invalid("targetId", "INCORRECT"));
+    if (amount < 0 || amount > 1000 || damageType == null || damageType.length() > 40)
+      throw CombatSpellcasting.invalid("amount", "OUT_OF_RANGE");
+    var object = web.escape().object().damaged(damageType, amount);
+    if (object.hitPoints() == 0) {
+      CombatEffects.remove(context, creature, web.key(), web.source());
+      context.dm("WebDestroyed", Map.of("combatantId", held, "damageType", damageType));
+      return;
+    }
+    CombatEffects.remove(context, creature, web.key(), web.source());
+    CombatEffects.add(
+        context,
+        context.creature(held),
+        web.escaping(
+            new ConditionInstance.Escape(
+                web.escape().ability(), web.escape().dc(), web.escape().disadvantage(), object)));
+    context.dm(
+        "WebDamaged",
+        Map.of("combatantId", held, "hitPoints", object.hitPoints(), "damageType", damageType));
   }
 
   static boolean canWake(Creature creature) {
@@ -287,18 +320,20 @@ final class SpellConditions {
     var web =
         creature.vitals().effects().stream()
             .filter(SpellConditions::webRestraint)
-            .max(Comparator.comparingInt(effect -> effect.spell().saveDc()))
+            .max(Comparator.comparingInt(SpellConditions::escapeDc))
             .orElseThrow(() -> CombatSpellcasting.invalid("actorId", "INCORRECT"));
     CombatActions.spend(context, com.github.sbadolankaur.rpg.engine.combat.TurnBudget::action);
+    context.escapeDisadvantage =
+        web.escape() != null && web.escape().disadvantage() ? web.key() : null;
     var outcomes =
         CombatActions.resolveCheck(
             context,
             new CombatActions.Check(
                 actor,
                 List.of(actor),
-                Ability.STR,
+                web.escape() != null ? web.escape().ability() : Ability.STR,
                 null,
-                web.spell().saveDc(),
+                escapeDc(web),
                 false,
                 Map.of(),
                 null,
@@ -307,6 +342,7 @@ final class SpellConditions {
                 false,
                 false,
                 null));
+    context.escapeDisadvantage = null;
     if (Boolean.TRUE.equals(outcomes.getFirst().get("success"))) {
       CombatEffects.remove(context, context.creature(actor), web.key(), web.source());
       context.dm("WebEscaped", Map.of("combatantId", actor));

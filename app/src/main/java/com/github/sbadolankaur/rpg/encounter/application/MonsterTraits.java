@@ -106,6 +106,15 @@ final class MonsterTraits {
    * Rust Metal and Antennae (RS-MON-026): a nonmagical metal item takes a permanent, cumulative -1.
    * A weapon is destroyed at -5, armor when it would offer armor class 10, and a shield at +0.
    */
+  /** Whether an item is metal and not magical, so a rust monster harms it. */
+  static boolean corrodible(Context context, String itemKey) {
+    var fields = context.content.find("item", itemKey).orElseThrow().fields();
+    boolean metal =
+        Boolean.TRUE.equals(fields.get("metal"))
+            || Boolean.TRUE.equals(object(fields.get("armorData")).get("metal"));
+    return metal && !Boolean.TRUE.equals(fields.get("magical"));
+  }
+
   static void corrode(Context context, Creature owner, CharacterStore.Item item) {
     var fields = context.content.find("item", item.key()).orElseThrow().fields();
     boolean metal =
@@ -216,6 +225,28 @@ final class MonsterTraits {
   /** Marks a created creature that disappears at 0 hit points instead of dying (RS-MON-040). */
   static final String VANISHES = "vanishes";
 
+  /** Prefix of the key that ties a created creature to the concentration of one casting. */
+  static final String BOUND = "bound:";
+
+  /** The game second at which the creature's controller stops being obeyed (Animate Dead). */
+  static final String CONTROL_UNTIL = "controlUntil";
+
+  /** Removes the creatures tied to a concentration that ended, without death effects. */
+  static void releaseBound(Context context, UUID source) {
+    String key = BOUND + source;
+    for (var entry : List.copyOf(context.entries.values()))
+      if (entry.present() && entry.state().spent(key) > 0) vanish(context, entry.id());
+  }
+
+  /** After the controlled time the creature stays but obeys no command (RS-MON-040). */
+  static void expireControl(Context context, UUID id) {
+    var entry = context.entries.get(id);
+    int until = entry.state().spent(CONTROL_UNTIL);
+    if (until <= 0 || context.seconds < until) return;
+    context.update(entry.state(entry.state().created(true, null).spent(CONTROL_UNTIL, 0)));
+    context.dm("ControlExpired", Map.of("combatantId", id));
+  }
+
   /** A creature that vanishes leaves the encounter without death saves, hooks or death effects. */
   static void vanish(Context context, UUID id) {
     CombatEffects.leaveEncounter(context, context.creature(id));
@@ -298,6 +329,8 @@ final class MonsterTraits {
     var creature = context.creature(id);
     var entry = creature.entry();
     if (entry.monster() == null) return;
+    expireControl(context, id);
+    entry = context.entries.get(id);
     for (var regeneration : regenerations(context, entry)) {
       var turn =
           Regeneration.atStartOfTurn(entry.state().dyingByTrait(), entry.state().regenSuppressed());

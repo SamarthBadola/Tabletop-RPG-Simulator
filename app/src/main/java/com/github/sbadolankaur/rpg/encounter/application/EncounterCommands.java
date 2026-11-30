@@ -882,6 +882,9 @@ public class EncounterCommands {
     UUID rootActionId;
     UUID spellEffectSource;
 
+    /** Set while a creature tries to escape an Adhesive grapple: its checks have disadvantage. */
+    String escapeDisadvantage;
+
     private int spellCasts;
     private int damageInstances;
     int lastDamage;
@@ -1114,13 +1117,23 @@ public class EncounterCommands {
     }
 
     void queueCreatures(
-        String monster, int count, UUID controller, boolean vanishes, String spell) {
+        String monster, int count, UUID controller, MonsterSpawns.Tie tie, String spell) {
       UUID campaign = table.campaign();
       UUID id = ServerIds.at(Instant.now());
       // One familiar at a time: a new cast replaces the one that is still waiting.
-      if (vanishes && controller != null)
+      if (tie.vanishes() && controller != null)
         write(() -> store.clearQueuedCreatures(campaign, controller, spell));
-      write(() -> store.queueCreature(campaign, id, monster, count, controller, vanishes, spell));
+      write(
+          () ->
+              store.queueCreature(
+                  campaign,
+                  id,
+                  monster,
+                  count,
+                  controller,
+                  tie.vanishes(),
+                  tie.controlUntil(),
+                  spell));
       dm("CreatureQueued", Map.of("monsterKey", monster, "count", count, "spellKey", spell));
     }
 
@@ -1131,7 +1144,11 @@ public class EncounterCommands {
       if (queued.isEmpty()) return;
       for (var creature : queued)
         MonsterSpawns.spawn(
-            this, creature.monster(), creature.count(), creature.controller(), creature.vanishes());
+            this,
+            creature.monster(),
+            creature.count(),
+            creature.controller(),
+            new MonsterSpawns.Tie(creature.vanishes(), null, creature.controlUntil()));
       write(() -> store.clearQueuedCreatures(campaign));
     }
 

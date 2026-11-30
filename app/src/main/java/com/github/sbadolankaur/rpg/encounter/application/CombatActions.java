@@ -214,7 +214,10 @@ public class CombatActions {
             && !weapon.offHand()
             && OathFeatures.sacredActive(context, attacker);
     boolean magicalWeapon = weapon.magical() || sacred;
-    if (equipment.ammunition() != null) spendAmmunition(context, attacker, equipment.ammunition());
+    var shot =
+        equipment.ammunition() != null
+            ? spendAmmunition(context, attacker, equipment.ammunition())
+            : null;
     if (equipment.thrown()) {
       var item = attackItem(context, attacker, equipment.item());
       UUID groundId = context.groundItem(attacker, item);
@@ -471,6 +474,23 @@ public class CombatActions {
           .findFirst()
           .ifPresent(held -> MonsterTraits.corrode(context, attacker, held));
     }
+    if (hit
+        && shot != null
+        && !magicalWeapon
+        && !MonsterTraits.effects(context, target.entry(), "rust_metal").isEmpty()
+        && MonsterTraits.corrodible(context, shot.key())) {
+      // Metal ammunition that hits a rust monster is destroyed after its damage, so the search
+      // for ammunition after the fight cannot recover it (RS-MON-026).
+      context.dm(
+          "AmmunitionDestroyed",
+          Map.of(
+              "characterId",
+              attacker.entry().character(),
+              "itemId",
+              shot.id(),
+              "itemKey",
+              shot.key()));
+    }
     SpellConditions.endOnCast(context, request.actor());
     context.dm(
         "AttackResolved",
@@ -509,7 +529,8 @@ public class CombatActions {
                     new CampaignException.FieldError("attackKey", "INCORRECT")));
   }
 
-  private static void spendAmmunition(Context context, Creature attacker, String key) {
+  private static com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item
+      spendAmmunition(Context context, Creature attacker, String key) {
     var item = ammunition(context, attacker, key);
     context.consumeMaterial(attacker, item);
     context.dm(
@@ -521,6 +542,7 @@ public class CombatActions {
             item.id(),
             "itemKey",
             item.key()));
+    return item;
   }
 
   public Reply featureUse(
@@ -1342,6 +1364,11 @@ public class CombatActions {
             advantages.add("Keen senses");
             sources = new AdvantageSources(advantages, sources.disadvantages());
           }
+        }
+        if (context.escapeDisadvantage != null && !form.save()) {
+          var penalties = new ArrayList<>(sources.disadvantages());
+          penalties.add("Adhesive");
+          sources = new AdvantageSources(sources.advantages(), penalties);
         }
         if ((form.ability() == Ability.STR || form.ability() == Ability.DEX)
             && !context.proficientArmor(creature)) {

@@ -199,7 +199,24 @@
         "effects": [
           {
             "type": "condition",
-            "condition": "srd-5.1:restrained"
+            "condition": "srd-5.1:restrained",
+            "escape": {
+              "ability": "strength",
+              "dc": 12,
+              "object": {
+                "name": "Webbing",
+                "armorClass": 10,
+                "hitPoints": 5,
+                "vulnerable": [
+                  "fire"
+                ],
+                "immune": [
+                  "bludgeoning",
+                  "poison",
+                  "psychic"
+                ]
+              }
+            }
           }
         ]
       }
@@ -436,7 +453,12 @@
           {
             "type": "condition",
             "condition": "srd-5.1:grappled",
-            "inForm": "object"
+            "inForm": "object",
+            "escape": {
+              "ability": "strength",
+              "dc": 13,
+              "disadvantage": true
+            }
           }
         ]
       }

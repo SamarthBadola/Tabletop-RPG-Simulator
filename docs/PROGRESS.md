@@ -148,7 +148,9 @@ Done and tested on PostgreSQL with the shipped stat blocks: spawning with averag
 
 Decisions DEC-129 to DEC-136 record the choices taken on the owner's delegation. The grid adjacency function of RS-MON-018 is built (`engine.grid.Adjacency`) but nothing calls it until Step 14 supplies a map, so the DM confirms with `allyNearTarget` meanwhile.
 
-Not done, and listed so the owner can decide: swarm space sharing and grid movement (Step 14); the web object of Web; the Adhesive escape check at disadvantage; rust destroying ammunition and thrown weapons; PostgreSQL restart coverage for the zero-hit-point hook, which keeps no state between requests so a restart cannot change its result.
+Closed in a second pass: the PostgreSQL restart test for the zero-hit-point hook (T-64), which restarts after a troll falls to 0 and a zombie stays up, and regenerates the troll from the cold instance; the created-creature cleanup of RS-MON-040 (a familiar vanishes at 0 hit points, a creature tied to a concentration leaves when it ends, Animate Dead's 24-hour control expires and the creature stays); the spider's web object (armor class, hit points, vulnerability and immunities, destroyed with the `web-strikes` command) and the escape check; the Adhesive escape with disadvantage; and rust destroying metal ammunition so it cannot be recovered after the fight.
+
+Not done, and listed so the owner can decide: swarm space sharing and grid movement (Step 14 supplies the grid); the grid adjacency check for Pack Tactics and Martial Advantage, which is built (`engine.grid.Adjacency`) and unused until a map exists; a shipped concentration spell that creates creatures, because Conjure Animals and the other group summons stay at their Part E tier (RS-MON-042), so the concentration tie is covered by a test that writes the tie directly rather than by a shipped spell; and rust destroying a thrown weapon that hits (only ranged ammunition and melee weapons are handled).
 
 ## CI status
 

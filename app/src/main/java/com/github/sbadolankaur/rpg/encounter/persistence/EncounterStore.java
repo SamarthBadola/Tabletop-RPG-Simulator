@@ -64,26 +64,45 @@ public class EncounterStore {
   public List<AmmunitionStack> expendedAmmunition(UUID campaign, UUID encounter) {
     return jdbc.sql(
             """
-        SELECT a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey', count(*)
-        FROM combat_event a
-        WHERE a.encounter_id = ? AND a.type = 'AmmunitionSpent'
-          AND NOT EXISTS (
-            SELECT 1 FROM combat_event u
-            JOIN combat_event x ON x.id::text = u.payload->>'entryId'
-            WHERE u.encounter_id = a.encounter_id AND u.type = 'ActionUndone'
-              AND x.encounter_id = a.encounter_id AND x.action_id = a.action_id
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM campaign_event e
-            WHERE e.campaign_id = ? AND e.type = 'AmmunitionRecovered'
-              AND e.payload->>'encounterId' = a.encounter_id::text
-              AND e.payload->>'characterId' = a.payload->>'characterId'
-              AND e.payload->>'itemId' = a.payload->>'itemId'
-          )
-        GROUP BY a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey'
-        ORDER BY a.payload->>'characterId', a.payload->>'itemId'
+        SELECT s.character_id, s.item_id, s.item_key, s.spent - coalesce(d.destroyed, 0)
+        FROM (
+          SELECT a.payload->>'characterId' AS character_id, a.payload->>'itemId' AS item_id,
+                 a.payload->>'itemKey' AS item_key, count(*) AS spent
+          FROM combat_event a
+          WHERE a.encounter_id = ? AND a.type = 'AmmunitionSpent'
+            AND NOT EXISTS (
+              SELECT 1 FROM combat_event u
+              JOIN combat_event x ON x.id::text = u.payload->>'entryId'
+              WHERE u.encounter_id = a.encounter_id AND u.type = 'ActionUndone'
+                AND x.encounter_id = a.encounter_id AND x.action_id = a.action_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM campaign_event e
+              WHERE e.campaign_id = ? AND e.type = 'AmmunitionRecovered'
+                AND e.payload->>'encounterId' = a.encounter_id::text
+                AND e.payload->>'characterId' = a.payload->>'characterId'
+                AND e.payload->>'itemId' = a.payload->>'itemId'
+            )
+          GROUP BY a.payload->>'characterId', a.payload->>'itemId', a.payload->>'itemKey'
+        ) s
+        LEFT JOIN (
+          -- Metal ammunition that hit a rust monster is gone and cannot be recovered (RS-MON-026).
+          SELECT x.payload->>'characterId' AS character_id, x.payload->>'itemId' AS item_id,
+                 count(*) AS destroyed
+          FROM combat_event x
+          WHERE x.encounter_id = ? AND x.type = 'AmmunitionDestroyed'
+            AND NOT EXISTS (
+              SELECT 1 FROM combat_event u
+              JOIN combat_event y ON y.id::text = u.payload->>'entryId'
+              WHERE u.encounter_id = x.encounter_id AND u.type = 'ActionUndone'
+                AND y.encounter_id = x.encounter_id AND y.action_id = x.action_id
+            )
+          GROUP BY x.payload->>'characterId', x.payload->>'itemId'
+        ) d ON d.character_id = s.character_id AND d.item_id = s.item_id
+        WHERE s.spent - coalesce(d.destroyed, 0) > 0
+        ORDER BY s.character_id, s.item_id
         """)
-        .params(encounter, campaign)
+        .params(encounter, campaign, encounter)
         .query(
             (row, index) ->
                 new AmmunitionStack(
@@ -263,7 +282,7 @@ public class EncounterStore {
     jdbc.sql(
             """
         UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb),
-            form=?, legendary_points=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb)
+            form=?, legendary_points=?, controller_user_id=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb)
         WHERE id=?
         """)
         .params(
@@ -273,6 +292,7 @@ public class EncounterStore {
             entry.npcVitals() == null ? null : json.writeValueAsString(entry.npcVitals()),
             entry.state().form(),
             entry.state().legendaryPoints(),
+            entry.state().controller(),
             entry.state().regenSuppressed(),
             entry.state().dyingByTrait(),
             entry.state().inSunlight(),
@@ -282,7 +302,7 @@ public class EncounterStore {
   }
 
   public record QueuedCreature(
-      UUID id, String monster, int count, UUID controller, boolean vanishes) {}
+      UUID id, String monster, int count, UUID controller, boolean vanishes, long controlUntil) {}
 
   public void queueCreature(
       UUID campaign,
@@ -291,20 +311,21 @@ public class EncounterStore {
       int count,
       UUID controller,
       boolean vanishes,
+      long controlUntil,
       String spell) {
     jdbc.sql(
             """
-            INSERT INTO queued_creature (id, campaign_id, monster_key, creature_count, controller_user_id, vanishes, spell_key, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, now())
+            INSERT INTO queued_creature (id, campaign_id, monster_key, creature_count, controller_user_id, vanishes, control_until, spell_key, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, now())
             """)
-        .params(id, campaign, monster, count, controller, vanishes, spell)
+        .params(id, campaign, monster, count, controller, vanishes, controlUntil, spell)
         .update();
   }
 
   public List<QueuedCreature> queuedCreatures(UUID campaign) {
     return jdbc.sql(
             """
-            SELECT id, monster_key, creature_count, controller_user_id, vanishes FROM queued_creature
+            SELECT id, monster_key, creature_count, controller_user_id, vanishes, control_until FROM queued_creature
             WHERE campaign_id = ? ORDER BY created_at, id
             """)
         .param(campaign)
@@ -315,7 +336,8 @@ public class EncounterStore {
                     row.getString(2),
                     row.getInt(3),
                     row.getObject(4, UUID.class),
-                    row.getBoolean(5)))
+                    row.getBoolean(5),
+                    row.getLong(6)))
         .list();
   }
 

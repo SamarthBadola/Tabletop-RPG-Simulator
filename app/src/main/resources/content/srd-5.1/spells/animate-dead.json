@@ -40,7 +40,8 @@
       ],
       "count": 1,
       "controller": "caster",
-      "extraPerSlot": 2
+      "extraPerSlot": 2,
+      "controlSeconds": 86400
     }
   ]
 }
