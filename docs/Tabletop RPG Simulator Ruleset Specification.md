@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Ruleset Specification (v1.9)
+# Tabletop RPG Simulator: Ruleset Specification (v1.17)
 
 Oct 15, 2026 · @Samarth
 
@@ -2557,6 +2557,7 @@ The twenty decisions below write the owner's accepted direction of 2026-11-19 as
 | E-151 | Performance. Part H uses an exact algorithm with early exit, memoizes by the light and map versions, and adds no cache server. The budgets of 13.9 are tested by a benchmark. Version 2 fog of war applies the pairwise rule within a radius, and shadow casting is used only if a budget is missed | 13.9, T-99 |
 | E-152 | Falls, trap triggers, afflictions and their expiry are idempotent, each keyed in the database by a unique constraint or a state check. Dice results are recorded so that a replay gives the same outcome | RS-ENV-036, RS-MAD-007, 13.9 |
 | E-153 | The new engine packages are pure Java with no Spring. Adapters in the application layer implement the ports. A boundary test checks the imports | 13.9, T-100 |
+| E-172 | Affliction definitions may carry rollModifiers, triggers and flags. Each roll modifier gives DISADVANTAGE while the instance is ACTIVE, scoped by roll kind and optional ability and tagged with the instance id. In v1 a trigger can end its own instance with DAMAGED at AFTER_DAMAGE_TAKEN and may have a formula. Flags are display-only Text and follow the visibility of the instance. A condition stays in effects. The shared effect registry is unchanged. | RS-MAD-008 to RS-MAD-013, DEC-129, T-97 |
 
 #### 13.12.1 New settings
 
@@ -2608,7 +2609,7 @@ The engine tests of Part H use no database, no network and no real clock. Random
 | T-94 | Starting an affliction. A failed save starts it and a passed save does not. The DM can start one without a save. The d100 result is recorded and replays unchanged, and the DM can pick a row. The durations are rolled and stored as seconds on the clock, empty for indefinite madness and diseases, and the DM can enter one | RS-MAD-001 to RS-MAD-003 |
 | T-95 | Breath. Holding changes to choking by the clock. The minimums of 30 seconds and 1 round apply to a low Constitution. The creature drops to 0 hit points and is dying with the suffocating marker, cannot be healed or stabilized, and still makes death saving throws. The DM clearing the state ends it. The cases of WE-H9 and RS-ENV-R27 are included | RS-ENV-045, RS-ENV-046, RS-ENV-R27 |
 | T-96 | Expiry. A clock advance ends every instance whose end time has passed, at its own end time and not at the time of the advance. A jump of several hours, a second advance, a replay and a retry end nothing twice. A suppressed instance keeps counting and can expire while suppressed | RS-MAD-007, RS-ENV-R28 |
-| T-97 | Effects, cure and disease. A condition, a modifier, a trigger and a flag. Paralysis ends on damage with the reason DAMAGED. An instance removes only its own effects. Two instances that give one condition leave it until the last ends. Calm emotions suppresses and resumes with the right time left (WE-H7). Lesser and greater restoration end the right kinds. A DM-judged cure is only offered. A long rest does not end madness. A disease keeps its progress, is offered its save at the end of a long rest, and can start another instance that records its cause | RS-MAD-008 to RS-MAD-013, RS-ENV-053, RS-ENV-R29 to RS-ENV-R31 |
+| T-97 | Effects, cure and disease. A condition, a modifier, a trigger and a flag. A definition that gives disadvantage on Wisdom and Charisma checks affects only those checks while active. Paralysis ends on damage with the reason DAMAGED. A flag is shown without changing rolls. The content build refuses a mode other than DISADVANTAGE and a point other than AFTER_DAMAGE_TAKEN (E-172). An instance removes only its own effects. Two instances that give one condition leave it until the last ends. Calm emotions suppresses and resumes with the right time left (WE-H7). Lesser and greater restoration end the right kinds. A DM-judged cure is only offered. A long rest does not end madness. A disease keeps its progress, is offered its save at the end of a long rest, and can start another instance that records its cause | RS-MAD-008 to RS-MAD-013, RS-ENV-053, RS-ENV-R29 to RS-ENV-R31 |
 | T-98 | Hidden information and roles. A player's page, realtime update and data export are serialized for a scene with a hidden hazard, a secret door and an unseen creature, and none of their ids or texts is in them. The DM view has the marker. A detected hazard is detected for every player. A player who calls a DM-only action is refused, and so is a request with no role | RS-ENV-018, RS-ENV-028, RS-ENV-055, RS-ENV-R18, RS-ENV-R32 |
 | T-99 | Benchmark. The budgets of 13.9 are measured on a reference map with a fixed seed. The result goes to the build log, and a missed target is a defect | 13.9 |
 | T-100 | Module boundaries. The imports of engine.light, engine.vision, engine.fall, engine.hazard, engine.affliction and engine.grid.geometry are checked: no Spring, no web layer and no persistence | 13.9 |
@@ -2643,7 +2644,7 @@ The owner accepted Part H on 2026-11-19. These changes are made in the other doc
 
 ## 14. Version and revision history
 
-Current version: **1.5**. The specification became 1.0 on 2026-11-19, when the owner accepted Part H.
+Current version: **1.17**. The specification became 1.0 on 2026-11-19, when the owner accepted Part H.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -2686,3 +2687,4 @@ Current version: **1.5**. The specification became 1.0 on 2026-11-19, when the o
 | 1.10 | 2026-11-24 | E-160 decided (DEC-117): the rest preview and the rest command carry an interrupted flag, an ate and drank answer for each person, the Hit Dice sizes that return, the Arcane Recovery slots by level, and the performing bards of Song of Rest with an optional list of creatures left out. RS-RST-006, RS-RST-007, RS-RST-011, RS-RST-020 and RS-RST-021 point to E-160. RS-RST-021 now names the performers, and every other participant that can hear is included, instead of naming the creatures that heard. No other rule changed. |
 | 1.11 | 2026-11-29 | E-161 to E-164 decided (DEC-118 to DEC-121): a cast on an encounter without a map carries optional targetDistanceFeet and targetCover for each target, targetIds is the DM's area selection and targetCell is refused, and Counterspell candidates follow E-159 (E-161); preparation and rituals are their own campaign commands (E-162); the class kind gets playable and the base pack ships reference-only classes for Cleric, Druid, Ranger, Sorcerer and Warlock (E-163); the Haste extra action is a separate token chosen with hasteAction on five commands (E-164). RS-RST-022 now points to E-162, and the PrepareSpellsAction row, the Haste row and T-40 point to the new rules. No other rule changed. |
 | 1.12 | 2026-11-29 | E-165 and E-166 added: the cast form takes conditionKey and effectId for spells whose data asks for a choice (Lesser Restoration, Dispel Magic), and an optional materialItemId that is checked and consumed against the itemKeys of a priced material (Revivify). C-E23 now points to E-166. No other change. |
+| 1.17 | 2026-11-30 | E-172 (DEC-129) defines affliction-scoped roll modifiers, damage triggers and display flags. T-97 checks scope, removal, damage expiry, display and invalid modes or points. |
