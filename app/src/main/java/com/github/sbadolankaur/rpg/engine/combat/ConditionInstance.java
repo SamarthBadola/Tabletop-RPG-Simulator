@@ -7,14 +7,7 @@ import java.util.UUID;
 
 /** One source of a condition. Its end is an absolute deadline or an event. */
 public record ConditionInstance(
-    String key,
-    UUID source,
-    End end,
-    Long creationOrder,
-    SpellTag spell,
-    @com.fasterxml.jackson.annotation.JsonInclude(
-            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        Escape escape) {
+    String key, UUID source, End end, Long creationOrder, SpellTag spell, Escape escape) {
   public ConditionInstance {
     Objects.requireNonNull(key);
     if (end == null) end = End.untilDispelled();
