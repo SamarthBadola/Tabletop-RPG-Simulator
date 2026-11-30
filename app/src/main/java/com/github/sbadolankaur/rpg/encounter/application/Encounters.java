@@ -225,6 +225,7 @@ public class Encounters {
             .toList(),
         CombatAfflictions.choices(content, "affliction"),
         CombatAfflictions.choices(content, "afflictionTable"),
+        CombatAfflictions.choices(content, "poison"),
         afflictionRows,
         EncounterXp.total(
             entries.stream()
@@ -682,6 +683,12 @@ public class Encounters {
         campaign, encounter, actor, envelope, "afflictions", input, true, context -> {});
   }
 
+  public Reply exposePoison(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, CombatPoisons.Exposure input) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "poison-exposures", input, true, context -> {});
+  }
+
   public Reply checkHazard(
       UUID campaign,
       UUID encounter,
@@ -1045,6 +1052,7 @@ public class Encounters {
       List<Choice> readyHazards,
       List<Choice> afflictionDefinitions,
       List<Choice> afflictionTables,
+      List<Choice> poisonDefinitions,
       Map<UUID, List<com.github.sbadolankaur.rpg.character.application.CharacterAfflictions.Line>>
           afflictions,
       long encounterXp) {

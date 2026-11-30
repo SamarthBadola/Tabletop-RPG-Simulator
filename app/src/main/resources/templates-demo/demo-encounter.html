@@ -270,6 +270,17 @@
             <th:block th:replace="~{demo-encounter :: affliction-changes (${creature.id}, ${fight.afflictions.get(creature.id)})}"></th:block>
         </section>
     </section>
+    <section id="poison-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.poisonDefinitions.isEmpty()}">
+        <h2>Expose a creature to poison</h2>
+        <form th:action="@{${commandPath + '/poison-exposures'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"
+                        th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: poison-fields (${fight.poisonDefinitions})}"></th:block>
+        </form>
+    </section>
     <section id="underwater-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
         <h2>Underwater</h2>
         <form th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
@@ -820,6 +831,13 @@
         <label><input type="checkbox" name="magicTrap" value="true">Magical trap</label>
         <label>Dispel check total <input type="number" name="checkTotal" min="-30" max="100"></label>
         <button type="submit">Resolve hazard action</button>
+    </th:block>
+    <th:block th:fragment="poison-fields(definitions)">
+        <label>Poison <select name="poisonKey" required>
+            <option th:each="definition : ${definitions}" th:value="${definition.key}" th:text="${definition.label}"></option>
+        </select></label>
+        <label>Source <input name="source" maxlength="120" required></label>
+        <button type="submit">Resolve exposure</button>
     </th:block>
     <th:block th:fragment="affliction-changes(target, entries)">
         <article th:each="affliction : ${entries}">

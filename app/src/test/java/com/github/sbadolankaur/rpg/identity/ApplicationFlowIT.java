@@ -2261,6 +2261,44 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void twoPoisonExposuresKeepSeparateConditionSourcesAndReplaySafely() throws Exception {
+    var bout = combatFixture(true);
+    forceCombatDice(19, 8, 20, 2, 3);
+    submitBout(bout, "/start");
+    var resisted =
+        result(mockMvc.perform(poison(bout)).andExpect(status().isOk()).andReturn()).path("poison");
+    assertThat(resisted.path("saveSucceeded").asBoolean()).isTrue();
+    var first = poison(bout);
+    var failed =
+        result(mockMvc.perform(first).andExpect(status().isOk()).andReturn()).path("poison");
+    UUID firstId = UUID.fromString(failed.path("afflictionId").asString());
+    assertThat(failed.path("delivery").asString()).isEqualTo("CONTACT");
+    mockMvc.perform(first).andExpect(status().isOk());
+    var second =
+        result(mockMvc.perform(poison(bout)).andExpect(status().isOk()).andReturn()).path("poison");
+    UUID secondId = UUID.fromString(second.path("afflictionId").asString());
+    assertThat(secondId).isNotEqualTo(firstId);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM affliction WHERE kind = 'POISON' AND character_id = ?",
+                Integer.class,
+                bout.left()))
+        .isEqualTo(2);
+    mockMvc.perform(afflictionChange(bout, firstId, "END")).andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:poisoned");
+    mockMvc.perform(afflictionChange(bout, secondId, "END")).andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:poisoned");
+  }
+
+  private MockHttpServletRequestBuilder poison(CombatFixture bout) {
+    return combatAction(bout.url() + "/poison-exposures", bout.id())
+        .header("HX-Request", "true")
+        .param("targetId", bout.first().toString())
+        .param("poisonKey", "step7-test:practice-poison")
+        .param("source", "Practice needle");
+  }
+
+  @Test
   void aManualClockJumpExpiresCharacterAfflictionsAfterCombat() throws Exception {
     var bout = combatFixture(true);
     forceCombatDice(19, 8);

@@ -245,22 +245,27 @@ public class SceneRolls {
 
   public Reply triggerHazard(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, Encounters.HazardInput input) {
-    return environment(campaign, scene, actor, envelope, input, null, null, null);
+    return environment(campaign, scene, actor, envelope, input, null, null, null, null);
   }
 
   public Reply applyAffliction(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
-    return environment(campaign, scene, actor, envelope, null, input, null, null);
+    return environment(campaign, scene, actor, envelope, null, input, null, null, null);
   }
 
   public Reply checkHazard(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, HazardInteractions.Check input) {
-    return environment(campaign, scene, actor, envelope, null, null, input, null);
+    return environment(campaign, scene, actor, envelope, null, null, input, null, null);
   }
 
   public Reply changeAffliction(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatAfflictions.Change input) {
-    return environment(campaign, scene, actor, envelope, null, null, null, input);
+    return environment(campaign, scene, actor, envelope, null, null, null, input, null);
+  }
+
+  public Reply exposePoison(
+      UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatPoisons.Exposure input) {
+    return environment(campaign, scene, actor, envelope, null, null, null, null, input);
   }
 
   private record Environment(
@@ -268,7 +273,8 @@ public class SceneRolls {
       Encounters.HazardInput hazard,
       CombatAfflictions.Start affliction,
       HazardInteractions.Check hazardCheck,
-      CombatAfflictions.Change afflictionChange) {}
+      CombatAfflictions.Change afflictionChange,
+      CombatPoisons.Exposure poison) {}
 
   private Reply environment(
       UUID campaign,
@@ -278,13 +284,14 @@ public class SceneRolls {
       Encounters.HazardInput hazard,
       CombatAfflictions.Start affliction,
       HazardInteractions.Check hazardCheck,
-      CombatAfflictions.Change afflictionChange) {
+      CombatAfflictions.Change afflictionChange,
+      CombatPoisons.Exposure poison) {
     return commands.run(
         campaign,
         actor,
         envelope,
         Kind.SCENE_ENVIRONMENT,
-        new Environment(scene, hazard, affliction, hazardCheck, afflictionChange),
+        new Environment(scene, hazard, affliction, hazardCheck, afflictionChange, poison),
         clock -> {
           requireScene(campaign, scene);
           var participants =
@@ -300,7 +307,8 @@ public class SceneRolls {
               hazard,
               affliction,
               hazardCheck,
-              afflictionChange);
+              afflictionChange,
+              poison);
         });
   }
 
@@ -373,7 +381,8 @@ public class SceneRolls {
             if (window.continuation().hasNonNull("cast")
                 || window.continuation().hasNonNull("hazard")
                 || window.continuation().hasNonNull("affliction")
-                || window.continuation().hasNonNull("hazardCheck"))
+                || window.continuation().hasNonNull("hazardCheck")
+                || window.continuation().hasNonNull("poison"))
               return combat.resumeSceneAction(
                   campaign, actor, envelope, clock, window, answer.optionKey());
             return resolve(
@@ -457,6 +466,7 @@ public class SceneRolls {
         participants,
         CombatAfflictions.choices(content, "affliction"),
         CombatAfflictions.choices(content, "afflictionTable"),
+        CombatAfflictions.choices(content, "poison"),
         participants.stream()
             .collect(
                 java.util.stream.Collectors.toUnmodifiableMap(
@@ -795,6 +805,8 @@ public class SceneRolls {
           afflictionDefinitions,
       List<com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice>
           afflictionTables,
+      List<com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice>
+          poisonDefinitions,
       Map<UUID, List<com.github.sbadolankaur.rpg.character.application.CharacterAfflictions.Line>>
           afflictions,
       List<tools.jackson.databind.JsonNode> spellResults) {}

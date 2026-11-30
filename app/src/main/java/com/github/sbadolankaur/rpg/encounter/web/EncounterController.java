@@ -14,6 +14,7 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatAfflictions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatFeatures;
 import com.github.sbadolankaur.rpg.encounter.application.CombatOverrides;
+import com.github.sbadolankaur.rpg.encounter.application.CombatPoisons;
 import com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
@@ -364,6 +365,31 @@ class EncounterController {
             form.envelope(),
             new Encounters.BreathChange(form.spellChoiceId("targetId"), breath)),
         "workspace");
+  }
+
+  @PostMapping("/{id}/poison-exposures")
+  Object exposePoison(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.exposePoison(campaign, id, actor, form.envelope(), poison(form)),
+        "workspace");
+  }
+
+  static CombatPoisons.Exposure poison(Fields form) {
+    return new CombatPoisons.Exposure(
+        form.spellChoiceId("targetId"), form.optional("poisonKey"), form.optional("source"));
   }
 
   @PostMapping("/{id}/affliction-changes")
