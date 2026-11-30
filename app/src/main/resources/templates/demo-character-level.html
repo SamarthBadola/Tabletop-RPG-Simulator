@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Level up')}"></head>
+<body class="player">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Level up', cid=${campaignId})}"></header>
+<th:block th:with="stepNo=${levelStep == 'class' ? 1 : (levelStep == 'hit-points' ? 2 : (levelStep == 'ability-scores' ? 3 : 4))},
+                   stepName=${levelStep == 'class' ? 'Class and features' : (levelStep == 'hit-points' ? 'Hit points' : (levelStep == 'ability-scores' ? 'Ability scores' : 'Review'))}">
+<main id="level-wizard" class="player-page stack" th:fragment="wizard">
+    <a class="t-label-large" th:href="@{/campaigns/{id}/characters/{pc}(id=${campaignId},pc=${characterId})}">Back to the character sheet</a>
+    <h2 class="t-headline-small" th:text="|Level ${plan.level}|">Level up</h2>
+    <div class="stack stack--tight">
+        <p class="t-title-small" th:text="|Step ${stepNo} of 4: ${stepName}|">Step 1 of 4</p>
+        <progress class="progress" max="4" th:value="${stepNo}" th:attr="aria-label=|Step ${stepNo} of 4|"></progress>
+    </div>
+    <p class="banner banner--attention" th:unless="${plan.granted}">Ask the DM to grant a level first.</p>
+    <form class="stack" th:if="${plan.granted}" th:action="@{/campaigns/{id}/characters/{pc}/level-ups(id=${campaignId},pc=${characterId})}" method="post">
+        <input type="hidden" name="step" th:value="${levelStep}">
+        <input type="hidden" name="classKey" th:value="${plan.classKey}">
+        <input type="hidden" name="actionId" th:value="${actionId}">
+        <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
+        <th:block th:if="${levelStep != 'class'}">
+            <th:block th:replace="~{demo-spell-choices :: preserve(${form.spells})}"></th:block>
+            <input type="hidden" name="subclassKey" th:value="${form.subclassKey}">
+            <input type="hidden" name="fightingStyleKey" th:value="${form.fightingStyleKey}">
+            <input th:each="skill : ${form.expertiseChoices}" type="hidden" name="expertiseChoices" th:value="${skill}">
+            <input th:each="skill : ${form.bonusSkills}" type="hidden" name="bonusSkills" th:value="${skill}">
+        </th:block>
+        <input th:if="${levelStep == 'ability-scores' or levelStep == 'review'}" type="hidden" name="hitPointMethod" th:value="${form.hitPointMethod}">
+
+        <fieldset class="group stack" th:if="${levelStep == 'class'}">
+            <legend class="t-title-large">Class and features</legend>
+            <th:block th:replace="~{demo-spell-choices :: choices(${plan.spells})}"></th:block>
+            <ul class="list"><li th:each="feature : ${plan.features}" th:text="${feature.label}">Feature</li></ul>
+            <div class="field" th:if="${plan.subclassRequired}">
+                <select id="subclassKey" name="subclassKey" required><option th:each="choice : ${plan.subclasses}" th:value="${choice.key}" th:text="${choice.label}"></option></select>
+                <label for="subclassKey">Subclass</label>
+            </div>
+            <div class="field" th:unless="${plan.styles.isEmpty()}">
+                <select id="fightingStyleKey" name="fightingStyleKey" required><option th:each="choice : ${plan.styles}" th:value="${choice.key}" th:text="${choice.label}"></option></select>
+                <label for="fightingStyleKey">Fighting Style</label>
+            </div>
+            <fieldset class="group card card--filled" th:if="${plan.expertiseRequired}"><legend class="t-title-small">Expertise</legend>
+                <label class="choice" th:each="skill : ${plan.trainedSkills}"><input type="checkbox" name="expertiseChoices" th:value="${skill}"><span th:text="${skill}">Stealth</span></label>
+            </fieldset>
+            <fieldset class="group card card--filled" th:if="${plan.expertiseRequired and plan.subclassRequired}"><legend class="t-title-small">College of Lore bonus proficiencies</legend>
+                <p class="muted t-body-medium">Choose three new skills. You can also select two of them for Expertise.</p>
+                <div class="row" th:each="skill : ${plan.newSkills}">
+                    <label class="choice grow"><input type="checkbox" name="bonusSkills" th:value="${skill}"><span th:text="${skill}">Arcana</span></label>
+                    <label class="choice"><input type="checkbox" name="expertiseChoices" th:value="${skill}">Expertise</label>
+                </div>
+            </fieldset>
+        </fieldset>
+        <fieldset class="group stack stack--tight" th:if="${levelStep == 'hit-points'}">
+            <legend class="t-title-large">Hit points</legend>
+            <label class="option" th:each="method : ${plan.hpMethods}"><input required type="radio" name="hitPointMethod" th:value="${method}"><span class="option__label" th:text="${method == 'average' ? 'Use fixed average' : 'Roll hit points'}">Use fixed average</span></label>
+        </fieldset>
+        <fieldset class="group stack" th:if="${levelStep == 'ability-scores'}">
+            <legend class="t-title-large">Ability scores</legend>
+            <p class="muted" th:unless="${plan.improvementRequired}">This level grants no ability score improvement.</p>
+            <th:block th:if="${plan.improvementRequired}">
+                <p class="muted">Choose one ability to gain 2 points, or two abilities to gain 1 point each.</p>
+                <div class="row row--nowrap" th:each="index : ${#numbers.sequence(0,1)}">
+                    <div class="field">
+                        <select th:id="|ability-${index}|" th:name="|abilityImprovements[${index}].ability|">
+                            <option value="">None</option><option th:each="ability : ${abilityNames}" th:value="${ability}" th:text="${ability}"></option>
+                        </select>
+                        <label th:for="|ability-${index}|">Ability</label>
+                    </div>
+                    <div class="field">
+                        <select th:id="|points-${index}|" th:name="|abilityImprovements[${index}].amount|"><option value="">None</option><option value="1">1</option><option value="2">2</option></select>
+                        <label th:for="|points-${index}|">Points</label>
+                    </div>
+                </div>
+                <div class="field" th:unless="${plan.feats.isEmpty()}">
+                    <select id="featKey" name="featKey"><option value="">None</option><option th:each="feat : ${plan.feats}" th:value="${feat.key}" th:text="${feat.label}"></option></select>
+                    <label for="featKey">Or choose a feat</label>
+                </div>
+            </th:block>
+        </fieldset>
+        <fieldset class="group stack" th:if="${levelStep == 'review'}">
+            <legend class="t-title-large">Review level</legend>
+            <p class="t-body-large" th:text="|Hit point method: ${form.hitPointMethod}|">Hit point method</p>
+            <input type="hidden" name="featKey" th:value="${form.featKey}">
+            <div th:each="choice, index : ${form.improvements}">
+                <input type="hidden" th:name="|abilityImprovements[${index.index}].ability|" th:value="${choice.key}">
+                <input type="hidden" th:name="|abilityImprovements[${index.index}].amount|" th:value="${choice.value}">
+            </div>
+            <ul class="list" th:unless="${plan.losses.isEmpty()}">
+                <li th:each="loss : ${plan.losses}" th:text="|${loss.key}: +${loss.value.applied}; ${loss.value.lost} points lost|">STR: +2</li>
+            </ul>
+            <div class="banner banner--attention" th:if="${!plan.losses.isEmpty()}">
+                <label class="choice"><input type="checkbox" name="acknowledgeLoss" value="true">I acknowledge any points that will be lost</label>
+            </div>
+        </fieldset>
+        <div class="row row--between">
+            <a class="btn btn--text" th:href="@{/campaigns/{id}/characters/{pc}(id=${campaignId},pc=${characterId})}">Cancel</a>
+            <button class="btn" type="submit" th:text="${levelStep == 'review' ? 'Apply level' : 'Next'}">Next</button>
+        </div>
+    </form>
+</main>
+</th:block>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

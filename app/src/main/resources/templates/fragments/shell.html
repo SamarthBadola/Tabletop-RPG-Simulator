@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<!--
+    Shared page parts (UX and API Specification 4.2). A DM page looks like this:
+
+      <head th:replace="~{fragments/shell :: head (pageTitle='Campaigns')}"></head>
+      <body class="dm">
+      <a th:replace="~{fragments/shell :: skip}"></a>
+      <header th:replace="~{fragments/shell :: header (heading='Campaigns', ctx=${campaign})}"></header>
+      <div class="shell">
+          <nav th:replace="~{fragments/shell :: rail (navActive='table', ctx=${campaign})}"></nav>
+          <main id="main" class="page">...</main>
+      </div>
+      </body>
+
+    Variables: pageTitle, heading, navActive (table, party, encounters, scenes, content, rules, players, log),
+    ctx (a CampaignView, or null), cid (the campaign id, for the rail and menu), dm (true on DM pages)
+    and clockText (game time, or null).
+-->
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:fragment="head">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true}'>
+    <title th:text="${pageTitle} + ' · TTRPG DM Tool'">Page · TTRPG DM Tool</title>
+    <script th:src="@{/js/theme.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <script defer th:src="@{/vendor/htmx-2.0.11.min.js}"></script>
+    <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body>
+
+<!-- Page header: campaign switcher, session state, game time, rules search and the account menu. -->
+<header class="app-header" th:fragment="header">
+    <details class="nav-menu" th:if="${dm == true and cid != null}">
+        <summary aria-label="Menu"></summary>
+        <nav class="nav-menu__panel" aria-label="Campaign menu" th:insert="~{fragments/shell :: dm-links}"></nav>
+    </details>
+    <h1 class="app-header__title" th:text="${heading}">Page</h1>
+    <span class="app-header__spacer"></span>
+    <form class="search" role="search" method="get" th:if="${dm == true and cid != null}"
+          th:action="@{/campaigns/{id}/rules/monsters(id=${cid})}">
+        <label class="visually-hidden" for="rules-search">Search the rules reference</label>
+        <input id="rules-search" type="search" name="query" placeholder="Search the rules" autocomplete="off">
+    </form>
+    <a class="switcher" th:if="${ctx != null}" th:href="@{/campaigns}" th:text="${ctx.name}"
+       aria-label="Switch campaign">Campaign</a>
+    <span class="tag tag--primary" th:if="${ctx != null and ctx.sessionState.name() == 'ACTIVE'}">Session active</span>
+    <span class="tag tag--attention" th:if="${ctx != null and ctx.sessionState.name() == 'PAUSED'}">Session paused</span>
+    <span class="tag" th:if="${ctx != null and ctx.sessionState.name() == 'ENDED'}">Session ended</span>
+    <span class="app-header__clock" th:if="${clockText != null}" th:text="${clockText}">Day 1, 08:00</span>
+    <details class="account" th:fragment="account">
+        <summary class="avatar" th:attr="aria-label='Account menu for ' + ${viewerName}"
+                 th:text="${viewerName != null ? #strings.toUpperCase(#strings.substring(viewerName, 0, viewerName.length() > 1 ? 2 : 1)) : '?'}">SB</summary>
+        <div class="account__panel">
+            <p class="account__who" th:if="${viewerName != null}" th:text="'Signed in as ' + ${viewerName}">Signed in as</p>
+            <a th:href="@{/campaigns}">My campaigns</a>
+            <a th:href="@{/join}">Join with a code</a>
+            <a th:href="@{/help}">Help and rules attribution</a>
+            <div class="chips" role="group" aria-label="Theme">
+                <button class="chip" type="button" data-theme-choice="system" aria-pressed="true">System</button>
+                <button class="chip" type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+                <button class="chip" type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+            </div>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit">Sign out</button>
+            </form>
+        </div>
+    </details>
+</header>
+
+<!-- The DM rail items, used by the rail on wide screens and by the menu on narrow ones. -->
+<th:block th:fragment="dm-links">
+    <a th:href="@{/campaigns/{id}(id=${cid})}" th:attr="aria-current=${navActive == 'table'} ? 'page'">Table</a>
+    <a th:href="@{/campaigns/{id}/characters(id=${cid})}" th:attr="aria-current=${navActive == 'party'} ? 'page'">Party</a>
+    <a th:href="@{/campaigns/{id}/encounters(id=${cid})}" th:attr="aria-current=${navActive == 'encounters'} ? 'page'">Encounters</a>
+    <a th:href="@{/campaigns/{id}/scenes(id=${cid})}" th:attr="aria-current=${navActive == 'scenes'} ? 'page'">Scenes</a>
+    <a th:href="@{/campaigns/{id}/packs(id=${cid})}" th:attr="aria-current=${navActive == 'content'} ? 'page'">Content</a>
+    <a th:href="@{/campaigns/{id}/settings(id=${cid})}" th:attr="aria-current=${navActive == 'rules'} ? 'page'">House rules</a>
+    <a th:href="@{/campaigns/{id}/players(id=${cid})}" th:attr="aria-current=${navActive == 'players'} ? 'page'">Players</a>
+    <a th:href="@{/campaigns/{id}(id=${cid})} + '#event-log'" th:attr="aria-current=${navActive == 'log'} ? 'page'">Log</a>
+</th:block>
+
+<!-- DM rail, wide screens only; narrow screens use the menu in the header. -->
+<nav class="rail" aria-label="Campaign" th:fragment="rail" th:if="${cid != null}">
+    <th:block th:insert="~{fragments/shell :: dm-links}"></th:block>
+    <span class="rail__spacer"></span>
+    <a class="rail__foot" th:href="@{/help}">Help</a>
+    <a class="rail__foot" th:href="@{/help#attribution}">About and rules</a>
+</nav>
+
+<!-- Player tabs, a bottom bar on narrow screens. -->
+<nav class="player-tabs" aria-label="Player" th:fragment="player-nav">
+    <a th:href="@{/campaigns}" th:attr="aria-current=${navActive == 'campaigns'} ? 'page'">Campaigns</a>
+    <a th:href="${cid != null} ? @{/campaigns/{id}/characters(id=${cid})} : @{/campaigns}"
+       th:attr="aria-current=${navActive == 'characters'} ? 'page'">Characters</a>
+</nav>
+
+<a class="skip-link" href="#main" th:fragment="skip">Skip to the main content</a>
+
+<!-- Footer link to help and the rules attribution, the same place on every authenticated page. -->
+<footer class="site-footer" th:fragment="footer">
+    <a th:href="@{/help}">Help</a>
+    <a th:href="@{/help#attribution}">Rules attribution</a>
+</footer>
+
+</body>
+</html>

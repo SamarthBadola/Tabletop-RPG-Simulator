@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='House rules')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='House rules', ctx=${campaign}, cid=${campaign.id}, dm=${isDm != null ? isDm : true})}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='rules', cid=${campaign.id})}"></nav>
+    <main id="main" class="page page--stack">
+        <div class="page-heading">
+            <h2 class="t-headline-small">House rules</h2>
+            <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{id}(id=${campaign.id})}">Open campaign</a>
+        </div>
+
+        <section id="settings-mode" class="card" th:fragment="settings-mode" aria-labelledby="mode-title">
+            <h3 id="mode-title" class="t-title-medium">How settings are decided</h3>
+            <form class="stack" th:action="@{/campaigns/{id}/settings/mode(id=${campaign.id})}" method="post">
+                <div th:replace="~{fragments/command :: envelope}"></div>
+                <div class="field">
+                    <select id="mode" name="mode">
+                        <option value="DEFAULTS_ONLY" th:selected="${panel.mode == 'DEFAULTS_ONLY'}">Defaults only</option>
+                        <option value="ASK_AS_NEEDED" th:selected="${panel.mode == 'ASK_AS_NEEDED'}">Ask as needed</option>
+                        <option value="CONFIGURE_NOW" th:selected="${panel.mode == 'CONFIGURE_NOW'}">Configure now</option>
+                    </select>
+                    <label for="mode">Settings mode</label>
+                </div>
+                <div class="btn-row"><button class="btn btn--tonal btn--sm" type="submit">Save mode</button></div>
+            </form>
+        </section>
+
+        <p class="banner" th:with="asks=${#lists.size(panel.rows.?[definition.tier.name() == 'ASK_ON_FIRST_USE' and isDefault])}" th:if="${asks > 0}"
+           th:text="${asks == 1} ? '1 setting will ask you the first time it comes up.' : |${asks} settings will ask you the first time they come up.|">1 setting will ask you first.</p>
+
+        <div class="settings-grid">
+            <th:block th:each="row : ${panel.rows}">
+                <div th:replace="~{demo-setting-row :: row}"></div>
+            </th:block>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>
