@@ -102,6 +102,24 @@
             <button type="submit">Roll saving throw</button>
         </form>
     </section>
+    <section id="hazards">
+        <h2>Hazards</h2>
+        <p th:if="${hazards.placed.isEmpty()}">No hazards placed.</p>
+        <ul th:unless="${hazards.placed.isEmpty()}">
+            <li th:each="hazard : ${hazards.placed}">
+                <strong th:text="${hazard.name}"></strong>
+                <span th:text="${hazard.state}"></span>
+            </li>
+        </ul>
+        <form th:if="${reaction == null and !hazards.choices.isEmpty()}"
+              th:action="@{${commandPath + '/hazards'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <label>Hazard <select name="hazardKey" required>
+                <option th:each="choice : ${hazards.choices}" th:value="${choice.key}" th:text="${choice.name}"></option>
+            </select></label>
+            <button type="submit">Place hazard</button>
+        </form>
+    </section>
     <section id="result" th:if="${result != null and reaction == null}" aria-live="polite">
         <h2>Result</h2>
         <pre th:text="${result.toPrettyString()}"></pre>

@@ -3,6 +3,7 @@ package com.github.sbadolankaur.rpg.encounter.web;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
+import com.github.sbadolankaur.rpg.encounter.application.SceneHazards;
 import com.github.sbadolankaur.rpg.encounter.application.SceneRolls;
 import com.github.sbadolankaur.rpg.encounter.web.EncounterController.Fields;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
@@ -24,11 +25,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{campaign}/scenes/{scene}")
 class SceneRollController {
   private final SceneRolls rolls;
+  private final SceneHazards hazards;
   private final CampaignCommands commands;
   private final AccountDirectory accounts;
 
-  SceneRollController(SceneRolls rolls, CampaignCommands commands, AccountDirectory accounts) {
+  SceneRollController(
+      SceneRolls rolls,
+      SceneHazards hazards,
+      CampaignCommands commands,
+      AccountDirectory accounts) {
     this.rolls = rolls;
+    this.hazards = hazards;
     this.commands = commands;
     this.accounts = accounts;
   }
@@ -81,6 +88,25 @@ class SceneRollController {
         rolls.start(campaign, scene, actor, form.envelope(), test));
   }
 
+  @PostMapping("/hazards")
+  Object placeHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        hazards.place(campaign, scene, actor, form.envelope(), form.optional("hazardKey")));
+  }
+
   @PostMapping("/spells")
   Object cast(
       @PathVariable UUID campaign,
@@ -123,6 +149,7 @@ class SceneRollController {
   private void populate(UUID campaign, UUID scene, UUID actor, Model model) {
     var view = rolls.view(campaign, scene, actor);
     model.addAttribute("view", view);
+    model.addAttribute("hazards", hazards.panel(campaign, scene, actor));
     model.addAttribute("commandPath", path(campaign, scene));
     model.addAttribute("abilities", Ability.values());
     model.addAttribute("reaction", view.reaction());

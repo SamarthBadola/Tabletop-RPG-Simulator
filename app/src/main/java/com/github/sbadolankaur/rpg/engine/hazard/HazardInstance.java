@@ -15,8 +15,11 @@ public record HazardInstance(UUID id, String definitionKey, HazardState state) {
   }
 
   public static HazardInstance place(UUID id, HazardDefinition definition) {
-    return new HazardInstance(
-        id, definition.key(), definition.hidden() ? HazardState.HIDDEN : HazardState.DETECTED);
+    return place(id, definition.key(), definition.hidden());
+  }
+
+  public static HazardInstance place(UUID id, String key, boolean hidden) {
+    return new HazardInstance(id, key, hidden ? HazardState.HIDDEN : HazardState.DETECTED);
   }
 
   /** The result of a trigger event. {@code fired} is false when nothing happened. */

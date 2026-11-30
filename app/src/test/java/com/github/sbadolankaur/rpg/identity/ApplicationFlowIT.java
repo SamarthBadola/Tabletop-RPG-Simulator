@@ -1858,6 +1858,39 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aHiddenSceneHazardSurvivesRestartAndIsOnlyVisibleToTheDm() throws Exception {
+    var bout = combatFixture(true);
+    String scene = createSpellScene(bout);
+    UUID sceneId = UUID.fromString(scene.substring(scene.lastIndexOf('/') + 1));
+    String key = "step7-test:hidden-needle";
+    var placement =
+        action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm()).param("hazardKey", key);
+    mockMvc.perform(placement).andExpect(status().isSeeOther());
+    mockMvc.perform(placement).andExpect(status().isSeeOther());
+    mockMvc
+        .perform(get(scene).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Hidden practice needle")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("HIDDEN")));
+    mockMvc.perform(get(scene).with(user("combat-one"))).andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-one", bout.campaign(), bout.dm())
+                .param("hazardKey", key))
+        .andExpect(status().isForbidden());
+
+    try (var restarted = restartWithDice(new EncounterDice())) {
+      var db = restarted.getBean(org.springframework.jdbc.core.simple.JdbcClient.class);
+      assertThat(
+              db.sql("SELECT state FROM hazard_instance WHERE scene_id = ? AND definition_key = ?")
+                  .params(sceneId, key)
+                  .query(String.class)
+                  .list())
+          .containsExactly("HIDDEN");
+    }
+  }
+
+  @Test
   void fallCalculatorAppliesTheLandingOnceAndAllowsASoftLanding() throws Exception {
     var bout = combatFixture(false);
     forceCombatDice(19, 8, 2, 2, 2);

@@ -166,6 +166,7 @@ public class CampaignCommands {
     INVITE_REVOKE,
     SCENE_CREATE,
     SCENE_EDIT,
+    SCENE_HAZARD_PLACE,
     SCENE_ACTIVATE,
     SCENE_TEST,
     SCENE_SPELL,
