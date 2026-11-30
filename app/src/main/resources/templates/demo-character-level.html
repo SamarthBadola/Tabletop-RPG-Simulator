@@ -30,7 +30,7 @@
 
         <fieldset class="group stack" th:if="${levelStep == 'class'}">
             <legend class="t-title-large">Class and features</legend>
-            <th:block th:replace="~{demo-spell-choices :: choices(${plan.spells})}"></th:block>
+            <th:block th:replace="~{demo-spell-choices :: choices(${plan.spells}, null)}"></th:block>
             <ul class="list"><li th:each="feature : ${plan.features}" th:text="${feature.label}">Feature</li></ul>
             <div class="field" th:if="${plan.subclassRequired}">
                 <select id="subclassKey" name="subclassKey" required><option th:each="choice : ${plan.subclasses}" th:value="${choice.key}" th:text="${choice.label}"></option></select>

@@ -9564,6 +9564,143 @@ class ApplicationFlowIT {
     assertThat(jdbcTemplate.queryForObject(total, Long.class)).isEqualTo(before - 150);
   }
 
+  @Test
+  void everyBundledClassCompletesTheEquipmentStepWithItsRealStartingKit() throws Exception {
+    UUID dm = characterAccount("kit-dm", true);
+    UUID owner = characterAccount("kit-player", false);
+    UUID campaign = campaigns.create(dm, "Kit table").id();
+    joinFixture(campaign, owner);
+    String collection = "/campaigns/" + campaign + "/characters";
+    var skills =
+        java.util.Map.of(
+            "rogue", new String[] {"athletics", "perception", "stealth", "investigation"},
+            "bard", new String[] {"athletics", "perception", "performance"},
+            "paladin", new String[] {"athletics", "religion"},
+            "wizard", new String[] {"arcana", "history"});
+    for (var entry : skills.entrySet()) {
+      String className = entry.getKey();
+      String kit = "srd-5.1:" + className + "-kit-";
+      // The page offers no choice for the fixed group, so the kit is the three real choices.
+      // A client that still sends the fixed group's only option is accepted as well.
+      for (boolean sendsFixedGroup : new boolean[] {false, true}) {
+        var request =
+            classForm(collection, "kit-player", "equipment", className, entry.getValue())
+                .param("equipmentChoices", kit + "0-0", kit + "1-0", kit + "2-0");
+        if (sendsFixedGroup) request.param("equipmentChoices", kit + "3-0");
+        mockMvc
+            .perform(request)
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Review character")));
+      }
+      mockMvc
+          .perform(classForm(collection, "kit-player", "background", className, entry.getValue()))
+          .andExpect(status().isOk())
+          .andExpect(
+              content()
+                  .string(
+                      org.hamcrest.Matchers.allOf(
+                          org.hamcrest.Matchers.containsString("Included with your class"),
+                          org.hamcrest.Matchers.not(
+                              org.hamcrest.Matchers.containsString("value=\"" + kit + "3-0\"")))));
+    }
+  }
+
+  @Test
+  void aWrongChoiceBringsTheSameStepBackWithTheReasonAndTheOtherChoices() throws Exception {
+    UUID dm = characterAccount("retry-dm", true);
+    UUID owner = characterAccount("retry-player", false);
+    UUID campaign = campaigns.create(dm, "Retry table").id();
+    joinFixture(campaign, owner);
+    String collection = "/campaigns/" + campaign + "/characters";
+
+    // One class skill where the Fighter needs two: the same step returns, nothing is lost.
+    mockMvc
+        .perform(
+            classForm(collection, "retry-player", "background", "fighter", "athletics")
+                .param("fightingStyleKey", "srd-5.1:defense")
+                .accept(org.springframework.http.MediaType.TEXT_HTML))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("Step 4 of 6: Background and skills"),
+                        org.hamcrest.Matchers.containsString("Choose exactly 2 class skills."),
+                        org.hamcrest.Matchers.matchesPattern(
+                            "(?s).*<input[^>]*value=\"athletics\"[^>]*checked[^>]*>.*"))));
+
+    // A client that asks for a problem document still gets the 400 it always did.
+    mockMvc
+        .perform(
+            classForm(collection, "retry-player", "background", "fighter", "athletics")
+                .param("fightingStyleKey", "srd-5.1:defense")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest());
+
+    // Back returns to the previous step with the scores already entered.
+    mockMvc
+        .perform(
+            fighterForm(collection, "retry-player", "background")
+                .param("back", "true")
+                .accept(org.springframework.http.MediaType.TEXT_HTML))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("Step 3 of 6: Abilities"),
+                        org.hamcrest.Matchers.containsString("value=\"14\""))));
+
+    // A fighting style left over from an earlier class pick does not block a class without one.
+    mockMvc
+        .perform(
+            classForm(collection, "retry-player", "abilities", "bard", "athletics")
+                .param("fightingStyleKey", "srd-5.1:archery")
+                .accept(org.springframework.http.MediaType.TEXT_HTML))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 4 of 6")));
+
+    // A missing name is reported on the review step, not as a dead end.
+    mockMvc
+        .perform(
+            action(collection, "retry-player", campaign, owner)
+                .param("step", "review")
+                .param("speciesKey", "srd-5.1:human")
+                .param("classKey", "srd-5.1:fighter")
+                .param("fightingStyleKey", "srd-5.1:defense")
+                .param("abilityMethod", "STANDARD_ARRAY")
+                .param("abilityScores", "14", "13", "15", "8", "12", "10")
+                .param("skillChoices", "athletics", "perception")
+                .param("languageChoices", "elvish")
+                .param("equipmentChoices", "srd-5.1:starting-gold")
+                .param("name", " ")
+                .accept(org.springframework.http.MediaType.TEXT_HTML))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("Step 6 of 6: Review"),
+                        org.hamcrest.Matchers.containsString("Enter a name for your character."))));
+  }
+
+  private MockHttpServletRequestBuilder classForm(
+      String url, String name, String step, String className, String... skills) {
+    var request =
+        post(url)
+            .with(user(name))
+            .with(csrf())
+            .param("step", step)
+            .param("speciesKey", "srd-5.1:human")
+            .param("classKey", "srd-5.1:" + className)
+            .param("abilityMethod", "STANDARD_ARRAY")
+            .param("abilityScores", "14", "13", "15", "8", "12", "10")
+            .param("skillChoices", skills)
+            .param("languageChoices", "elvish");
+    if ("rogue".equals(className)) request.param("expertiseChoices", "athletics", "thieves_tools");
+    return request;
+  }
+
   private MockHttpServletRequestBuilder action(
       String url, String username, UUID campaign, UUID actor) {
     return post(url)

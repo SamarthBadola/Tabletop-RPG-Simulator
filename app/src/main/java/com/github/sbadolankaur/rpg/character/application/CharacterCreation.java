@@ -19,11 +19,11 @@ public final class CharacterCreation {
   private CharacterCreation() {}
 
   static Map<Ability, Integer> allocate(List<Integer> scores) {
-    if (scores.size() != Ability.values().length) invalid();
+    if (scores.size() != Ability.values().length) invalid("abilityScores", "OUT_OF_RANGE");
     var allocated = new EnumMap<Ability, Integer>(Ability.class);
     for (Ability ability : Ability.values()) {
       int value = scores.get(ability.ordinal());
-      if (value < 1 || value > 30) invalid();
+      if (value < 1 || value > 30) invalid("abilityScores", "OUT_OF_RANGE");
       allocated.put(ability, value);
     }
     return Map.copyOf(allocated);
@@ -44,9 +44,9 @@ public final class CharacterCreation {
         backgroundKey == null ? new Data(Map.of()) : catalog.require("background", backgroundKey);
     Data speciesData = catalog.require("species", species);
     var backgroundSkills = background.strings("skills");
-    if (skills.size() != skill.number("count")
-        || new HashSet<>(skills).size() != skills.size()
-        || !skill.strings("from").containsAll(skills)) invalid();
+    if (skills.size() != skill.number("count")) invalid("skillChoices", "OUT_OF_RANGE");
+    if (new HashSet<>(skills).size() != skills.size() || !skill.strings("from").containsAll(skills))
+      invalid("skillChoices", "INCORRECT");
 
     var actual = new ArrayList<Proficiency>();
     data.strings("savingThrows").forEach(key -> actual.add(new Proficiency("save", key, classKey)));
@@ -87,7 +87,7 @@ public final class CharacterCreation {
               "primordial",
               "sylvan",
               "undercommon")
-          .contains(language)) invalid();
+          .contains(language)) invalid("languageChoices", "INCORRECT");
     }
     int expectedLanguages =
         catalog
@@ -95,8 +95,9 @@ public final class CharacterCreation {
                 .map(table -> table.rows("rows").getFirst().number("count"))
                 .orElse(0)
             + background.rows("languages").stream().mapToInt(row -> row.number("count")).sum();
-    if (languages.size() != expectedLanguages
-        || new HashSet<>(languages).size() != languages.size()) invalid();
+    if (languages.size() != expectedLanguages) invalid("languageChoices", "OUT_OF_RANGE");
+    if (new HashSet<>(languages).size() != languages.size())
+      invalid("languageChoices", "INCORRECT");
     int speciesChoiceCount =
         catalog
             .optional("ruleTable", species + "-languages")
@@ -128,10 +129,11 @@ public final class CharacterCreation {
             .count();
     Set<String> used = new HashSet<>();
     original.stream().filter(p -> p.kind().equals("skill")).forEach(p -> used.add(p.key()));
-    if (replacements.size() != expected) invalid();
+    if (replacements.size() != expected) invalid("skillReplacements", "OUT_OF_RANGE");
     var result = new ArrayList<>(original);
     for (String replacement : replacements) {
-      if (!CharacterSheets.SKILLS.containsKey(replacement) || !used.add(replacement)) invalid();
+      if (!CharacterSheets.SKILLS.containsKey(replacement) || !used.add(replacement))
+        invalid("skillReplacements", "INCORRECT");
       result.add(new Proficiency("skill", replacement, classKey));
     }
     return List.copyOf(result);
@@ -177,12 +179,14 @@ public final class CharacterCreation {
     var inventory = new LinkedHashMap<String, Integer>();
     Data gold = catalog.require("class", classKey).object("startingGold");
     boolean buy = choices.contains(GOLD);
-    if (buy && (!gold.has("dice") || choices.size() != 1)) invalid();
+    if (buy && (!gold.has("dice") || choices.size() != 1)) invalid("equipmentChoices", "INCORRECT");
     if (!buy) {
       var remaining = new ArrayList<>(choices);
       for (var group : equipment(catalog, classKey)) {
         if (group.choose() == 0) {
+          // A fixed group is always part of the kit. Picking its only option is harmless.
           add(inventory, group.options().getFirst().items());
+          remaining.remove(group.options().getFirst().key());
           continue;
         }
         int selected = 0;
@@ -192,9 +196,9 @@ public final class CharacterCreation {
             selected++;
           }
         }
-        if (selected != group.choose()) invalid();
+        if (selected != group.choose()) invalid("equipmentChoices", "OUT_OF_RANGE");
       }
-      if (!remaining.isEmpty()) invalid();
+      if (!remaining.isEmpty()) invalid("equipmentChoices", "INCORRECT");
     }
     if (!buy && backgroundKey != null) {
       catalog
@@ -244,6 +248,11 @@ public final class CharacterCreation {
 
   private static void invalid() {
     throw new CampaignException(Code.VALIDATION_FAILED);
+  }
+
+  /** A refusal that names the form field, so the page can say which choice to fix. */
+  private static void invalid(String field, String code) {
+    throw new CampaignException(new CampaignException.FieldError(field, code));
   }
 
   record Starter(

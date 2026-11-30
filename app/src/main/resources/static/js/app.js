@@ -1,4 +1,5 @@
-// Small enhancements. Every page works without this file; it only adds the theme choice.
+// Small enhancements. Every page works without this file; it adds the theme choice and the back button
+// on the error page.
 document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-theme-choice]');
     if (!button) {
@@ -35,4 +36,19 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-theme-choice]').forEach(function (button) {
         button.setAttribute('aria-pressed', String(button.dataset.themeChoice === active));
     });
+});
+
+// The error page offers to go back to the form that was refused, with the person's input still in it.
+document.addEventListener('click', function (event) {
+    if (event.target.closest('[data-history-back]')) {
+        history.back();
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+    if (history.length > 1) {
+        document.querySelectorAll('[data-history-back]').forEach(function (button) {
+            button.hidden = false;
+        });
+    }
 });
