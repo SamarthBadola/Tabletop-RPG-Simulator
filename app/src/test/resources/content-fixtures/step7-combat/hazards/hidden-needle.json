@@ -6,6 +6,7 @@
   "area": {"shape": "square", "size": 5},
   "trigger": "ACTION",
   "detection": {"check": "perception", "dc": "15"},
+  "disabling": {"check": "dex", "dc": "14"},
   "visibility": "hidden",
   "resets": false,
   "effects": [{"type": "damage", "amount": "1d4", "damageType": "piercing"}]

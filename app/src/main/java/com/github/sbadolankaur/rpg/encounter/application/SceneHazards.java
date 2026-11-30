@@ -9,11 +9,16 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.application.SceneHazardVisibility;
 import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore;
 import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore;
+import com.github.sbadolankaur.rpg.character.application.Characters;
 import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
+import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardInstance;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardState;
+import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.time.Instant;
 import java.util.Comparator;
@@ -24,13 +29,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class SceneHazards {
+public class SceneHazards implements SceneHazardVisibility {
   private final Campaigns campaigns;
   private final CampaignCommands commands;
   private final PlayStore scenes;
   private final ReactionStore reactions;
   private final HazardStore hazards;
   private final CombatRoster roster;
+  private final Characters characters;
 
   SceneHazards(
       Campaigns campaigns,
@@ -38,13 +44,15 @@ public class SceneHazards {
       PlayStore scenes,
       ReactionStore reactions,
       HazardStore hazards,
-      CombatRoster roster) {
+      CombatRoster roster,
+      Characters characters) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.scenes = scenes;
     this.reactions = reactions;
     this.hazards = hazards;
     this.roster = roster;
+    this.characters = characters;
   }
 
   @Transactional(readOnly = true)
@@ -58,19 +66,70 @@ public class SceneHazards {
             .map(def -> new Choice(def.key(), def.name()))
             .sorted(Comparator.comparing(Choice::name).thenComparing(Choice::key))
             .toList();
+    var observers = characters.list(campaign, actor);
     var placed =
         hazards.forScene(campaign, scene).stream()
             .map(
-                instance ->
-                    new Row(
-                        instance.id(),
-                        content
-                            .find("hazard", instance.definitionKey())
-                            .map(def -> def.name())
-                            .orElse(instance.definitionKey()),
-                        instance.state()))
+                instance -> {
+                  var definition = content.find("hazard", instance.definitionKey()).orElse(null);
+                  var detection =
+                      definition == null
+                          ? null
+                          : HazardInteractions.check(definition.fields(), "detection");
+                  var suggestions =
+                      instance.state() != HazardState.HIDDEN || detection == null
+                          ? List.<String>of()
+                          : observers.stream()
+                              .filter(character -> character.currentHp() > 0)
+                              .filter(
+                                  character ->
+                                      10
+                                              + character
+                                                  .skills()
+                                                  .getOrDefault(
+                                                      "perception",
+                                                      character
+                                                          .abilities()
+                                                          .get(Ability.WIS)
+                                                          .modifier())
+                                              - (character.exhaustion() > 0
+                                                      || character.conditions().stream()
+                                                          .anyMatch(
+                                                              condition ->
+                                                                  condition
+                                                                      .key()
+                                                                      .equals("srd-5.1:poisoned"))
+                                                  ? 5
+                                                  : 0)
+                                          >= detection.dc())
+                              .map(character -> character.name())
+                              .toList();
+                  return new Row(
+                      instance.id(),
+                      definition == null ? instance.definitionKey() : definition.name(),
+                      instance.state(),
+                      suggestions);
+                })
             .toList();
     return new Panel(choices, placed);
+  }
+
+  @Override
+  public List<Visible> visible(UUID campaign, UUID scene, ContentSet content) {
+    return hazards.forScene(campaign, scene).stream()
+        .filter(instance -> instance.state() != HazardState.HIDDEN)
+        .flatMap(instance -> content.find("hazard", instance.definitionKey()).stream())
+        .map(
+            definition -> {
+              var fields = definition.fields();
+              var area = SpellDefinition.object(fields.get("area"));
+              String size = area.get("size") == null ? "" : area.get("size") + " ft. ";
+              return new Visible(
+                  definition.name(),
+                  SpellDefinition.text(fields, "text"),
+                  size + SpellDefinition.text(area, "shape"));
+            })
+        .toList();
   }
 
   public Reply place(UUID campaign, UUID scene, UUID actor, Envelope envelope, String key) {
@@ -117,5 +176,5 @@ public class SceneHazards {
 
   public record Choice(String key, String name) {}
 
-  public record Row(UUID id, String name, HazardState state) {}
+  public record Row(UUID id, String name, HazardState state, List<String> passiveSuggestions) {}
 }

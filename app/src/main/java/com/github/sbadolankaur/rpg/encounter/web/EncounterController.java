@@ -18,6 +18,7 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
+import com.github.sbadolankaur.rpg.encounter.application.HazardInteractions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
@@ -394,6 +395,36 @@ class EncounterController {
         Fields.parse(form.optional("durationSeconds"), Long::valueOf),
         form.choice("saveAbility", Ability.class, null),
         form.integer("saveDc"));
+  }
+
+  @PostMapping("/{id}/hazard-checks")
+  Object checkHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.checkHazard(campaign, id, actor, form.envelope(), hazardCheck(form)),
+        "workspace");
+  }
+
+  static HazardInteractions.Check hazardCheck(Fields form) {
+    return new HazardInteractions.Check(
+        form.spellChoiceId("hazardId"),
+        form.spellChoiceId("observerId"),
+        form.choice("operation", HazardInteractions.Operation.class, null),
+        form.optional("skillKey"),
+        form.flag("magicTrap"),
+        form.integer("checkTotal"));
   }
 
   @PostMapping("/{id}/hazard-triggers")

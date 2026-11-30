@@ -127,6 +127,18 @@
             <li th:each="hazard : ${hazards.placed}">
                 <strong th:text="${hazard.name}"></strong>
                 <span th:text="${hazard.state}"></span>
+                <p th:unless="${hazard.passiveSuggestions.isEmpty()}"
+                   th:text="|Might notice: ${#strings.listJoin(hazard.passiveSuggestions, ', ')}|"></p>
+                <form th:if="${reaction == null}"
+                      th:action="@{${commandPath + '/hazard-checks'}}" method="post">
+                    <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                    <input type="hidden" name="hazardId" th:value="${hazard.id}">
+                    <label>Creature <select name="observerId">
+                        <option value="">Choose an observer</option>
+                        <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+                    </select></label>
+                    <th:block th:replace="~{demo-encounter :: hazard-check-fields}"></th:block>
+                </form>
                 <form th:if="${reaction == null and hazard.state.canFire()}"
                       th:action="@{${commandPath + '/hazard-triggers'}}" method="post">
                     <th:block th:replace="~{demo-encounter :: command}"></th:block>

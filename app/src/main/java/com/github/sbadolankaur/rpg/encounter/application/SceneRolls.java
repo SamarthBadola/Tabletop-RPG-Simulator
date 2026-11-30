@@ -245,16 +245,24 @@ public class SceneRolls {
 
   public Reply triggerHazard(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, Encounters.HazardInput input) {
-    return environment(campaign, scene, actor, envelope, input, null);
+    return environment(campaign, scene, actor, envelope, input, null, null);
   }
 
   public Reply applyAffliction(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
-    return environment(campaign, scene, actor, envelope, null, input);
+    return environment(campaign, scene, actor, envelope, null, input, null);
+  }
+
+  public Reply checkHazard(
+      UUID campaign, UUID scene, UUID actor, Envelope envelope, HazardInteractions.Check input) {
+    return environment(campaign, scene, actor, envelope, null, null, input);
   }
 
   private record Environment(
-      UUID scene, Encounters.HazardInput hazard, CombatAfflictions.Start affliction) {}
+      UUID scene,
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck) {}
 
   private Reply environment(
       UUID campaign,
@@ -262,19 +270,29 @@ public class SceneRolls {
       UUID actor,
       Envelope envelope,
       Encounters.HazardInput hazard,
-      CombatAfflictions.Start affliction) {
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck) {
     return commands.run(
         campaign,
         actor,
         envelope,
         Kind.SCENE_ENVIRONMENT,
-        new Environment(scene, hazard, affliction),
+        new Environment(scene, hazard, affliction, hazardCheck),
         clock -> {
           requireScene(campaign, scene);
           var participants =
               store.list(campaign, actor, true).stream().map(CharacterStore.Header::id).toList();
           return combat.startSceneAction(
-              campaign, scene, actor, envelope, clock, participants, null, hazard, affliction);
+              campaign,
+              scene,
+              actor,
+              envelope,
+              clock,
+              participants,
+              null,
+              hazard,
+              affliction,
+              hazardCheck);
         });
   }
 
@@ -346,7 +364,8 @@ public class SceneRolls {
               throw new CampaignException(Code.REACTION_OPTION_INVALID);
             if (window.continuation().hasNonNull("cast")
                 || window.continuation().hasNonNull("hazard")
-                || window.continuation().hasNonNull("affliction"))
+                || window.continuation().hasNonNull("affliction")
+                || window.continuation().hasNonNull("hazardCheck"))
               return combat.resumeSceneAction(
                   campaign, actor, envelope, clock, window, answer.optionKey());
             return resolve(

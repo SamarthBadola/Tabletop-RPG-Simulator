@@ -132,7 +132,7 @@ public class EncounterCommands {
     if (!participants.containsAll(cast.targetIds()))
       throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
     return startSceneAction(
-        campaign, scene, actor, envelope, clock, participants, cast, null, null);
+        campaign, scene, actor, envelope, clock, participants, cast, null, null, null);
   }
 
   CampaignCommands.Change startSceneAction(
@@ -144,11 +144,16 @@ public class EncounterCommands {
       List<UUID> participants,
       CombatSpellcasting.Cast cast,
       Encounters.HazardInput hazard,
-      CombatAfflictions.Start affliction) {
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck) {
     if (hazard != null && !participants.containsAll(hazard.targetIds()))
       throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
     if (affliction != null && !participants.contains(affliction.targetId()))
       throw CombatSpellcasting.invalid("targetId", "INCORRECT");
+    if (hazardCheck != null
+        && hazardCheck.observerId() != null
+        && !participants.contains(hazardCheck.observerId()))
+      throw CombatSpellcasting.invalid("observerId", "INCORRECT");
     var content = roster.content(campaign, actor);
     var effective = settings.effective(campaign, actor);
     var saved =
@@ -162,7 +167,8 @@ public class EncounterCommands {
             0,
             null,
             hazard,
-            affliction);
+            affliction,
+            hazardCheck);
     return resolveSceneAction(campaign, scene, actor, envelope, clock, saved, null, null);
   }
 
@@ -318,7 +324,8 @@ public class EncounterCommands {
             context.criticalWarnings.size(),
             context.spellPayments(),
             saved.hazard(),
-            saved.affliction());
+            saved.affliction(),
+            saved.hazardCheck());
     var reaction =
         new Window(
             id,
@@ -355,10 +362,12 @@ public class EncounterCommands {
       int auditedWarnings,
       SpellPayments payments,
       Encounters.HazardInput hazard,
-      CombatAfflictions.Start affliction) {
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck) {
     void resolve(Context context) {
       if (cast != null) CombatSpellcasting.resolve(context, cast);
       else if (hazard != null) EncounterHazards.trigger(context, hazard);
+      else if (hazardCheck != null) HazardInteractions.resolve(context, hazardCheck);
       else CombatAfflictions.start(context, affliction);
     }
 
@@ -446,6 +455,7 @@ public class EncounterCommands {
         || request instanceof MonsterLairs.Use
         || request instanceof MonsterActions.Use
         || request instanceof Encounters.FallInput
+        || request instanceof HazardInteractions.Check
         || request instanceof Encounters.HazardInput
         || request instanceof CombatAfflictions.Start
         || endTurn
@@ -476,7 +486,8 @@ public class EncounterCommands {
               request instanceof MonsterActions.Use monsterAction ? monsterAction : null,
               request instanceof Encounters.FallInput fall ? fall : null,
               request instanceof Encounters.HazardInput hazard ? hazard : null,
-              request instanceof CombatAfflictions.Start affliction ? affliction : null);
+              request instanceof CombatAfflictions.Start affliction ? affliction : null,
+              request instanceof HazardInteractions.Check hazardCheck ? hazardCheck : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -733,7 +744,8 @@ public class EncounterCommands {
             saved.monsterAction(),
             saved.fall(),
             saved.hazard(),
-            saved.affliction());
+            saved.affliction(),
+            saved.hazardCheck());
     var next =
         new Window(
             id,
@@ -843,7 +855,8 @@ public class EncounterCommands {
       MonsterActions.Use monsterAction,
       Encounters.FallInput fall,
       Encounters.HazardInput hazard,
-      CombatAfflictions.Start affliction) {
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -857,6 +870,7 @@ public class EncounterCommands {
       if (monsterAction != null) return "monster-actions";
       if (fall != null) return "falls";
       if (hazard != null) return "hazard-triggers";
+      if (hazardCheck != null) return "hazard-checks";
       if (affliction != null) return "afflictions";
       if (check != null) return check.save() ? "save" : "check";
       if (feature != null) return "turn-unholy";
@@ -877,6 +891,7 @@ public class EncounterCommands {
       else if (monsterAction != null) MonsterActions.run(context, monsterAction);
       else if (fall != null) CombatEnvironment.fall(context, fall, "dm");
       else if (hazard != null) EncounterHazards.trigger(context, hazard);
+      else if (hazardCheck != null) HazardInteractions.resolve(context, hazardCheck);
       else if (affliction != null) CombatAfflictions.start(context, affliction);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
@@ -1081,6 +1096,11 @@ public class EncounterCommands {
               ? hazards.find(table.campaign(), table.id(), id)
               : hazards.active(table.campaign(), id);
       return hazard.orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
+    }
+
+    void changeHazard(HazardInstance before, HazardInstance after) {
+      disableUndo();
+      write(() -> hazards.update(before, after));
     }
 
     boolean hazardTriggered(UUID id) {

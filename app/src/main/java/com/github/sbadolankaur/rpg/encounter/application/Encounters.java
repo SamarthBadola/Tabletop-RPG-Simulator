@@ -651,6 +651,16 @@ public class Encounters {
         campaign, encounter, actor, envelope, "afflictions", input, true, context -> {});
   }
 
+  public Reply checkHazard(
+      UUID campaign,
+      UUID encounter,
+      UUID actor,
+      Envelope envelope,
+      HazardInteractions.Check input) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "hazard-checks", input, true, context -> {});
+  }
+
   public Reply triggerHazard(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, HazardInput hazard) {
     return commands.run(

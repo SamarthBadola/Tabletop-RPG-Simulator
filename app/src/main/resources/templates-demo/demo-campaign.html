@@ -69,6 +69,14 @@
         </ul>
         <p th:if="${scene != null}" th:text="${scene.name}"></p>
         <p th:if="${isDm && scene != null}" th:text="${scene.notes}"></p>
+        <section th:if="${visibleHazards != null and !visibleHazards.isEmpty()}">
+            <h3>Visible hazards</h3>
+            <dl th:each="hazard : ${visibleHazards}">
+                <dt th:text="${hazard.name}"></dt>
+                <dd th:text="${hazard.text}"></dd>
+                <dd th:unless="${hazard.area.isBlank()}" th:text="${hazard.area}"></dd>
+            </dl>
+        </section>
         <ul><li th:each="event : ${events}" th:text="${event.text != null ? event.text : event.type + ' at ' + event.gameSeconds + ' s'}"></li></ul>
     </section>
     <nav><a th:href="@{/campaigns/{id}/characters(id=${campaign.id})}">Characters</a></nav>

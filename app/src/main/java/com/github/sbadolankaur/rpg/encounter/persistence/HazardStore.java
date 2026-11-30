@@ -80,6 +80,10 @@ public class HazardStore {
     jdbc.sql("INSERT INTO hazard_trigger_log (hazard_instance_id, trigger_event_id) VALUES (?, ?)")
         .params(before.id(), event)
         .update();
+    update(before, after);
+  }
+
+  public void update(HazardInstance before, HazardInstance after) {
     int updated =
         jdbc.sql("UPDATE hazard_instance SET state = ? WHERE id = ? AND state = ?")
             .params(after.state().name(), before.id(), before.state().name())

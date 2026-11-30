@@ -48,6 +48,10 @@ public final class CharacterSheets {
 
   private CharacterSheets() {}
 
+  public static Ability abilityForSkill(String skill) {
+    return SKILLS.get(skill);
+  }
+
   static AbilityScores scores(State state, CharacterCatalog catalog) {
     var base =
         CharacterRules.scores(

@@ -29,6 +29,7 @@ public class CampaignPlay {
   private final PlayStore store;
   private final CampaignTimeEffects timeEffects;
   private final CampaignRecap recap;
+  private final SceneHazardVisibility hazards;
   private final com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions;
 
   public CampaignPlay(
@@ -38,6 +39,7 @@ public class CampaignPlay {
       PlayStore store,
       CampaignTimeEffects timeEffects,
       CampaignRecap recap,
+      SceneHazardVisibility hazards,
       com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions) {
     this.campaigns = campaigns;
     this.commands = commands;
@@ -45,6 +47,7 @@ public class CampaignPlay {
     this.store = store;
     this.timeEffects = timeEffects;
     this.recap = recap;
+    this.hazards = hazards;
     this.reactions = reactions;
   }
 
@@ -56,12 +59,18 @@ public class CampaignPlay {
         LocalTime.parse(settings.effective(campaign, actor).get("startTimeOfDay", String.class));
     var timeOfDay =
         LocalTime.ofSecondOfDay(GameClock.timeOfDay(clock.gameSeconds(), start.toSecondOfDay()));
+    var scene = store.currentScene(campaign, view.role() == CampaignView.Role.DM).orElse(null);
+    var visibleHazards =
+        scene == null
+            ? List.<SceneHazardVisibility.Visible>of()
+            : hazards.visible(campaign, scene.id(), campaigns.contentFor(campaign, actor));
     return new Workspace(
         view,
         clock,
         timeOfDay,
         store.latestSession(campaign).orElse(null),
-        store.currentScene(campaign, view.role() == CampaignView.Role.DM).orElse(null),
+        scene,
+        visibleHazards,
         recap.read(campaign, actor, view.role() == CampaignView.Role.DM));
   }
 
@@ -268,5 +277,6 @@ public class CampaignPlay {
       LocalTime timeOfDay,
       Session session,
       Scene scene,
+      List<SceneHazardVisibility.Visible> hazards,
       CampaignRecap.View recap) {}
 }

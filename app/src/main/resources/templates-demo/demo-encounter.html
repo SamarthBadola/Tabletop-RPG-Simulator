@@ -240,6 +240,18 @@
             </select></label>
             <button type="submit">Trigger hazard</button>
         </form>
+        <form th:action="@{${commandPath + '/hazard-checks'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <label>Hazard <select name="hazardId" required>
+                <option th:each="hazard : ${fight.readyHazards}" th:value="${hazard.key}" th:text="${hazard.label}"></option>
+            </select></label>
+            <label>Creature <select name="observerId">
+                <option value="">Choose an observer</option>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"
+                        th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: hazard-check-fields}"></th:block>
+        </form>
     </section>
     <section id="affliction-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.afflictionDefinitions.isEmpty()}">
         <h2>Apply an affliction</h2>
@@ -785,6 +797,25 @@
         th:value="${creature.id}" th:text="${creature.name}"></option>
 </select></label>
 <footer th:replace="~{demo-footer :: help}"></footer><template>
+    <th:block th:fragment="hazard-check-fields">
+        <label>Hazard action <select name="operation">
+            <option value="SEARCH">Search</option>
+            <option value="CONFIRM_PASSIVE">Confirm passive detection</option>
+            <option value="DISARM">Disarm</option>
+            <option value="DETECT_MAGIC">Reveal after Detect Magic</option>
+            <option value="DISPEL_MAGIC">Dispel</option>
+            <option value="RESET">Reset</option>
+        </select></label>
+        <label>Alternate check <select name="skillKey">
+            <option value="">Use definition's check</option>
+            <option value="perception">Perception</option>
+            <option value="investigation">Investigation</option>
+            <option value="arcana">Arcana</option>
+        </select></label>
+        <label><input type="checkbox" name="magicTrap" value="true">Magical trap</label>
+        <label>Dispel check total <input type="number" name="checkTotal" min="-30" max="100"></label>
+        <button type="submit">Resolve hazard action</button>
+    </th:block>
     <th:block th:fragment="affliction-fields(definitions, tables)" th:remove="tag">
             <label>Choose an affliction <select name="definitionKey">
                 <option value="">Choose a definition</option>

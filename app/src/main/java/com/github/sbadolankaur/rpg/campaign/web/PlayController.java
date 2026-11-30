@@ -174,6 +174,7 @@ class PlayController {
     model.addAttribute("timeOfDay", view.timeOfDay());
     model.addAttribute("gameSession", view.session());
     model.addAttribute("scene", view.scene());
+    model.addAttribute("visibleHazards", view.hazards());
     model.addAttribute("recap", view.recap());
     model.addAttribute("isDm", view.campaign().role() == CampaignView.Role.DM);
     model.addAttribute("events", commands.recentEvents(id, actor));

@@ -2445,6 +2445,65 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aDiscoveredSceneHazardIsRevealedAndDisarmingUsesTheAuthoredDc() throws Exception {
+    var bout = combatFixture(true);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "step7-test:hidden-needle"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = 'step7-test:hidden-needle'",
+            UUID.class);
+    String campaignPage = "/campaigns/" + bout.campaign();
+    String hazardName = "Hidden practice needle";
+    mockMvc
+        .perform(get(campaignPage).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(hazardName))));
+    forceCombatDice(4, 18, 17);
+    assertThat(sceneHazardCheck(bout, scene, trap, "SEARCH").path("outcome").asString())
+        .isEqualTo("FAILURE");
+    var found = sceneHazardCheck(bout, scene, trap, "SEARCH");
+    assertThat(found.path("outcome").asString()).isEqualTo("SUCCESS");
+    assertThat(found.path("dc").asInt()).isEqualTo(15);
+    mockMvc
+        .perform(get(campaignPage).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString(hazardName)));
+    var disabled = sceneHazardCheck(bout, scene, trap, "DISARM");
+    assertThat(disabled.path("outcome").asString()).isEqualTo("SUCCESS");
+    assertThat(disabled.path("dc").asInt()).isEqualTo(14);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT state FROM hazard_instance WHERE id = ?", String.class, trap))
+        .isEqualTo("DISABLED");
+  }
+
+  private tools.jackson.databind.JsonNode sceneHazardCheck(
+      CombatFixture bout, String scene, UUID trap, String operation) throws Exception {
+    return result(
+            mockMvc
+                .perform(
+                    action(scene + "/hazard-checks", "combat-dm", bout.campaign(), bout.dm())
+                        .header("HX-Request", "true")
+                        .param("hazardId", trap.toString())
+                        .param("observerId", bout.left().toString())
+                        .param("operation", operation))
+                .andExpect(status().isOk())
+                .andReturn())
+        .path("hazardCheck");
+  }
+
+  @Test
   void aHiddenSceneHazardSurvivesRestartAndIsOnlyVisibleToTheDm() throws Exception {
     var bout = combatFixture(true);
     String scene = createSpellScene(bout);
