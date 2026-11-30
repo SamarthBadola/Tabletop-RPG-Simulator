@@ -1054,7 +1054,11 @@ public class EncounterCommands {
     }
 
     List<AfflictionStore.Active> expiringAfflictions() {
-      return scene ? List.of() : afflictions.inEncounter(table.id(), seconds);
+      if (!scene) return afflictions.inEncounter(table.id(), seconds);
+      return afflictions.expiringInCampaign(table.campaign(), seconds).stream()
+          .filter(row -> row.character() && entries.containsKey(row.target()))
+          .map(row -> new AfflictionStore.Active(row.target(), row.before()))
+          .toList();
     }
 
     void addAffliction(UUID target, String source, Affliction affliction) {
@@ -1752,14 +1756,15 @@ public class EncounterCommands {
               content,
               random());
       clockChanges.addAll(sweep.deltas());
-      write(() -> timeEffects.apply(sweep.deltas(), false));
+      write(() -> timeEffects.apply(table.campaign(), sweep.deltas(), false));
       CombatEnvironment.advanceBreath(this);
       var afflictionEvents = CombatAfflictions.expire(this);
       var timed = new ArrayList<>(CombatEffects.expireClock(this));
       timed.addAll(afflictionEvents);
       for (var event : sweep.events()) {
-        if (event.type().equals("EffectExpired") || event.type().equals("StableRecovered"))
-          timed.add(event);
+        if (event.type().equals("EffectExpired")
+            || event.type().equals("StableRecovered")
+            || event.type().equals("AfflictionEnded")) timed.add(event);
       }
       timed.sort(
           java.util.Comparator.comparingLong(Event::seconds)
@@ -1770,7 +1775,8 @@ public class EncounterCommands {
       for (var event : sweep.events()) {
         if (event.type().equals("ClockAdvanced")
             || event.type().equals("EffectExpired")
-            || event.type().equals("StableRecovered")) continue;
+            || event.type().equals("StableRecovered")
+            || event.type().equals("AfflictionEnded")) continue;
         recordClockEvents(List.of(event));
         if ("DawnReached".equals(event.type())) {
           for (var entry : present) {
@@ -1803,7 +1809,7 @@ public class EncounterCommands {
     }
 
     void restoreClockEffects(List<Delta> changes) {
-      write(() -> timeEffects.apply(changes, true));
+      write(() -> timeEffects.apply(table.campaign(), changes, true));
     }
 
     void resource(Creature creature, String key, int used) {

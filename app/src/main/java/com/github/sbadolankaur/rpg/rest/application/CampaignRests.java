@@ -18,6 +18,8 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterDice;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
+import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore.Expiration;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
@@ -49,6 +51,7 @@ public class CampaignRests implements CampaignTimeEffects {
   private final CampaignSettings settings;
   private final ReactionStore reactions;
   private final EncounterStore encounters;
+  private final AfflictionStore afflictions;
   private final RestParty party;
   private final EncounterDice random;
 
@@ -58,6 +61,7 @@ public class CampaignRests implements CampaignTimeEffects {
       CampaignSettings settings,
       ReactionStore reactions,
       EncounterStore encounters,
+      AfflictionStore afflictions,
       RestParty party,
       EncounterDice random) {
     this.campaigns = campaigns;
@@ -65,6 +69,7 @@ public class CampaignRests implements CampaignTimeEffects {
     this.settings = settings;
     this.reactions = reactions;
     this.encounters = encounters;
+    this.afflictions = afflictions;
     this.party = party;
     this.random = random;
   }
@@ -114,6 +119,8 @@ public class CampaignRests implements CampaignTimeEffects {
                   prepared.rules(),
                   random);
           party.save(prepared.party(), result.participants());
+          var expiry = expireCampaign(campaign, result);
+          result = expiry.result();
           var equipmentEvents =
               new ArrayList<>(
                   party.rechargeItems(
@@ -122,6 +129,7 @@ public class CampaignRests implements CampaignTimeEffects {
                       result.events(),
                       random));
           var reportEvents = new ArrayList<>(result.events());
+          long end = result.end();
           prepared
               .studyItems()
               .forEach(
@@ -131,10 +139,9 @@ public class CampaignRests implements CampaignTimeEffects {
                       var data =
                           Map.<String, Object>of(
                               "itemId", study.item(), "characterId", character, "source", "STUDY");
-                      equipmentEvents.add(
-                          new Event("ItemIdentified", result.end(), Audience.DM, data));
+                      equipmentEvents.add(new Event("ItemIdentified", end, Audience.DM, data));
                       reportEvents.add(
-                          new RestResolver.Event("ItemIdentified", result.end(), character, data));
+                          new RestResolver.Event("ItemIdentified", end, character, data));
                     }
                   });
           var report =
@@ -144,7 +151,7 @@ public class CampaignRests implements CampaignTimeEffects {
                       GameClock.timeOfDay(result.end(), prepared.rules().startTimeOfDay()),
                   "events", reportEvents,
                   "interruptionOutcome", prepared.preview().interruptionOutcome());
-          return change(result, report, prepared.reads(), Set.of(), equipmentEvents);
+          return change(result, report, prepared.reads(), expiry.npcIds(), equipmentEvents);
         });
   }
 
@@ -240,6 +247,12 @@ public class CampaignRests implements CampaignTimeEffects {
       var next = result.participants().get(characters.size() + i);
       npcChanged |= saveNpcClockEffects(old, next);
     }
+    var expiry = expireCampaign(campaign, result);
+    result = expiry.result();
+    var npcIds = new java.util.HashSet<>(expiry.npcIds());
+    npcs.stream().map(Entry::id).forEach(npcIds::add);
+    if (combat != null && !npcChanged)
+      npcChanged = npcs.stream().anyMatch(entry -> expiry.npcIds().contains(entry.id()));
     if (npcChanged) encounters.update(combat, Math.incrementExact(combat.version()));
     var ended =
         result.events().stream().filter(event -> event.type().equals("EffectExpired")).toList();
@@ -251,7 +264,6 @@ public class CampaignRests implements CampaignTimeEffects {
             ended,
             "timeOfDaySeconds",
             GameClock.timeOfDay(result.end(), rules.startTimeOfDay()));
-    var npcIds = npcs.stream().map(Entry::id).collect(java.util.stream.Collectors.toSet());
     return change(
         result,
         report,
@@ -315,6 +327,11 @@ public class CampaignRests implements CampaignTimeEffects {
     var before = party.outsideEncounter(campaign, actor, roster, content, pinned);
     var result = RestResolver.advance(start, seconds, before, restRules(pinned), dice);
     var recharges = party.planCharges(content, before, result.events(), dice);
+    var visible = before.stream().map(Participant::id).collect(java.util.stream.Collectors.toSet());
+    var expiry =
+        afflictions.expiringInCampaign(campaign, result.end()).stream()
+            .filter(row -> row.character() && visible.contains(row.target()))
+            .collect(java.util.stream.Collectors.groupingBy(Expiration::target));
     var deltas = new ArrayList<Delta>();
     for (int i = 0; i < before.size(); i++) {
       var old = RestParty.clockState(before.get(i));
@@ -325,10 +342,21 @@ public class CampaignRests implements CampaignTimeEffects {
               .filter(change -> change.character().equals(id))
               .map(RestParty.Recharge::change)
               .toList();
-      if (!old.equals(next) || !charges.isEmpty()) deltas.add(new Delta(id, old, next, charges));
+      var ended =
+          expiry.getOrDefault(id, List.of()).stream()
+              .map(row -> new AfflictionChange(row.before(), row.ended()))
+              .toList();
+      if (!old.equals(next) || !charges.isEmpty() || !ended.isEmpty())
+        deltas.add(new Delta(id, old, next, charges, ended));
     }
     var events = new ArrayList<com.github.sbadolankaur.rpg.engine.rest.RestResolver.Event>();
-    for (var event : result.events()) {
+    var expirations =
+        expiry.values().stream()
+            .flatMap(List::stream)
+            .sorted(java.util.Comparator.comparing(row -> row.before().id()))
+            .map(Expiration::event)
+            .toList();
+    for (var event : interleaveExpiry(result.events(), expirations)) {
       events.add(event);
       if (event.type().equals("DawnReached"))
         recharges.stream()
@@ -340,8 +368,61 @@ public class CampaignRests implements CampaignTimeEffects {
   }
 
   @Override
-  public void apply(List<Delta> deltas, boolean undo) {
-    deltas.forEach(delta -> party.apply(delta, undo));
+  public void apply(UUID campaign, List<Delta> deltas, boolean undo) {
+    for (var delta : deltas) {
+      party.apply(delta, undo);
+      for (var change : delta.afflictions()) {
+        afflictions.updateForCharacter(
+            campaign, delta.character(), undo ? change.before() : change.after());
+      }
+    }
+  }
+
+  private record CampaignExpiry(Resolution result, Set<UUID> npcIds) {}
+
+  private CampaignExpiry expireCampaign(UUID campaign, Resolution resolution) {
+    var due = afflictions.expiringInCampaign(campaign, resolution.end());
+    var npcIds = new java.util.HashSet<UUID>();
+    for (var row : due) {
+      if (row.character()) afflictions.updateForCharacter(campaign, row.target(), row.ended());
+      else {
+        afflictions.update(row.target(), row.ended());
+        npcIds.add(row.target());
+      }
+    }
+    var expiry = due.stream().map(Expiration::event).toList();
+    return new CampaignExpiry(
+        new Resolution(
+            resolution.end(),
+            resolution.participants(),
+            interleaveExpiry(resolution.events(), expiry)),
+        npcIds);
+  }
+
+  private static List<RestResolver.Event> interleaveExpiry(
+      List<RestResolver.Event> events, List<RestResolver.Event> expiry) {
+    if (expiry.isEmpty()) return events;
+    int clock =
+        java.util.stream.IntStream.range(0, events.size())
+                .filter(index -> events.get(index).type().equals("ClockAdvanced"))
+                .findFirst()
+                .orElseThrow()
+            + 1;
+    int end = clock;
+    while (end < events.size()
+        && (events.get(end).type().equals("EffectExpired")
+            || events.get(end).type().equals("StableRecovered"))) {
+      end++;
+    }
+    var timed = new ArrayList<>(events.subList(clock, end));
+    timed.addAll(expiry);
+    timed.sort(
+        java.util.Comparator.comparingLong(RestResolver.Event::seconds)
+            .thenComparingLong(RestResolver.Event::creationOrder));
+    var merged = new ArrayList<>(events.subList(0, clock));
+    merged.addAll(timed);
+    merged.addAll(events.subList(end, events.size()));
+    return List.copyOf(merged);
   }
 
   private List<Participant> participants(UUID campaign, UUID actor) {

@@ -1916,6 +1916,52 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aManualClockJumpExpiresCharacterAfflictionsAfterCombat() throws Exception {
+    var bout = combatFixture(true);
+    forceCombatDice(19, 8);
+    submitBout(bout, "/start");
+    var started =
+        result(
+                mockMvc
+                    .perform(
+                        combatAction(bout.url() + "/afflictions", bout.id())
+                            .header("HX-Request", "true")
+                            .param("targetId", bout.first().toString())
+                            .param("definitionKey", "step7-test:practice-paralysis")
+                            .param("source", "Ruined temple")
+                            .param("durationSeconds", "240"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("affliction");
+    UUID instance = UUID.fromString(started.path("afflictionId").asString());
+    submitBout(bout, "/end");
+
+    var clock = combatCampaignEnvelope(bout.campaign(), bout.dm());
+    String path = "/campaigns/" + bout.campaign() + "/clock/advances";
+    var advance =
+        post(path)
+            .with(user("combat-dm"))
+            .with(csrf())
+            .param("expectedVersion", Long.toString(clock.expectedVersion()))
+            .param("actionId", clock.actionId().toString())
+            .param("amount", "3")
+            .param("unit", "hours");
+    mockMvc.perform(advance).andExpect(status().isSeeOther());
+    mockMvc.perform(advance).andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT state, ended_at_clock FROM affliction WHERE id = ?", instance))
+        .containsEntry("state", "ENDED")
+        .containsEntry("ended_at_clock", 240L);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM campaign_event WHERE type = 'AfflictionEnded' AND payload->>'afflictionId' = ?",
+                Integer.class,
+                instance.toString()))
+        .isOne();
+  }
+
+  @Test
   void breathRunsOnTheClockAndSuffocationBlocksRecovery() throws Exception {
     var bout = combatFixture(false);
     jdbcTemplate.update(

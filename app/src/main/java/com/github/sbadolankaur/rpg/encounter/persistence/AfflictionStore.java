@@ -106,6 +106,41 @@ public class AfflictionStore {
         .list();
   }
 
+  public record Expiration(UUID target, boolean character, Affliction before) {
+    public Affliction ended() {
+      return before.ended(before.endsAt(), Affliction.EXPIRED);
+    }
+
+    public com.github.sbadolankaur.rpg.engine.rest.RestResolver.Event event() {
+      return new com.github.sbadolankaur.rpg.engine.rest.RestResolver.Event(
+          "AfflictionEnded",
+          before.endsAt(),
+          target,
+          Map.of("afflictionId", before.id(), "reason", Affliction.EXPIRED));
+    }
+  }
+
+  public List<Expiration> expiringInCampaign(UUID campaign, long end) {
+    return jdbc.sql(
+            "SELECT COALESCE(pc.id, c.id) AS target_id, pc.id IS NOT NULL AS character, "
+                + COLUMNS
+                + """
+        FROM affliction a
+        LEFT JOIN combatant c ON c.id = a.combatant_id
+        LEFT JOIN encounter e ON e.id = c.encounter_id
+        LEFT JOIN player_character pc ON pc.id = COALESCE(a.character_id, c.character_id)
+        WHERE COALESCE(pc.campaign_id, e.campaign_id) = ?
+          AND a.state <> 'ENDED' AND a.ends_at_clock <= ?
+        ORDER BY a.ends_at_clock, a.id
+        """)
+        .params(campaign, end)
+        .query(
+            (r, i) ->
+                new Expiration(
+                    r.getObject("target_id", UUID.class), r.getBoolean("character"), row(r, i)))
+        .list();
+  }
+
   public List<CureChoice> activeCures(UUID encounter) {
     return jdbc.sql(
             """
