@@ -428,7 +428,8 @@ public class SceneRolls {
         clock.version(),
         reactions.forScene(campaign, scene).map(ReactionView::of).orElse(null),
         participants,
-        CombatAfflictions.choices(content),
+        CombatAfflictions.choices(content, "affliction"),
+        CombatAfflictions.choices(content, "afflictionTable"),
         receipts.sceneSpellResults(campaign, scene).stream().map(json::readTree).toList());
   }
 
@@ -756,6 +757,8 @@ public class SceneRolls {
       List<Participant> subjects,
       List<com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice>
           afflictionDefinitions,
+      List<com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice>
+          afflictionTables,
       List<tools.jackson.databind.JsonNode> spellResults) {}
 
   public record Participant(

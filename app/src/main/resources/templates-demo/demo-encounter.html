@@ -249,7 +249,7 @@
                 <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
                         th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
             </select></label>
-            <th:block th:replace="~{demo-encounter :: affliction-fields (${fight.afflictionDefinitions})}"></th:block>
+            <th:block th:replace="~{demo-encounter :: affliction-fields (${fight.afflictionDefinitions}, ${fight.afflictionTables})}"></th:block>
             <button type="submit">Apply affliction</button>
         </form>
     </section>
@@ -785,10 +785,15 @@
         th:value="${creature.id}" th:text="${creature.name}"></option>
 </select></label>
 <footer th:replace="~{demo-footer :: help}"></footer><template>
-    <th:block th:fragment="affliction-fields(definitions)" th:remove="tag">
-            <label>Affliction <select name="definitionKey" required>
+    <th:block th:fragment="affliction-fields(definitions, tables)" th:remove="tag">
+            <label>Choose an affliction <select name="definitionKey">
+                <option value="">Choose a definition</option>
                 <option th:each="definition : ${definitions}" th:value="${definition.key}"
                         th:text="${definition.label}"></option>
+            </select></label>
+            <label th:if="${tables != null and !tables.isEmpty()}">Or roll on a table <select name="tableKey">
+                <option value="">Choose a table</option>
+                <option th:each="table : ${tables}" th:value="${table.key}" th:text="${table.label}"></option>
             </select></label>
             <label>Source <input name="source" maxlength="120" required></label>
             <label>Duration override in seconds <input type="number" name="durationSeconds" min="1" max="2147483647"></label>

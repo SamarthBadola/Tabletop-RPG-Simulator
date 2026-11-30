@@ -210,7 +210,8 @@ public class Encounters {
                     content.find("hazard", instance.definitionKey()).stream()
                         .map(definition -> new Choice(instance.id().toString(), definition.name())))
             .toList(),
-        CombatAfflictions.choices(content),
+        CombatAfflictions.choices(content, "affliction"),
+        CombatAfflictions.choices(content, "afflictionTable"),
         EncounterXp.total(
             entries.stream()
                 .filter(Encounters::present)
@@ -1002,6 +1003,7 @@ public class Encounters {
       List<MonsterLairs.Source> lairSources,
       List<Choice> readyHazards,
       List<Choice> afflictionDefinitions,
+      List<Choice> afflictionTables,
       long encounterXp) {
     public int lairOrderIndex() {
       if (lairSources.isEmpty() && !table.lairTurn()) return -1;

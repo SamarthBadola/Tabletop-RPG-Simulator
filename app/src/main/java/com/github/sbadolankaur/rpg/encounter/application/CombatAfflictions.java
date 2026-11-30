@@ -11,6 +11,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Conte
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.affliction.AfflictionDefinitions;
+import com.github.sbadolankaur.rpg.engine.affliction.AfflictionTable;
 import com.github.sbadolankaur.rpg.engine.affliction.Afflictions;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
@@ -20,6 +21,7 @@ import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Event;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,9 +29,9 @@ import java.util.UUID;
 public final class CombatAfflictions {
   private CombatAfflictions() {}
 
-  static List<Choice> choices(ContentSet content) {
+  static List<Choice> choices(ContentSet content, String kind) {
     return content.index().values().stream()
-        .filter(definition -> definition.kind().equals("affliction"))
+        .filter(definition -> definition.kind().equals(kind))
         .map(definition -> new Choice(definition.key(), definition.name()))
         .sorted(java.util.Comparator.comparing(Choice::label).thenComparing(Choice::key))
         .toList();
@@ -38,13 +40,15 @@ public final class CombatAfflictions {
   public record Start(
       UUID targetId,
       String definitionKey,
+      String tableKey,
       String source,
       Long durationSeconds,
       Ability saveAbility,
       Integer saveDc) {
     public Start {
       if (targetId == null) throw invalid("targetId", "REQUIRED");
-      if (definitionKey == null) throw invalid("definitionKey", "REQUIRED");
+      if (definitionKey == null && tableKey == null) throw invalid("definitionKey", "REQUIRED");
+      if (definitionKey != null && tableKey != null) throw invalid("tableKey", "INCORRECT");
       if (source == null) throw invalid("source", "REQUIRED");
       if (source.length() > 120) throw invalid("source", "OUT_OF_RANGE");
       if (durationSeconds != null && (durationSeconds < 1 || durationSeconds > Integer.MAX_VALUE))
@@ -59,21 +63,55 @@ public final class CombatAfflictions {
     if (context.table.phase() != Phase.ACTIVE) throw new CampaignException(Code.NOT_YOUR_TURN);
     var target = CombatActions.target(context, request.targetId());
     var definition =
-        context
-            .content
-            .find("affliction", request.definitionKey())
-            .orElseThrow(() -> invalid("definitionKey", "UNKNOWN_VALUE"));
-    var fields = definition.fields();
-    var kind = Affliction.Kind.valueOf(text(fields, "afflictionKind"));
+        request.definitionKey() == null
+            ? null
+            : context
+                .content
+                .find("affliction", request.definitionKey())
+                .orElseThrow(() -> invalid("definitionKey", "UNKNOWN_VALUE"));
+    var table =
+        request.tableKey() == null
+            ? null
+            : context
+                .content
+                .find("afflictionTable", request.tableKey())
+                .orElseThrow(() -> invalid("tableKey", "UNKNOWN_VALUE"));
+    var result = new LinkedHashMap<String, Object>();
+    result.put("targetId", request.targetId());
+    if (table != null) result.put("tableKey", table.key());
+    if (definition != null) result.put("definitionKey", definition.key());
     if (request.saveAbility() != null
         && saveSucceeds(context, request.targetId(), request.saveAbility(), request.saveDc())) {
-      var result =
-          Map.of(
-              "targetId", request.targetId(), "definitionKey", definition.key(), "applied", false);
+      result.put("applied", false);
       context.dm("AfflictionResisted", result);
       context.result("affliction", result);
       return;
     }
+    if (table != null) {
+      int face =
+          CombatSpellcasting.formula(
+              context, table.name(), request.targetId(), text(table.fields(), "die"), Map.of());
+      var rows =
+          ((List<?>) table.fields().get("rows"))
+              .stream()
+                  .map(
+                      value -> {
+                        var row = object(value);
+                        return new AfflictionTable.Row(
+                            ((Number) row.get("from")).intValue(),
+                            ((Number) row.get("to")).intValue(),
+                            text(row, "affliction"));
+                      })
+                  .toList();
+      String key = new AfflictionTable(100, rows).pick(face);
+      definition = context.content.find("affliction", key).orElseThrow();
+      if (!table.fields().get("afflictionKind").equals(definition.fields().get("afflictionKind")))
+        throw invalid("tableKey", "INCORRECT");
+      result.put("d100", face);
+      result.put("definitionKey", key);
+    }
+    var fields = java.util.Objects.requireNonNull(definition).fields();
+    var kind = Affliction.Kind.valueOf(text(fields, "afflictionKind"));
     var duration = request.durationSeconds();
     var authored = object(fields.get("duration"));
     if (duration == null && "CLOCK".equals(text(authored, "kind"))) {
@@ -113,16 +151,8 @@ public final class CombatAfflictions {
             new ConditionInstance(text(effect, "condition"), instance.id(), end));
       }
     }
-    var result =
-        Map.of(
-            "targetId",
-            request.targetId(),
-            "definitionKey",
-            definition.key(),
-            "afflictionId",
-            instance.id(),
-            "applied",
-            true);
+    result.put("afflictionId", instance.id());
+    result.put("applied", true);
     context.dm("AfflictionStarted", result);
     context.result("affliction", result);
   }

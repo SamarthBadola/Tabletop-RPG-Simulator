@@ -2127,6 +2127,34 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aMadnessTableRollRecordsTheRowAndItsDurationAndReplaysWithoutRolling() throws Exception {
+    var bout = combatFixture(true);
+    forceCombatDice(19, 8, 77, 3);
+    submitBout(bout, "/start");
+    var start =
+        combatAction(bout.url() + "/afflictions", bout.id())
+            .header("HX-Request", "true")
+            .param("targetId", bout.first().toString())
+            .param("tableKey", "step7-test:practice-madness")
+            .param("source", "Practice chamber");
+    var rolled =
+        result(mockMvc.perform(start).andExpect(status().isOk()).andReturn()).path("affliction");
+    assertThat(rolled.path("d100").asInt()).isEqualTo(77);
+    assertThat(rolled.path("definitionKey").asString()).isEqualTo("step7-test:practice-paranoia");
+    UUID affliction = UUID.fromString(rolled.path("afflictionId").asString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT ends_at_clock FROM affliction WHERE id = ?", Long.class, affliction))
+        .isEqualTo(180L);
+    assertThat(
+            result(mockMvc.perform(start).andExpect(status().isOk()).andReturn())
+                .path("affliction"))
+        .isEqualTo(rolled);
+    org.mockito.Mockito.verify(combatDice).nextInt(100);
+    org.mockito.Mockito.verify(combatDice).nextInt(10);
+  }
+
+  @Test
   void aManualClockJumpExpiresCharacterAfflictionsAfterCombat() throws Exception {
     var bout = combatFixture(true);
     forceCombatDice(19, 8);

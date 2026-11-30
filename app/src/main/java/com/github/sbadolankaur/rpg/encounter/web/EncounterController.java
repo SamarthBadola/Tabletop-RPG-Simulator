@@ -389,6 +389,7 @@ class EncounterController {
     return new CombatAfflictions.Start(
         form.spellChoiceId("targetId"),
         form.optional("definitionKey"),
+        form.optional("tableKey"),
         form.optional("source"),
         Fields.parse(form.optional("durationSeconds"), Long::valueOf),
         form.choice("saveAbility", Ability.class, null),

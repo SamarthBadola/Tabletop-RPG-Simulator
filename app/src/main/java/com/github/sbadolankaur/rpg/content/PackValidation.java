@@ -1,7 +1,10 @@
 package com.github.sbadolankaur.rpg.content;
 
+import com.github.sbadolankaur.rpg.engine.affliction.AfflictionTable;
+import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.monster.StatBlockValidator;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -89,10 +92,33 @@ final class PackValidation {
         });
   }
 
+  static void afflictionTable(PackLayout.Draft draft, List<ContentFinding> findings) {
+    if (draft.kind() != ContentKind.AFFLICTION_TABLE) return;
+    try {
+      var die = DiceExpression.parse(draft.body().path("die").asString());
+      if (!"1d100".equals(die.canonical())) throw new IllegalArgumentException();
+    } catch (IllegalArgumentException bad) {
+      add(findings, draft, "/die", "CS-ENV-001", "An affliction table rolls one d100");
+    }
+    try {
+      var rows = new ArrayList<AfflictionTable.Row>();
+      for (var row : draft.body().path("rows")) {
+        rows.add(
+            new AfflictionTable.Row(
+                row.path("from").asInt(),
+                row.path("to").asInt(),
+                row.path("affliction").asString()));
+      }
+      new AfflictionTable(100, rows);
+    } catch (IllegalArgumentException bad) {
+      add(findings, draft, "/rows", "CS-ENV-001", "Affliction rows must cover every face once");
+    }
+  }
+
   static boolean inlineProse(String pointer) {
     return pointer.matches(
             ".*/(text|source|higherLevel|equipment|languages|lairActions|regionalEffects|reactionTrigger)$")
-        || pointer.matches(".*/notes/[0-9]+$");
+        || pointer.matches(".*/(notes|flags)/[0-9]+$");
   }
 
   private static boolean forbidden(String text) {
