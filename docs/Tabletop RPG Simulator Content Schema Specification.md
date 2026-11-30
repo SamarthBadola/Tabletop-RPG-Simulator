@@ -4,7 +4,7 @@ Nov 21, 2026 · @Samarth
 
 ## 1. Purpose, scope and status
 
-This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.11. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
+This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.12. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
 
 | This document owns | Where the rest lives |
 | --- | --- |
@@ -672,6 +672,8 @@ Fields follow Part H (13.7, 13.8).
 |  | `rollModifiers` | list | No | Each entry has rollKind (attack, save, check, damage, initiative, death_save), optional ability and mode (DISADVANTAGE in v1). E-172 |
 |  | `triggers` | list | No | Each entry has point (AFTER_DAMAGE_TAKEN in v1), optional when (formula) and endsInstance (DAMAGED in v1). E-172 |
 |  | `flags` | `Text[]` | No | Display-only text with the visibility of the instance. E-172 |
+|  | `conditionChoice` | list | No | Each entry has a condition reference and an integer weight. Weights total 100. The result of one d100 and the selected condition are stored on the instance. E-173 |
+|  | `dmToggle` | Text | No | Label of a fact the DM judges. Its stored state starts OFF and gates only this instance's rollModifiers. E-173 |
 | `afflictionTable` | `afflictionKind` | as above | Yes |  |
 |  | `die` | `Dice` | Yes | The roll that picks a row, such as a d100 |
 |  | `rows` | list | Yes | Entries of `from`, `to` and `affliction` (`Ref<affliction>`), covering every face of the die once |
@@ -1101,3 +1103,4 @@ These were the points of the draft that rested on something not yet confirmed. E
 | 1.8 | 2026-11-29 | Ruleset E-165 and E-166 applied: remove\_condition and dispel may declare a choice (condition, effect or condition\_or\_effect), and a material component may list itemKeys. T-40 checks that every itemKeys entry is an installed item. No other change. |
 | 1.6 | 2026-11-24 | The affliction kind gains POISON (Ruleset E-158, 13.8), so a lasting poison from a spell, trap or monster attack is a tracked instance with an id, and a cure such as Lay on Hands can name it. A poison-kind affliction adds save, like a disease. The poison kind of section 13.7 is unchanged. No other change. |
 | 1.11 | 2026-11-30 | E-172 (DEC-129) adds optional rollModifiers, triggers and flags to afflictions. The shared vocabulary registry is unchanged. |
+| 1.12 | 2026-11-30 | E-173 adds optional conditionChoice and dmToggle fields to afflictions. The shared vocabulary and the E-172 modifier and trigger shapes are unchanged. |

@@ -33,6 +33,7 @@ public final class PackLoader {
       PackValidation.lairOptions(draft, errors);
       PackValidation.hazardEffects(draft, errors);
       PackValidation.afflictionTable(draft, errors);
+      PackValidation.afflictionWeights(draft, errors);
     }
     ContentInvalid.rejectIfPresent(errors);
     errors.addAll(vocabularyErrors);

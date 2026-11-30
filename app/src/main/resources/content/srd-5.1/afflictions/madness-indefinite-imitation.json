@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-imitation",
+  "name": "Imitation (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I try to become more like someone else I know—adopting his or her style of dress, mannerisms, and name.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I try to become more like someone else I know—adopting his or her style of dress, mannerisms, and name.”"
+  ]
+}

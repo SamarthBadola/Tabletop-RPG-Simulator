@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-friend",
+  "name": "Special friend (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“There’s only one person I can trust. And only I can see this special friend.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“There’s only one person I can trust. And only I can see this special friend.”"
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "kind": "afflictionTable",
+  "key": "srd-5.1:long-term-madness",
+  "name": "Long-term madness",
+  "afflictionKind": "MADNESS_LONG",
+  "die": "1d100",
+  "rows": [
+    {
+      "from": 1,
+      "to": 10,
+      "affliction": "srd-5.1:madness-long-repetition"
+    },
+    {
+      "from": 11,
+      "to": 20,
+      "affliction": "srd-5.1:madness-long-hallucinations"
+    },
+    {
+      "from": 21,
+      "to": 30,
+      "affliction": "srd-5.1:madness-long-paranoia"
+    },
+    {
+      "from": 31,
+      "to": 40,
+      "affliction": "srd-5.1:madness-long-revulsion"
+    },
+    {
+      "from": 41,
+      "to": 45,
+      "affliction": "srd-5.1:madness-long-delusion"
+    },
+    {
+      "from": 46,
+      "to": 55,
+      "affliction": "srd-5.1:madness-long-lucky-charm"
+    },
+    {
+      "from": 56,
+      "to": 65,
+      "affliction": "srd-5.1:madness-long-sense-loss"
+    },
+    {
+      "from": 66,
+      "to": 75,
+      "affliction": "srd-5.1:madness-long-tremors"
+    },
+    {
+      "from": 76,
+      "to": 85,
+      "affliction": "srd-5.1:madness-long-amnesia"
+    },
+    {
+      "from": 86,
+      "to": 90,
+      "affliction": "srd-5.1:madness-long-confusion"
+    },
+    {
+      "from": 91,
+      "to": 95,
+      "affliction": "srd-5.1:madness-long-mute"
+    },
+    {
+      "from": 96,
+      "to": 100,
+      "affliction": "srd-5.1:madness-long-unconscious"
+    }
+  ]
+}

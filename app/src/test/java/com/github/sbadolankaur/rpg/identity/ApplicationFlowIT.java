@@ -1066,7 +1066,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.7.0"))
+                    .param("targetVersion", "0.8.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1076,20 +1076,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.7.0")
+                .param("targetVersion", "0.8.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.7.0")
+                .param("targetVersion", "0.8.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.7.0")
+                .param("targetVersion", "0.8.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -2152,6 +2152,112 @@ class ApplicationFlowIT {
         .isEqualTo(rolled);
     org.mockito.Mockito.verify(combatDice).nextInt(100);
     org.mockito.Mockito.verify(combatDice).nextInt(10);
+  }
+
+  @Test
+  void weightedMadnessConditionsUseTheTwentyFiveBoundaryAndPersistTheRoll() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 25, 26);
+    submitBout(bout, "/start");
+    var first = srdAffliction(bout, "madness-long-sense-loss");
+    var blinded =
+        result(mockMvc.perform(first).andExpect(status().isOk()).andReturn()).path("affliction");
+    assertThat(blinded.path("chosenCondition").asString()).isEqualTo("srd-5.1:blinded");
+    UUID blindId = UUID.fromString(blinded.path("afflictionId").asString());
+    assertThat(
+            result(mockMvc.perform(first).andExpect(status().isOk()).andReturn())
+                .path("affliction"))
+        .isEqualTo(blinded);
+    var deafened =
+        result(
+                mockMvc
+                    .perform(srdAffliction(bout, "madness-long-sense-loss"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("affliction");
+    UUID deafId = UUID.fromString(deafened.path("afflictionId").asString());
+    assertThat(deafened.path("chosenCondition").asString()).isEqualTo("srd-5.1:deafened");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT condition_roll FROM affliction WHERE id = ?", Integer.class, blindId))
+        .isEqualTo(25);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT condition_roll FROM affliction WHERE id = ?", Integer.class, deafId))
+        .isEqualTo(26);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(2)).nextInt(100);
+    mockMvc.perform(afflictionChange(bout, blindId, "END")).andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions())
+        .contains("srd-5.1:deafened")
+        .doesNotContain("srd-5.1:blinded");
+  }
+
+  @Test
+  void onlyTheDmCanSwitchLuckyCharmDisadvantageAndConfusionRemainsAFlag() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 13, 15, 7, 14, 1);
+    submitBout(bout, "/start");
+    var charm =
+        result(
+                mockMvc
+                    .perform(
+                        srdAffliction(bout, "madness-long-lucky-charm")
+                            .param("note", "Anchor: the silver ring"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("affliction");
+    assertThat(charm.path("toggleOn").asBoolean()).isFalse();
+    UUID charmId = UUID.fromString(charm.path("afflictionId").asString());
+    assertThat(afflictionCheck(bout, "wis")).isEqualTo("NORMAL");
+    mockMvc
+        .perform(afflictionChange(bout, charmId, "ENABLE_TOGGLE").with(user("combat-one")))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(afflictionChange(bout, charmId, "ENABLE_TOGGLE"))
+        .andExpect(status().isSeeOther());
+    assertThat(afflictionCheck(bout, "wis")).isEqualTo("DISADVANTAGE");
+    mockMvc
+        .perform(afflictionChange(bout, charmId, "DISABLE_TOGGLE"))
+        .andExpect(status().isSeeOther());
+    assertThat(afflictionCheck(bout, "wis")).isEqualTo("NORMAL");
+    mockMvc.perform(srdAffliction(bout, "madness-long-confusion")).andExpect(status().isOk());
+    String path = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    mockMvc
+        .perform(get(path).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("Anchor: the silver ring")))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.containsString(
+                        "Whenever this creature takes damage, it must succeed on a DC 15 Wisdom saving throw")));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/falls", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("distanceFeet", "10"))
+        .andExpect(status().isSeeOther());
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(6)).nextInt(20);
+    assertThat(combatant(bout, bout.first()).conditions())
+        .noneMatch(condition -> condition.contains("confusion"));
+  }
+
+  private MockHttpServletRequestBuilder srdAffliction(CombatFixture bout, String key) {
+    return combatAction(bout.url() + "/afflictions", bout.id())
+        .header("HX-Request", "true")
+        .param("targetId", bout.first().toString())
+        .param("definitionKey", "srd-5.1:" + key)
+        .param("source", "Madness test")
+        .param("durationSeconds", "300");
+  }
+
+  private MockHttpServletRequestBuilder afflictionChange(
+      CombatFixture bout, UUID id, String action) {
+    return combatAction(bout.url() + "/affliction-changes", bout.id())
+        .param("targetId", bout.first().toString())
+        .param("afflictionId", id.toString())
+        .param("operation", action);
   }
 
   @Test
@@ -10371,14 +10477,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.7.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.8.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.7.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.8.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -10394,18 +10500,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.7.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.8.0'",
                 String.class))
-        .isEqualTo("0.7.0");
+        .isEqualTo("0.8.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.7.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.8.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.7.0",
+            "0.8.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

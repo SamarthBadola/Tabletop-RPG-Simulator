@@ -21,7 +21,12 @@ class AfflictionSheets implements CharacterAfflictions {
 
   @Override
   public List<Line> forCharacter(UUID campaign, UUID character, ContentSet content, long seconds) {
-    return store.forCharacter(campaign, character).values().stream()
+    return project(content, seconds, store.forCharacter(campaign, character).values());
+  }
+
+  static List<Line> project(
+      ContentSet content, long seconds, java.util.Collection<Affliction> instances) {
+    return instances.stream()
         .filter(Affliction::live)
         .filter(instance -> instance.endsAt() == null || instance.endsAt() > seconds)
         .sorted(Comparator.comparingLong(Affliction::startedAt).thenComparing(Affliction::id))
@@ -37,11 +42,18 @@ class AfflictionSheets implements CharacterAfflictions {
         .map(
             definition ->
                 new Line(
+                    instance.id(),
                     definition.name(),
                     String.valueOf(definition.fields().getOrDefault("text", "")),
-                    AfflictionDefinitions.flags(definition),
+                    AfflictionDefinitions.flags(definition).stream()
+                        .filter(flag -> !flag.equals(definition.fields().get("text")))
+                        .toList(),
                     instance.timeLeft(seconds),
-                    instance.state() == Affliction.State.SUPPRESSED))
+                    instance.state() == Affliction.State.SUPPRESSED,
+                    instance.details().chosenCondition(),
+                    (String) definition.fields().get("dmToggle"),
+                    instance.details().toggleOn(),
+                    instance.details().note()))
         .orElse(null);
   }
 }

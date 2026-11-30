@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-single-goal",
+  "name": "Single goal (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“Achieving my goal is the only thing of interest to me, and I’ll ignore everything else to pursue it.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“Achieving my goal is the only thing of interest to me, and I’ll ignore everything else to pursue it.”"
+  ]
+}

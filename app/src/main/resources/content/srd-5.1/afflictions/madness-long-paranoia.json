@@ -1,0 +1,25 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-paranoia",
+  "name": "Paranoia (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character suffers extreme paranoia. The character has disadvantage on Wisdom and Charisma checks.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "rollModifiers": [
+    {
+      "rollKind": "check",
+      "mode": "DISADVANTAGE",
+      "ability": "wis"
+    },
+    {
+      "rollKind": "check",
+      "mode": "DISADVANTAGE",
+      "ability": "cha"
+    }
+  ]
+}

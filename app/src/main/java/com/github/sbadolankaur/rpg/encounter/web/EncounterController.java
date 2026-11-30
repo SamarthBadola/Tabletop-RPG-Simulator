@@ -366,6 +366,33 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/affliction-changes")
+  Object changeAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.changeAffliction(campaign, id, actor, form.envelope(), afflictionChange(form)),
+        "workspace");
+  }
+
+  static CombatAfflictions.Change afflictionChange(Fields form) {
+    return new CombatAfflictions.Change(
+        form.spellChoiceId("targetId"),
+        form.spellChoiceId("afflictionId"),
+        form.choice("operation", CombatAfflictions.ChangeKind.class, null));
+  }
+
   @PostMapping("/{id}/afflictions")
   Object applyAffliction(
       @PathVariable UUID campaign,
@@ -394,7 +421,8 @@ class EncounterController {
         form.optional("source"),
         Fields.parse(form.optional("durationSeconds"), Long::valueOf),
         form.choice("saveAbility", Ability.class, null),
-        form.integer("saveDc"));
+        form.integer("saveDc"),
+        form.optional("note"));
   }
 
   @PostMapping("/{id}/hazard-checks")

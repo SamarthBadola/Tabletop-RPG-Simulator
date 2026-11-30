@@ -26,7 +26,9 @@ public final class AfflictionDefinitions {
         afflictions.stream().sorted(Comparator.comparing(Affliction::id)).toList()) {
       if (!isActive(instance, seconds)) continue;
       var definition = content.find("affliction", instance.definitionKey()).orElse(null);
-      if (definition == null) continue;
+      if (definition == null
+          || definition.fields().containsKey("dmToggle") && !instance.details().toggleOn())
+        continue;
       for (var row : records(definition, "rollModifiers")) {
         String ability = SpellDefinition.text(row, "ability");
         var source =
@@ -71,6 +73,16 @@ public final class AfflictionDefinitions {
                       }))) return true;
     }
     return false;
+  }
+
+  public static String chooseCondition(Definition definition, int d100) {
+    if (d100 < 1 || d100 > 100) throw new IllegalArgumentException("Expected a d100 result");
+    int to = 0;
+    for (var choice : records(definition, "conditionChoice")) {
+      to = Math.addExact(to, ((Number) choice.get("weight")).intValue());
+      if (d100 <= to) return SpellDefinition.text(choice, "condition");
+    }
+    throw new IllegalArgumentException("Condition weights do not cover the d100");
   }
 
   public static List<String> flags(Definition definition) {

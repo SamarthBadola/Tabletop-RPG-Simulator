@@ -7,5 +7,15 @@ import java.util.UUID;
 public interface CharacterAfflictions {
   List<Line> forCharacter(UUID campaign, UUID character, ContentSet content, long seconds);
 
-  record Line(String name, String text, List<String> flags, Long timeLeft, boolean suppressed) {}
+  record Line(
+      UUID id,
+      String name,
+      String text,
+      List<String> flags,
+      Long timeLeft,
+      boolean suppressed,
+      String chosenCondition,
+      String toggleLabel,
+      boolean toggleOn,
+      String note) {}
 }

@@ -169,6 +169,11 @@
             <th:block th:replace="~{demo-encounter :: affliction-fields (${view.afflictionDefinitions}, ${view.afflictionTables})}"></th:block>
             <button type="submit">Apply affliction</button>
         </form>
+        <section th:each="subject : ${view.subjects}"
+                 th:unless="${view.afflictions.get(subject.id).isEmpty()}">
+            <h3 th:text="${subject.name}"></h3>
+            <th:block th:replace="~{demo-encounter :: affliction-changes (${subject.id}, ${view.afflictions.get(subject.id)})}"></th:block>
+        </section>
     </section>
     <section id="result" th:if="${result != null and reaction == null}" aria-live="polite">
         <h2>Result</h2>

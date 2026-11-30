@@ -26,7 +26,7 @@ public class AfflictionStore {
       """
       a.id, a.kind, a.state, a.ends_at_clock, a.ended_at_clock, a.end_reason,
       COALESCE(a.character_id, a.combatant_id) AS creature_id, a.definition_key, a.started_at_clock,
-      a.progress, a.caused_by
+      a.progress, a.caused_by, a.condition_roll::integer AS condition_roll, a.chosen_condition, a.dm_toggle_on, a.dm_note
       """;
   private final JdbcClient jdbc;
 
@@ -65,15 +65,21 @@ public class AfflictionStore {
         row.getString("definition_key"),
         row.getLong("started_at_clock"),
         row.getInt("progress"),
-        row.getObject("caused_by", UUID.class));
+        row.getObject("caused_by", UUID.class),
+        new Affliction.Details(
+            row.getObject("condition_roll", Integer.class),
+            row.getString("chosen_condition"),
+            row.getBoolean("dm_toggle_on"),
+            row.getString("dm_note")));
   }
 
   public void insert(UUID combatant, UUID character, String source, Affliction affliction) {
     jdbc.sql(
             """
         INSERT INTO affliction (id, combatant_id, character_id, kind, state, definition_key, source,
-            started_at_clock, ends_at_clock, progress, caused_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            started_at_clock, ends_at_clock, progress, caused_by,
+            condition_roll, chosen_condition, dm_toggle_on, dm_note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """)
         .params(
             affliction.id(),
@@ -86,7 +92,11 @@ public class AfflictionStore {
             affliction.startedAt(),
             affliction.endsAt(),
             affliction.progress(),
-            affliction.causedBy())
+            affliction.causedBy(),
+            affliction.details().conditionRoll(),
+            affliction.details().chosenCondition(),
+            affliction.details().toggleOn(),
+            affliction.details().note())
         .update();
   }
 
@@ -177,12 +187,13 @@ public class AfflictionStore {
     arguments.add(affliction.endedAt());
     arguments.add(affliction.endReason());
     arguments.add(affliction.progress());
+    arguments.add(affliction.details().toggleOn());
     arguments.add(affliction.id());
     arguments.addAll(ids);
     int changed =
         jdbc.sql(
                 """
-        UPDATE affliction a SET state = ?, ended_at_clock = ?, end_reason = ?, progress = ?
+        UPDATE affliction a SET state = ?, ended_at_clock = ?, end_reason = ?, progress = ?, dm_toggle_on = ?
         WHERE a.id = ? AND
         """
                     + scope)

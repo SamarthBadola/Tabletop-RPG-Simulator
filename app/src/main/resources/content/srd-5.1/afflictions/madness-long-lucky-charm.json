@@ -1,0 +1,31 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-lucky-charm",
+  "name": "Lucky charm (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character becomes attached to a “lucky charm,” such as a person or an object, and has disadvantage on attack rolls, ability checks, and saving throws while more than 30 feet from it.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "flags": [
+    "The character becomes attached to a “lucky charm,” such as a person or an object, and has disadvantage on attack rolls, ability checks, and saving throws while more than 30 feet from it."
+  ],
+  "dmToggle": "More than 30 feet from the anchor",
+  "rollModifiers": [
+    {
+      "rollKind": "attack",
+      "mode": "DISADVANTAGE"
+    },
+    {
+      "rollKind": "check",
+      "mode": "DISADVANTAGE"
+    },
+    {
+      "rollKind": "save",
+      "mode": "DISADVANTAGE"
+    }
+  ]
+}

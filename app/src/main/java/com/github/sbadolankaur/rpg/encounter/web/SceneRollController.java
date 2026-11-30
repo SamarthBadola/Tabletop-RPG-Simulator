@@ -170,6 +170,26 @@ class SceneRollController {
         rolls.triggerHazard(campaign, scene, actor, form.envelope(), hazard));
   }
 
+  @PostMapping("/affliction-changes")
+  Object changeAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.changeAffliction(
+            campaign, scene, actor, form.envelope(), EncounterController.afflictionChange(form)));
+  }
+
   @PostMapping("/afflictions")
   Object applyAffliction(
       @PathVariable UUID campaign,

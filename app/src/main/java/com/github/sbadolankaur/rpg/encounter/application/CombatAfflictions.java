@@ -44,13 +44,15 @@ public final class CombatAfflictions {
       String source,
       Long durationSeconds,
       Ability saveAbility,
-      Integer saveDc) {
+      Integer saveDc,
+      String note) {
     public Start {
       if (targetId == null) throw invalid("targetId", "REQUIRED");
       if (definitionKey == null && tableKey == null) throw invalid("definitionKey", "REQUIRED");
       if (definitionKey != null && tableKey != null) throw invalid("tableKey", "INCORRECT");
       if (source == null) throw invalid("source", "REQUIRED");
       if (source.length() > 120) throw invalid("source", "OUT_OF_RANGE");
+      if (note != null && note.length() > 300) throw invalid("note", "OUT_OF_RANGE");
       if (durationSeconds != null && (durationSeconds < 1 || durationSeconds > Integer.MAX_VALUE))
         throw invalid("durationSeconds", "OUT_OF_RANGE");
       if (saveAbility == null && saveDc != null) throw invalid("saveAbility", "REQUIRED");
@@ -136,24 +138,102 @@ public final class CombatAfflictions {
             definition.key(),
             context.seconds,
             duration);
+    Integer conditionRoll = null;
+    String chosenCondition = null;
+    if (fields.containsKey("conditionChoice")) {
+      conditionRoll =
+          CombatSpellcasting.formula(
+              context, definition.name() + " condition", request.targetId(), "1d100", Map.of());
+      chosenCondition = AfflictionDefinitions.chooseCondition(definition, conditionRoll);
+      result.put("conditionRoll", conditionRoll);
+      result.put("chosenCondition", chosenCondition);
+    }
+    if (fields.containsKey("dmToggle")) result.put("toggleOn", false);
+    instance =
+        instance.withDetails(
+            new Affliction.Details(conditionRoll, chosenCondition, false, request.note()));
     context.disableUndo();
     context.addAffliction(request.targetId(), request.source(), instance);
+    applyConditions(context, request.targetId(), definition, instance);
+    result.put("afflictionId", instance.id());
+    result.put("applied", true);
+    context.dm("AfflictionStarted", result);
+    context.result("affliction", result);
+  }
+
+  static void applyConditions(
+      Context context,
+      UUID target,
+      com.github.sbadolankaur.rpg.engine.content.Definition definition,
+      Affliction instance) {
     var end =
         instance.endsAt() == null
             ? ConditionInstance.End.untilDispelled()
             : ConditionInstance.End.clock(instance.endsAt());
-    for (var value : (List<?>) fields.get("effects")) {
+    for (var value : (List<?>) definition.fields().get("effects")) {
       var effect = object(value);
       if ("condition".equals(text(effect, "type"))) {
         CombatEffects.add(
             context,
-            context.creature(request.targetId()),
+            context.creature(target),
             new ConditionInstance(text(effect, "condition"), instance.id(), end));
       }
     }
-    result.put("afflictionId", instance.id());
-    result.put("applied", true);
-    context.dm("AfflictionStarted", result);
+    if (instance.details().chosenCondition() != null)
+      CombatEffects.add(
+          context,
+          context.creature(target),
+          new ConditionInstance(instance.details().chosenCondition(), instance.id(), end));
+  }
+
+  public enum ChangeKind {
+    ENABLE_TOGGLE,
+    DISABLE_TOGGLE,
+    END
+  }
+
+  public record Change(UUID targetId, UUID afflictionId, ChangeKind operation) {
+    public Change {
+      if (targetId == null) throw invalid("targetId", "REQUIRED");
+      if (afflictionId == null) throw invalid("afflictionId", "REQUIRED");
+      if (operation == null) throw invalid("operation", "REQUIRED");
+    }
+  }
+
+  static void change(Context context, Change request) {
+    if (!context.entries.containsKey(request.targetId())) throw invalid("targetId", "INCORRECT");
+    var before = context.afflictions(request.targetId()).get(request.afflictionId());
+    if (before == null) throw invalid("afflictionId", "INCORRECT");
+    if (request.operation() == ChangeKind.END) {
+      if (!before.live()) return;
+      var ended = Afflictions.endByDm(before, context.seconds);
+      context.affliction(request.targetId(), ended);
+      CombatEffects.removeAfflictionEffects(
+          context, context.creature(request.targetId()), ended.id());
+      var result =
+          Map.of(
+              "targetId",
+              request.targetId(),
+              "afflictionId",
+              ended.id(),
+              "state",
+              ended.state(),
+              "reason",
+              ended.endReason());
+      context.dm("AfflictionEnded", result);
+      context.result("affliction", result);
+      return;
+    }
+    var definition = context.content.find("affliction", before.definitionKey()).orElse(null);
+    if (!before.live() || definition == null || !definition.fields().containsKey("dmToggle"))
+      throw invalid("afflictionId", "INCORRECT");
+    boolean on = request.operation() == ChangeKind.ENABLE_TOGGLE;
+    var result =
+        Map.of("targetId", request.targetId(), "afflictionId", before.id(), "toggleOn", on);
+    if (on != before.details().toggleOn()) {
+      context.affliction(request.targetId(), before.toggle(on));
+      context.dm("AfflictionToggleChanged", result);
+    }
     context.result("affliction", result);
   }
 

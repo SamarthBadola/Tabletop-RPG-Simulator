@@ -1,0 +1,16 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-short-attack",
+  "name": "Compulsion to attack (short-term madness)",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "The character must use his or her action each round to attack the nearest creature.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 60
+  },
+  "flags": [
+    "The character must use his or her action each round to attack the nearest creature."
+  ]
+}

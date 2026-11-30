@@ -1,0 +1,16 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-revulsion",
+  "name": "Revulsion (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character regards something (usually the source of madness) with intense revulsion, as if affected by the antipathy effect of the antipathy/sympathy spell.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "flags": [
+    "The character regards something (usually the source of madness) with intense revulsion, as if affected by the antipathy effect of the antipathy/sympathy spell."
+  ]
+}

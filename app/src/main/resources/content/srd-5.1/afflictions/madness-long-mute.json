@@ -1,0 +1,21 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-mute",
+  "name": "Loss of speech (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character loses the ability to speak.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:madness-mute"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "flags": [
+    "The character loses the ability to speak."
+  ]
+}

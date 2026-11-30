@@ -29,6 +29,34 @@
           },
           "x-visibility": "dm"
         },
+        "conditionChoice": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "condition": {
+                "$ref": "common.schema.json#/$defs/key",
+                "x-reference": "condition",
+                "x-visibility": "dm"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "x-visibility": "dm"
+              }
+            },
+            "required": ["condition", "weight"],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "x-visibility": "dm"
+        },
+        "dmToggle": {
+          "$ref": "common.schema.json#/$defs/text",
+          "x-visibility": "revealed"
+        },
         "rollModifiers": {
           "type": "array",
           "items": {

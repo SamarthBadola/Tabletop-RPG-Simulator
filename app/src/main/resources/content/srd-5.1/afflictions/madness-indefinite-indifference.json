@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-indifference",
+  "name": "Indifference (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I find it hard to care about anything that goes on around me.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I find it hard to care about anything that goes on around me.”"
+  ]
+}

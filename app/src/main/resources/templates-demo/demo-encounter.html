@@ -264,6 +264,11 @@
             <th:block th:replace="~{demo-encounter :: affliction-fields (${fight.afflictionDefinitions}, ${fight.afflictionTables})}"></th:block>
             <button type="submit">Apply affliction</button>
         </form>
+        <section th:each="creature : ${fight.combatants}"
+                 th:if="${fight.afflictions.containsKey(creature.id) and !fight.afflictions.get(creature.id).isEmpty()}">
+            <h3 th:text="${creature.name}"></h3>
+            <th:block th:replace="~{demo-encounter :: affliction-changes (${creature.id}, ${fight.afflictions.get(creature.id)})}"></th:block>
+        </section>
     </section>
     <section id="underwater-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
         <h2>Underwater</h2>
@@ -816,6 +821,27 @@
         <label>Dispel check total <input type="number" name="checkTotal" min="-30" max="100"></label>
         <button type="submit">Resolve hazard action</button>
     </th:block>
+    <th:block th:fragment="affliction-changes(target, entries)">
+        <article th:each="affliction : ${entries}">
+            <h4 th:text="${affliction.name}"></h4>
+            <p th:if="${affliction.note != null}" th:text="${affliction.note}"></p>
+            <p th:if="${affliction.toggleLabel != null}"
+               th:text="|${affliction.toggleLabel}: ${affliction.toggleOn ? 'Yes' : 'No'}|"></p>
+            <ul th:unless="${affliction.flags.isEmpty()}">
+                <li th:each="flag : ${affliction.flags}" th:text="${flag}"></li>
+            </ul>
+            <form th:action="@{${commandPath + '/affliction-changes'}}" method="post">
+                <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                <input type="hidden" name="targetId" th:value="${target}">
+                <input type="hidden" name="afflictionId" th:value="${affliction.id}">
+                <button th:if="${affliction.toggleLabel != null}"
+                        type="submit" name="operation"
+                        th:value="${affliction.toggleOn ? 'DISABLE_TOGGLE' : 'ENABLE_TOGGLE'}"
+                        th:text="${affliction.toggleOn ? 'Set to No' : 'Set to Yes'}"></button>
+                <button type="submit" name="operation" value="END">End affliction</button>
+            </form>
+        </article>
+    </th:block>
     <th:block th:fragment="affliction-fields(definitions, tables)" th:remove="tag">
             <label>Choose an affliction <select name="definitionKey">
                 <option value="">Choose a definition</option>
@@ -827,6 +853,7 @@
                 <option th:each="table : ${tables}" th:value="${table.key}" th:text="${table.label}"></option>
             </select></label>
             <label>Source <input name="source" maxlength="120" required></label>
+            <label>Affliction note <input name="note" maxlength="300"></label>
             <label>Duration override in seconds <input type="number" name="durationSeconds" min="1" max="2147483647"></label>
             <label>Saving throw <select name="saveAbility">
                 <option value="">No save</option>

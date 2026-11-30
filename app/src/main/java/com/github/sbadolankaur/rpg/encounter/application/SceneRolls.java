@@ -245,24 +245,30 @@ public class SceneRolls {
 
   public Reply triggerHazard(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, Encounters.HazardInput input) {
-    return environment(campaign, scene, actor, envelope, input, null, null);
+    return environment(campaign, scene, actor, envelope, input, null, null, null);
   }
 
   public Reply applyAffliction(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
-    return environment(campaign, scene, actor, envelope, null, input, null);
+    return environment(campaign, scene, actor, envelope, null, input, null, null);
   }
 
   public Reply checkHazard(
       UUID campaign, UUID scene, UUID actor, Envelope envelope, HazardInteractions.Check input) {
-    return environment(campaign, scene, actor, envelope, null, null, input);
+    return environment(campaign, scene, actor, envelope, null, null, input, null);
+  }
+
+  public Reply changeAffliction(
+      UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatAfflictions.Change input) {
+    return environment(campaign, scene, actor, envelope, null, null, null, input);
   }
 
   private record Environment(
       UUID scene,
       Encounters.HazardInput hazard,
       CombatAfflictions.Start affliction,
-      HazardInteractions.Check hazardCheck) {}
+      HazardInteractions.Check hazardCheck,
+      CombatAfflictions.Change afflictionChange) {}
 
   private Reply environment(
       UUID campaign,
@@ -271,13 +277,14 @@ public class SceneRolls {
       Envelope envelope,
       Encounters.HazardInput hazard,
       CombatAfflictions.Start affliction,
-      HazardInteractions.Check hazardCheck) {
+      HazardInteractions.Check hazardCheck,
+      CombatAfflictions.Change afflictionChange) {
     return commands.run(
         campaign,
         actor,
         envelope,
         Kind.SCENE_ENVIRONMENT,
-        new Environment(scene, hazard, affliction, hazardCheck),
+        new Environment(scene, hazard, affliction, hazardCheck, afflictionChange),
         clock -> {
           requireScene(campaign, scene);
           var participants =
@@ -292,7 +299,8 @@ public class SceneRolls {
               null,
               hazard,
               affliction,
-              hazardCheck);
+              hazardCheck,
+              afflictionChange);
         });
   }
 
@@ -449,6 +457,15 @@ public class SceneRolls {
         participants,
         CombatAfflictions.choices(content, "affliction"),
         CombatAfflictions.choices(content, "afflictionTable"),
+        participants.stream()
+            .collect(
+                java.util.stream.Collectors.toUnmodifiableMap(
+                    Participant::id,
+                    subject ->
+                        AfflictionSheets.project(
+                            content,
+                            clock.gameSeconds(),
+                            afflictions.forCharacter(campaign, subject.id()).values()))),
         receipts.sceneSpellResults(campaign, scene).stream().map(json::readTree).toList());
   }
 
@@ -778,6 +795,8 @@ public class SceneRolls {
           afflictionDefinitions,
       List<com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice>
           afflictionTables,
+      Map<UUID, List<com.github.sbadolankaur.rpg.character.application.CharacterAfflictions.Line>>
+          afflictions,
       List<tools.jackson.databind.JsonNode> spellResults) {}
 
   public record Participant(

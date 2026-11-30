@@ -1,0 +1,24 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-short-paralysis",
+  "name": "Paralysis (short-term madness)",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "The character retreats into his or her mind and becomes paralyzed. The effect ends if the character takes any damage.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:paralyzed"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 60
+  },
+  "triggers": [
+    {
+      "point": "AFTER_DAMAGE_TAKEN",
+      "endsInstance": "DAMAGED"
+    }
+  ]
+}

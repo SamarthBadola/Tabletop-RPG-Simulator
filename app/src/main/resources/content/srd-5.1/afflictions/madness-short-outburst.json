@@ -1,0 +1,18 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-short-outburst",
+  "name": "Outburst (short-term madness)",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "The character becomes incapacitated and spends the duration screaming, laughing, or weeping.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:incapacitated"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 60
+  }
+}

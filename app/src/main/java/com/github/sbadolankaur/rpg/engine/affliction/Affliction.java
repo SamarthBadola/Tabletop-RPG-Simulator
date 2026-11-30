@@ -24,7 +24,8 @@ public record Affliction(
     String definitionKey,
     long startedAt,
     int progress,
-    UUID causedBy) {
+    UUID causedBy,
+    Details details) {
   public static final String EXPIRED = "EXPIRED";
   public static final String CURED = "CURED";
   public static final String DAMAGED = "DAMAGED";
@@ -49,7 +50,48 @@ public record Affliction(
     this(id, kind, state, endsAt, endedAt, endReason, null, null, null, 0L, 0, null);
   }
 
+  public Affliction(
+      UUID id,
+      Kind kind,
+      State state,
+      Long endsAt,
+      Long endedAt,
+      String endReason,
+      UUID creature,
+      UUID source,
+      String definitionKey,
+      long startedAt,
+      int progress,
+      UUID causedBy) {
+    this(
+        id,
+        kind,
+        state,
+        endsAt,
+        endedAt,
+        endReason,
+        creature,
+        source,
+        definitionKey,
+        startedAt,
+        progress,
+        causedBy,
+        Details.EMPTY);
+  }
+
+  public record Details(
+      Integer conditionRoll, String chosenCondition, boolean toggleOn, String note) {
+    static final Details EMPTY = new Details(null, null, false, null);
+
+    public Details {
+      if ((conditionRoll == null) != (chosenCondition == null)
+          || conditionRoll != null && (conditionRoll < 1 || conditionRoll > 100))
+        throw new IllegalArgumentException("A chosen condition needs a d100 result");
+    }
+  }
+
   public Affliction {
+    if (details == null) details = Details.EMPTY;
     if (id == null || kind == null || state == null) {
       throw new IllegalArgumentException("An affliction needs an id, a kind and a state");
     }
@@ -92,6 +134,28 @@ public record Affliction(
     return endsAt == null ? null : Math.max(0L, endsAt - now);
   }
 
+  public Affliction withDetails(Details next) {
+    return new Affliction(
+        id,
+        kind,
+        state,
+        endsAt,
+        endedAt,
+        endReason,
+        creature,
+        source,
+        definitionKey,
+        startedAt,
+        progress,
+        causedBy,
+        next);
+  }
+
+  public Affliction toggle(boolean on) {
+    return withDetails(
+        new Details(details.conditionRoll(), details.chosenCondition(), on, details.note()));
+  }
+
   private Affliction with(State next, Long end, String reason) {
     return new Affliction(
         id,
@@ -105,6 +169,7 @@ public record Affliction(
         definitionKey,
         startedAt,
         progress,
-        causedBy);
+        causedBy,
+        details);
   }
 }

@@ -115,9 +115,24 @@ final class PackValidation {
     }
   }
 
+  static void afflictionWeights(PackLayout.Draft draft, List<ContentFinding> findings) {
+    if (draft.kind() != ContentKind.AFFLICTION || !draft.body().has("conditionChoice")) return;
+    var choices = draft.body().path("conditionChoice");
+    if (!choices.isArray()) return;
+    long weight = 0;
+    for (var choice : choices) weight += choice.path("weight").asInt();
+    if (weight != 100)
+      add(
+          findings,
+          draft,
+          "/conditionChoice",
+          "CS-ENV-001",
+          "Condition weights must add up to 100");
+  }
+
   static boolean inlineProse(String pointer) {
     return pointer.matches(
-            ".*/(text|source|higherLevel|equipment|languages|lairActions|regionalEffects|reactionTrigger)$")
+            ".*/(text|source|higherLevel|equipment|languages|lairActions|regionalEffects|reactionTrigger|dmToggle)$")
         || pointer.matches(".*/(notes|flags)/[0-9]+$");
   }
 

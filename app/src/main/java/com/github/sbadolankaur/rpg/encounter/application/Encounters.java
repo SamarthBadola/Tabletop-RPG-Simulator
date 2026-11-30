@@ -188,6 +188,19 @@ public class Encounters {
             .toList();
     if (before < 1 || limit < 1 || limit > 200) throw EncounterCommands.invalid();
     var events = store.log(id, actor, true, before, limit);
+    long seconds = commands.gameSeconds(campaign);
+    var afflictionRows =
+        afflictions.inEncounter(id, null).stream()
+            .collect(
+                Collectors.groupingBy(
+                    AfflictionStore.Active::target,
+                    Collectors.mapping(AfflictionStore.Active::affliction, Collectors.toList())))
+            .entrySet()
+            .stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    Map.Entry::getKey,
+                    entry -> AfflictionSheets.project(content, seconds, entry.getValue())));
     return new View(
         table,
         rows,
@@ -212,6 +225,7 @@ public class Encounters {
             .toList(),
         CombatAfflictions.choices(content, "affliction"),
         CombatAfflictions.choices(content, "afflictionTable"),
+        afflictionRows,
         EncounterXp.total(
             entries.stream()
                 .filter(Encounters::present)
@@ -645,6 +659,23 @@ public class Encounters {
         });
   }
 
+  public Reply changeAffliction(
+      UUID campaign,
+      UUID encounter,
+      UUID actor,
+      Envelope envelope,
+      CombatAfflictions.Change input) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "affliction-changes",
+        input,
+        false,
+        context -> CombatAfflictions.change(context, input));
+  }
+
   public Reply applyAffliction(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
     return commands.run(
@@ -1014,6 +1045,8 @@ public class Encounters {
       List<Choice> readyHazards,
       List<Choice> afflictionDefinitions,
       List<Choice> afflictionTables,
+      Map<UUID, List<com.github.sbadolankaur.rpg.character.application.CharacterAfflictions.Line>>
+          afflictions,
       long encounterXp) {
     public int lairOrderIndex() {
       if (lairSources.isEmpty() && !table.lairTurn()) return -1;

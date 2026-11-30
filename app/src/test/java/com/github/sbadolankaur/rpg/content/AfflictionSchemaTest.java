@@ -37,5 +37,34 @@ class AfflictionSchemaTest {
     }
   }
 
+  @Test
+  void bundledMadnessHasThreeTablesAndRejectsBadChoiceData() throws Exception {
+    var files = BundledContent.resources();
+    var loader = new PackLoader();
+    var pack = loader.load(files, true, List.of());
+    assertThat(
+            pack.definitions().stream()
+                .filter(definition -> definition.kind().equals("afflictionTable")))
+        .hasSize(3);
+    assertThat(
+            pack.definitions().stream()
+                .filter(definition -> definition.key().startsWith("srd-5.1:madness-")))
+        .hasSize(34);
+    String name = "afflictions/madness-long-sense-loss.json";
+    String source = new String(files.get(name), StandardCharsets.UTF_8);
+    for (String invalid :
+        List.of(
+            source.replace("75", "74"),
+            source.replace("srd-5.1:deafened", "srd-5.1:not-an-installed-condition"))) {
+      var changed = new HashMap<>(files);
+      changed.put(name, invalid.getBytes(StandardCharsets.UTF_8));
+      assertThatThrownBy(() -> loader.load(changed, true, List.of()))
+          .isInstanceOfSatisfying(
+              ContentInvalid.class,
+              error ->
+                  assertThat(error.findings()).extracting(ContentFinding::file).contains(name));
+    }
+  }
+
   private record Invalid(String file, String valid, String invalid) {}
 }

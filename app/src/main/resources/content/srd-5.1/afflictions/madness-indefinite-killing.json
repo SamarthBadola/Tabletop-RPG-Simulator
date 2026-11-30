@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-killing",
+  "name": "Killing (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I’ve discovered that I really like killing people.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I’ve discovered that I really like killing people.”"
+  ]
+}

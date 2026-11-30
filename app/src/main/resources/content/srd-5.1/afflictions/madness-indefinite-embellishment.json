@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-embellishment",
+  "name": "Embellishment (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I must bend the truth, exaggerate, or outright lie to be interesting to other people.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I must bend the truth, exaggerate, or outright lie to be interesting to other people.”"
+  ]
+}
