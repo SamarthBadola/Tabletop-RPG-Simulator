@@ -227,6 +227,21 @@
             <button type="submit">Save order</button>
         </form>
     </section>
+    <section id="fall-calculator" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2>Fall calculator</h2>
+        <form th:action="@{${commandPath + '/falls'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
+                        th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <label>Distance in feet <input type="number" name="distanceFeet" min="0" required></label>
+            <label>Override d6 count (optional, 0 for a safe landing)
+                <input type="number" name="overrideDice" min="0" max="20">
+            </label>
+            <button type="submit">Resolve landing</button>
+        </form>
+    </section>
     <section id="acting-panel" th:fragment="acting-panel" th:if="${acting != null and reaction == null}">
         <h2 th:text="|${acting.name}'s turn|"></h2>
         <p th:text="|${fight.table.budget.actions} action(s), ${fight.table.budget.attacksLeft} follow-up attack(s), ${fight.table.budget.movementRemaining(acting.speed)} ft remaining|"></p>

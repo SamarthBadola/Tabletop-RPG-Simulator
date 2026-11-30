@@ -303,6 +303,31 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/falls")
+  Object fall(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var fall =
+        new Encounters.FallInput(
+            form.spellChoiceId("targetId"),
+            form.integer("distanceFeet"),
+            form.integer("overrideDice"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.fall(campaign, id, actor, form.envelope(), fall),
+        "workspace");
+  }
+
   @PostMapping("/{id}/lair-actions")
   Object lairAction(
       @PathVariable UUID campaign,

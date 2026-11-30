@@ -1084,8 +1084,17 @@ public class CombatSpellcasting {
     damage(context, target, type, value, false);
   }
 
+  static void environmentalDamage(Context context, UUID target, String type, int value) {
+    damage(context, target, type, value, false, false);
+  }
+
   private static void damage(
       Context context, UUID target, String type, int value, boolean critical) {
+    damage(context, target, type, value, critical, true);
+  }
+
+  private static void damage(
+      Context context, UUID target, String type, int value, boolean critical, boolean magical) {
     var creature = context.creature(target);
     int amount =
         CombatHealth.damageAmount(
@@ -1109,7 +1118,7 @@ public class CombatSpellcasting {
             "targetId",
             target,
             "magical",
-            true,
+            magical,
             "damageInstanceId",
             context.nextDamageInstance(),
             "damage",

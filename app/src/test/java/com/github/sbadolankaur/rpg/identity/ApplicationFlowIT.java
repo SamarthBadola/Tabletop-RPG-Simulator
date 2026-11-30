@@ -1858,6 +1858,42 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void fallCalculatorAppliesTheLandingOnceAndAllowsASoftLanding() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 2, 2, 2);
+    submitBout(bout, "/start");
+    int before = fighterHp(bout.left());
+    var fall =
+        combatAction(bout.url() + "/falls", bout.id())
+            .header("HX-Request", "true")
+            .param("targetId", bout.first().toString())
+            .param("distanceFeet", "35");
+    var landed = result(mockMvc.perform(fall).andExpect(status().isOk()).andReturn()).path("fall");
+    assertThat(landed.path("roundedFeet").asInt()).isEqualTo(30);
+    assertThat(landed.path("damageDice").asInt()).isEqualTo(3);
+    assertThat(landed.path("prone").asBoolean()).isTrue();
+    assertThat(fighterHp(bout.left())).isEqualTo(before - 6);
+    var replay = result(mockMvc.perform(fall).andExpect(status().isOk()).andReturn()).path("fall");
+    assertThat(replay).isEqualTo(landed);
+    assertThat(fighterHp(bout.left())).isEqualTo(before - 6);
+
+    UUID otherCharacter =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    int other = fighterHp(otherCharacter);
+    var soft =
+        combatAction(bout.url() + "/falls", bout.id())
+            .header("HX-Request", "true")
+            .param("targetId", bout.second().toString())
+            .param("distanceFeet", "1000")
+            .param("overrideDice", "0");
+    var safe = result(mockMvc.perform(soft).andExpect(status().isOk()).andReturn()).path("fall");
+    assertThat(safe.path("damageDice").asInt()).isZero();
+    assertThat(safe.path("prone").asBoolean()).isFalse();
+    assertThat(fighterHp(otherCharacter)).isEqualTo(other);
+  }
+
+  @Test
   void dimSceneAppliesOnlyToChecksThatRelyOnSight() throws Exception {
     var bout = combatFixture(false);
     String scene = createSpellScene(bout);

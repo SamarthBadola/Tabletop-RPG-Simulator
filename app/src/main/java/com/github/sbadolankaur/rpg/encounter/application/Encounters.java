@@ -567,6 +567,23 @@ public class Encounters {
         campaign, encounter, actor, envelope, "monster-actions", use, true, context -> {});
   }
 
+  public Reply fall(UUID campaign, UUID encounter, UUID actor, Envelope envelope, FallInput fall) {
+    return commands.run(campaign, encounter, actor, envelope, "falls", fall, true, context -> {});
+  }
+
+  public record FallInput(UUID targetId, Integer distanceFeet, Integer overrideDice) {
+    public FallInput {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+      if (distanceFeet == null) throw CombatSpellcasting.invalid("distanceFeet", "REQUIRED");
+      if (distanceFeet < 0) throw CombatSpellcasting.invalid("distanceFeet", "OUT_OF_RANGE");
+      if (overrideDice != null
+          && (overrideDice < 0
+              || overrideDice > com.github.sbadolankaur.rpg.engine.fall.FallRules.MAXIMUM_DICE)) {
+        throw CombatSpellcasting.invalid("overrideDice", "OUT_OF_RANGE");
+      }
+    }
+  }
+
   public record FormChange(UUID actorId, String form) {}
 
   public record Sunlight(UUID combatantId, boolean inSunlight) {}
