@@ -348,22 +348,24 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
-    var input =
-        new CombatAfflictions.Start(
-            form.spellChoiceId("targetId"),
-            form.optional("definitionKey"),
-            form.optional("source"),
-            Fields.parse(form.optional("durationSeconds"), Long::valueOf),
-            form.choice("saveAbility", Ability.class, null),
-            form.integer("saveDc"));
     return updated(
         campaign,
         id,
         actor,
         request,
         model,
-        encounters.applyAffliction(campaign, id, actor, form.envelope(), input),
+        encounters.applyAffliction(campaign, id, actor, form.envelope(), affliction(form)),
         "workspace");
+  }
+
+  static CombatAfflictions.Start affliction(Fields form) {
+    return new CombatAfflictions.Start(
+        form.spellChoiceId("targetId"),
+        form.optional("definitionKey"),
+        form.optional("source"),
+        Fields.parse(form.optional("durationSeconds"), Long::valueOf),
+        form.choice("saveAbility", Ability.class, null),
+        form.integer("saveDc"));
   }
 
   @PostMapping("/{id}/hazard-triggers")

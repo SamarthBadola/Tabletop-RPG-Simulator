@@ -54,6 +54,18 @@ public class HazardStore {
         .optional();
   }
 
+  public Optional<HazardInstance> find(UUID campaign, UUID scene, UUID id) {
+    return jdbc.sql(
+            """
+        SELECT h.id, h.definition_key, h.state
+        FROM hazard_instance h JOIN scene s ON s.id = h.scene_id
+        WHERE s.campaign_id = ? AND s.id = ? AND h.id = ?
+        """)
+        .params(campaign, scene, id)
+        .query(HazardStore::instance)
+        .optional();
+  }
+
   public boolean triggered(UUID id, UUID event) {
     return jdbc.sql(
             """

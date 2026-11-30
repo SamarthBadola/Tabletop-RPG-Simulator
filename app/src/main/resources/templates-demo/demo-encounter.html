@@ -249,19 +249,7 @@
                 <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
                         th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
             </select></label>
-            <label>Affliction <select name="definitionKey" required>
-                <option th:each="definition : ${fight.afflictionDefinitions}" th:value="${definition.key}"
-                        th:text="${definition.label}"></option>
-            </select></label>
-            <label>Source <input name="source" maxlength="120" required></label>
-            <label>Duration override in seconds <input type="number" name="durationSeconds" min="1" max="2147483647"></label>
-            <label>Saving throw <select name="saveAbility">
-                <option value="">No save</option>
-                <option value="STR">Strength</option><option value="DEX">Dexterity</option>
-                <option value="CON">Constitution</option><option value="INT">Intelligence</option>
-                <option value="WIS">Wisdom</option><option value="CHA">Charisma</option>
-            </select></label>
-            <label>Save DC <input name="saveDc" type="number" min="1" max="40"></label>
+            <th:block th:replace="~{demo-encounter :: affliction-fields (${fight.afflictionDefinitions})}"></th:block>
             <button type="submit">Apply affliction</button>
         </form>
     </section>
@@ -784,5 +772,22 @@
     <option th:each="creature : ${fight.combatants}" th:unless="${creature.id == acting.id}"
         th:value="${creature.id}" th:text="${creature.name}"></option>
 </select></label>
-<footer th:replace="~{demo-footer :: help}"></footer></body>
+<footer th:replace="~{demo-footer :: help}"></footer><template>
+    <th:block th:fragment="affliction-fields(definitions)" th:remove="tag">
+            <label>Affliction <select name="definitionKey" required>
+                <option th:each="definition : ${definitions}" th:value="${definition.key}"
+                        th:text="${definition.label}"></option>
+            </select></label>
+            <label>Source <input name="source" maxlength="120" required></label>
+            <label>Duration override in seconds <input type="number" name="durationSeconds" min="1" max="2147483647"></label>
+            <label>Saving throw <select name="saveAbility">
+                <option value="">No save</option>
+                <option value="STR">Strength</option><option value="DEX">Dexterity</option>
+                <option value="CON">Constitution</option><option value="INT">Intelligence</option>
+                <option value="WIS">Wisdom</option><option value="CHA">Charisma</option>
+            </select></label>
+            <label>Save DC <input name="saveDc" type="number" min="1" max="40"></label>
+    </th:block>
+</template>
+</body>
 </html>

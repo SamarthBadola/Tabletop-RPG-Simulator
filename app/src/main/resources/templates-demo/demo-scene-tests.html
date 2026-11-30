@@ -127,6 +127,15 @@
             <li th:each="hazard : ${hazards.placed}">
                 <strong th:text="${hazard.name}"></strong>
                 <span th:text="${hazard.state}"></span>
+                <form th:if="${reaction == null and hazard.state.canFire()}"
+                      th:action="@{${commandPath + '/hazard-triggers'}}" method="post">
+                    <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                    <input type="hidden" name="hazardId" th:value="${hazard.id}">
+                    <label>Targets <select name="targetIds" multiple required>
+                        <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+                    </select></label>
+                    <button type="submit">Trigger hazard</button>
+                </form>
             </li>
         </ul>
         <form th:if="${reaction == null and !hazards.choices.isEmpty()}"
@@ -136,6 +145,17 @@
                 <option th:each="choice : ${hazards.choices}" th:value="${choice.key}" th:text="${choice.name}"></option>
             </select></label>
             <button type="submit">Place hazard</button>
+        </form>
+    </section>
+    <section id="affliction-controls" th:if="${reaction == null and !view.afflictionDefinitions.isEmpty()}">
+        <h2>Apply an affliction</h2>
+        <form th:action="@{${commandPath + '/afflictions'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: affliction-fields (${view.afflictionDefinitions})}"></th:block>
+            <button type="submit">Apply affliction</button>
         </form>
     </section>
     <section id="result" th:if="${result != null and reaction == null}" aria-live="polite">

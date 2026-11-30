@@ -209,11 +209,7 @@ public class Encounters {
                     content.find("hazard", instance.definitionKey()).stream()
                         .map(definition -> new Choice(instance.id().toString(), definition.name())))
             .toList(),
-        content.index().values().stream()
-            .filter(definition -> definition.kind().equals("affliction"))
-            .map(definition -> new Choice(definition.key(), definition.name()))
-            .sorted(Comparator.comparing(Choice::label).thenComparing(Choice::key))
-            .toList(),
+        CombatAfflictions.choices(content),
         EncounterXp.total(
             entries.stream()
                 .filter(Encounters::present)

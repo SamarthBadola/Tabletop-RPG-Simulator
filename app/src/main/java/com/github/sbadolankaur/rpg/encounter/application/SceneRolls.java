@@ -234,6 +234,41 @@ public class SceneRolls {
         });
   }
 
+  public Reply triggerHazard(
+      UUID campaign, UUID scene, UUID actor, Envelope envelope, Encounters.HazardInput input) {
+    return environment(campaign, scene, actor, envelope, input, null);
+  }
+
+  public Reply applyAffliction(
+      UUID campaign, UUID scene, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
+    return environment(campaign, scene, actor, envelope, null, input);
+  }
+
+  private record Environment(
+      UUID scene, Encounters.HazardInput hazard, CombatAfflictions.Start affliction) {}
+
+  private Reply environment(
+      UUID campaign,
+      UUID scene,
+      UUID actor,
+      Envelope envelope,
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction) {
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        Kind.SCENE_ENVIRONMENT,
+        new Environment(scene, hazard, affliction),
+        clock -> {
+          requireScene(campaign, scene);
+          var participants =
+              store.list(campaign, actor, true).stream().map(CharacterStore.Header::id).toList();
+          return combat.startSceneAction(
+              campaign, scene, actor, envelope, clock, participants, null, hazard, affliction);
+        });
+  }
+
   private PlayStore.Scene requireScene(UUID campaign, UUID scene) {
     if (reactions.forScene(campaign, scene).isPresent())
       throw new CampaignException(Code.REACTION_PENDING);
@@ -300,8 +335,10 @@ public class SceneRolls {
                 || prompt.followUp() != (answer.kind() == AnswerKind.FOLLOW_UP)
                 || !prompt.permits(answer.optionKey()))
               throw new CampaignException(Code.REACTION_OPTION_INVALID);
-            if (window.continuation().hasNonNull("cast"))
-              return combat.resumeSceneSpell(
+            if (window.continuation().hasNonNull("cast")
+                || window.continuation().hasNonNull("hazard")
+                || window.continuation().hasNonNull("affliction"))
+              return combat.resumeSceneAction(
                   campaign, actor, envelope, clock, window, answer.optionKey());
             return resolve(
                 campaign,
@@ -382,6 +419,7 @@ public class SceneRolls {
         clock.version(),
         reactions.forScene(campaign, scene).map(ReactionView::of).orElse(null),
         participants,
+        CombatAfflictions.choices(content),
         receipts.sceneSpellResults(campaign, scene).stream().map(json::readTree).toList());
   }
 
@@ -699,6 +737,8 @@ public class SceneRolls {
       long version,
       ReactionView reaction,
       List<Participant> subjects,
+      List<com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice>
+          afflictionDefinitions,
       List<tools.jackson.databind.JsonNode> spellResults) {}
 
   public record Participant(

@@ -2142,6 +2142,70 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aSceneCanResolveAHazardAndApplyAnAfflictionWithoutStartingCombat() throws Exception {
+    var bout = combatFixture(true);
+    String scene = createSpellScene(bout);
+    String otherScene = createSpellScene(bout);
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "step7-test:hidden-needle"))
+        .andExpect(status().isSeeOther());
+    UUID hazard =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = ?",
+            UUID.class,
+            "step7-test:hidden-needle");
+    mockMvc
+        .perform(
+            action(otherScene + "/hazard-triggers", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardId", hazard.toString())
+                .param("targetIds", bout.left().toString()))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            action(scene + "/hazard-triggers", "combat-one", bout.campaign(), bout.dm())
+                .param("hazardId", hazard.toString())
+                .param("targetIds", bout.left().toString()))
+        .andExpect(status().isForbidden());
+    int hp = fighterHp(bout.left());
+    forceCombatDice(3, 2);
+    var trigger =
+        action(scene + "/hazard-triggers", "combat-dm", bout.campaign(), bout.dm())
+            .header("HX-Request", "true")
+            .param("hazardId", hazard.toString())
+            .param("targetIds", bout.left().toString());
+    var fired =
+        result(mockMvc.perform(trigger).andExpect(status().isOk()).andReturn()).path("hazard");
+    assertThat(fired.path("state").asString()).isEqualTo("SPENT");
+    assertThat(fighterHp(bout.left())).isEqualTo(hp - 3);
+    mockMvc.perform(trigger).andExpect(status().isOk());
+    assertThat(fighterHp(bout.left())).isEqualTo(hp - 3);
+    var started =
+        result(
+                mockMvc
+                    .perform(
+                        action(scene + "/afflictions", "combat-dm", bout.campaign(), bout.dm())
+                            .header("HX-Request", "true")
+                            .param("targetId", bout.left().toString())
+                            .param("definitionKey", "step7-test:practice-paralysis")
+                            .param("source", "Practice hazard")
+                            .param("saveAbility", "wis")
+                            .param("saveDc", "12")
+                            .param("durationSeconds", "60"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("affliction");
+    assertThat(started.path("applied").asBoolean()).isTrue();
+    UUID instance = UUID.fromString(started.path("afflictionId").asString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT character_id FROM affliction WHERE id = ?", UUID.class, instance))
+        .isEqualTo(bout.left());
+    assertThat(commands.readClock(bout.campaign(), bout.dm()).gameSeconds()).isZero();
+  }
+
+  @Test
   void aHiddenSceneHazardSurvivesRestartAndIsOnlyVisibleToTheDm() throws Exception {
     var bout = combatFixture(true);
     String scene = createSpellScene(bout);

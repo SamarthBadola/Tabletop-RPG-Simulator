@@ -3,6 +3,7 @@ package com.github.sbadolankaur.rpg.encounter.web;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
+import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.application.SceneHazards;
 import com.github.sbadolankaur.rpg.encounter.application.SceneRolls;
 import com.github.sbadolankaur.rpg.encounter.web.EncounterController.Fields;
@@ -127,6 +128,46 @@ class SceneRollController {
         request,
         model,
         hazards.place(campaign, scene, actor, form.envelope(), form.optional("hazardKey")));
+  }
+
+  @PostMapping("/hazard-triggers")
+  Object triggerHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    var hazard = new Encounters.HazardInput(form.spellChoiceId("hazardId"), form.ids("targetIds"));
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.triggerHazard(campaign, scene, actor, form.envelope(), hazard));
+  }
+
+  @PostMapping("/afflictions")
+  Object applyAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.applyAffliction(
+            campaign, scene, actor, form.envelope(), EncounterController.affliction(form)));
   }
 
   @PostMapping("/spells")

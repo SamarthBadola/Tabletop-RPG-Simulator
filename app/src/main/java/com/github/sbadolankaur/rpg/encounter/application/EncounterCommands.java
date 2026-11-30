@@ -131,10 +131,28 @@ public class EncounterCommands {
       throw CombatSpellcasting.invalid("casterId", "INCORRECT");
     if (!participants.containsAll(cast.targetIds()))
       throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
+    return startSceneAction(
+        campaign, scene, actor, envelope, clock, participants, cast, null, null);
+  }
+
+  CampaignCommands.Change startSceneAction(
+      UUID campaign,
+      UUID scene,
+      UUID actor,
+      Envelope envelope,
+      CampaignCommands.Clock clock,
+      List<UUID> participants,
+      CombatSpellcasting.Cast cast,
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction) {
+    if (hazard != null && !participants.containsAll(hazard.targetIds()))
+      throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
+    if (affliction != null && !participants.contains(affliction.targetId()))
+      throw CombatSpellcasting.invalid("targetId", "INCORRECT");
     var content = roster.content(campaign, actor);
     var effective = settings.effective(campaign, actor);
     var saved =
-        new SceneSpell(
+        new SceneAction(
             cast,
             participants,
             json.valueToTree(effective.values()),
@@ -142,29 +160,31 @@ public class EncounterCommands {
             ReactionReplay.Continuation.empty(),
             0,
             0,
-            null);
-    return resolveSceneSpell(campaign, scene, actor, envelope, clock, saved, null, null);
+            null,
+            hazard,
+            affliction);
+    return resolveSceneAction(campaign, scene, actor, envelope, clock, saved, null, null);
   }
 
-  CampaignCommands.Change resumeSceneSpell(
+  CampaignCommands.Change resumeSceneAction(
       UUID campaign,
       UUID actor,
       Envelope envelope,
       CampaignCommands.Clock clock,
       Window window,
       String option) {
-    var saved = json.treeToValue(window.continuation(), SceneSpell.class);
-    return resolveSceneSpell(
+    var saved = json.treeToValue(window.continuation(), SceneAction.class);
+    return resolveSceneAction(
         campaign, window.scene(), actor, envelope, clock, saved, window, option);
   }
 
-  private CampaignCommands.Change resolveSceneSpell(
+  private CampaignCommands.Change resolveSceneAction(
       UUID campaign,
       UUID scene,
       UUID actor,
       Envelope envelope,
       CampaignCommands.Clock clock,
-      SceneSpell saved,
+      SceneAction saved,
       Window window,
       String option) {
     var entries = new ArrayList<Entry>();
@@ -188,7 +208,7 @@ public class EncounterCommands {
             "",
             EncounterState.Phase.ACTIVE,
             1,
-            saved.cast().actor(),
+            saved.cast() == null ? null : saved.cast().actor(),
             com.github.sbadolankaur.rpg.engine.combat.TurnBudget.start(),
             clock.version());
     var context =
@@ -210,13 +230,13 @@ public class EncounterCommands {
         window == null ? saved.replay() : saved.replay().answer(window.prompt(), option);
     var outcome =
         ReactionReplay.run(
-            "scene spell",
+            saved.cast() == null ? "scene environment" : "scene spell",
             continuation,
             random,
             engine -> {
               context.replay = engine;
               CombatEffects.expire(context, null, ConditionInstance.Boundary.CLOCK);
-              CombatSpellcasting.resolve(context, saved.cast());
+              saved.resolve(context);
               return context;
             });
     var result = new LinkedHashMap<String, Object>();
@@ -226,7 +246,7 @@ public class EncounterCommands {
       result.put("reactionWindowId", window.id());
       audit.add(
           new CampaignCommands.Event(
-              "SceneSpellEvent",
+              saved.eventType(),
               clock.gameSeconds(),
               CampaignCommands.Audience.DM,
               Map.of(
@@ -246,7 +266,7 @@ public class EncounterCommands {
         if (read++ < saved.audited()) continue;
       } else if (pending) continue;
       if (event.recipient() != null) {
-        String type = event.type().equals("CounterspellAlert") ? event.type() : "SceneSpellEvent";
+        String type = event.type().equals("CounterspellAlert") ? event.type() : saved.eventType();
         audit.add(
             new CampaignCommands.Event(
                 type,
@@ -257,7 +277,7 @@ public class EncounterCommands {
       } else {
         audit.add(
             new CampaignCommands.Event(
-                "SceneSpellEvent",
+                saved.eventType(),
                 event.gameSeconds(),
                 CampaignCommands.Audience.valueOf(event.audience()),
                 Map.of("sceneId", scene, "eventType", event.type(), "data", event.payload())));
@@ -271,13 +291,13 @@ public class EncounterCommands {
       for (var point : outcome.depthLimits())
         audit.add(
             new CampaignCommands.Event(
-                "SceneSpellEvent",
+                saved.eventType(),
                 clock.gameSeconds(),
                 CampaignCommands.Audience.DM,
                 Map.of("sceneId", scene, "eventType", "ReactionDepthLimit", "point", point)));
       return new CampaignCommands.Change(
           context.seconds,
-          "SceneSpellResolved",
+          saved.cast() == null ? "SceneEnvironmentResolved" : "SceneSpellResolved",
           CampaignCommands.Audience.DM,
           result,
           result,
@@ -288,7 +308,7 @@ public class EncounterCommands {
     var now = OffsetDateTime.now(ZoneOffset.UTC);
     UUID id = window == null ? ServerIds.at(now.toInstant()) : window.id();
     var next =
-        new SceneSpell(
+        new SceneAction(
             saved.cast(),
             saved.subjectIds(),
             saved.settings(),
@@ -296,7 +316,9 @@ public class EncounterCommands {
             outcome.continuation(),
             read,
             context.criticalWarnings.size(),
-            context.spellPayments());
+            context.spellPayments(),
+            saved.hazard(),
+            saved.affliction());
     var reaction =
         new Window(
             id,
@@ -323,7 +345,7 @@ public class EncounterCommands {
         audit);
   }
 
-  private record SceneSpell(
+  private record SceneAction(
       CombatSpellcasting.Cast cast,
       List<UUID> subjectIds,
       JsonNode settings,
@@ -331,7 +353,19 @@ public class EncounterCommands {
       ReactionReplay.Continuation replay,
       int audited,
       int auditedWarnings,
-      SpellPayments payments) {}
+      SpellPayments payments,
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction) {
+    void resolve(Context context) {
+      if (cast != null) CombatSpellcasting.resolve(context, cast);
+      else if (hazard != null) EncounterHazards.trigger(context, hazard);
+      else CombatAfflictions.start(context, affliction);
+    }
+
+    String eventType() {
+      return cast == null ? "SceneEnvironmentEvent" : "SceneSpellEvent";
+    }
+  }
 
   public Reply create(UUID campaign, UUID actor, Envelope envelope, String name) {
     return create(campaign, actor, envelope, name, false);
@@ -1040,9 +1074,11 @@ public class EncounterCommands {
     }
 
     HazardInstance activeHazard(UUID id) {
-      return hazards
-          .active(table.campaign(), id)
-          .orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
+      var hazard =
+          scene
+              ? hazards.find(table.campaign(), table.id(), id)
+              : hazards.active(table.campaign(), id);
+      return hazard.orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
     }
 
     boolean hazardTriggered(UUID id) {

@@ -6,11 +6,13 @@ import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
+import com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.affliction.Afflictions;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Event;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
@@ -22,6 +24,14 @@ import java.util.UUID;
 
 public final class CombatAfflictions {
   private CombatAfflictions() {}
+
+  static List<Choice> choices(ContentSet content) {
+    return content.index().values().stream()
+        .filter(definition -> definition.kind().equals("affliction"))
+        .map(definition -> new Choice(definition.key(), definition.name()))
+        .sorted(java.util.Comparator.comparing(Choice::label).thenComparing(Choice::key))
+        .toList();
+  }
 
   public record Start(
       UUID targetId,
