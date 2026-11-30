@@ -29,6 +29,10 @@
           "minItems": 1,
           "x-visibility": "dm"
         },
+        "onset": {
+          "$ref": "common.schema.json#/$defs/delay",
+          "x-visibility": "dm"
+        },
         "duration": {
           "$ref": "common.schema.json#/$defs/duration",
           "x-visibility": "dm"

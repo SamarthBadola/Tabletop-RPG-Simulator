@@ -709,9 +709,7 @@ public class Encounters {
     public HazardInput {
       if (hazardId == null) throw CombatSpellcasting.invalid("hazardId", "REQUIRED");
       targetIds = List.copyOf(targetIds);
-      if (targetIds.isEmpty()
-          || targetIds.size() > 30
-          || new java.util.HashSet<>(targetIds).size() != targetIds.size()) {
+      if (targetIds.size() > 30 || new java.util.HashSet<>(targetIds).size() != targetIds.size()) {
         throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
       }
     }

@@ -12,6 +12,10 @@ public sealed interface HazardOutcome {
   record DamageDealt(UUID creature, String damageType, int rolled, int amount, boolean halved)
       implements HazardOutcome {}
 
+  record AttackAttempt(UUID creature, boolean hit, boolean critical) implements HazardOutcome {}
+
+  record ConditionApplied(UUID creature, String condition) implements HazardOutcome {}
+
   /** A fall began (RS-ENV-042). Its damage is rolled and shown separately at the landing. */
   record FallBegan(Fall fall) implements HazardOutcome {}
 }

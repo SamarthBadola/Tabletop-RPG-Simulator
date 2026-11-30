@@ -8,6 +8,9 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.FieldError;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
+import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
+import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardDefinition;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardEffect;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardOutcome;
@@ -15,6 +18,7 @@ import com.github.sbadolankaur.rpg.engine.hazard.HazardResolver;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardRolls;
 import com.github.sbadolankaur.rpg.engine.hazard.TriggerKind;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,14 +37,19 @@ final class EncounterHazards {
             .find("hazard", instance.definitionKey())
             .orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
     var fields = data.fields();
+    var attack = object(fields.get("attack"));
+    if (attack.isEmpty() && request.targetIds().isEmpty())
+      throw CombatSpellcasting.invalid("targetIds", "REQUIRED");
+    var effects = new ArrayList<>(effects((List<?>) fields.get("effects")));
+    if (!attack.isEmpty()) effects.add(attack(context, attack, instance.id()));
     var definition =
         new HazardDefinition(
             data.key(),
             TriggerKind.valueOf(text(fields, "trigger")),
             !"visible".equals(text(fields, "visibility")),
             Boolean.TRUE.equals(fields.get("resets")),
-            false,
-            effects((List<?>) fields.get("effects")));
+            Boolean.TRUE.equals(fields.get("requiresDmConfirmation")),
+            effects);
     var firing = instance.trigger(definition, context.hazardTriggered(request.hazardId()));
     var result =
         Map.of(
@@ -56,14 +65,53 @@ final class EncounterHazards {
       HazardResolver.resolve(
           definition,
           request.targetIds(),
-          new CombatHazardRolls(context, data.name(), request.targetIds().getFirst()),
+          new CombatHazardRolls(
+              context,
+              data.name(),
+              instance.id(),
+              request.targetIds().isEmpty() ? instance.id() : request.targetIds().getFirst()),
           context::nextDamageInstance,
           data.key(),
-          outcome -> apply(context, outcome));
+          outcome -> apply(context, outcome, instance.id()));
+      if (!attack.isEmpty() && request.targetIds().isEmpty())
+        context.dm("HazardAttacksHitNothing", Map.of("hazardId", instance.id()));
       context.hazardFired(instance, firing.instance());
       context.dm("HazardTriggered", result);
     }
     context.result("hazard", result);
+  }
+
+  private static HazardEffect.Attack attack(Context context, Map<?, ?> block, UUID hazard) {
+    var action = object(block.get("action"));
+    var weapon = object(action.get("attack"));
+    int count = Math.toIntExact(((Number) block.get("count")).longValue());
+    int bonus =
+        CombatSpellcasting.formula(
+            context, text(action, "name"), hazard, text(weapon, "bonus"), Map.of());
+    var onHit = new ArrayList<HazardEffect>();
+    for (Object value : (List<?>) weapon.get("hits")) {
+      var damage = object(value);
+      onHit.add(new HazardEffect.Damage(text(damage, "roll"), text(damage, "damageType")));
+    }
+    var subsequent =
+        action.get("effects") instanceof List<?> values ? effects(values) : List.<HazardEffect>of();
+    var save = object(action.get("save"));
+    if (save.isEmpty()) {
+      onHit.addAll(subsequent);
+    } else {
+      int dc =
+          CombatSpellcasting.formula(
+              context, text(action, "name"), hazard, text(save, "dc"), Map.of());
+      onHit.add(
+          new HazardEffect.Save(
+              text(save, "ability"),
+              dc,
+              "half".equals(text(save, "onSuccess"))
+                  ? HazardEffect.OnSuccess.HALF
+                  : HazardEffect.OnSuccess.NONE,
+              subsequent));
+    }
+    return new HazardEffect.Attack(count, bonus, onHit);
   }
 
   private static List<HazardEffect> effects(List<?> values) {
@@ -74,6 +122,7 @@ final class EncounterHazards {
     var field = object(value);
     return switch (text(field, "type")) {
       case "damage" -> new HazardEffect.Damage(text(field, "amount"), text(field, "damageType"));
+      case "condition" -> new HazardEffect.Condition(text(field, "condition"));
       case "start_fall" ->
           new HazardEffect.StartFall(((Number) field.get("distanceFeet")).intValue());
       case "save" -> {
@@ -95,8 +144,26 @@ final class EncounterHazards {
     return CampaignException.ruleRefusal(new FieldError("hazardId", "INCORRECT"));
   }
 
-  private static void apply(Context context, HazardOutcome outcome) {
+  private static void apply(Context context, HazardOutcome outcome, UUID hazard) {
     switch (outcome) {
+      case HazardOutcome.AttackAttempt attack ->
+          context.dm(
+              "HazardAttacked",
+              Map.of(
+                  "hazardId",
+                  hazard,
+                  "targetId",
+                  attack.creature(),
+                  "hit",
+                  attack.hit(),
+                  "critical",
+                  attack.critical()));
+      case HazardOutcome.ConditionApplied condition ->
+          CombatEffects.add(
+              context,
+              context.creature(condition.creature()),
+              new ConditionInstance(
+                  condition.condition(), hazard, ConditionInstance.End.untilDispelled()));
       case HazardOutcome.DamageDealt damage ->
           CombatSpellcasting.environmentalDamage(
               context, damage.creature(), damage.damageType(), damage.amount());
@@ -125,11 +192,49 @@ final class EncounterHazards {
     }
   }
 
-  private record CombatHazardRolls(Context context, String name, UUID roller)
+  private record CombatHazardRolls(Context context, String name, UUID hazardId, UUID roller)
       implements HazardRolls {
     @Override
     public int rollDamage(String roll, String damageType) {
       return CombatSpellcasting.formula(context, name + " " + damageType, roller, roll, Map.of());
+    }
+
+    @Override
+    public int rollDamage(String roll, String damageType, boolean critical) {
+      return CombatSpellcasting.formula(
+          context, name + " " + damageType, roller, roll, Map.of(), critical);
+    }
+
+    @Override
+    public UUID chooseTarget(List<UUID> creatures) {
+      int index =
+          creatures.size() == 1
+              ? 0
+              : CombatSpellcasting.formula(
+                      context, name + " target", roller, "1d" + creatures.size(), Map.of())
+                  - 1;
+      UUID target = creatures.get(index);
+      context.dm(
+          "HazardTargetPicked",
+          Map.of("index", index + 1, "targetId", target, "candidateCount", creatures.size()));
+      return target;
+    }
+
+    @Override
+    public AttackResult attack(UUID target, int bonus) {
+      var defender = context.creature(target);
+      var result =
+          CombatRolls.attack(
+              bonus,
+              SpellReactions.armor(defender),
+              CombatRolls.Cover.NONE,
+              20,
+              false,
+              RollMode.NORMAL,
+              context.random());
+      context.dice(name + " attack", target, result.roll());
+      boolean hit = result.hit() && SpellReactions.defendHit(context, target, result, hazardId, 20);
+      return new AttackResult(hit, hit && result.critical());
     }
 
     @Override

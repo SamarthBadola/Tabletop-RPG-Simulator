@@ -17,6 +17,15 @@ public sealed interface HazardEffect {
     }
   }
 
+  record Condition(String condition) implements HazardEffect {}
+
+  record Attack(int count, int bonus, List<HazardEffect> onHit) implements HazardEffect {
+    public Attack {
+      if (count < 1) throw new IllegalArgumentException("An attack needs a positive count");
+      onHit = List.copyOf(onHit);
+    }
+  }
+
   /** What a successful saving throw does to the effects of a {@link Save}. */
   enum OnSuccess {
     NONE,

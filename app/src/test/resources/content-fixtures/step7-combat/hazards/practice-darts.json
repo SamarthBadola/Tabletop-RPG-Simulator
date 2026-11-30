@@ -1,0 +1,26 @@
+{
+  "kind": "hazard",
+  "key": "step7-test:practice-darts",
+  "name": "Practice darts",
+  "text": "A concealed sequence of four darts.",
+  "area": {"shape": "sphere", "size": 10},
+  "trigger": "STEP_ON",
+  "visibility": "hidden",
+  "effects": [],
+  "attack": {
+    "count": 4,
+    "target": "random_in_area",
+    "action": {
+      "name": "Dart",
+      "text": "Test attack.",
+      "attack": {
+        "kind": "ranged_weapon",
+        "bonus": "8",
+        "range": {"normal": 10, "long": 10},
+        "hits": [{"roll": "1d4", "damageType": "piercing"}]
+      },
+      "save": {"ability": "con", "dc": "15", "onSuccess": "half"},
+      "effects": [{"type": "damage", "amount": "2d10", "damageType": "poison"}]
+    }
+  }
+}

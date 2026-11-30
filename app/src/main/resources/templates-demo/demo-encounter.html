@@ -234,7 +234,7 @@
             <label>Hazard <select name="hazardId" required>
                 <option th:each="hazard : ${fight.readyHazards}" th:value="${hazard.key}" th:text="${hazard.label}"></option>
             </select></label>
-            <label>Targets <select name="targetIds" multiple required>
+            <label>Targets <select name="targetIds" multiple>
                 <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
                         th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
             </select></label>

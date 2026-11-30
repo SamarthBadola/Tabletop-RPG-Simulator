@@ -21,7 +21,7 @@ public final class HazardResolver {
   private HazardResolver() {}
 
   /** A creature and how much of the effects reaches it: all of it, or half of the damage. */
-  private record Share(UUID creature, boolean half) {}
+  private record Share(UUID creature, boolean half, boolean critical) {}
 
   /**
    * @param targets the creatures in the area, in a stable order
@@ -46,7 +46,7 @@ public final class HazardResolver {
       Supplier<UUID> fallIds,
       String cause,
       Consumer<HazardOutcome> apply) {
-    var shares = targets.stream().map(target -> new Share(target, false)).toList();
+    var shares = targets.stream().map(target -> new Share(target, false, false)).toList();
     run(definition.effects(), shares, rolls, fallIds, cause, apply);
   }
 
@@ -61,6 +61,32 @@ public final class HazardResolver {
       switch (effect) {
         case HazardEffect.Damage damage -> damage(damage, shares, rolls, outcomes);
         case HazardEffect.StartFall fall -> fall(fall, shares, fallIds, cause, outcomes);
+        case HazardEffect.Condition condition ->
+            shares.stream()
+                .filter(share -> !share.half())
+                .forEach(
+                    share ->
+                        outcomes.accept(
+                            new HazardOutcome.ConditionApplied(
+                                share.creature(), condition.condition())));
+        case HazardEffect.Attack attack -> {
+          var targets =
+              shares.stream().filter(share -> !share.half()).map(Share::creature).toList();
+          for (int i = 0; !targets.isEmpty() && i < attack.count(); i++) {
+            UUID target = rolls.chooseTarget(targets);
+            var hit = rolls.attack(target, attack.bonus());
+            outcomes.accept(new HazardOutcome.AttackAttempt(target, hit.hit(), hit.critical()));
+            if (hit.hit()) {
+              run(
+                  attack.onHit(),
+                  List.of(new Share(target, false, hit.critical())),
+                  rolls,
+                  fallIds,
+                  cause,
+                  outcomes);
+            }
+          }
+        }
         case HazardEffect.Save save -> {
           var reached = new ArrayList<Share>();
           for (var share : shares) {
@@ -68,9 +94,9 @@ public final class HazardResolver {
             outcomes.accept(
                 new HazardOutcome.SaveRolled(share.creature(), save.ability(), save.dc(), success));
             if (!success) {
-              reached.add(share);
+              reached.add(new Share(share.creature(), share.half(), false));
             } else if (save.onSuccess() == HazardEffect.OnSuccess.HALF) {
-              reached.add(new Share(share.creature(), true));
+              reached.add(new Share(share.creature(), true, false));
             }
           }
           run(save.effects(), reached, rolls, fallIds, cause, outcomes);
@@ -85,7 +111,7 @@ public final class HazardResolver {
       HazardRolls rolls,
       Consumer<HazardOutcome> outcomes) {
     if (shares.isEmpty()) return;
-    int rolled = rolls.rollDamage(damage.roll(), damage.damageType());
+    int rolled = rolls.rollDamage(damage.roll(), damage.damageType(), shares.getFirst().critical());
     for (var share : shares) {
       int amount = share.half() ? rolled / 2 : rolled;
       outcomes.accept(

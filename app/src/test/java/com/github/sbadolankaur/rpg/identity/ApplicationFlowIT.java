@@ -2648,6 +2648,79 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void countedHazardAttacksPickTargetsWithReplacementAndSkipAnEmptyArea() throws Exception {
+    var bout = combatFixture(true);
+    UUID monster = addLairMonster(bout, "srd-5.1:rust-monster");
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    for (int i = 0; i < 2; i++) {
+      mockMvc
+          .perform(
+              action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                  .param("hazardKey", "step7-test:practice-darts"))
+          .andExpect(status().isSeeOther());
+    }
+    var hazards =
+        jdbcTemplate.queryForList(
+            "SELECT id FROM hazard_instance WHERE definition_key = 'step7-test:practice-darts' ORDER BY id",
+            UUID.class);
+    forceCombatDice(19, 8, 7, 1, 18, 1, 19, 1, 1, 1, 1, 2, 1, 3, 1);
+    submitBout(bout, "/start");
+    var targets =
+        new String[] {bout.first().toString(), bout.second().toString(), monster.toString()};
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-triggers", bout.id())
+                .with(user("combat-one"))
+                .param("hazardId", hazards.getFirst().toString())
+                .param("targetIds", targets))
+        .andExpect(status().isForbidden());
+    int health = fighterHp(bout.left());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-triggers", bout.id())
+                .param("hazardId", hazards.getFirst().toString())
+                .param("targetIds", targets))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'targetId' FROM combat_event
+        WHERE encounter_id = ? AND type = 'HazardTargetPicked' ORDER BY id
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly(targets[0], targets[0], targets[1], targets[2]);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload->>'hit' FROM combat_event
+        WHERE encounter_id = ? AND type = 'HazardAttacked' ORDER BY id
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("true", "false", "false", "false");
+    assertThat(fighterHp(bout.left())).isEqualTo(health - 2);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-triggers", bout.id())
+                .param("hazardId", hazards.getLast().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'HazardAttacksHitNothing'
+        """,
+                Integer.class,
+                bout.id()))
+        .isOne();
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(8)).nextInt(20);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(4)).nextInt(3);
+  }
+
+  @Test
   void aHiddenSceneHazardSurvivesRestartAndIsOnlyVisibleToTheDm() throws Exception {
     var bout = combatFixture(true);
     String scene = createSpellScene(bout);

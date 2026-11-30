@@ -29,6 +29,168 @@
           },
           "x-visibility": "dm"
         },
+        "disease": {
+          "type": "object",
+          "properties": {
+            "incubation": {
+              "$ref": "common.schema.json#/$defs/delay",
+              "x-visibility": "dm"
+            },
+            "symptoms": {
+              "type": "object",
+              "properties": {
+                "progress": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "x-visibility": "dm"
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/effect"
+                  },
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "effects"
+              ],
+              "x-visibility": "dm"
+            },
+            "perRest": {
+              "type": "object",
+              "properties": {
+                "save": {
+                  "$ref": "common.schema.json#/$defs/save",
+                  "x-visibility": "dm"
+                },
+                "worse": {
+                  "type": "object",
+                  "properties": {
+                    "progress": {
+                      "type": "integer",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647,
+                      "x-visibility": "dm"
+                    },
+                    "effects": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "common.schema.json#/$defs/effect"
+                      },
+                      "x-visibility": "dm"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "effects"
+                  ],
+                  "x-visibility": "dm"
+                },
+                "better": {
+                  "type": "object",
+                  "properties": {
+                    "progress": {
+                      "type": "integer",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647,
+                      "x-visibility": "dm"
+                    },
+                    "effects": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "common.schema.json#/$defs/effect"
+                      },
+                      "x-visibility": "dm"
+                    },
+                    "dcDrop": {
+                      "$ref": "common.schema.json#/$defs/roll",
+                      "x-visibility": "dm"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "effects"
+                  ],
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "worse"
+              ],
+              "x-visibility": "dm"
+            },
+            "recoverWhen": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "enum": [
+                    "progress",
+                    "dc",
+                    "exhaustion"
+                  ],
+                  "x-visibility": "dm"
+                },
+                "atMost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "metric",
+                "atMost"
+              ],
+              "x-visibility": "dm"
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "atProgress": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "x-visibility": "dm"
+                },
+                "startAffliction": {
+                  "enum": [
+                    "MADNESS_SHORT",
+                    "MADNESS_LONG",
+                    "MADNESS_INDEFINITE"
+                  ],
+                  "x-visibility": "dm"
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/effect"
+                  },
+                  "x-visibility": "dm"
+                },
+                "endsDisease": {
+                  "type": "boolean",
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "atProgress"
+              ],
+              "x-visibility": "dm"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "symptoms",
+            "perRest"
+          ],
+          "x-visibility": "dm"
+        },
         "conditionChoice": {
           "type": "array",
           "items": {
@@ -162,6 +324,11 @@
     "required": [
       "save"
     ]
+  },
+  "dependentSchemas": {
+    "disease": {
+      "properties": {"afflictionKind": {"const": "DISEASE"}}
+    }
   },
   "unevaluatedProperties": false
 }
