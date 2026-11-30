@@ -167,6 +167,7 @@ public class CampaignCommands {
     SCENE_CREATE,
     SCENE_EDIT,
     SCENE_HAZARD_PLACE,
+    SCENE_LIGHT_OVERRIDE,
     SCENE_ACTIVATE,
     SCENE_TEST,
     SCENE_SPELL,

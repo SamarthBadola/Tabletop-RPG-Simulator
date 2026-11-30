@@ -119,6 +119,11 @@ public class SceneRolls {
         new SceneTest(scene, request),
         clock -> {
           var location = requireScene(campaign, scene);
+          if (request.perceivedCharacterId() != null) {
+            requireCharacter(
+                campaign, actor, request.perceivedCharacterId(), "perceivedCharacterId");
+          }
+          var overrides = scenes.lightOverrides(scene);
 
           var subjects =
               request.subjectIds().stream()
@@ -130,7 +135,11 @@ public class SceneRolls {
                               id,
                               request,
                               clock.gameSeconds(),
-                              location.lighting()))
+                              location.lighting(),
+                              overrides.get(
+                                  request.perceivedCharacterId() == null
+                                      ? id
+                                      : request.perceivedCharacterId())))
                   .toList();
           var bards =
               request.save()
@@ -163,6 +172,49 @@ public class SceneRolls {
                   request, List.copyOf(frozen), subjects, read, Continuation.empty(), 0, bards);
           return resolve(campaign, scene, envelope, clock, saved, null, null);
         });
+  }
+
+  public Reply lightOverride(
+      UUID campaign, UUID scene, UUID actor, Envelope envelope, LightOverride request) {
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        Kind.SCENE_LIGHT_OVERRIDE,
+        new SceneLightOverride(scene, request),
+        clock -> {
+          if (scenes.scene(campaign, scene).isEmpty()) throw new CampaignException(Code.NOT_FOUND);
+          if (reactions.forScene(campaign, scene).isPresent())
+            throw new CampaignException(Code.REACTION_PENDING);
+          requireCharacter(campaign, actor, request.characterId(), "characterId");
+          var light = optionalLight(request.light());
+          var data =
+              Map.of(
+                  "sceneId",
+                  scene,
+                  "characterId",
+                  request.characterId(),
+                  "light",
+                  light == null ? "inherit" : light.name());
+          return scenes.setLightOverride(scene, request.characterId(), light)
+              ? Change.at(clock, "SceneLightOverrideChanged", Audience.DM, data, data)
+              : Change.unchanged(clock, data);
+        });
+  }
+
+  private static PlayStore.Light optionalLight(String raw) {
+    if (raw == null) return null;
+    try {
+      return PlayStore.Light.valueOf(raw);
+    } catch (IllegalArgumentException bad) {
+      throw CombatSpellcasting.invalid("light", "INCORRECT");
+    }
+  }
+
+  private void requireCharacter(UUID campaign, UUID actor, UUID character, String field) {
+    if (character == null) throw CombatSpellcasting.invalid(field, "REQUIRED");
+    if (store.list(campaign, actor, true).stream().noneMatch(row -> row.id().equals(character)))
+      throw CombatSpellcasting.invalid(field, "INCORRECT");
   }
 
   public Reply cast(
@@ -326,6 +378,7 @@ public class SceneRolls {
         location.name(),
         location.light().label(),
         location.sunlit(),
+        scenes.lightOverrides(scene),
         clock.version(),
         reactions.forScene(campaign, scene).map(ReactionView::of).orElse(null),
         participants,
@@ -333,7 +386,13 @@ public class SceneRolls {
   }
 
   private Subject subject(
-      UUID campaign, UUID actor, UUID id, Test request, long seconds, LightScene lighting) {
+      UUID campaign,
+      UUID actor,
+      UUID id,
+      Test request,
+      long seconds,
+      LightScene lighting,
+      PlayStore.Light override) {
     var sheet = characters.sheet(campaign, actor, id);
     var metadata = store.combatMetadata(id);
     var conditions = conditions(sheet, metadata, seconds);
@@ -358,7 +417,11 @@ public class SceneRolls {
                         ? sheet.proficiency() / 2
                         : 0)
                 : sheet.skills().getOrDefault(request.skill(), ability.modifier());
-    var level = new SceneAmbientLight().lightAt(lighting, LightSpot.PLAIN).level();
+    var spot =
+        override == null
+            ? LightSpot.PLAIN
+            : new LightSpot(override.override(lighting.sunlit()), false);
+    var level = new SceneAmbientLight().lightAt(lighting, spot).level();
     var obscured =
         switch (level) {
           case BRIGHT -> Obscurement.NONE;
@@ -372,13 +435,19 @@ public class SceneRolls {
             request.lightModifier() == null
                 ? SightPerception.DmModifier.NONE
                 : request.lightModifier());
+    boolean penalized = disadvantage || modifier.disadvantage();
+    Integer passive =
+        request.ability() == Ability.WIS && "perception".equals(request.skill())
+            ? 10 + bonus - (penalized ? SightPerception.PASSIVE_REDUCTION : 0)
+            : null;
     var die = metadata.inspiration();
     return new Subject(
         id,
         bonus,
         forced,
-        disadvantage || modifier.disadvantage(),
+        penalized,
         modifier.passiveReduction(),
+        passive,
         die != null && die.active(seconds) ? die : null,
         conditions);
   }
@@ -508,7 +577,14 @@ public class SceneRolls {
     var spent = new LinkedHashMap<UUID, Integer>();
     for (var subject : saved.subjects()) {
       if (subject.forced()) {
-        outcomes.add(new TestResult(subject.id(), null, true, false, subject.lightPenalty()));
+        outcomes.add(
+            new TestResult(
+                subject.id(),
+                null,
+                true,
+                false,
+                subject.lightPenalty(),
+                subject.passivePerception()));
         continue;
       }
       var roll =
@@ -569,7 +645,13 @@ public class SceneRolls {
         roll = current[0];
       }
       outcomes.add(
-          new TestResult(subject.id(), roll, false, result(saved, roll), subject.lightPenalty()));
+          new TestResult(
+              subject.id(),
+              roll,
+              false,
+              result(saved, roll),
+              subject.lightPenalty(),
+              subject.passivePerception()));
     }
     return new Completed(outcomes, consumed, spent);
   }
@@ -592,9 +674,12 @@ public class SceneRolls {
       boolean save,
       List<UUID> subjectIds,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean sightBased,
-      @JsonInclude(JsonInclude.Include.NON_NULL) SightPerception.DmModifier lightModifier) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) SightPerception.DmModifier lightModifier,
+      @JsonInclude(JsonInclude.Include.NON_NULL) UUID perceivedCharacterId) {
     public Test {
       subjectIds = List.copyOf(subjectIds);
+      if (perceivedCharacterId != null && !Boolean.TRUE.equals(sightBased))
+        throw CombatSpellcasting.invalid("perceivedCharacterId", "INCORRECT");
       if (ability == null
           || subjectIds.isEmpty()
           || subjectIds.size() > 30
@@ -610,6 +695,7 @@ public class SceneRolls {
       String name,
       String ambientLight,
       boolean sunlit,
+      Map<UUID, PlayStore.Light> lightOverrides,
       long version,
       ReactionView reaction,
       List<Participant> subjects,
@@ -624,6 +710,10 @@ public class SceneRolls {
       List<CampaignSpellcasting.Target> effects,
       Set<String> conditions) {}
 
+  public record LightOverride(UUID characterId, String light) {}
+
+  private record SceneLightOverride(UUID sceneId, LightOverride override) {}
+
   private record SceneTest(UUID sceneId, Test test) {}
 
   private record SceneCast(UUID sceneId, CombatSpellcasting.Cast cast) {}
@@ -636,6 +726,7 @@ public class SceneRolls {
       boolean forced,
       boolean disadvantage,
       int lightPenalty,
+      Integer passivePerception,
       BardicInspiration inspiration,
       Set<String> conditions) {
     Subject {
@@ -663,7 +754,8 @@ public class SceneRolls {
       RollResult roll,
       boolean automaticFailure,
       Boolean success,
-      int lightPenalty) {}
+      int lightPenalty,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer passivePerception) {}
 
   private record Completed(
       List<TestResult> results, List<UUID> consumed, Map<UUID, Integer> spent) {}

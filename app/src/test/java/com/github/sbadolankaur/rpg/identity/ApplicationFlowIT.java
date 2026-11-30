@@ -1858,6 +1858,52 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void scenePerceptionUsesThePerceivedCreaturesOverrideBeforeAmbientLight() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    UUID target =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    mockMvc
+        .perform(
+            action(scene + "/light-overrides", "combat-dm", bout.campaign(), bout.dm())
+                .param("characterId", target.toString())
+                .param("light", "DIM"))
+        .andExpect(status().isSeeOther());
+
+    forceCombatDice(16, 5, 16, 16);
+    var inDim = scenePerception(bout, scene, target);
+    var inAmbient = scenePerception(bout, scene, null);
+    assertThat(inDim.path("lightPenalty").asInt()).isEqualTo(5);
+    assertThat(inAmbient.path("lightPenalty").asInt()).isZero();
+    assertThat(inDim.path("passivePerception").asInt())
+        .isEqualTo(inAmbient.path("passivePerception").asInt() - 5);
+
+    mockMvc
+        .perform(
+            action(scene + "/light-overrides", "combat-dm", bout.campaign(), bout.dm())
+                .param("characterId", target.toString())
+                .param("light", ""))
+        .andExpect(status().isSeeOther());
+    assertThat(scenePerception(bout, scene, target).path("lightPenalty").asInt()).isZero();
+  }
+
+  private tools.jackson.databind.JsonNode scenePerception(
+      CombatFixture bout, String scene, UUID target) throws Exception {
+    var check =
+        action(scene + "/ability-checks", "combat-dm", bout.campaign(), bout.dm())
+            .header("HX-Request", "true")
+            .param("ability", "wis")
+            .param("skillKey", "perception")
+            .param("sightBased", "true")
+            .param("subjectIds", bout.left().toString());
+    if (target != null) check.param("perceivedCharacterId", target.toString());
+    return result(mockMvc.perform(check).andExpect(status().isOk()).andReturn())
+        .path("outcomes")
+        .get(0);
+  }
+
+  @Test
   void aHiddenSceneHazardSurvivesRestartAndIsOnlyVisibleToTheDm() throws Exception {
     var bout = combatFixture(true);
     String scene = createSpellScene(bout);

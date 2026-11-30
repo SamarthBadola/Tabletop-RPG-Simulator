@@ -2,11 +2,14 @@ package com.github.sbadolankaur.rpg.campaign.persistence;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState;
 import com.github.sbadolankaur.rpg.engine.light.LightLevel;
+import com.github.sbadolankaur.rpg.engine.light.LightResult;
 import com.github.sbadolankaur.rpg.engine.light.LightScene;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -123,6 +126,46 @@ public class PlayStore {
         == 1;
   }
 
+  public Map<UUID, Light> lightOverrides(UUID scene) {
+    return jdbc.sql(
+            """
+        SELECT character_id, light FROM scene_character_light_override WHERE scene_id = ?
+        """)
+        .param(scene)
+        .query(
+            rows -> {
+              var values = new HashMap<UUID, Light>();
+              while (rows.next()) {
+                values.put(
+                    rows.getObject("character_id", UUID.class),
+                    Light.valueOf(rows.getString("light")));
+              }
+              return Map.copyOf(values);
+            });
+  }
+
+  public boolean setLightOverride(UUID scene, UUID character, Light light) {
+    int changed =
+        light == null
+            ? jdbc.sql(
+                    "DELETE FROM scene_character_light_override WHERE scene_id = ? AND character_id = ?")
+                .params(scene, character)
+                .update()
+            : jdbc.sql(
+                    """
+            INSERT INTO scene_character_light_override (scene_id, character_id, light) VALUES (?, ?, ?)
+            ON CONFLICT (scene_id, character_id) DO UPDATE SET light = EXCLUDED.light
+            WHERE scene_character_light_override.light <> EXCLUDED.light
+            """)
+                .params(scene, character, light.name())
+                .update();
+    if (changed == 0) return false;
+    jdbc.sql("UPDATE scene SET light_version = light_version + 1 WHERE id = ?")
+        .param(scene)
+        .update();
+    return true;
+  }
+
   public void clearScene(UUID campaign) {
     jdbc.sql("UPDATE scene SET active = FALSE WHERE campaign_id = ? AND active")
         .param(campaign)
@@ -173,6 +216,10 @@ public class PlayStore {
 
     public String label() {
       return label;
+    }
+
+    public LightResult override(boolean ambientSunlit) {
+      return new LightResult(level, ambientSunlit && this != DARK);
     }
   }
 

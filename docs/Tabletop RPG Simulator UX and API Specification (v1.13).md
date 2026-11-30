@@ -1070,7 +1070,9 @@ One route is added to 5.4. The DM needs the opportunity-attack list before confi
 | web-escapes | actorId (uuid, required, a restrained or grappled creature whose restraint has a way out: the Web spell, a giant spider's web, a mimic's Adhesive). Uses an action for the Strength check against the stored difficulty class, with disadvantage for Adhesive. A success removes the condition. | The #result region and the regions the command changed. |
 | web-strikes | targetId (uuid, required, the held creature); amount (int, 0 to 1000, required, the damage the DM decided the web took); damageType (text, required). DM only. The web has the armor class, hit points, vulnerabilities and immunities of its stat block: vulnerability doubles the damage and immunity removes it. At 0 hit points the web is destroyed and the condition ends. | The #result region and the regions the command changed. |
 
-In version 1, the scene ability-check helper accepts sightBased=true for Wisdom (Perception) and an optional lightModifier (ADD or REMOVE). The result records the dim-light penalty (E-136).
+In version 1, the scene ability-check helper accepts sightBased=true for Wisdom (Perception), optional perceivedCharacterId and optional lightModifier (ADD or REMOVE). With a target it reads that creature's light. Without one it reads the subject's light. The result shows the dim-light penalty and passive Perception (E-136).
+
+POST `~/scenes/{sceneId}/light-overrides` is a DM-only command with Key K. It takes characterId and optional light (BRIGHT, DIM or DARK). Omit light to restore the scene ambient value (RS-ENV-006).
 
 POST `~/scenes/{sceneId}/hazards` is a DM-only command with Key K. hazardKey names an enabled hazard definition. The placed state is hidden or detected according to the definition and is listed in the DM scene view (RS-ENV-044, RS-ENV-055).
 

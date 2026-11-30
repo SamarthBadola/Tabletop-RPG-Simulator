@@ -78,7 +78,8 @@ class SceneRollController {
             save,
             form.ids(save ? "targetIds" : "subjectIds"),
             optionalSightBased(form.optional("sightBased")),
-            optionalLightModifier(form.optional("lightModifier")));
+            optionalLightModifier(form.optional("lightModifier")),
+            form.spellChoiceId("perceivedCharacterId"));
     return updated(
         campaign,
         scene,
@@ -86,6 +87,27 @@ class SceneRollController {
         request,
         model,
         rolls.start(campaign, scene, actor, form.envelope(), test));
+  }
+
+  @PostMapping("/light-overrides")
+  Object lightOverride(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    var override =
+        new SceneRolls.LightOverride(form.spellChoiceId("characterId"), form.optional("light"));
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.lightOverride(campaign, scene, actor, form.envelope(), override));
   }
 
   @PostMapping("/hazards")

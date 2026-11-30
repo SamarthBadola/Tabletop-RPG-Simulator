@@ -5,6 +5,20 @@
     <h1 th:text="${view.name}"></h1>
     <p th:text="${view.ambientLight}"></p>
     <p th:if="${view.sunlit}">Sunlit</p>
+    <section id="light-overrides" th:unless="${view.subjects.isEmpty()}">
+        <h2>Creature light</h2>
+        <form th:each="subject : ${view.subjects}" th:unless="${reaction != null}"
+              th:action="@{${commandPath + '/light-overrides'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <input type="hidden" name="characterId" th:value="${subject.id}">
+            <label><span th:text="${subject.name}"></span> <select name="light">
+                <option value="">Use scene light</option>
+                <option th:each="level : ${ {'BRIGHT', 'DIM', 'DARK'} }" th:value="${level}"
+                        th:text="${level}" th:selected="${view.lightOverrides.containsKey(subject.id) and view.lightOverrides.get(subject.id).name() == level}"></option>
+            </select></label>
+            <button type="submit">Set light</button>
+        </form>
+    </section>
     <div th:replace="~{demo-encounter :: reaction}"></div>
     <section th:unless="${reaction != null}">
         <th:block th:each="caster : ${view.subjects}">
@@ -86,6 +100,10 @@
                 <option value="perception">Perception</option>
             </select></label>
             <label><input name="sightBased" type="checkbox" value="true"> Relies on sight (Wisdom (Perception))</label>
+            <label>Creature being perceived (optional) <select name="perceivedCharacterId">
+                <option value="">Use the check subject's light</option>
+                <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+            </select></label>
             <label>Dim-light penalty <select name="lightModifier">
                 <option value="">Use the scene lighting</option><option value="ADD">Apply</option>
                 <option value="REMOVE">Ignore</option>
