@@ -31,7 +31,24 @@
           "x-visibility": "dm"
         },
         "duration": {
-          "$ref": "common.schema.json#/$defs/duration",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {"const": "CLOCK", "x-visibility": "dm"},
+                "amount": {"$ref": "common.schema.json#/$defs/roll", "x-visibility": "dm"},
+                "seconds": {"type": "integer", "minimum": 1, "maximum": 2147483647, "x-visibility": "dm"}
+              },
+              "required": ["kind", "amount", "seconds"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {"kind": {"enum": ["UNTIL_DISPELLED", "PERMANENT"], "x-visibility": "dm"}},
+              "required": ["kind"],
+              "additionalProperties": false
+            }
+          ],
           "x-visibility": "dm"
         },
         "save": {

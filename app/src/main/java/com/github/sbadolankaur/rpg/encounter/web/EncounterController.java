@@ -11,6 +11,7 @@ import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.AmmunitionRecoveries;
 import com.github.sbadolankaur.rpg.encounter.application.CampaignSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
+import com.github.sbadolankaur.rpg.encounter.application.CombatAfflictions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatFeatures;
 import com.github.sbadolankaur.rpg.encounter.application.CombatOverrides;
 import com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting;
@@ -334,6 +335,34 @@ class EncounterController {
             actor,
             form.envelope(),
             new Encounters.BreathChange(form.spellChoiceId("targetId"), breath)),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/afflictions")
+  Object applyAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var input =
+        new CombatAfflictions.Start(
+            form.spellChoiceId("targetId"),
+            form.optional("definitionKey"),
+            form.optional("source"),
+            Fields.parse(form.optional("durationSeconds"), Long::valueOf),
+            form.choice("saveAbility", Ability.class, null),
+            form.integer("saveDc"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.applyAffliction(campaign, id, actor, form.envelope(), input),
         "workspace");
   }
 

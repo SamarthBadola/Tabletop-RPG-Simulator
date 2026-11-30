@@ -1858,6 +1858,64 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aTimedAfflictionSurvivesRestartAndExpiresAtItsOwnClockTime() throws Exception {
+    var bout = combatFixture(true);
+    forceCombatDice(19, 8, 18, 2);
+    submitBout(bout, "/start");
+    var saved =
+        combatAction(bout.url() + "/afflictions", bout.id())
+            .header("HX-Request", "true")
+            .param("targetId", bout.first().toString())
+            .param("definitionKey", "step7-test:practice-paralysis")
+            .param("source", "Practice hazard")
+            .param("saveAbility", "wis")
+            .param("saveDc", "12")
+            .param("durationSeconds", "5");
+    var noEffect = result(mockMvc.perform(saved).andExpect(status().isOk()).andReturn());
+    assertThat(noEffect.path("affliction").path("applied").asBoolean()).isFalse();
+
+    var failed =
+        combatAction(bout.url() + "/afflictions", bout.id())
+            .header("HX-Request", "true")
+            .param("targetId", bout.first().toString())
+            .param("definitionKey", "step7-test:practice-paralysis")
+            .param("source", "Practice hazard")
+            .param("saveAbility", "wis")
+            .param("saveDc", "12")
+            .param("durationSeconds", "5");
+    var started =
+        result(mockMvc.perform(failed).andExpect(status().isOk()).andReturn()).path("affliction");
+    assertThat(started.path("applied").asBoolean()).isTrue();
+    UUID instance = UUID.fromString(started.path("afflictionId").asString());
+    mockMvc.perform(failed).andExpect(status().isOk());
+    assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM affliction", Integer.class))
+        .isOne();
+    assertThat(lairView(bout).combatants().getFirst().conditions()).contains("srd-5.1:paralyzed");
+    try (var restarted = restartWithDice(new EncounterDice())) {
+      var db = restarted.getBean(org.springframework.jdbc.core.simple.JdbcClient.class);
+      assertThat(
+              db.sql("SELECT state FROM affliction WHERE id = ?")
+                  .param(instance)
+                  .query(String.class)
+                  .single())
+          .isEqualTo("ACTIVE");
+    }
+
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    assertThat(lairView(bout).combatants().getFirst().conditions())
+        .doesNotContain("srd-5.1:paralyzed");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT end_reason FROM affliction WHERE id = ?", String.class, instance))
+        .isEqualTo("EXPIRED");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT ended_at_clock FROM affliction WHERE id = ?", Long.class, instance))
+        .isEqualTo(5L);
+  }
+
+  @Test
   void breathRunsOnTheClockAndSuffocationBlocksRecovery() throws Exception {
     var bout = combatFixture(false);
     jdbcTemplate.update(

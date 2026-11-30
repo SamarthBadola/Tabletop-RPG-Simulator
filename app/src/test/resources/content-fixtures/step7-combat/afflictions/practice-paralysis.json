@@ -1,0 +1,9 @@
+{
+  "kind": "affliction",
+  "key": "step7-test:practice-paralysis",
+  "name": "Practice paralysis",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "A timed condition for encounter tests.",
+  "effects": [{"type":"condition","condition":"srd-5.1:paralyzed"}],
+  "duration": {"kind":"CLOCK","amount":"1d10","seconds":60}
+}

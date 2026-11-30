@@ -209,6 +209,11 @@ public class Encounters {
                     content.find("hazard", instance.definitionKey()).stream()
                         .map(definition -> new Choice(instance.id().toString(), definition.name())))
             .toList(),
+        content.index().values().stream()
+            .filter(definition -> definition.kind().equals("affliction"))
+            .map(definition -> new Choice(definition.key(), definition.name()))
+            .sorted(Comparator.comparing(Choice::label).thenComparing(Choice::key))
+            .toList(),
         EncounterXp.total(
             entries.stream()
                 .filter(Encounters::present)
@@ -606,6 +611,12 @@ public class Encounters {
         context -> CombatEnvironment.changeBreath(context, breath));
   }
 
+  public Reply applyAffliction(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "afflictions", input, true, context -> {});
+  }
+
   public Reply triggerHazard(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, HazardInput hazard) {
     return commands.run(
@@ -950,6 +961,7 @@ public class Encounters {
       Map<UUID, List<CureChoice>> cureChoices,
       List<MonsterLairs.Source> lairSources,
       List<Choice> readyHazards,
+      List<Choice> afflictionDefinitions,
       long encounterXp) {
     public int lairOrderIndex() {
       if (lairSources.isEmpty() && !table.lairTurn()) return -1;

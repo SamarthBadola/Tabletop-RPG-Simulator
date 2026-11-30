@@ -413,6 +413,7 @@ public class EncounterCommands {
         || request instanceof MonsterActions.Use
         || request instanceof Encounters.FallInput
         || request instanceof Encounters.HazardInput
+        || request instanceof CombatAfflictions.Start
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -440,7 +441,8 @@ public class EncounterCommands {
               request instanceof MonsterLairs.Use lair ? lair : null,
               request instanceof MonsterActions.Use monsterAction ? monsterAction : null,
               request instanceof Encounters.FallInput fall ? fall : null,
-              request instanceof Encounters.HazardInput hazard ? hazard : null);
+              request instanceof Encounters.HazardInput hazard ? hazard : null,
+              request instanceof CombatAfflictions.Start affliction ? affliction : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -696,7 +698,8 @@ public class EncounterCommands {
             saved.lair(),
             saved.monsterAction(),
             saved.fall(),
-            saved.hazard());
+            saved.hazard(),
+            saved.affliction());
     var next =
         new Window(
             id,
@@ -805,7 +808,8 @@ public class EncounterCommands {
       MonsterLairs.Use lair,
       MonsterActions.Use monsterAction,
       Encounters.FallInput fall,
-      Encounters.HazardInput hazard) {
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -819,6 +823,7 @@ public class EncounterCommands {
       if (monsterAction != null) return "monster-actions";
       if (fall != null) return "falls";
       if (hazard != null) return "hazard-triggers";
+      if (affliction != null) return "afflictions";
       if (check != null) return check.save() ? "save" : "check";
       if (feature != null) return "turn-unholy";
       return endTurn != null || lairEnd ? "end-turn" : "death-save";
@@ -838,6 +843,7 @@ public class EncounterCommands {
       else if (monsterAction != null) MonsterActions.run(context, monsterAction);
       else if (fall != null) CombatEnvironment.fall(context, fall, "dm");
       else if (hazard != null) EncounterHazards.trigger(context, hazard);
+      else if (affliction != null) CombatAfflictions.start(context, affliction);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
       else if (endTurn != null || lairEnd) Encounters.resolveEndTurn(context, endTurn);
@@ -1045,6 +1051,15 @@ public class EncounterCommands {
 
     void hazardFired(HazardInstance before, HazardInstance after) {
       write(() -> hazards.fire(before, after, rootActionId));
+    }
+
+    List<AfflictionStore.Active> expiringAfflictions() {
+      return scene ? List.of() : afflictions.inEncounter(table.id(), seconds);
+    }
+
+    void addAffliction(UUID target, String source, Affliction affliction) {
+      var entry = entries.get(target);
+      write(() -> afflictions.insert(target, entry.character(), source, affliction));
     }
 
     List<EncounterStore.Event> lairEvents(int sinceRound) {
@@ -1739,7 +1754,9 @@ public class EncounterCommands {
       clockChanges.addAll(sweep.deltas());
       write(() -> timeEffects.apply(sweep.deltas(), false));
       CombatEnvironment.advanceBreath(this);
+      var afflictionEvents = CombatAfflictions.expire(this);
       var timed = new ArrayList<>(CombatEffects.expireClock(this));
+      timed.addAll(afflictionEvents);
       for (var event : sweep.events()) {
         if (event.type().equals("EffectExpired") || event.type().equals("StableRecovered"))
           timed.add(event);
