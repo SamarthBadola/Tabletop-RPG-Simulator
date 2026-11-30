@@ -1,0 +1,192 @@
+/*
+ * Theme tokens (UX and API Specification 4.11).
+ * Dark is the Material 3 Teal dark scheme. Light is Sky, a custom scheme with the same role names.
+ * The theme follows prefers-color-scheme. The account page sets data-theme="dark" or "light" to override it.
+ * Values come from the Figma file "TTRPG DM Tool: UX screens", collection M3 (Teal DT) and Sky Light.
+ */
+
+@font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/roboto-latin-400-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+        U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/roboto-latin-ext-400-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+        U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../fonts/roboto-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/roboto-latin-700-normal.woff2") format("woff2");
+}
+
+/* Sky (light) is the default; Teal (dark) applies when the person prefers it. */
+:root,
+:root[data-theme="light"] {
+    color-scheme: light;
+    --md-sys-color-surface: #f5fafe;
+    --md-sys-color-surface-container-lowest: #fbfdff;
+    --md-sys-color-surface-container-low: #d7eaf9;
+    --md-sys-color-surface-container: #cbe3f6;
+    --md-sys-color-surface-container-high: #bcd9f0;
+    --md-sys-color-surface-container-highest: #a9cbe8;
+    --md-sys-color-on-surface: #0b2a40;
+    --md-sys-color-on-surface-variant: #3a576e;
+    --md-sys-color-outline: #5f7a90;
+    --md-sys-color-outline-variant: #9db8cc;
+    --md-sys-color-primary: #0b5c9e;
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #9ccbf0;
+    --md-sys-color-on-primary-container: #042b49;
+    --md-sys-color-secondary: #3f6a8c;
+    --md-sys-color-secondary-container: #ffffff;
+    --md-sys-color-on-secondary-container: #0b2a40;
+    --md-sys-color-tertiary: #7a5a00;
+    --md-sys-color-tertiary-container: #ffe4a0;
+    --md-sys-color-on-tertiary-container: #3e2d00;
+    --md-sys-color-error: #b3261e;
+    --md-sys-color-on-error: #ffffff;
+    --md-sys-color-error-container: #ffd9d4;
+    --md-sys-color-on-error-container: #6e0a02;
+    --md-sys-color-inverse-surface: #0b2a40;
+    --md-sys-color-inverse-on-surface: #f5fafe;
+    --md-sys-color-scrim: #000000;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --md-sys-color-surface: #0e1513;
+        --md-sys-color-surface-container-lowest: #090f0e;
+        --md-sys-color-surface-container-low: #171d1b;
+        --md-sys-color-surface-container: #1a211f;
+        --md-sys-color-surface-container-high: #252b2a;
+        --md-sys-color-surface-container-highest: #303634;
+        --md-sys-color-on-surface: #dde4e1;
+        --md-sys-color-on-surface-variant: #bec9c5;
+        --md-sys-color-outline: #88938f;
+        --md-sys-color-outline-variant: #3f4946;
+        --md-sys-color-primary: #82d5c7;
+        --md-sys-color-on-primary: #003731;
+        --md-sys-color-primary-container: #006b5f;
+        --md-sys-color-on-primary-container: #ffffff;
+        --md-sys-color-secondary: #b1ccc6;
+        --md-sys-color-secondary-container: #334b47;
+        --md-sys-color-on-secondary-container: #cce8e2;
+        --md-sys-color-tertiary: #acc9e5;
+        --md-sys-color-tertiary-container: #2d4a60;
+        --md-sys-color-on-tertiary-container: #cbe6ff;
+        --md-sys-color-error: #f2b8b5;
+        --md-sys-color-on-error: #601410;
+        --md-sys-color-error-container: #8c1d18;
+        --md-sys-color-on-error-container: #f9dedc;
+        --md-sys-color-inverse-surface: #dde4e1;
+        --md-sys-color-inverse-on-surface: #2b322f;
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --md-sys-color-surface: #0e1513;
+    --md-sys-color-surface-container-lowest: #090f0e;
+    --md-sys-color-surface-container-low: #171d1b;
+    --md-sys-color-surface-container: #1a211f;
+    --md-sys-color-surface-container-high: #252b2a;
+    --md-sys-color-surface-container-highest: #303634;
+    --md-sys-color-on-surface: #dde4e1;
+    --md-sys-color-on-surface-variant: #bec9c5;
+    --md-sys-color-outline: #88938f;
+    --md-sys-color-outline-variant: #3f4946;
+    --md-sys-color-primary: #82d5c7;
+    --md-sys-color-on-primary: #003731;
+    --md-sys-color-primary-container: #006b5f;
+    --md-sys-color-on-primary-container: #ffffff;
+    --md-sys-color-secondary: #b1ccc6;
+    --md-sys-color-secondary-container: #334b47;
+    --md-sys-color-on-secondary-container: #cce8e2;
+    --md-sys-color-tertiary: #acc9e5;
+    --md-sys-color-tertiary-container: #2d4a60;
+    --md-sys-color-on-tertiary-container: #cbe6ff;
+    --md-sys-color-error: #f2b8b5;
+    --md-sys-color-on-error: #601410;
+    --md-sys-color-error-container: #8c1d18;
+    --md-sys-color-on-error-container: #f9dedc;
+    --md-sys-color-inverse-surface: #dde4e1;
+    --md-sys-color-inverse-on-surface: #2b322f;
+}
+
+/* Type scale: Material 3 static scale, Roboto. Each role is size / line height / weight / tracking. */
+:root {
+    --font-sans: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --type-display-small: 400 2.25rem/2.75rem var(--font-sans);
+    --type-headline-large: 400 2rem/2.5rem var(--font-sans);
+    --type-headline-medium: 400 1.75rem/2.25rem var(--font-sans);
+    --type-headline-small: 400 1.5rem/2rem var(--font-sans);
+    --type-title-large: 400 1.375rem/1.75rem var(--font-sans);
+    --type-title-medium: 500 1rem/1.5rem var(--font-sans);
+    --type-title-small: 500 0.875rem/1.25rem var(--font-sans);
+    --type-label-large: 500 0.875rem/1.25rem var(--font-sans);
+    --type-label-medium: 500 0.75rem/1rem var(--font-sans);
+    --type-label-small: 500 0.6875rem/1rem var(--font-sans);
+    --type-body-large: 400 1rem/1.5rem var(--font-sans);
+    --type-body-medium: 400 0.875rem/1.25rem var(--font-sans);
+    --type-body-small: 400 0.75rem/1rem var(--font-sans);
+
+    --track-body-large: 0.03125rem;
+    --track-body-medium: 0.015625rem;
+    --track-body-small: 0.025rem;
+    --track-title-medium: 0.009375rem;
+    --track-label-large: 0.00625rem;
+    --track-label-medium: 0.03125rem;
+
+    /* Shape */
+    --shape-xs: 4px;
+    --shape-sm: 8px;
+    --shape-md: 12px;
+    --shape-lg: 16px;
+    --shape-xl: 28px;
+    --shape-full: 999px;
+
+    /* Spacing: a 4 pixel scale. */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-10: 2.5rem;
+    --space-12: 3rem;
+
+    /* Layout */
+    --header-height: 4rem;
+    --rail-width: 13.75rem;
+    --focus-ring: 3px solid var(--md-sys-color-primary);
+
+    /* State layers */
+    --state-hover: 8%;
+    --state-focus: 10%;
+    --state-press: 10%;
+}

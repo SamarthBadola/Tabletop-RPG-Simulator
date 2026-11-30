@@ -36,6 +36,9 @@ public class SecurityConfiguration {
                         "/login",
                         "/register",
                         "/css/**",
+                        "/js/**",
+                        "/fonts/**",
+                        "/vendor/**",
                         "/favicon.ico",
                         "/actuator/health/**",
                         "/actuator/info")

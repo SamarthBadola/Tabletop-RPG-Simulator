@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle=${sheet.name})}"></head>
+<body th:class="${sheet.dm} ? 'dm' : 'player'">
+<a th:replace="~{fragments/shell :: skip (skipTarget='sheet')}"></a>
+<header th:replace="~{fragments/shell :: header (heading=${sheet.name}, cid=${campaignId}, dm=${sheet.dm})}"></header>
+<th:block th:unless="${sheet.dm}"><nav th:replace="~{fragments/shell :: player-nav (navActive='characters', cid=${campaignId})}"></nav></th:block>
+<div th:class="${sheet.dm} ? 'shell'">
+<th:block th:if="${sheet.dm}"><nav th:replace="~{fragments/shell :: rail (navActive='party', cid=${campaignId})}"></nav></th:block>
+<main id="sheet" th:fragment="sheet" th:class="${sheet.dm} ? 'page page--stack' : 'player-page stack'"
+      th:with="base=|/campaigns/${campaignId}/characters/${sheet.id}|">
+    <div class="page-heading">
+        <div class="stack stack--tight">
+            <a class="t-label-large" th:href="@{/campaigns/{id}/characters(id=${campaignId})}">All characters</a>
+            <p class="t-body-medium muted">
+                <span th:each="classLine, stat : ${sheet.classes}" th:text="|${stat.first ? 'Level ' : ' / '}${classLine.level} ${classLine.name}${#strings.isEmpty(classLine.subclass) ? '' : ' (' + classLine.subclass + ')'}|">Level 5 Wizard</span><span th:text="|, ${sheet.species}|">, Human</span><span th:unless="${sheet.background.isEmpty()}" th:text="|, ${sheet.background}|">, Sage</span>
+            </p>
+        </div>
+        <div class="btn-row">
+            <a class="btn btn--tonal btn--sm" th:if="${sheet.grantedClass != null}" th:href="@{${base + '/level-ups'}}">Level up</a>
+        </div>
+    </div>
+    <ul class="tabs" aria-label="Sections of the sheet">
+        <li><a href="#sheet-overview" aria-current="true">Sheet</a></li>
+        <li><a th:href="@{${base + '/spells'}}">Spells</a></li>
+        <li><a href="#sheet-inventory">Inventory</a></li>
+    </ul>
+
+    <section id="sheet-overview" class="card" aria-labelledby="hp-title">
+        <h2 id="hp-title" class="t-label-large muted">Hit points</h2>
+        <p>
+            <span class="visually-hidden" th:text="|${sheet.currentHp} / ${sheet.maximumHp} hit points|">27 / 31 hit points</span>
+            <span aria-hidden="true"><span class="t-display-small num" th:text="${sheet.currentHp}">27</span><span class="t-headline-small muted num" th:text="| / ${sheet.maximumHp}|"> / 31</span></span>
+        </p>
+        <meter class="hp" min="0" th:max="${sheet.maximumHp}" th:value="${sheet.currentHp}"
+               th:classappend="${sheet.currentHp * 4 <= sheet.maximumHp} ? 'hp--low'" aria-label="Hit points"></meter>
+        <p class="t-body-medium muted" th:text="|Temporary hit points ${sheet.temporaryHp}|">Temporary hit points 0</p>
+    </section>
+
+    <div class="stat-grid">
+        <div class="stat"><span class="stat__label">Armor class</span><span class="stat__value num" th:text="${sheet.armorClass}">15</span></div>
+        <div class="stat"><span class="stat__label">Speed</span><span class="stat__value num" th:text="|${sheet.speed} ft|">30 ft</span></div>
+        <div class="stat"><span class="stat__label">Initiative</span><span class="stat__value num" th:text="${sheet.initiative}">+2</span></div>
+        <div class="stat"><span class="stat__label">Proficiency bonus</span><span class="stat__value num" th:text="|+${sheet.proficiency}|">+3</span></div>
+        <div class="stat"><span class="stat__label">Attacks per Attack action</span><span class="stat__value num" th:text="${sheet.attacksPerAction}">1</span></div>
+        <div class="stat"><span class="stat__label">Experience points</span><span class="stat__value num" th:text="${sheet.xp}">0</span></div>
+    </div>
+    <p class="t-body-medium muted" th:unless="${#lists.isEmpty(sheet.hitDice)}">
+        Hit Dice spent: <span th:each="die, stat : ${sheet.hitDice}" th:text="|${stat.first ? '' : ', '}${die.spent} / ${die.maximum} d${die.size}|">0 / 5 d6</span>
+    </p>
+    <details class="disclosure" th:if="${sheet.dm}">
+        <summary>Armor class breakdown</summary>
+        <ul class="list"><li th:each="line : ${sheet.armorBreakdown.lines}" th:text="|${line.label} ${line.amount}|">Base 10</li></ul>
+    </details>
+
+    <section class="stack" aria-labelledby="abilities-title">
+        <h2 id="abilities-title" class="t-title-large">Abilities</h2>
+        <div class="ability-grid">
+            <div class="ability" th:each="entry : ${sheet.abilities}" th:classappend="'ability--' + ${#strings.toLowerCase(entry.key.toString())}">
+                <span class="ability__name" th:text="${entry.key}">STR</span>
+                <span class="ability__mod num" th:text="${entry.value.modifier}">+2</span>
+                <span class="ability__score num" th:text="${entry.value.value}">14</span>
+                <span class="ability__save num" th:text="|Save ${entry.value.save}|">Save +2</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="skills-title">
+        <h2 id="skills-title" class="t-title-medium">Skills</h2>
+        <dl class="pairs">
+            <div th:each="skill : ${#lists.sort(#lists.toList(sheet.skills.keySet()))}">
+                <dt th:text="${#strings.capitalize(#strings.replace(skill, '_', ' '))}">Arcana</dt>
+                <dd class="num" th:text="${sheet.skills.get(skill)}">+6</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="card" aria-labelledby="attacks-title">
+        <h2 id="attacks-title" class="t-title-medium">Attacks</h2>
+        <ul class="list">
+            <li th:each="attack : ${sheet.attacks}">
+                <div class="list__main">
+                    <span class="list__title" th:text="${attack.name}">Dagger</span>
+                    <span class="list__meta" th:text="|${attack.attackBonus} to hit, ${attack.damage} ${attack.damageType}, critical on ${attack.criticalOn}+|">+5 to hit</span>
+                </div>
+            </li>
+        </ul>
+    </section>
+
+    <section class="card" aria-labelledby="conditions-title">
+        <h2 id="conditions-title" class="t-title-medium">Conditions</h2>
+        <p class="muted" th:if="${#lists.isEmpty(sheet.conditions) and sheet.exhaustion == 0}">No conditions.</p>
+        <div class="chips">
+            <span class="chip" th:each="condition : ${sheet.conditions}" th:text="${condition.label}">Blessed</span>
+            <span class="chip" th:if="${sheet.exhaustion > 0}" th:text="|Exhaustion ${sheet.exhaustion}|">Exhaustion 1</span>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="features-title">
+        <h2 id="features-title" class="t-title-medium">Features</h2>
+        <details class="disclosure" th:each="feature : ${sheet.features}">
+            <summary th:text="${feature.name}">Feature</summary>
+            <p class="t-body-medium" th:text="${feature.text}">Text</p>
+        </details>
+    </section>
+
+    <section class="card" aria-labelledby="resources-title">
+        <h2 id="resources-title" class="t-title-medium">Resources</h2>
+        <p class="muted" th:if="${sheet.resources.isEmpty()}">No limited-use resources.</p>
+        <form class="inline-form" th:each="resource : ${sheet.resources}" th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{fragments/command :: fields}"></th:block>
+            <input type="hidden" name="section" value="resources">
+            <input type="hidden" name="resourceKey" th:value="${resource.key}">
+            <div class="field">
+                <input type="number" th:id="'used-' + ${resource.key}" name="used" min="0" th:max="${resource.maximum}" th:value="${resource.used}" required>
+                <label th:for="'used-' + ${resource.key}" th:text="|${resource.name} uses spent|">Uses spent</label>
+            </div>
+            <button class="btn btn--tonal btn--sm" type="submit">Save uses</button>
+        </form>
+    </section>
+
+    <section id="sheet-inventory" class="card" aria-labelledby="inventory-title">
+        <h2 id="inventory-title" class="t-title-medium">Inventory</h2>
+        <dl class="pairs">
+            <div><dt>Coins</dt><dd class="num" th:text="|${sheet.coins.platinum} pp, ${sheet.coins.gold} gp, ${sheet.coins.electrum} ep, ${sheet.coins.silver} sp, ${sheet.coins.copper} cp|">0 gp</dd></div>
+        </dl>
+        <form class="inline-form" th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{fragments/command :: fields}"></th:block>
+            <input type="hidden" name="section" value="pay">
+            <div class="field">
+                <input id="cost" type="number" name="cost" min="1" max="2147483647" required>
+                <label for="cost">Cost in copper pieces</label>
+            </div>
+            <label class="choice"><input type="checkbox" name="useElectrum" value="true"> Use electrum</label>
+            <button class="btn btn--tonal btn--sm" type="submit">Pay cost</button>
+        </form>
+
+        <p class="muted" th:if="${sheet.inventory.isEmpty()}">No items.</p>
+        <form class="stack" th:unless="${sheet.inventory.isEmpty()}" th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{fragments/command :: fields}"></th:block>
+            <input type="hidden" name="section" value="inventory">
+            <ul class="list">
+                <li th:each="item : ${sheet.inventory}">
+                    <span class="list__main list__title" th:text="|${item.name} × ${item.quantity}|">Item × 1</span>
+                    <input th:if="${item.concealed and item.slot != null}" type="hidden" name="equipment"
+                           th:value="|${item.id}=${item.slot}|">
+                    <div class="field" th:unless="${item.concealed}">
+                        <select th:id="'slot-' + ${item.id}" name="equipment">
+                            <option th:value="|${item.id}=|" th:selected="${item.slot == null}">Carried</option>
+                            <option th:each="slot : ${item.slots}" th:value="|${item.id}=${slot}|"
+                                    th:selected="${item.slot == slot}" th:text="${#strings.replace(slot, '_', ' ')}"></option>
+                        </select>
+                        <label th:for="'slot-' + ${item.id}">Where it is</label>
+                    </div>
+                </li>
+            </ul>
+            <div class="field" th:if="${sheet.dm}">
+                <input id="slotOverrideNote" type="text" name="slotOverrideNote" maxlength="200">
+                <label for="slotOverrideNote">Reason for overriding a worn slot</label>
+            </div>
+            <div class="btn-row"><button class="btn btn--tonal btn--sm" type="submit">Equip items</button></div>
+        </form>
+
+        <div class="inline-form" th:each="item : ${sheet.inventory}" th:if="${item.canAttune or item.attuned or item.canIdentify}">
+            <span class="list__title grow" th:text="${item.name}">Item</span>
+            <form th:if="${item.canAttune or item.attuned}" th:action="@{${base + '/edits'}}" method="post">
+                <th:block th:replace="~{fragments/command :: fields}"></th:block>
+                <input type="hidden" name="itemId" th:value="${item.id}">
+                <input type="hidden" name="section" th:value="${item.attuned ? 'unattune' : 'attune'}">
+                <button class="btn btn--outlined btn--sm" type="submit" th:text="${item.attuned ? 'End attunement' : 'Attune (1 hour)'}">Attune</button>
+            </form>
+            <form th:if="${item.canIdentify}" th:action="@{${base + '/edits'}}" method="post">
+                <th:block th:replace="~{fragments/command :: fields}"></th:block>
+                <input type="hidden" name="itemId" th:value="${item.id}">
+                <input type="hidden" name="section" value="identify">
+                <button class="btn btn--outlined btn--sm" type="submit">Identify item</button>
+            </form>
+        </div>
+
+        <div class="stack" th:if="${sheet.inventory.?[carriesItems].size() > 0}">
+            <form class="inline-form" th:each="item : ${sheet.inventory}" th:unless="${item.carriesItems}"
+                  th:action="@{${base + '/edits'}}" method="post">
+                <th:block th:replace="~{fragments/command :: fields}"></th:block>
+                <input type="hidden" name="section" value="container">
+                <input type="hidden" name="itemId" th:value="${item.id}">
+                <div class="field">
+                    <select name="containerId" th:id="|${item.id}-bag|">
+                        <option value="">Carry outside container</option>
+                        <option th:each="bag : ${sheet.inventory.?[carriesItems]}" th:value="${bag.id}"
+                                th:text="${bag.name}" th:selected="${item.container == bag.id}"></option>
+                    </select>
+                    <label th:text="${item.name}" th:for="|${item.id}-bag|">Item</label>
+                </div>
+                <button class="btn btn--tonal btn--sm" type="submit">Move item</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="edit-title">
+        <h2 id="edit-title" class="t-title-medium">Edit</h2>
+        <form class="inline-form" th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{fragments/command :: fields}"></th:block>
+            <input type="hidden" name="section" value="details">
+            <div class="field">
+                <input id="name" name="name" maxlength="80" th:value="${sheet.name}" required>
+                <label for="name">Character name</label>
+            </div>
+            <button class="btn btn--tonal btn--sm" type="submit">Save name</button>
+        </form>
+        <form class="inline-form" th:if="${sheet.dm}" th:action="@{${base + '/edits'}}" method="post">
+            <th:block th:replace="~{fragments/command :: fields}"></th:block>
+            <input type="hidden" name="section" value="hit-points">
+            <div class="field">
+                <input id="currentHp" type="number" name="currentHp" min="0" th:max="${sheet.maximumHp}" th:value="${sheet.currentHp}" required>
+                <label for="currentHp">Current hit points</label>
+            </div>
+            <div class="field">
+                <input id="temporaryHp" type="number" name="temporaryHp" min="0" th:value="${sheet.temporaryHp}" required>
+                <label for="temporaryHp">Temporary hit points</label>
+            </div>
+            <button class="btn btn--tonal btn--sm" type="submit">Save hit points</button>
+        </form>
+        <form th:if="${sheet.dm and sheet.level < 5 and sheet.grantedClass == null}" th:action="@{${base + '/level-grants'}}" method="post">
+            <th:block th:replace="~{fragments/command :: fields}"></th:block>
+            <div class="btn-row"><button class="btn btn--outlined btn--sm" type="submit">Grant level</button></div>
+        </form>
+        <div class="banner banner--success" th:if="${sheet.grantedClass != null}">
+            <span class="grow">Your DM has granted the experience. You can level up now or after this session.</span>
+            <a class="btn btn--tonal btn--sm" th:href="@{${base + '/level-ups'}}">Level up</a>
+        </div>
+    </section>
+    <p class="t-body-small muted">Rules source <a th:href="@{/help}">SRD 5.1</a></p>
+</main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

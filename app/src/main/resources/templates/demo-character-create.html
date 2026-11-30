@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='New character')}"></head>
+<body class="player">
+<a th:replace="~{fragments/shell :: skip (skipTarget='character-wizard')}"></a>
+<header th:replace="~{fragments/shell :: header (heading='New character', cid=${campaignId})}"></header>
+<th:block th:with="stepNo=${creationStep == 'species' ? 1 : (creationStep == 'class' ? 2 : (creationStep == 'abilities' ? 3 : (creationStep == 'background' ? 4 : (creationStep == 'equipment' ? 5 : 6))))},
+                   stepName=${creationStep == 'species' ? 'Species' : (creationStep == 'class' ? 'Class' : (creationStep == 'abilities' ? 'Abilities' : (creationStep == 'background' ? 'Background and skills' : (creationStep == 'equipment' ? 'Equipment' : 'Review'))))}">
+<main id="character-wizard" class="player-page stack" th:fragment="wizard">
+    <a class="t-label-large" th:href="@{/campaigns/{id}/characters(id=${campaignId})}">Back to characters</a>
+    <div class="stack stack--tight">
+        <p class="t-title-small" th:text="|Step ${stepNo} of 6: ${stepName}|">Step 1 of 6: Species</p>
+        <progress class="progress" max="6" th:value="${stepNo}" th:attr="aria-label=|Step ${stepNo} of 6|"></progress>
+    </div>
+    <p class="banner banner--attention" th:if="${wizard.classes.isEmpty()}">Ask your DM to enable the Fighter content pack.</p>
+    <form class="stack" th:unless="${wizard.classes.isEmpty()}" th:action="@{/campaigns/{id}/characters(id=${campaignId})}" method="post">
+        <input type="hidden" name="step" th:value="${creationStep}">
+        <input type="hidden" name="actionId" th:value="${actionId}">
+        <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
+        <th:block th:unless="${creationStep == 'species'}">
+            <input type="hidden" name="speciesKey" th:value="${form.speciesKey}">
+        </th:block>
+        <th:block th:if="${creationStep != 'species' and creationStep != 'class'}">
+            <input type="hidden" name="classKey" th:value="${form.classKey}">
+            <input type="hidden" name="fightingStyleKey" th:value="${form.fightingStyleKey}">
+        </th:block>
+        <th:block th:if="${creationStep == 'background' or creationStep == 'equipment' or creationStep == 'review'}">
+            <input type="hidden" name="abilityMethod" th:value="${form.abilityMethod}">
+            <input th:each="value : ${form.abilityScores}" type="hidden" name="abilityScores" th:value="${value}">
+        </th:block>
+        <th:block th:if="${creationStep == 'equipment' or creationStep == 'review'}">
+            <input type="hidden" name="backgroundKey" th:value="${form.backgroundKey}">
+            <input th:each="value : ${form.skillChoices}" type="hidden" name="skillChoices" th:value="${value}">
+            <input th:each="value : ${form.skillReplacements}" type="hidden" name="skillReplacements" th:value="${value}">
+            <input th:each="value : ${form.expertiseChoices}" type="hidden" name="expertiseChoices" th:value="${value}">
+            <input th:each="value : ${form.languageChoices}" type="hidden" name="languageChoices" th:value="${value}">
+        </th:block>
+        <input th:if="${creationStep == 'review'}" th:each="value : ${form.equipmentChoices}" type="hidden" name="equipmentChoices" th:value="${value}">
+
+        <fieldset class="group stack stack--tight" th:if="${creationStep == 'species'}">
+            <legend class="t-headline-small">Species</legend>
+            <label class="option" th:each="choice : ${wizard.species}"><input type="radio" name="speciesKey" required th:value="${choice.key}"><span class="option__label" th:text="${choice.label}">Human</span></label>
+        </fieldset>
+        <fieldset class="group stack stack--tight" th:if="${creationStep == 'class'}">
+            <legend class="t-headline-small">Class and Fighting Style</legend>
+            <label class="option" th:each="choice : ${wizard.classes}"><input type="radio" name="classKey" required th:value="${choice.key}" th:checked="${choice.key == form.classKey}"><span class="option__label" th:text="${choice.label}">Fighter</span></label>
+            <div class="field" th:unless="${wizard.styles.isEmpty()}">
+                <select id="fightingStyleKey" name="fightingStyleKey">
+                    <option value="">None</option>
+                    <option th:each="choice : ${wizard.styles}" th:value="${choice.key}" th:text="${choice.label}"></option>
+                </select>
+                <label for="fightingStyleKey">Fighting Style (Fighter only at level 1)</label>
+            </div>
+        </fieldset>
+        <fieldset class="group stack" th:if="${creationStep == 'abilities'}">
+            <legend class="t-headline-small">Ability scores</legend>
+            <p class="t-label-large"><span class="chip chip--selected" th:text="${wizard.method}">STANDARD_ARRAY</span></p>
+            <input type="hidden" name="abilityMethod" th:value="${wizard.method}">
+            <p class="muted" th:if="${wizard.method.name() == 'STANDARD_ARRAY'}">Assign 15, 14, 13, 12, 10, and 8, using each score once.</p>
+            <p class="muted" th:if="${wizard.method.name() == 'POINT_BUY'}">Spend up to 27 points across scores from 8 to 15.</p>
+            <p class="banner" th:if="${wizard.method.rolled() and !rolls.isEmpty()}" th:text="${rolls}">Rolls</p>
+            <button class="btn btn--tonal" th:if="${wizard.method.rolled() and rolls.isEmpty()}" type="submit" name="rollSet" value="true" formnovalidate>Roll abilities</button>
+            <div class="field" th:each="ability : ${abilityNames}">
+                <input th:id="'ability-' + ${ability}" type="number" name="abilityScores" min="1" max="30" required>
+                <label th:for="'ability-' + ${ability}" th:text="${ability}">Strength</label>
+            </div>
+        </fieldset>
+        <fieldset class="group stack" th:if="${creationStep == 'background'}">
+            <legend class="t-headline-small">Background and proficiencies</legend>
+            <div class="field">
+                <select id="background" name="backgroundKey"><option value="">None</option>
+                    <option th:each="choice : ${wizard.backgrounds}" th:value="${choice.key}" th:text="${choice.label}"></option>
+                </select>
+                <label for="background">Background</label>
+            </div>
+            <fieldset class="group card card--filled"><legend class="t-title-small">Class skill proficiencies</legend>
+                <label class="choice" th:each="skill : ${wizard.skills}"><input type="checkbox" name="skillChoices" th:value="${skill}"><span th:text="${skill}">Arcana</span></label>
+            </fieldset>
+            <fieldset class="group card card--filled" th:if="${wizard.rogueExpertise}"><legend class="t-title-small">Expertise</legend>
+                <p class="muted t-body-medium">Choose two skills you are trained in, or one trained skill and thieves' tools.</p>
+                <label class="choice" th:each="skill : ${wizard.replacements}">
+                    <input type="checkbox" name="expertiseChoices" th:value="${skill}"><span th:text="${skill}">Stealth</span>
+                </label>
+                <label class="choice"><input type="checkbox" name="expertiseChoices" value="thieves_tools">Thieves' tools</label>
+            </fieldset>
+            <fieldset class="group card card--filled"><legend class="t-title-small">Replace any duplicate skills if the campaign requires it</legend>
+                <label class="choice" th:each="skill : ${wizard.replacements}"><input type="checkbox" name="skillReplacements" th:value="${skill}"><span th:text="${skill}">Arcana</span></label>
+            </fieldset>
+            <fieldset class="group card card--filled"><legend class="t-title-small">Languages</legend><p class="muted t-body-medium">Choose one for Human and two more if you choose Acolyte.</p>
+                <label class="choice" th:each="language : ${languages}"><input type="checkbox" name="languageChoices" th:value="${language}"><span th:text="${language}">Elvish</span></label>
+            </fieldset>
+        </fieldset>
+        <fieldset class="group stack" th:if="${creationStep == 'equipment'}">
+            <legend class="t-headline-small">Starting equipment</legend>
+            <p class="muted">Choose one option per group, or choose starting gold and leave the groups blank.</p>
+            <label class="choice" th:if="${wizard.gold}"><input type="checkbox" name="equipmentChoices" value="srd-5.1:starting-gold">Starting gold</label>
+            <div class="field" th:each="group, index : ${wizard.equipment}">
+                <select th:id="'equipment-' + ${index.count}" name="equipmentChoices" th:multiple="${group.choose > 1}">
+                    <option value=""></option>
+                    <option th:each="option : ${group.options}" th:value="${option.key}" th:text="${option.label}"></option>
+                </select>
+                <label th:for="'equipment-' + ${index.count}" th:text="|Equipment group ${index.count}|">Equipment group 1</label>
+            </div>
+        </fieldset>
+        <fieldset class="group stack" th:if="${creationStep == 'review'}">
+            <legend class="t-headline-small">Review character</legend>
+            <th:block th:replace="~{demo-spell-choices :: choices(${wizard.spells})}"></th:block>
+            <p class="t-body-large" th:text="|${form.classKey} · ${form.fightingStyleKey}|">Class</p>
+            <p class="t-body-medium muted num" th:text="${form.abilityScores}">Scores</p>
+            <div class="field">
+                <input id="name" name="name" maxlength="80" required>
+                <label for="name">Character name</label>
+            </div>
+        </fieldset>
+        <div class="row row--between">
+            <a class="btn btn--text" th:href="@{/campaigns/{id}/characters(id=${campaignId})}">Cancel</a>
+            <button class="btn" th:unless="${creationStep == 'abilities' and wizard.method.rolled() and rolls.isEmpty()}"
+                    type="submit" th:text="${creationStep == 'review' ? 'Create character' : 'Next'}">Next</button>
+        </div>
+    </form>
+</main>
+</th:block>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

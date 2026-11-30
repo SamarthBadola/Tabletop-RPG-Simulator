@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Players and invites')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Players', ctx=${campaign}, cid=${campaign.id}, dm=${isDm != null ? isDm : true})}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='players', cid=${campaign.id})}"></nav>
+    <main id="main" class="page page--stack">
+        <h2 class="t-headline-small">Players and invites</h2>
+        <div class="cols cols--even">
+            <div class="stack">
+                <section class="card" aria-labelledby="join-title">
+                    <h3 id="join-title" class="t-title-medium">Join address</h3>
+                    <p class="t-headline-small" th:text="${joinAddress}">http://192.168.1.20:8080</p>
+                    <div class="row row--nowrap">
+                        <svg class="qr" xmlns="http://www.w3.org/2000/svg" width="160" height="160" role="img"
+                             aria-label="QR code for the join address" th:attr="viewBox=${qr.viewBox}">
+                            <rect width="100%" height="100%" fill="white"/>
+                            <path th:attr="d=${qr.path}" fill="black"/>
+                        </svg>
+                        <p class="muted t-body-medium">Players on the same network can scan this instead of typing the address.</p>
+                    </div>
+                    <p class="banner banner--attention" role="note" th:if="${localAddress}">Other devices cannot reach this address. Open the campaign using the host's LAN address.</p>
+                </section>
+
+                <section id="invites" class="card" th:fragment="invites" aria-labelledby="invites-title">
+                    <h3 id="invites-title" class="t-title-medium">Invite code</h3>
+                    <div th:if="${inviteCode != null}">
+                        <p class="code" id="new-invite-code" th:text="${inviteCode}">WOLF-4821</p>
+                    </div>
+                    <p class="banner banner--attention" th:if="${shownOnce}">The code was shown once. Create a new invite if you need another code.</p>
+                    <p class="muted" th:if="${invites.isEmpty()}">No invites yet.</p>
+                    <ul class="list" th:unless="${invites.isEmpty()}">
+                        <li th:each="invite : ${invites}" th:attr="data-invite-id=${invite.id}">
+                            <div class="list__main">
+                                <span class="list__title" th:text="${invite.state}">active</span>
+                                <span class="list__meta" th:text="|${invite.usesLeft} uses left · created ${invite.createdAt} · expires ${invite.expiresAt}|">4 uses left</span>
+                            </div>
+                            <form th:if="${invite.state != 'revoked'}"
+                                  th:action="@{/campaigns/{id}/invites/{invite}/revocations(id=${campaign.id},invite=${invite.id})}"
+                                  method="post">
+                                <div th:replace="~{fragments/command :: envelope}"></div>
+                                <button class="btn btn--danger-text btn--sm" type="submit">Revoke invite</button>
+                            </form>
+                        </li>
+                    </ul>
+                    <p class="t-label-medium muted">A code is shown once. Make a new one if you lose it.</p>
+                    <form class="stack" th:action="@{/campaigns/{id}/invites(id=${campaign.id})}" method="post">
+                        <input type="hidden" name="formToken" th:value="${formToken}">
+                        <div class="row row--nowrap">
+                            <div class="field">
+                                <input id="maxUses" name="maxUses" type="number" min="1" max="20" value="1">
+                                <label for="maxUses">Uses</label>
+                            </div>
+                            <div class="field">
+                                <input id="expiresInDays" name="expiresInDays" type="number" min="1" max="30" value="7">
+                                <label for="expiresInDays">Expires after (days)</label>
+                            </div>
+                        </div>
+                        <div class="btn-row"><button class="btn btn--outlined btn--sm" type="submit">Make a new code</button></div>
+                    </form>
+                </section>
+            </div>
+
+            <section class="card" aria-labelledby="members-title">
+                <h3 id="members-title" class="t-title-medium">Members</h3>
+                <div class="table-wrap">
+                    <table class="table">
+                        <caption class="visually-hidden">Members of this campaign</caption>
+                        <thead><tr><th scope="col">Player</th><th scope="col">Role</th><th scope="col">Joined</th></tr></thead>
+                        <tbody>
+                            <tr th:each="member : ${members}">
+                                <th scope="row" class="t-title-small" th:text="${member.username}">player</th>
+                                <td><span class="tag" th:classappend="${member.role == 'DM'} ? 'tag--primary'" th:text="${member.role == 'DM'} ? 'DM' : 'Player'">Player</span></td>
+                                <td><time th:text="${member.joinedAt}">2026-01-01</time></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

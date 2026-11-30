@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<body>
+<!-- Tabs of the rules reference (SCR-DM-016). `active` is spells, items or monsters. -->
+<ul class="tabs" aria-label="Rules reference" th:fragment="tabs">
+    <li><a th:href="@{/campaigns/{campaign}/rules/spells(campaign=${campaignId})}" th:attr="aria-current=${active == 'spells'} ? 'page'">Spells</a></li>
+    <li><a th:href="@{/campaigns/{campaign}/rules/items(campaign=${campaignId})}" th:attr="aria-current=${active == 'items'} ? 'page'">Items</a></li>
+    <li><a th:href="@{/campaigns/{campaign}/rules/monsters(campaign=${campaignId})}" th:attr="aria-current=${active == 'monsters'} ? 'page'">Monsters</a></li>
+</ul>
+<!-- The search of a reference list. -->
+<form class="row" role="search" method="get" th:fragment="search" th:action="${searchAction}">
+    <div class="field grow">
+        <input id="reference-query" type="search" name="q" th:value="${query}" maxlength="100" autocomplete="off">
+        <label for="reference-query" th:text="${searchLabel}">Find an entry</label>
+    </div>
+    <button class="btn btn--tonal" type="submit">Search</button>
+</form>
+</body>
+</html>

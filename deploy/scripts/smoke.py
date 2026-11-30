@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import http.cookiejar
+import re
 import secrets
 import sys
 import time
@@ -150,7 +151,7 @@ def run(base_url):
         body = response.read().decode("utf-8")
         if response.status != 200 or not response.geturl().endswith("/campaigns"):
             raise RuntimeError(f"Login did not reach the workspace: {response.geturl()}")
-        if "<h1>Campaigns</h1>" not in body:
+        if not re.search(r"<h1[^>]*>Campaigns</h1>", body):
             raise RuntimeError("The authenticated campaign list did not render.")
     print("Login and authenticated workspace passed.")
     verify_rests(opener, base_url)

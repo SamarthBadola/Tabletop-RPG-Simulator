@@ -1,0 +1,36 @@
+<!-- One house rule: its label, what it does, and its values as choices. Returned alone for htmx. -->
+<section xmlns:th="https://www.thymeleaf.org" class="card" th:id="${singleRow == true ? 'setting-row' : 'setting-' + row.definition.key}" th:fragment="row">
+    <div class="row row--between row--nowrap">
+        <h3 class="t-title-medium" th:text="${row.definition.label}">Setting</h3>
+        <span class="tag tag--attention" th:if="${row.definition.tier != null and row.definition.tier.name() == 'ASK_ON_FIRST_USE'}">Asks first</span>
+    </div>
+    <p class="muted t-body-medium" th:text="${row.definition.explanation}">What it does.</p>
+    <form class="stack stack--tight" th:action="@{/campaigns/{id}/settings/{key}/decisions(id=${campaign.id},key=${row.definition.key})}"
+          method="post" th:hx-post="@{/campaigns/{id}/settings/{key}/decisions(id=${campaign.id},key=${row.definition.key})}"
+          th:hx-target="'#' + ${singleRow == true ? 'setting-row' : 'setting-' + row.definition.key}"
+          hx-swap="outerHTML" hx-trigger="change">
+        <div th:replace="~{fragments/command :: envelope}"></div>
+        <fieldset class="group" th:unless="${row.definition.options.isEmpty()}">
+            <legend class="visually-hidden" th:text="${row.definition.label}">Value</legend>
+            <div class="chips">
+                <label class="chip-choice" th:each="option : ${row.definition.options}">
+                    <input type="radio" name="value" th:value="${option.key}" th:checked="${option.key == row.text()}">
+                    <span th:text="${option.value}">Value</span>
+                </label>
+            </div>
+        </fieldset>
+        <div class="field" th:if="${row.definition.options.isEmpty()}">
+            <input th:id="'value-' + ${row.definition.key}" name="value" th:value="${row.text()}" required>
+            <label th:for="'value-' + ${row.definition.key}">Value</label>
+        </div>
+        <div class="row">
+            <button class="btn btn--tonal btn--sm" type="submit">Save setting</button>
+            <span class="t-label-medium muted" th:text="${row.isDefault} ? 'Default' : |Decided by ${row.decidedBy} · ${row.decidedAt}|">Default</span>
+        </div>
+    </form>
+    <form th:unless="${row.isDefault}"
+          th:action="@{/campaigns/{id}/settings/{key}/resets(id=${campaign.id},key=${row.definition.key})}" method="post">
+        <div th:replace="~{fragments/command :: envelope}"></div>
+        <button class="btn btn--text btn--sm" type="submit">Return to default</button>
+    </form>
+</section>

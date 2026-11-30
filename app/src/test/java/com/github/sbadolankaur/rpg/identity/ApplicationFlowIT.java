@@ -1998,13 +1998,14 @@ class ApplicationFlowIT {
                 Long.class,
                 bard))
         .isEqualTo(3);
-    mockMvc
-        .perform(get(bardSheet).with(user("class-bard")))
-        .andExpect(status().isOk())
-        .andExpect(content().string(org.hamcrest.Matchers.containsString("Cutting Words")))
-        .andExpect(
-            content()
-                .string(org.hamcrest.Matchers.containsString("<dt>Initiative</dt><dd>3</dd>")));
+    var bardPage =
+        mockMvc
+            .perform(get(bardSheet).with(user("class-bard")))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Cutting Words")))
+            .andReturn();
+    assertThat(bardPage.getModelAndView().getModel().get("sheet"))
+        .hasFieldOrPropertyWithValue("initiative", 3);
 
     UUID paladin =
         createClassCharacter(

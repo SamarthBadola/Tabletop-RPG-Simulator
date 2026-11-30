@@ -163,7 +163,8 @@ public class Encounters {
                               content.find("monster", entry.monster()).orElseThrow().fields()),
                       entry.state().legendaryPoints(),
                       !MonsterTraits.effects(content, entry, "sunlight_sensitivity").isEmpty(),
-                      entry.state().inSunlight());
+                      entry.state().inSunlight(),
+                      entry.monster() != null);
                 })
             .toList();
     var players =
@@ -914,7 +915,8 @@ public class Encounters {
       List<String> forms,
       int legendaryPoints,
       boolean sunlightSensitive,
-      boolean inSunlight) {}
+      boolean inSunlight,
+      boolean monster) {}
 
   public record PlayerEvent(String type, String text, long gameSeconds, int round) {}
 }

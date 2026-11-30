@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Campaigns')}"></head>
+<body>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Campaigns')}"></header>
+<main id="main" class="page page--stack">
+    <div class="page-heading">
+        <h2 class="t-headline-small" th:text="${#lists.isEmpty(items)} ? 'Welcome' : 'Your campaigns'">Your campaigns</h2>
+        <div class="btn-row">
+            <a class="btn btn--tonal btn--sm" th:href="@{/join}">Join with a code</a>
+            <a class="btn" href="#new-campaign" th:unless="${#lists.isEmpty(items)}">New campaign</a>
+        </div>
+    </div>
+
+    <ul class="list-grid" th:unless="${#lists.isEmpty(items)}">
+        <li class="card" th:each="item : ${items}">
+            <div class="row row--between row--nowrap">
+                <h3 class="t-title-large" th:text="${item.name}">Campaign</h3>
+                <span class="tag" th:classappend="${item.role.name() == 'DM'} ? 'tag--primary'"
+                      th:text="${item.role.name() == 'DM'} ? 'DM' : 'Player'">DM</span>
+            </div>
+            <p th:unless="${item.sessionState.name() == 'NONE'}">
+                <span class="tag" th:classappend="${item.sessionState.name() == 'ACTIVE'} ? 'tag--primary' : (${item.sessionState.name() == 'PAUSED'} ? 'tag--attention')"
+                      th:text="${item.sessionState.name() == 'ACTIVE'} ? 'Session running' : (${item.sessionState.name() == 'PAUSED'} ? 'Paused' : 'Ended')">Session state</span>
+            </p>
+            <div class="btn-row">
+                <a class="btn" th:if="${item.role.name() == 'DM'}" th:href="@{/campaigns/{id}(id=${item.id})}">Open</a>
+                <a class="btn btn--tonal" th:if="${item.role.name() != 'DM' and item.sessionState.name() == 'ACTIVE'}"
+                   th:href="@{/campaigns/{id}(id=${item.id})}">Open the table</a>
+                <a class="btn btn--tonal" th:if="${item.role.name() != 'DM' and item.sessionState.name() != 'ACTIVE' and item.sessionState.name() != 'ENDED'}"
+                   th:href="@{/campaigns/{id}(id=${item.id})}">Open campaign</a>
+                <a class="btn btn--text" th:if="${item.role.name() != 'DM' and item.sessionState.name() == 'ENDED'}"
+                   th:href="@{/campaigns/{id}(id=${item.id})}">Open the record</a>
+            </div>
+        </li>
+    </ul>
+
+    <section class="empty card" th:if="${#lists.isEmpty(items)}" aria-labelledby="first-title">
+        <h3 id="first-title" class="t-title-large">Create your first campaign</h3>
+        <p class="muted">A campaign holds your players, characters, maps and sessions. Setup takes about a minute.</p>
+    </section>
+
+    <section id="new-campaign" class="card card--filled" aria-labelledby="new-title">
+        <h3 id="new-title" class="t-title-large">New campaign</h3>
+        <form class="field-group" th:action="@{/campaigns}" method="post">
+            <input type="hidden" name="formToken" th:value="${formToken}">
+            <div>
+                <div class="field">
+                    <input id="name" name="name" maxlength="80" required autocomplete="off">
+                    <label for="name">Campaign name</label>
+                </div>
+                <span class="support">You choose the rules and the content packs in the next step.</span>
+            </div>
+            <div class="btn-row">
+                <button class="btn" type="submit">Create campaign</button>
+            </div>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

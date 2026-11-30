@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Scenes')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Scenes', ctx=${campaign}, cid=${campaign.id}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='scenes', cid=${campaign.id})}"></nav>
+    <main id="main" class="page page--stack">
+        <div class="page-heading">
+            <h2 class="t-headline-small">Scenes and light</h2>
+            <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{id}(id=${campaign.id})}">Open campaign</a>
+        </div>
+        <section id="scene-list" class="stack" th:fragment="scene-list">
+            <ul class="list-grid">
+                <li class="card" th:each="scene : ${scenes}">
+                    <div class="row row--between row--nowrap">
+                        <h3 class="t-title-large" th:text="${scene.name}">Scene</h3>
+                        <span class="tag tag--primary" th:if="${scene.active}">Active scene</span>
+                    </div>
+                    <p class="t-body-medium muted" th:text="|Light: ${#strings.capitalize(#strings.toLowerCase(scene.light.name()))}|">Light: Bright</p>
+                    <div class="btn-row">
+                        <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{id}/scenes/{sid}(id=${campaign.id},sid=${scene.id})}">Scene rolls</a>
+                        <form th:unless="${scene.active}" th:action="@{/campaigns/{id}/scenes/{sid}/activations(id=${campaign.id},sid=${scene.id})}" method="post">
+                            <div th:replace="~{fragments/command :: envelope}"></div>
+                            <button class="btn btn--outlined btn--sm" type="submit">Activate scene</button>
+                        </form>
+                    </div>
+                    <details class="disclosure">
+                        <summary th:text="|Edit ${scene.name}|">Edit</summary>
+                        <form class="field-group" th:action="@{/campaigns/{id}/scenes/{sid}/edits(id=${campaign.id},sid=${scene.id})}" method="post">
+                            <div th:replace="~{fragments/command :: envelope}"></div>
+                            <div class="field">
+                                <input th:id="'name-' + ${scene.id}" name="name" th:value="${scene.name}" maxlength="80" required>
+                                <label th:for="'name-' + ${scene.id}">Name</label>
+                            </div>
+                            <div class="field">
+                                <textarea th:id="'notes-' + ${scene.id}" name="notes" maxlength="2000" th:text="${scene.notes}"></textarea>
+                                <label th:for="'notes-' + ${scene.id}">Private notes</label>
+                            </div>
+                            <div class="field">
+                                <select th:id="'light-' + ${scene.id}" name="light">
+                                    <option th:each="light : ${ {'BRIGHT', 'DIM', 'DARK'} }" th:value="${light}"
+                                            th:text="${#strings.capitalize(#strings.toLowerCase(light))}" th:selected="${light == scene.light.name()}"></option>
+                                </select>
+                                <label th:for="'light-' + ${scene.id}">Light</label>
+                            </div>
+                            <div class="btn-row"><button class="btn btn--tonal btn--sm" type="submit">Save scene</button></div>
+                        </form>
+                    </details>
+                </li>
+            </ul>
+            <section class="card card--filled" aria-labelledby="new-scene-title">
+                <h3 id="new-scene-title" class="t-title-medium">New scene</h3>
+                <form class="field-group" th:action="@{/campaigns/{id}/scenes(id=${campaign.id})}" method="post">
+                    <div th:replace="~{fragments/command :: envelope}"></div>
+                    <div class="field">
+                        <input id="scene-name" name="name" maxlength="80" required>
+                        <label for="scene-name">Name</label>
+                    </div>
+                    <div class="field">
+                        <textarea id="scene-notes" name="notes" maxlength="2000"></textarea>
+                        <label for="scene-notes">Private notes</label>
+                    </div>
+                    <div class="field">
+                        <select id="scene-light" name="light"><option value="BRIGHT">Bright</option><option value="DIM">Dim</option><option value="DARK">Dark</option></select>
+                        <label for="scene-light">Light</label>
+                    </div>
+                    <div class="btn-row"><button class="btn" type="submit">Create scene</button></div>
+                </form>
+            </section>
+        </section>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

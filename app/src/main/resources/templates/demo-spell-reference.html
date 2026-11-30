@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Spell reference')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Spell reference', cid=${campaignId}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='content', cid=${campaignId})}"></nav>
+    <main id="main" class="page page--narrow page--stack">
+        <div class="page-heading">
+            <h2 class="t-headline-small">Rules reference</h2>
+            <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{campaign}(campaign=${campaignId})}">Open campaign</a>
+        </div>
+        <th:block th:replace="~{fragments/reference :: tabs (active='spells')}"></th:block>
+        <th:block th:replace="~{fragments/reference :: search (searchAction=@{/campaigns/{campaign}/rules/spells(campaign=${campaignId})}, searchLabel='Find a spell')}"></th:block>
+        <p class="banner" th:if="${spells.isEmpty()}">No spells found.</p>
+        <div class="stack stack--tight">
+            <details class="card disclosure" th:each="spell : ${spells}">
+                <summary class="t-title-medium" th:text="${spell.name + ' · ' + (spell.level == 0 ? 'Cantrip' : 'Level ' + spell.level)}">Fireball · Level 3</summary>
+                <p class="t-body-medium" th:text="${spell.definition.fields.get('text')}">Text</p>
+                <p class="t-body-medium" th:if="${spell.definition.fields.containsKey('higherLevel')}" th:text="${spell.definition.fields.get('higherLevel')}">Higher levels</p>
+                <span class="tag">System Reference Document 5.1</span>
+            </details>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

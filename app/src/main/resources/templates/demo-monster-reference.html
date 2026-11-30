@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Monster reference')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Monster reference', cid=${campaignId}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='content', cid=${campaignId})}"></nav>
+    <main id="main" class="page page--narrow page--stack">
+        <div class="page-heading">
+            <h2 class="t-headline-small">Rules reference</h2>
+            <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{campaign}(campaign=${campaignId})}">Open campaign</a>
+        </div>
+        <th:block th:replace="~{fragments/reference :: tabs (active='monsters')}"></th:block>
+        <th:block th:replace="~{fragments/reference :: search (searchAction=@{/campaigns/{campaign}/rules/monsters(campaign=${campaignId})}, searchLabel='Find a monster')}"></th:block>
+        <p class="banner" th:if="${monsters.isEmpty()}">No monsters found.</p>
+        <div class="stack stack--tight">
+            <details class="card disclosure" th:each="monster : ${monsters}" th:with="challenge=${monster.fields.get('challenge')},scores=${monster.fields.get('abilities')}">
+                <summary class="t-title-medium" th:text="${monster.name}">Wolf</summary>
+                <div class="cols cols--even">
+                    <div class="stack">
+                        <div class="row row--between">
+                            <p class="t-body-medium muted" th:text="|${#strings.capitalize(monster.fields.get('size'))} ${monster.fields.get('type')}, ${monster.fields.get('alignment')}|">Medium beast</p>
+                            <div class="row">
+                                <span class="tag" th:text="${monster.packKey == 'srd-5.1' ? 'SRD 5.1' : monster.packKey}">SRD 5.1</span>
+                                <span class="tag tag--primary" th:text="|CR ${challenge.get('cr')}|">CR 1/4</span>
+                            </div>
+                        </div>
+                        <dl class="pairs">
+                            <div><dt>Armor class</dt><dd class="num" th:text="${monster.fields.get('ac').get('value')}">13</dd></div>
+                            <div><dt>Hit points</dt><dd class="num" th:text="|${monster.fields.get('hp').get('average')} (${monster.fields.get('hp').get('dice')})|">11 (2d8 + 2)</dd></div>
+                            <div><dt>Challenge</dt><dd class="num" th:text="|${challenge.get('cr')} (${challenge.get('xp')} XP)|">1/4 (50 XP)</dd></div>
+                        </dl>
+                        <div class="ability-grid" th:if="${scores != null}">
+                            <div class="ability" th:each="name : ${ {'str', 'dex', 'con', 'int', 'wis', 'cha'} }"
+                                 th:with="score=${scores.get(name)}">
+                                <span class="ability__name" th:text="${#strings.toUpperCase(name)}">STR</span>
+                                <span class="ability__mod num" th:text="${(score - 10) / 2 - ((score - 10) < 0 and (score - 10) % 2 != 0 ? 1 : 0)}">+1</span>
+                                <span class="ability__score num" th:text="${score}">12</span>
+                            </div>
+                        </div>
+                        <div th:each="group : ${#strings.arraySplit('traits,actions,bonusActions,reactions', ',')}" th:if="${monster.fields.get(group) != null}">
+                            <h3 class="t-title-small" th:text="${#strings.capitalize(#strings.replace(group, 'bonusActions', 'bonus actions'))}">Traits</h3>
+                            <p class="t-body-medium" th:each="entry : ${monster.fields.get(group)}"><strong th:text="${entry.get('name')}">Name</strong> <span th:text="${entry.get('text')}">Text</span></p>
+                        </div>
+                    </div>
+                    <div class="card card--filled" id="monster-image">
+                        <h3 class="t-title-medium">Token image</h3>
+                        <p class="t-body-small muted">One image serves every copy of this monster. Until one is uploaded, the token shows the monster's initials.</p>
+                        <form class="stack" method="post" enctype="multipart/form-data"
+                              th:action="@{/campaigns/{campaign}/monsters/{key}/images(campaign=${campaignId},key=${monster.key})}">
+                            <input type="hidden" name="_csrf" th:if="${_csrf != null}" th:value="${_csrf.token}">
+                            <input type="hidden" name="actionId" th:value="${actionId}">
+                            <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
+                            <div class="field">
+                                <input th:id="'file-' + ${monster.key}" type="file" name="file" accept="image/png,image/jpeg,image/webp" required>
+                                <label th:for="'file-' + ${monster.key}">Image (PNG, JPEG or WebP, up to 5 MB)</label>
+                            </div>
+                            <div class="btn-row"><button class="btn btn--tonal btn--sm" type="submit">Upload image</button></div>
+                        </form>
+                    </div>
+                </div>
+            </details>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>
