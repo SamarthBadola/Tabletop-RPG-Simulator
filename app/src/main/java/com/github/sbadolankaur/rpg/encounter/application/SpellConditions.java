@@ -481,9 +481,10 @@ final class SpellConditions {
   }
 
   static void afterDamage(Context context, UUID id, int amount) {
-    if (amount <= 0
-        || context.creature(id).vitals().health().state()
-            == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) return;
+    if (amount <= 0) return;
+    CombatAfflictions.afterDamage(context, id, amount);
+    if (context.creature(id).vitals().health().state()
+        == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) return;
     if (removeTriggered(
         context,
         id,

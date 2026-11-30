@@ -26,6 +26,7 @@ import com.github.sbadolankaur.rpg.engine.hazard.UnderwaterCombat;
 import com.github.sbadolankaur.rpg.engine.hazard.UnderwaterCombat.Effect;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources;
+import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind;
 import com.github.sbadolankaur.rpg.engine.kernel.CheckRules;
 import com.github.sbadolankaur.rpg.engine.kernel.D20Test;
 import com.github.sbadolankaur.rpg.engine.kernel.ProficiencyBonus;
@@ -192,6 +193,12 @@ public class CombatActions {
     var penalties = new ArrayList<>(sources.disadvantages());
     penalties.addAll(opponentSources.disadvantages());
     penalties.addAll(ownSources.disadvantages());
+    penalties.addAll(
+        CombatAfflictions.penalties(
+            context,
+            request.actor(),
+            RollKind.ATTACK,
+            weapon.ranged() ? Ability.DEX : Ability.STR));
     if (SpellConditions.chilledUndeadAttacksCaster(attacker, target)) penalties.add("Chill Touch");
     if (underwater == Effect.DISADVANTAGE) penalties.add(UnderwaterCombat.SOURCE_LABEL);
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
@@ -1236,7 +1243,7 @@ public class CombatActions {
                 CombatRolls.d20(
                     "Athletics",
                     first.skills().getOrDefault("athletics", first.abilities().get(Ability.STR)),
-                    checkSources(context, first, null).mode(),
+                    checkSources(context, first, null, Ability.STR).mode(),
                     context.random());
             String defense = form.acrobatics() ? "acrobatics" : "athletics";
             Ability ability = form.acrobatics() ? Ability.DEX : Ability.STR;
@@ -1244,7 +1251,7 @@ public class CombatActions {
                 CombatRolls.d20(
                     defense,
                     second.skills().getOrDefault(defense, second.abilities().get(ability)),
-                    checkSources(context, second, null).mode(),
+                    checkSources(context, second, null, ability).mode(),
                     context.random());
             context.dice("Contest", form.actor(), check);
             context.dice("Contest defense", form.target(), opposed);
@@ -1406,6 +1413,9 @@ public class CombatActions {
         var authored = CombatEffects.rollSources(context, creature, "save", "holder", null, null);
         var saveAdvantages = new ArrayList<>(authored.advantages());
         var savePenalties = new ArrayList<>(authored.disadvantages());
+        if (form.save())
+          savePenalties.addAll(
+              CombatAfflictions.penalties(context, subject, RollKind.SAVING_THROW, form.ability()));
         if (dodge) saveAdvantages.add("Dodge");
         if (selectedMode == RollMode.ADVANTAGE) saveAdvantages.add("Spell");
         if (selectedMode == RollMode.DISADVANTAGE || disadvantaged.contains(subject))
@@ -1418,7 +1428,8 @@ public class CombatActions {
         var sources =
             form.save()
                 ? new AdvantageSources(saveAdvantages, savePenalties)
-                : assistedCheck(context, creature, form.skill(), form.fearSourceVisible());
+                : assistedCheck(
+                    context, creature, form.ability(), form.skill(), form.fearSourceVisible());
         // Keen senses: advantage on a Perception check that relies on the named sense (RS-MON-029).
         if (form.sense() != null && "perception".equals(form.skill()) && !form.save()) {
           boolean keen =
@@ -1545,7 +1556,7 @@ public class CombatActions {
               CombatRolls.d20(
                   "Medicine",
                   helper.skills().getOrDefault("medicine", helper.abilities().get(Ability.WIS)),
-                  checkSources(context, helper, "medicine").mode(),
+                  checkSources(context, helper, "medicine", Ability.WIS).mode(),
                   context.random());
           context.dice("Stabilize", form.actor(), roll);
           boolean success =
@@ -1579,8 +1590,12 @@ public class CombatActions {
   }
 
   private static AdvantageSources assistedCheck(
-      Context context, Creature creature, String skill, boolean fearSourceVisible) {
-    var sources = checkSources(context, creature, skill);
+      Context context,
+      Creature creature,
+      Ability ability,
+      String skill,
+      boolean fearSourceVisible) {
+    var sources = checkSources(context, creature, skill, ability);
     var bonuses = new ArrayList<>(sources.advantages());
     var penalties = new ArrayList<>(sources.disadvantages());
     if (fearSourceVisible && creature.conditions().contains("srd-5.1:frightened"))
@@ -1603,9 +1618,13 @@ public class CombatActions {
     return new AdvantageSources(bonuses, penalties);
   }
 
-  static AdvantageSources checkSources(Context context, Creature creature, String skill) {
+  static AdvantageSources checkSources(
+      Context context, Creature creature, String skill, Ability ability) {
     var authored = CombatEffects.rollSources(context, creature, "check", "holder", null, null);
     var penalties = new ArrayList<>(authored.disadvantages());
+    penalties.addAll(
+        CombatAfflictions.penalties(
+            context, creature.entry().id(), RollKind.ABILITY_CHECK, ability));
     if (creature.conditions().contains("srd-5.1:poisoned")) penalties.add("Poisoned");
     if (Exhaustion.disadvantagesChecks(creature.vitals().exhaustion())) penalties.add("Exhaustion");
     if ("stealth".equals(skill) && creature.noisyArmor()) penalties.add("Armor");

@@ -10,10 +10,12 @@ import com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Choice
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
+import com.github.sbadolankaur.rpg.engine.affliction.AfflictionDefinitions;
 import com.github.sbadolankaur.rpg.engine.affliction.Afflictions;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Event;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.time.Instant;
@@ -143,6 +145,27 @@ public final class CombatAfflictions {
             null);
     return Boolean.TRUE.equals(
         CombatActions.resolveCheck(context, save, true).getFirst().get("success"));
+  }
+
+  static List<String> penalties(Context context, UUID target, RollKind roll, Ability ability) {
+    return AfflictionDefinitions.penalties(
+        context.content, context.afflictions(target).values(), context.seconds, roll, ability);
+  }
+
+  static void afterDamage(Context context, UUID target, int damage) {
+    for (var instance :
+        context.afflictions(target).values().stream()
+            .sorted(java.util.Comparator.comparing(Affliction::id))
+            .toList()) {
+      if (!AfflictionDefinitions.endsOnDamage(context.content, instance, context.seconds, damage))
+        continue;
+      var ended = instance.ended(context.seconds, Affliction.DAMAGED);
+      context.affliction(target, ended);
+      CombatEffects.removeAfflictionEffects(context, context.creature(target), ended.id());
+      context.dm(
+          "AfflictionEnded",
+          Map.of("combatantId", target, "afflictionId", ended.id(), "reason", ended.endReason()));
+    }
   }
 
   static List<Event> expire(Context context) {

@@ -2036,6 +2036,97 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void anAuthoredAfflictionPenalizesOnlyTheNamedChecksAndShowsItsFlagToTheOwner() throws Exception {
+    var bout = combatFixture(true);
+    forceCombatDice(19, 8, 15, 3, 14, 2, 11, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/afflictions", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("definitionKey", "step7-test:practice-paranoia")
+                .param("source", "Practice chamber")
+                .param("durationSeconds", "5"))
+        .andExpect(status().isSeeOther());
+    String path = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    String flag = "Feels watched even when alone.";
+    for (var viewer : List.of("combat-one", "combat-dm")) {
+      mockMvc
+          .perform(get(path).with(user(viewer)))
+          .andExpect(status().isOk())
+          .andExpect(content().string(org.hamcrest.Matchers.containsString(flag)))
+          .andExpect(content().string(org.hamcrest.Matchers.containsString("5 seconds left")));
+    }
+    mockMvc
+        .perform(get(path).with(user("combat-two")))
+        .andExpect(status().isForbidden())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(flag))));
+    assertThat(afflictionCheck(bout, "wis")).isEqualTo("DISADVANTAGE");
+    assertThat(afflictionCheck(bout, "cha")).isEqualTo("DISADVANTAGE");
+    assertThat(afflictionCheck(bout, "dex")).isEqualTo("NORMAL");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    assertThat(afflictionCheck(bout, "wis")).isEqualTo("NORMAL");
+  }
+
+  private String afflictionCheck(CombatFixture bout, String ability) throws Exception {
+    var check =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/ability-checks", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("subjectIds", bout.first().toString())
+                        .param("ability", ability))
+                .andExpect(status().isOk())
+                .andReturn());
+    return check.path("outcomes").get(0).path("roll").path("mode").asString();
+  }
+
+  @Test
+  void anAuthoredDamageTriggerEndsOnlyItsParalysisAndOnlyAfterItsPredicatePasses()
+      throws Exception {
+    var bout = combatFixture(true);
+    forceCombatDice(19, 8, 1, 3);
+    submitBout(bout, "/start");
+    var applied =
+        result(
+                mockMvc
+                    .perform(
+                        combatAction(bout.url() + "/afflictions", bout.id())
+                            .header("HX-Request", "true")
+                            .param("targetId", bout.first().toString())
+                            .param("definitionKey", "step7-test:practice-paralysis")
+                            .param("source", "Practice chamber")
+                            .param("durationSeconds", "20"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("affliction");
+    UUID id = UUID.fromString(applied.path("afflictionId").asString());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/falls", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("distanceFeet", "10"))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:paralyzed");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/falls", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("distanceFeet", "10"))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:paralyzed");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT end_reason FROM affliction WHERE id = ?", String.class, id))
+        .isEqualTo("DAMAGED");
+  }
+
+  @Test
   void aManualClockJumpExpiresCharacterAfflictionsAfterCombat() throws Exception {
     var bout = combatFixture(true);
     forceCombatDice(19, 8);

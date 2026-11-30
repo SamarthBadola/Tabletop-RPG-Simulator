@@ -27,8 +27,59 @@
           "items": {
             "$ref": "common.schema.json#/$defs/effect"
           },
-          "minItems": 1,
           "x-visibility": "dm"
+        },
+        "rollModifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rollKind": {
+                "$ref": "vocabulary.json#/$defs/rollKind",
+                "x-visibility": "dm"
+              },
+              "ability": {
+                "$ref": "vocabulary.json#/$defs/ability",
+                "x-visibility": "dm"
+              },
+              "mode": {
+                "const": "DISADVANTAGE",
+                "x-visibility": "dm"
+              }
+            },
+            "required": ["rollKind", "mode"],
+            "additionalProperties": false
+          },
+          "x-visibility": "dm"
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "$ref": "vocabulary.json#/$defs/trigger",
+                "const": "AFTER_DAMAGE_TAKEN",
+                "x-visibility": "dm"
+              },
+              "when": {
+                "$ref": "common.schema.json#/$defs/predicate",
+                "x-visibility": "dm"
+              },
+              "endsInstance": {
+                "const": "DAMAGED",
+                "x-visibility": "dm"
+              }
+            },
+            "required": ["point", "endsInstance"],
+            "additionalProperties": false
+          },
+          "x-visibility": "dm"
+        },
+        "flags": {
+          "type": "array",
+          "items": {"$ref": "common.schema.json#/$defs/text"},
+          "x-visibility": "revealed"
         },
         "duration": {
           "oneOf": [

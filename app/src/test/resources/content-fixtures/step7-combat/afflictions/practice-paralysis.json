@@ -5,5 +5,8 @@
   "afflictionKind": "MADNESS_SHORT",
   "text": "A timed condition for encounter tests.",
   "effects": [{"type":"condition","condition":"srd-5.1:paralyzed"}],
+  "triggers": [
+    {"point":"AFTER_DAMAGE_TAKEN","when":"damage_taken > 1","endsInstance":"DAMAGED"}
+  ],
   "duration": {"kind":"CLOCK","amount":"1d10","seconds":60}
 }

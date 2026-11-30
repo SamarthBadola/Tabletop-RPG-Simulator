@@ -40,7 +40,12 @@ final class CombatStealth {
         CombatRolls.d20(
             "Stealth",
             hider.skills().getOrDefault("stealth", hider.abilities().get(Ability.DEX)),
-            CombatActions.checkSources(context, hider, "stealth").mode(),
+            CombatActions.checkSources(
+                    context,
+                    hider,
+                    "stealth",
+                    com.github.sbadolankaur.rpg.engine.kernel.Ability.DEX)
+                .mode(),
             context.random());
     var hidden = new TreeSet<UUID>();
     var ties = new TreeSet<UUID>();
@@ -53,7 +58,12 @@ final class CombatStealth {
       int passive =
           CheckRules.passive(
               observer.passivePerceptionBonus(),
-              CombatActions.checkSources(context, observer, "perception").mode());
+              CombatActions.checkSources(
+                      context,
+                      observer,
+                      "perception",
+                      com.github.sbadolankaur.rpg.engine.kernel.Ability.WIS)
+                  .mode());
       if (canSee || passive > roll.total()) noticed.add(observerId);
       else if (passive == roll.total()) ties.add(observerId);
       else hidden.add(observerId);

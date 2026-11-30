@@ -24,15 +24,19 @@ import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.CombatMe
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.AnswerKind;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.ReactionAnswer;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.ReactionView;
+import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.engine.affliction.AfflictionDefinitions;
 import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
+import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind;
 import com.github.sbadolankaur.rpg.engine.kernel.D20Test;
 import com.github.sbadolankaur.rpg.engine.light.LightScene;
 import com.github.sbadolankaur.rpg.engine.light.LightSpot;
@@ -73,6 +77,7 @@ public class SceneRolls {
   private final EncounterCommands combat;
   private final CampaignSpellcasting spellbook;
   private final EncounterStore encounters;
+  private final AfflictionStore afflictions;
   private final ReactionStore reactions;
   private final CommandStore receipts;
   private final EncounterDice random;
@@ -89,6 +94,7 @@ public class SceneRolls {
       EncounterCommands combat,
       CampaignSpellcasting spellbook,
       EncounterStore encounters,
+      AfflictionStore afflictions,
       ReactionStore reactions,
       CommandStore receipts,
       EncounterDice random,
@@ -103,6 +109,7 @@ public class SceneRolls {
     this.combat = combat;
     this.spellbook = spellbook;
     this.encounters = encounters;
+    this.afflictions = afflictions;
     this.reactions = reactions;
     this.receipts = receipts;
     this.random = random;
@@ -124,6 +131,7 @@ public class SceneRolls {
                 campaign, actor, request.perceivedCharacterId(), "perceivedCharacterId");
           }
           var overrides = scenes.lightOverrides(scene);
+          var content = campaigns.contentFor(campaign, actor);
 
           var subjects =
               request.subjectIds().stream()
@@ -134,6 +142,7 @@ public class SceneRolls {
                               actor,
                               id,
                               request,
+                              content,
                               clock.gameSeconds(),
                               location.lighting(),
                               overrides.get(
@@ -428,6 +437,7 @@ public class SceneRolls {
       UUID actor,
       UUID id,
       Test request,
+      ContentSet content,
       long seconds,
       LightScene lighting,
       PlayStore.Light override) {
@@ -473,7 +483,14 @@ public class SceneRolls {
             request.lightModifier() == null
                 ? SightPerception.DmModifier.NONE
                 : request.lightModifier());
-    boolean penalized = disadvantage || modifier.disadvantage();
+    var penalties =
+        AfflictionDefinitions.penalties(
+            content,
+            afflictions.forCharacter(campaign, id).values(),
+            seconds,
+            request.save() ? RollKind.SAVING_THROW : RollKind.ABILITY_CHECK,
+            request.ability());
+    boolean penalized = disadvantage || modifier.disadvantage() || !penalties.isEmpty();
     Integer passive =
         request.ability() == Ability.WIS && "perception".equals(request.skill())
             ? 10 + bonus - (penalized ? SightPerception.PASSIVE_REDUCTION : 0)

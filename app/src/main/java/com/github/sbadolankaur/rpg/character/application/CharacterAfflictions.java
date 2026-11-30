@@ -1,0 +1,11 @@
+package com.github.sbadolankaur.rpg.character.application;
+
+import com.github.sbadolankaur.rpg.engine.content.ContentSet;
+import java.util.List;
+import java.util.UUID;
+
+public interface CharacterAfflictions {
+  List<Line> forCharacter(UUID campaign, UUID character, ContentSet content, long seconds);
+
+  record Line(String name, String text, List<String> flags, Long timeLeft, boolean suppressed) {}
+}

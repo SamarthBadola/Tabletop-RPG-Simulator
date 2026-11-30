@@ -501,6 +501,14 @@ public class Encounters {
   }
 
   static int initiative(Context context, UUID id, int modifier, RollMode mode) {
+    var penalties =
+        CombatAfflictions.penalties(
+            context,
+            id,
+            com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind.INITIATIVE,
+            com.github.sbadolankaur.rpg.engine.kernel.Ability.DEX);
+    if (!penalties.isEmpty())
+      mode = mode == RollMode.ADVANTAGE ? RollMode.NORMAL : RollMode.DISADVANTAGE;
     var roll = CombatRolls.d20("Initiative modifier", modifier, mode, context.random());
     context.dice("Initiative", id, roll);
     context.recharge(
@@ -879,6 +887,13 @@ public class Encounters {
   static void resolveDeathSave(Context context, CombatRoster.Creature creature) {
     RollMode mode =
         Exhaustion.disadvantagesAttacksAndSaves(creature.vitals().exhaustion())
+                || !CombatAfflictions.penalties(
+                        context,
+                        creature.entry().id(),
+                        com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind
+                            .DEATH_SAVE,
+                        null)
+                    .isEmpty()
             ? RollMode.DISADVANTAGE
             : RollMode.NORMAL;
     if (creature.vitals().inspiration() != null) context.preflight(List.of("rollDecisionInfo"));

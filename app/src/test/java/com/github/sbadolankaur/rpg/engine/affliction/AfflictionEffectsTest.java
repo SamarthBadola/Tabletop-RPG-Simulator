@@ -289,8 +289,13 @@ class AfflictionEffectsTest {
 
     for (var ability : List.of(Ability.STR, Ability.DEX)) {
       for (var kind : RollKind.values()) {
+        var expected =
+            switch (kind) {
+              case ATTACK, ABILITY_CHECK, SAVING_THROW -> RollMode.DISADVANTAGE;
+              case DAMAGE, INITIATIVE, DEATH_SAVE -> RollMode.NORMAL;
+            };
         assertThat(AdvantageSources.resolve(sources, kind, ability, Set.of()).mode())
-            .isEqualTo(RollMode.DISADVANTAGE);
+            .isEqualTo(expected);
       }
     }
     assertThat(

@@ -30,6 +30,18 @@
         <ul><li th:each="line : ${sheet.armorBreakdown.lines}"
                 th:text="|${line.label} ${line.amount}|"></li></ul>
     </details>
+    <section th:if="${afflictions != null and !afflictions.isEmpty()}">
+        <h2>Afflictions</h2>
+        <article th:each="affliction : ${afflictions}">
+            <h3 th:text="${affliction.name}"></h3>
+            <p th:if="${affliction.suppressed}">Suppressed</p>
+            <p th:unless="${affliction.text.isBlank()}" th:text="${affliction.text}"></p>
+            <p th:if="${affliction.timeLeft != null}" th:text="|${affliction.timeLeft} seconds left|"></p>
+            <ul th:unless="${affliction.flags.isEmpty()}">
+                <li th:each="flag : ${affliction.flags}" th:text="${flag}"></li>
+            </ul>
+        </article>
+    </section>
     <h2>Abilities and saves</h2>
     <table><thead><tr><th>Ability</th><th>Score</th><th>Modifier</th><th>Save</th></tr></thead>
     <tbody><tr th:each="entry : ${sheet.abilities}">

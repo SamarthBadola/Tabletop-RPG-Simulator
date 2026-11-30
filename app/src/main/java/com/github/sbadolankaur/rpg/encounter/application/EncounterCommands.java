@@ -957,6 +957,7 @@ public class EncounterCommands {
     final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private final Map<UUID, Creature> profiles = new HashMap<>();
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
+    private final Map<UUID, Map<UUID, Affliction>> pendingAfflictions = new HashMap<>();
     private final Map<UUID, Map<Integer, Integer>> pendingSlots = new HashMap<>();
     private final Map<UUID, SpellPayment> baseSpellPayments = new LinkedHashMap<>();
     private final Map<UUID, SpellPayment> paidSpells = new LinkedHashMap<>();
@@ -1035,6 +1036,7 @@ public class EncounterCommands {
       writes.forEach(Runnable::run);
       writes.clear();
       pendingVitals.clear();
+      pendingAfflictions.clear();
       pendingSlots.clear();
       baseSpellPayments.clear();
       materialBefore.clear();
@@ -1099,6 +1101,7 @@ public class EncounterCommands {
 
     void addAffliction(UUID target, String source, Affliction affliction) {
       var entry = entries.get(target);
+      noteAffliction(target, affliction);
       write(() -> afflictions.insert(target, entry.character(), source, affliction));
     }
 
@@ -1427,13 +1430,23 @@ public class EncounterCommands {
     }
 
     Map<UUID, Affliction> afflictions(UUID combatant) {
-      return scene
-          ? afflictions.forCharacter(table.campaign(), combatant)
-          : afflictions.forCombatant(combatant);
+      return pendingAfflictions.computeIfAbsent(
+          combatant,
+          id ->
+              scene
+                  ? afflictions.forCharacter(table.campaign(), id)
+                  : afflictions.forCombatant(id));
+    }
+
+    private void noteAffliction(UUID combatant, Affliction instance) {
+      var current = new HashMap<>(afflictions(combatant));
+      current.put(instance.id(), instance);
+      pendingAfflictions.put(combatant, Map.copyOf(current));
     }
 
     void affliction(UUID combatant, Affliction affliction) {
       remember(combatant);
+      noteAffliction(combatant, affliction);
       if (scene)
         write(() -> afflictions.updateForCharacter(table.campaign(), combatant, affliction));
       else write(() -> afflictions.update(combatant, affliction));
