@@ -26,9 +26,9 @@
                             <p class="t-label-large muted" th:if="${sessionResult == null && gameSession != null}"
                                th:attr="data-session-id=${gameSession.id}" th:text="|Session ${gameSession.number}|">Session 7</p>
                             <p class="t-headline-small"
-                               th:if="${sessionResult != null}" th:text="${sessionResult.path('state').asString()}">ACTIVE</p>
+                               th:if="${sessionResult != null}" th:text="${sessionResult.path('state').asString() == 'ACTIVE' ? 'Running' : (sessionResult.path('state').asString() == 'PAUSED' ? 'Paused' : 'Ended')}">Running</p>
                             <p class="t-headline-small"
-                               th:if="${sessionResult == null && gameSession != null}" th:text="${gameSession.state}">ACTIVE</p>
+                               th:if="${sessionResult == null && gameSession != null}" th:text="${gameSession.state.name() == 'ACTIVE' ? 'Running' : (gameSession.state.name() == 'PAUSED' ? 'Paused' : 'Ended')}">Running</p>
                             <p class="t-headline-small" th:if="${sessionResult == null && gameSession == null}">No session has started.</p>
                             <p class="t-body-medium muted" th:if="${sessionResult != null}">Started <time th:text="${sessionResult.path('startedAt').asString()}">19:40</time></p>
                             <p class="t-body-medium muted" th:if="${sessionResult == null && gameSession != null}">Started <time th:text="${gameSession.startedAt}">19:40</time></p>
@@ -74,12 +74,12 @@
                     <p class="t-body-medium" th:if="${recap.acting != null}" th:text="|${recap.acting}'s turn|">Mira's turn</p>
                     <p class="t-body-medium" th:if="${scene != null}" th:text="${scene.name}">Scene</p>
                     <p class="t-body-medium muted" th:if="${isDm && scene != null}" th:text="${scene.notes}">Notes</p>
-                    <ul class="list" id="event-log" role="log" aria-live="polite" aria-label="Recent events">
+                    <div role="log" aria-live="polite" aria-label="Recent events"><ul class="list" id="event-log">
                         <li th:each="event : ${events}">
                             <span class="list__main t-body-medium" th:text="${event.text != null ? event.text : event.type}">Event</span>
                             <span class="t-label-medium muted num" th:text="|${event.gameSeconds} s|">0 s</span>
                         </li>
-                    </ul>
+                    </ul></div>
                 </section>
             </div>
 

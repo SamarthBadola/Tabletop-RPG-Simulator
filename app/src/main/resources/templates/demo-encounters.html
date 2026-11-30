@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Encounters')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Encounters', cid=${campaignId}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='encounters', cid=${campaignId})}"></nav>
+    <main id="main" class="page page--stack">
+        <div class="page-heading">
+            <h2 class="t-headline-small">Encounters</h2>
+            <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{id}(id=${campaignId})}">Open campaign</a>
+        </div>
+        <div class="cols">
+            <section class="card" aria-labelledby="list-title">
+                <h3 id="list-title" class="t-title-medium">Your encounters</h3>
+                <section class="empty" th:if="${encounters.isEmpty()}">
+                    <p class="t-title-medium">No encounters yet.</p>
+                    <p class="muted">Create an encounter, add monsters and characters, then start it.</p>
+                </section>
+                <ul class="list" th:unless="${encounters.isEmpty()}">
+                    <li th:each="encounter : ${encounters}">
+                        <div class="list__main">
+                            <a class="list__title" th:href="@{/campaigns/{id}/encounters/{encounter}(id=${campaignId},encounter=${encounter.id})}"
+                               th:text="${encounter.name}">Goblin ambush</a>
+                        </div>
+                        <span class="tag" th:classappend="${encounter.phase.name() == 'ACTIVE'} ? 'tag--primary'"
+                              th:text="${#strings.capitalize(#strings.toLowerCase(encounter.phase.name()))}">Setup</span>
+                    </li>
+                </ul>
+            </section>
+            <section class="card card--filled" aria-labelledby="new-title">
+                <h3 id="new-title" class="t-title-medium">New encounter</h3>
+                <form class="field-group" th:action="@{/campaigns/{id}/encounters(id=${campaignId})}" method="post">
+                    <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                    <div class="field">
+                        <input id="encounter-name" name="name" required maxlength="80" autocomplete="off">
+                        <label for="encounter-name">Encounter name</label>
+                    </div>
+                    <label class="choice"><input type="checkbox" name="inLair" value="true">This encounter is in a monster's lair</label>
+                    <div class="btn-row"><button class="btn" type="submit">Create encounter</button></div>
+                </form>
+            </section>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

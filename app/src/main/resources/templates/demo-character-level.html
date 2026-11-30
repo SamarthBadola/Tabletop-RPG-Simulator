@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
 <head th:replace="~{fragments/shell :: head (pageTitle='Level up')}"></head>
 <body class="player">
-<a th:replace="~{fragments/shell :: skip}"></a>
+<a th:replace="~{fragments/shell :: skip (skipTarget='level-wizard')}"></a>
 <header th:replace="~{fragments/shell :: header (heading='Level up', cid=${campaignId})}"></header>
 <th:block th:with="stepNo=${levelStep == 'class' ? 1 : (levelStep == 'hit-points' ? 2 : (levelStep == 'ability-scores' ? 3 : 4))},
                    stepName=${levelStep == 'class' ? 'Class and features' : (levelStep == 'hit-points' ? 'Hit points' : (levelStep == 'ability-scores' ? 'Ability scores' : 'Review'))}">

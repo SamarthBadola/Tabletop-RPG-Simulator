@@ -502,3 +502,218 @@ html {
     gap: var(--space-4);
     align-items: start;
 }
+
+/* Combat workspace: initiative, the acting panel and the log (SCR-DM-010). The map area joins in Step 14. */
+.workspace {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.combat-grid {
+    display: grid;
+    grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr) minmax(17rem, 24rem);
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.combat-center {
+    min-width: 0;
+}
+
+@media (max-width: 1279px) {
+    .combat-grid {
+        grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+    }
+
+    .combat-grid > #log {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 767px) {
+    .combat-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.initiative {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.initiative__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container);
+}
+
+.initiative__item.is-acting {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    outline: 2px solid var(--md-sys-color-primary);
+}
+
+.initiative__item.is-acting .list__meta {
+    color: inherit;
+}
+
+.initiative__lair {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    background: var(--md-sys-color-tertiary-container);
+    color: var(--md-sys-color-on-tertiary-container);
+}
+
+.initiative__lair .list__meta {
+    color: inherit;
+}
+
+/* Command forms in the acting panel: plain label and control pairs, styled to match the fields. */
+.cmd {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.cmd label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--type-label-medium);
+    letter-spacing: var(--track-label-medium);
+}
+
+.cmd label:has(> input[type="checkbox"]),
+.cmd label:has(> input[type="radio"]) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 2.5rem;
+    color: var(--md-sys-color-on-surface);
+    font: var(--type-body-medium);
+    letter-spacing: var(--track-body-medium);
+}
+
+.cmd input[type="checkbox"],
+.cmd input[type="radio"] {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: var(--md-sys-color-primary);
+}
+
+.cmd input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.cmd select,
+.cmd textarea {
+    min-height: 2.5rem;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--shape-xs);
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    font: var(--type-body-medium);
+}
+
+.cmd select[multiple] {
+    min-height: 6rem;
+    padding: var(--space-1) var(--space-2);
+}
+
+.cmd input:focus-visible,
+.cmd select:focus-visible,
+.cmd textarea:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 1px;
+}
+
+.cmd fieldset {
+    margin: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--shape-md);
+}
+
+.cmd legend {
+    padding: 0 var(--space-2);
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--type-label-large);
+}
+
+.cmd .btn {
+    align-self: flex-start;
+}
+
+:where(.card) > h2,
+:where(.card) > h3 {
+    font: var(--type-title-medium);
+    letter-spacing: var(--track-title-medium);
+}
+
+.events {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.events > li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container);
+    font: var(--type-body-medium);
+    letter-spacing: var(--track-body-medium);
+}
+
+.payload {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    overflow-x: auto;
+    border-radius: var(--shape-sm);
+    background: var(--md-sys-color-surface-container-highest);
+    font: 0.75rem/1.25rem ui-monospace, "SFMono-Regular", Consolas, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* One command of the acting panel, closed until it is needed. */
+details.action {
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container);
+}
+
+details.action > summary {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    padding: 0 var(--space-4);
+    font: var(--type-title-small);
+    letter-spacing: var(--track-label-large);
+    cursor: pointer;
+}
+
+details.action[open] > summary {
+    color: var(--md-sys-color-primary);
+}
+
+details.action > form.cmd {
+    padding: 0 var(--space-4) var(--space-4);
+    border-top: 0;
+}

@@ -53,7 +53,7 @@
     <span class="app-header__clock" th:if="${clockText != null}" th:text="${clockText}">Day 1, 08:00</span>
     <details class="account" th:fragment="account">
         <summary class="avatar" th:attr="aria-label='Account menu for ' + ${viewerName}"
-                 th:text="${viewerName != null ? #strings.toUpperCase(#strings.substring(viewerName, 0, viewerName.length() > 1 ? 2 : 1)) : '?'}">SB</summary>
+                 th:text="${viewerName != null ? #strings.toUpperCase(#strings.substring(viewerName, 0, viewerName.length() > 1 ? 2 : 1)) : 'Me'}">SB</summary>
         <div class="account__panel">
             <p class="account__who" th:if="${viewerName != null}" th:text="'Signed in as ' + ${viewerName}">Signed in as</p>
             <a th:href="@{/campaigns}">My campaigns</a>
@@ -98,7 +98,7 @@
        th:attr="aria-current=${navActive == 'characters'} ? 'page'">Characters</a>
 </nav>
 
-<a class="skip-link" href="#main" th:fragment="skip">Skip to the main content</a>
+<a class="skip-link" href="#main" th:fragment="skip" th:href="${skipTarget != null} ? '#' + ${skipTarget} : '#main'">Skip to the main content</a>
 
 <!-- Footer link to help and the rules attribution, the same place on every authenticated page. -->
 <footer class="site-footer" th:fragment="footer">

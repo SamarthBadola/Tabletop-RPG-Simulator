@@ -8,7 +8,7 @@
     <section class="card" aria-labelledby="hello">
         <h2 id="hello" class="t-title-large">Welcome, <span th:text="${user.displayName}">Player</span></h2>
         <p class="muted">Signed in as <strong th:text="${user.username}">username</strong>.</p>
-        <p class="banner banner--success" th:if="${user.instanceAdmin}">This account is the instance administrator.</p>
+        <p class="banner banner--success" th:if="${user.instanceAdmin}">Instance administrator account is ready.</p>
         <div class="btn-row">
             <a class="btn" th:href="@{/campaigns}">Open my campaigns</a>
             <a class="btn btn--tonal" th:href="@{/join}">Join with a code</a>

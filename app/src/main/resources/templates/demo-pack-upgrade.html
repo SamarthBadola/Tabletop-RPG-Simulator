@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Content packs')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Content packs', cid=${campaignId}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='content', cid=${campaignId})}"></nav>
+    <main id="main" class="page page--narrow page--stack">
+        <div class="page-heading">
+            <h2 class="t-headline-small">Content packs</h2>
+            <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{id}(id=${campaignId})}">Open campaign</a>
+        </div>
+        <section id="pack-list" class="card" th:fragment="pack-list" aria-labelledby="packs-title">
+            <h3 id="packs-title" class="t-title-medium">Packs in this campaign</h3>
+            <ul class="list">
+                <li th:each="pack : ${versions}">
+                    <div class="list__main">
+                        <span class="list__title">SRD 5.1</span>
+                        <span class="list__meta" th:text="|Version ${pack.version}|">Version 0.6.0</span>
+                    </div>
+                    <span class="tag" th:classappend="${pack.enabled} ? 'tag--primary'" th:text="${pack.enabled ? 'Enabled' : 'Available'}">Enabled</span>
+                    <form th:if="${pack.enabled and pack.version != currentVersion}"
+                          th:action="@{/campaigns/{id}/packs/{pack}/reviews(id=${campaignId},pack=${pack.id})}" method="post">
+                        <input type="hidden" name="action" value="upgrade">
+                        <input type="hidden" name="targetVersion" th:value="${currentVersion}">
+                        <button class="btn btn--tonal btn--sm" type="submit">Review upgrade</button>
+                    </form>
+                </li>
+            </ul>
+        </section>
+        <section id="pack-review" class="card" th:fragment="pack-review" th:if="${review != null}" aria-labelledby="review-title">
+            <h3 id="review-title" class="t-title-large" th:text="|Upgrade to ${review.targetVersion}|">Upgrade</h3>
+            <ul class="stack stack--tight" th:unless="${#lists.isEmpty(review.blockers)}">
+                <li class="banner banner--danger" th:each="issue : ${review.blockers}" th:text="${issue}">Blocker</li>
+            </ul>
+            <form class="stack" th:if="${review.blockers.isEmpty()}"
+                  th:action="@{/campaigns/{id}/packs/{pack}/upgrades(id=${campaignId},pack=${review.source})}" method="post">
+                <input type="hidden" name="actionId" th:value="${actionId}">
+                <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
+                <input type="hidden" name="reviewHash" th:value="${review.hash}">
+                <input type="hidden" name="targetVersion" th:value="${review.targetVersion}">
+                <p class="muted" th:if="${review.groups.isEmpty()}">Existing definitions are unchanged.</p>
+                <fieldset class="group card card--filled" th:each="group : ${review.groups}">
+                    <legend class="t-title-small" th:text="${group.key}">Group</legend>
+                    <ul class="list"><li th:each="key : ${group.value}" th:text="${key}">key</li></ul>
+                    <label class="choice"><input type="checkbox" name="confirmGroups" th:value="${group.key}" required>Acknowledge these changes</label>
+                </fieldset>
+                <div class="btn-row"><button class="btn" type="submit">Confirm upgrade</button></div>
+            </form>
+        </section>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

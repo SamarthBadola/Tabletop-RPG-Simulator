@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
 <head th:replace="~{fragments/shell :: head (pageTitle=${sheet.name})}"></head>
 <body th:class="${sheet.dm} ? 'dm' : 'player'">
-<a th:replace="~{fragments/shell :: skip}"></a>
+<a th:replace="~{fragments/shell :: skip (skipTarget='sheet')}"></a>
 <header th:replace="~{fragments/shell :: header (heading=${sheet.name}, cid=${campaignId}, dm=${sheet.dm})}"></header>
 <th:block th:unless="${sheet.dm}"><nav th:replace="~{fragments/shell :: player-nav (navActive='characters', cid=${campaignId})}"></nav></th:block>
 <div th:class="${sheet.dm} ? 'shell'">
@@ -27,8 +27,11 @@
     </ul>
 
     <section id="sheet-overview" class="card" aria-labelledby="hp-title">
-        <h3 id="hp-title" class="t-label-large muted">Hit points</h3>
-        <p><span class="t-display-small num" th:text="${sheet.currentHp}">27</span><span class="t-headline-small muted num" th:text="| / ${sheet.maximumHp}|"> / 31</span></p>
+        <h2 id="hp-title" class="t-label-large muted">Hit points</h2>
+        <p>
+            <span class="visually-hidden" th:text="|${sheet.currentHp} / ${sheet.maximumHp} hit points|">27 / 31 hit points</span>
+            <span aria-hidden="true"><span class="t-display-small num" th:text="${sheet.currentHp}">27</span><span class="t-headline-small muted num" th:text="| / ${sheet.maximumHp}|"> / 31</span></span>
+        </p>
         <meter class="hp" min="0" th:max="${sheet.maximumHp}" th:value="${sheet.currentHp}"
                th:classappend="${sheet.currentHp * 4 <= sheet.maximumHp} ? 'hp--low'" aria-label="Hit points"></meter>
         <p class="t-body-medium muted" th:text="|Temporary hit points ${sheet.temporaryHp}|">Temporary hit points 0</p>
@@ -51,7 +54,7 @@
     </details>
 
     <section class="stack" aria-labelledby="abilities-title">
-        <h3 id="abilities-title" class="t-title-large">Abilities</h3>
+        <h2 id="abilities-title" class="t-title-large">Abilities</h2>
         <div class="ability-grid">
             <div class="ability" th:each="entry : ${sheet.abilities}" th:classappend="'ability--' + ${#strings.toLowerCase(entry.key.toString())}">
                 <span class="ability__name" th:text="${entry.key}">STR</span>
@@ -63,7 +66,7 @@
     </section>
 
     <section class="card" aria-labelledby="skills-title">
-        <h3 id="skills-title" class="t-title-medium">Skills</h3>
+        <h2 id="skills-title" class="t-title-medium">Skills</h2>
         <dl class="pairs">
             <div th:each="skill : ${#lists.sort(#lists.toList(sheet.skills.keySet()))}">
                 <dt th:text="${#strings.capitalize(#strings.replace(skill, '_', ' '))}">Arcana</dt>
@@ -73,7 +76,7 @@
     </section>
 
     <section class="card" aria-labelledby="attacks-title">
-        <h3 id="attacks-title" class="t-title-medium">Attacks</h3>
+        <h2 id="attacks-title" class="t-title-medium">Attacks</h2>
         <ul class="list">
             <li th:each="attack : ${sheet.attacks}">
                 <div class="list__main">
@@ -85,7 +88,7 @@
     </section>
 
     <section class="card" aria-labelledby="conditions-title">
-        <h3 id="conditions-title" class="t-title-medium">Conditions</h3>
+        <h2 id="conditions-title" class="t-title-medium">Conditions</h2>
         <p class="muted" th:if="${#lists.isEmpty(sheet.conditions) and sheet.exhaustion == 0}">No conditions.</p>
         <div class="chips">
             <span class="chip" th:each="condition : ${sheet.conditions}" th:text="${condition.label}">Blessed</span>
@@ -94,7 +97,7 @@
     </section>
 
     <section class="card" aria-labelledby="features-title">
-        <h3 id="features-title" class="t-title-medium">Features</h3>
+        <h2 id="features-title" class="t-title-medium">Features</h2>
         <details class="disclosure" th:each="feature : ${sheet.features}">
             <summary th:text="${feature.name}">Feature</summary>
             <p class="t-body-medium" th:text="${feature.text}">Text</p>
@@ -102,7 +105,7 @@
     </section>
 
     <section class="card" aria-labelledby="resources-title">
-        <h3 id="resources-title" class="t-title-medium">Resources</h3>
+        <h2 id="resources-title" class="t-title-medium">Resources</h2>
         <p class="muted" th:if="${sheet.resources.isEmpty()}">No limited-use resources.</p>
         <form class="inline-form" th:each="resource : ${sheet.resources}" th:action="@{${base + '/edits'}}" method="post">
             <th:block th:replace="~{fragments/command :: fields}"></th:block>
@@ -117,7 +120,7 @@
     </section>
 
     <section id="sheet-inventory" class="card" aria-labelledby="inventory-title">
-        <h3 id="inventory-title" class="t-title-medium">Inventory</h3>
+        <h2 id="inventory-title" class="t-title-medium">Inventory</h2>
         <dl class="pairs">
             <div><dt>Coins</dt><dd class="num" th:text="|${sheet.coins.platinum} pp, ${sheet.coins.gold} gp, ${sheet.coins.electrum} ep, ${sheet.coins.silver} sp, ${sheet.coins.copper} cp|">0 gp</dd></div>
         </dl>
@@ -194,7 +197,7 @@
     </section>
 
     <section class="card" aria-labelledby="edit-title">
-        <h3 id="edit-title" class="t-title-medium">Edit</h3>
+        <h2 id="edit-title" class="t-title-medium">Edit</h2>
         <form class="inline-form" th:action="@{${base + '/edits'}}" method="post">
             <th:block th:replace="~{fragments/command :: fields}"></th:block>
             <input type="hidden" name="section" value="details">

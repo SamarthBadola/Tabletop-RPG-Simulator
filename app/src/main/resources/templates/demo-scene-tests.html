@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
-<head><meta charset="utf-8"><title>Scene rolls</title><script defer th:src="@{/js/spell-targets.js}"></script></head>
-<body><main th:fragment="workspace">
-    <h1 th:text="${view.name}"></h1>
+<head th:replace="~{fragments/shell :: head (pageTitle='Scene rolls')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip (skipTarget='scene')}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Scene rolls')}"></header>
+<main id="scene" class="page page--narrow page--stack" th:fragment="workspace">
+    <div class="page-heading"><h2 class="t-headline-small" th:text="${view.name}">Scene</h2></div>
     <div th:replace="~{demo-encounter :: reaction}"></div>
-    <section th:unless="${reaction != null}">
+    <section class="stack" th:unless="${reaction != null}">
         <th:block th:each="caster : ${view.subjects}">
-            <form th:each="item : ${caster.equipment}" th:if="${!item.spellKey.isEmpty() and item.slot != null}"
+            <form class="cmd card" th:each="item : ${caster.equipment}" th:if="${!item.spellKey.isEmpty() and item.slot != null}"
                   th:action="@{${commandPath + '/spells'}}" method="post">
-                <th:block th:replace="~{demo-encounter :: command}"></th:block>
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
                 <input type="hidden" name="casterId" th:value="${caster.id}">
                 <input type="hidden" name="spellKey" th:value="${item.spellKey}">
                 <input type="hidden" name="itemId" th:value="${item.id}">
@@ -16,12 +19,12 @@
                 <label>Targets <select name="targetIds" required multiple>
                     <option th:each="target : ${view.subjects}" th:value="${target.id}" th:text="${target.name}"></option>
                 </select></label>
-                <button type="submit" th:text="|${caster.name} casts from ${item.label}|"></button>
+                <button class="btn btn--tonal btn--sm" type="submit" th:text="|${caster.name} casts from ${item.label}|"></button>
             </form>
         </th:block>
-        <form th:each="caster : ${view.subjects}" th:unless="${caster.spells.isEmpty()}"
+        <form class="cmd card" th:each="caster : ${view.subjects}" th:unless="${caster.spells.isEmpty()}"
               th:action="@{${commandPath + '/spells'}}" method="post">
-            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
             <input type="hidden" name="casterId" th:value="${caster.id}">
             <fieldset>
                 <legend th:text="|Cast a spell as ${caster.name}|"></legend>
@@ -70,37 +73,40 @@
                         <option th:each="item : ${caster.materials}" th:value="${item.id}" th:text="${item.name}"></option>
                     </select>
                 </label>
-                <button type="submit">Cast</button>
+                <button class="btn btn--tonal btn--sm" type="submit">Cast</button>
             </fieldset>
         </form>
-        <form th:action="@{${commandPath + '/ability-checks'}}" method="post">
-            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+        <form class="cmd card" th:action="@{${commandPath + '/ability-checks'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
             <label>Ability <select name="ability"><option th:each="ability : ${abilities}" th:text="${ability}"></option></select></label>
             <label>Difficulty class <input name="dc" type="number" min="1" max="40"></label>
             <label>Subjects <select name="subjectIds" multiple required>
                 <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
             </select></label>
-            <button type="submit">Roll ability check</button>
+            <button class="btn btn--tonal btn--sm" type="submit">Roll ability check</button>
         </form>
-        <form th:action="@{${commandPath + '/saving-throws'}}" method="post">
-            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+        <form class="cmd card" th:action="@{${commandPath + '/saving-throws'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
             <label>Ability <select name="ability"><option th:each="ability : ${abilities}" th:text="${ability}"></option></select></label>
             <label>Difficulty class <input name="dc" type="number" min="1" max="40" required></label>
             <label>Targets <select name="targetIds" multiple required>
                 <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
             </select></label>
-            <button type="submit">Roll saving throw</button>
+            <button class="btn btn--tonal btn--sm" type="submit">Roll saving throw</button>
         </form>
     </section>
-    <section id="result" th:if="${result != null and reaction == null}" aria-live="polite">
+    <section class="stack" id="result" th:if="${result != null and reaction == null}" aria-live="polite">
         <h2>Result</h2>
-        <pre th:text="${result.toPrettyString()}"></pre>
+        <pre class="payload" th:text="${result.toPrettyString()}"></pre>
     </section>
-    <section th:unless="${view.spellResults.isEmpty()}">
+    <section class="stack" th:unless="${view.spellResults.isEmpty()}">
         <h2>Spell log</h2>
         <ol><li th:each="cast : ${view.spellResults}">
-            <pre th:text="${cast.toPrettyString()}"></pre>
+            <pre class="payload" th:text="${cast.toPrettyString()}"></pre>
         </li></ol>
     </section>
-</main><footer th:replace="~{demo-footer :: help}"></footer></body>
+</main>
+<script defer th:src="@{/js/spell-targets.js}"></script>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
 </html>

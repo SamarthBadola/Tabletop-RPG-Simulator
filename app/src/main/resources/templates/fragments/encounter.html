@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<body>
+<!-- The marker for the lair turn in the initiative list (count 20). -->
+<li class="initiative__item initiative__lair" th:fragment="lair-order-entry" id="lair-order-entry"
+    th:attr="aria-current=${fight.table.lairTurn() ? 'step' : null}">
+    <span class="list__title">Lair</span> <span class="list__meta">Initiative 20</span>
+</li>
+<!-- The action id and expected version of a command. -->
+<th:block th:fragment="command">
+    <input type="hidden" name="actionId" th:value="${actionId}">
+    <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
+</th:block>
+<label th:fragment="haste-action" th:if="${hasteActionAvailable}">
+    <input type="checkbox" name="hasteAction" value="true">Use the Haste action
+</label>
+<th:block th:fragment="turn-command" th:if="${acting != null}">
+    <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+    <input type="hidden" name="actorId" th:value="${acting.id}">
+</th:block>
+<label th:fragment="target" th:if="${acting != null}">Target <select name="targetId" required>
+    <option th:each="creature : ${fight.combatants}" th:unless="${creature.id == acting.id}"
+        th:value="${creature.id}" th:text="${creature.name}"></option>
+</select></label>
+</body>
+</html>

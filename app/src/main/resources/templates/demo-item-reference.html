@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Item reference')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Item reference', cid=${campaignId}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='content', cid=${campaignId})}"></nav>
+    <main id="main" class="page page--narrow page--stack">
+        <div class="page-heading">
+            <h2 class="t-headline-small">Rules reference</h2>
+            <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{campaign}(campaign=${campaignId})}">Open campaign</a>
+        </div>
+        <th:block th:replace="~{fragments/reference :: tabs (active='items')}"></th:block>
+        <th:block th:replace="~{fragments/reference :: search (searchAction=@{/campaigns/{campaign}/rules/items(campaign=${campaignId})}, searchLabel='Find an item')}"></th:block>
+        <p class="banner" th:if="${items.isEmpty()}">No items found.</p>
+        <div class="stack stack--tight">
+            <details class="card disclosure" th:each="item : ${items}" th:with="armor=${item.fields.get('armorData')},weapon=${item.fields.get('weaponData')}">
+                <summary class="t-title-medium" th:text="${item.name}">Longsword</summary>
+                <dl class="pairs">
+                    <div><dt>Category</dt><dd th:text="${item.fields.get('category')}">weapon</dd></div>
+                    <div><dt>Price</dt><dd class="num" th:text="|${item.fields.get('cost')} cp|">15 cp</dd></div>
+                    <div th:if="${armor != null}"><dt>Base AC</dt><dd class="num" th:text="${armor.get('baseAc')}">11</dd></div>
+                    <div th:if="${weapon != null}"><dt>Damage</dt><dd th:text="|${weapon.get('damage')} ${weapon.get('damageType')}|">1d8 slashing</dd></div>
+                </dl>
+                <p class="t-body-medium" th:text="${item.fields.get('text')}">Text</p>
+                <span class="tag" th:text="${item.packKey == 'srd-5.1' ? 'System Reference Document 5.1' : item.packKey}">System Reference Document 5.1</span>
+            </details>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

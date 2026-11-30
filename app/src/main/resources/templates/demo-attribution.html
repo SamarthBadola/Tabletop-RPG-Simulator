@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Help and rules attribution')}"></head>
+<body>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Help and rules attribution')}"></header>
+<main id="main" class="page page--narrow page--stack">
+    <section class="card" aria-labelledby="help-title">
+        <h2 id="help-title" class="t-title-large">Help</h2>
+        <p class="t-body-medium">The DM runs the table. Players join with a code from their DM, create their characters, and read their sheets. Every change the DM makes to a roll or a value is logged, and players see a correction only for values they can see.</p>
+        <p class="t-body-medium muted">Press Tab to move through a page. Every control can be used with the keyboard, and every page works at 200 percent text size.</p>
+    </section>
+    <section id="attribution" class="card" aria-labelledby="attribution-title">
+        <h2 id="attribution-title" class="t-title-large">Rules attribution</h2>
+        <p class="t-body-medium" th:text="${attribution}">System Reference Document 5.1 attribution</p>
+        <ul class="list">
+            <li><a href="https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf">Creative Commons SRD 5.1 (PDF)</a></li>
+            <li><a href="https://creativecommons.org/licenses/by/4.0/legalcode">CC BY 4.0 license</a></li>
+        </ul>
+    </section>
+    <div class="btn-row"><a class="btn btn--tonal" th:href="@{/campaigns}">Back to campaigns</a></div>
+</main>
+</body>
+</html>

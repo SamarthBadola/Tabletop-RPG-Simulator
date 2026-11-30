@@ -1,20 +1,23 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
-<head><meta charset="utf-8"><title>Party rest</title></head>
-<body>
-<main>
-    <h1>Party rest</h1>
-    <nav aria-label="Rest kind">
-        <a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='short')}">Short rest</a>
-        <a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='long')}">Long rest</a>
-    </nav>
-    <section id="rest-preview" th:fragment="rest-preview">
-        <h2 th:text="${longRest ? 'Long rest' : 'Short rest'}"></h2>
-        <p th:if="${preview != null && preview.interrupted}" th:text="${preview.interruptionOutcome()}"></p>
-        <p th:if="${#lists.isEmpty(characters)}">Create a character before taking a rest.</p>
-        <form th:unless="${#lists.isEmpty(characters)}" method="post"
+<head th:replace="~{fragments/shell :: head (pageTitle='Party rest')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Party rest', ctx=${campaign}, cid=${campaign.id}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='table', cid=${campaign.id})}"></nav>
+    <main id="main" class="page page--narrow page--stack">
+    <ul class="tabs" aria-label="Rest kind">
+        <li><a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='short')}" th:attr="aria-current=${!longRest} ? 'page'">Short rest</a></li>
+        <li><a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='long')}" th:attr="aria-current=${longRest} ? 'page'">Long rest</a></li>
+    </ul>
+    <section id="rest-preview" class="card" th:fragment="rest-preview">
+        <h2 class="t-title-large" th:text="${longRest ? 'Long rest' : 'Short rest'}">Rest</h2>
+        <p class="banner banner--attention" th:if="${preview != null && preview.interrupted}" th:text="${preview.interruptionOutcome()}"></p>
+        <p class="banner" th:if="${#lists.isEmpty(characters)}">Create a character before taking a rest.</p>
+        <form class="cmd" th:unless="${#lists.isEmpty(characters)}" method="post"
               th:action="@{/campaigns/{id}/rests/previews(id=${campaign.id})}">
-            <div th:replace="~{demo-command :: envelope}"></div>
+            <div th:replace="~{fragments/command :: envelope}"></div>
             <input type="hidden" name="kind" th:value="${longRest ? 'long' : 'short'}">
             <label>Duration in minutes
                 <input type="number" name="durationMinutes" min="1" max="527040" required
@@ -22,8 +25,8 @@
             </label>
             <label><input name="interrupted" type="checkbox" value="true" th:checked="${input.interrupted}">
                 Interrupted</label>
-            <fieldset th:each="character : ${characters}" th:with="row=${rows.get(character.id)}">
-                <legend th:text="${character.name}">Character</legend>
+            <fieldset class="card card--filled" th:each="character : ${characters}" th:with="row=${rows.get(character.id)}">
+                <legend class="t-title-small" th:text="${character.name}">Character</legend>
                 <label><input type="checkbox" name="participantIds" th:value="${character.id}"
                               th:checked="${input.participantIds.contains(character.id)}"> Joining the rest</label>
                 <p th:if="${row != null}" th:text="|${row.hitDiceAvailable} Hit Dice available.|"></p>
@@ -96,18 +99,18 @@
             <label th:if="${preview != null && preview.requiresConfirmation()}">
                 <input type="checkbox" name="confirmWarnings" value="true"> Continue with these warnings
             </label>
-            <button type="submit">Preview rest</button>
-            <button th:if="${preview != null}" type="submit"
-                    th:formaction="@{/campaigns/{id}/rests(id=${campaign.id})}">Complete rest</button>
+            <div class="btn-row"><button class="btn btn--tonal" type="submit">Preview rest</button>
+            <button class="btn" th:if="${preview != null}" type="submit"
+                    th:formaction="@{/campaigns/{id}/rests(id=${campaign.id})}">Complete rest</button></div>
         </form>
-        <p><a th:href="@{/campaigns/{id}(id=${campaign.id})}">Back to campaign</a></p>
+        <p><a class="btn btn--text" th:href="@{/campaigns/{id}(id=${campaign.id})}">Back to campaign</a></p>
     </section>
     <div th:fragment="rest-result" th:if="${result != null}">
-        <section id="rest-result">
-            <h2>Rest result</h2>
+        <section id="rest-result" class="card">
+            <h2 class="t-title-large">Rest result</h2>
             <p th:unless="${result.path('interruptionOutcome').asString().isEmpty()}"
                th:text="${result.path('interruptionOutcome').asString()}"></p>
-            <ul>
+            <ul class="list">
                 <li th:each="event : ${result.path('events')}" th:attr="data-event=${event.path('type').asString()}">
                     <span th:text="${event.path('type').asString()}"></span>
                     <th:block th:if="${event.path('data').has('roll')}" th:with="roll=${event.path('data').path('roll')}">
@@ -122,13 +125,15 @@
                     <span th:if="${event.path('data').has('amount')}" th:text="|amount ${event.path('data').path('amount').asInt()}|"></span>
                 </li>
             </ul>
-            <a th:href="@{/campaigns/{id}(id=${campaign.id})}">Back to campaign</a>
+            <a class="btn btn--text" th:href="@{/campaigns/{id}(id=${campaign.id})}">Back to campaign</a>
         </section>
-        <section id="clock" th:attr="data-version=${version}">
-            <h2>Game clock</h2>
+        <section id="clock" class="card" th:attr="data-version=${version}">
+            <h2 class="t-title-medium">Game clock</h2>
             <p th:text="|${result.path('gameTimeSeconds').asLong()} seconds elapsed|"></p>
         </section>
     </div>
 </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
 </body>
 </html>
