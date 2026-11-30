@@ -1490,8 +1490,10 @@ public class CombatActions {
                   checkSources(context, helper, "medicine").mode(),
                   context.random());
           context.dice("Stabilize", form.actor(), roll);
-          boolean success = roll.total() >= 10;
-          if (success) context.health(target, target.vitals().health().stabilize());
+          boolean success =
+              roll.total() >= 10
+                  && context.health(target, target.vitals().health().stabilize()).health().state()
+                      == State.STABLE;
           context.dm("FirstAidResolved", Map.of("targetId", form.recipient(), "success", success));
           context.result("success", success);
         });

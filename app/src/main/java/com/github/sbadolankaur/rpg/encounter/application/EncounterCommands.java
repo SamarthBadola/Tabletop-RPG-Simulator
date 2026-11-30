@@ -1216,6 +1216,8 @@ public class EncounterCommands {
     private Vitals health(Creature current, CombatHealth next, int exhaustion) {
       remember(current.entry().id());
       var before = current.vitals();
+      var breath = entries.get(current.entry().id()).breath();
+      next = CombatEnvironment.limitRecovery(breath, before.health(), next);
       if (!MonsterTraits.effects(this, current.entry(), "swarm").isEmpty()
           && (next.current() > before.health().current()
               || next.temporary() > before.health().temporary())) {
@@ -1301,6 +1303,9 @@ public class EncounterCommands {
                 next.health(),
                 com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
                     current.baseMaximumHp(), next.exhaustion(), next.effects()));
+        health =
+            CombatEnvironment.limitRecovery(
+                entries.get(current.entry().id()).breath(), current.vitals().health(), health);
         var keys = new HashSet<>(next.conditions());
         if (health.current() > 0) keys.remove(CombatConditions.UNCONSCIOUS);
         next =
@@ -1733,6 +1738,7 @@ public class EncounterCommands {
               random());
       clockChanges.addAll(sweep.deltas());
       write(() -> timeEffects.apply(sweep.deltas(), false));
+      CombatEnvironment.advanceBreath(this);
       var timed = new ArrayList<>(CombatEffects.expireClock(this));
       for (var event : sweep.events()) {
         if (event.type().equals("EffectExpired") || event.type().equals("StableRecovered"))

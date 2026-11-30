@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.encounter.application;
 
+import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
@@ -62,11 +63,13 @@ public final class EncounterState {
       Integer tie,
       Tactics tactics,
       Vitals npcVitals,
-      MonsterState state) {
+      MonsterState state,
+      Breath breath) {
     private static final int REMOVED = Integer.MAX_VALUE;
 
     public Entry {
       if (state == null) state = MonsterState.NONE;
+      if (breath == null) breath = Breath.NORMAL;
     }
 
     public Entry(
@@ -81,6 +84,34 @@ public final class EncounterState {
       this(id, character, monster, ordinal, initiative, tie, tactics, npcVitals, null);
     }
 
+    public Entry(
+        UUID id,
+        UUID character,
+        String monster,
+        int ordinal,
+        Integer initiative,
+        Integer tie,
+        Tactics tactics,
+        Vitals npcVitals,
+        MonsterState state) {
+      this(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          Breath.NORMAL);
+    }
+
+    public Entry breath(Breath next) {
+      return new Entry(
+          id, character, monster, ordinal, initiative, tie, tactics, npcVitals, state, next);
+    }
+
     public boolean present() {
       return tactics.firstRound() != REMOVED;
     }
@@ -90,19 +121,23 @@ public final class EncounterState {
     }
 
     public Entry initiative(Integer next, Integer tie) {
-      return new Entry(id, character, monster, ordinal, next, tie, tactics, npcVitals, state);
+      return new Entry(
+          id, character, monster, ordinal, next, tie, tactics, npcVitals, state, breath);
     }
 
     public Entry tactics(Tactics next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, next, npcVitals, state);
+      return new Entry(
+          id, character, monster, ordinal, initiative, tie, next, npcVitals, state, breath);
     }
 
     public Entry vitals(Vitals next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, tactics, next, state);
+      return new Entry(
+          id, character, monster, ordinal, initiative, tie, tactics, next, state, breath);
     }
 
     public Entry state(MonsterState next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, tactics, npcVitals, next);
+      return new Entry(
+          id, character, monster, ordinal, initiative, tie, tactics, npcVitals, next, breath);
     }
   }
 

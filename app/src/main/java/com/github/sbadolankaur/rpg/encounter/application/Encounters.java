@@ -18,6 +18,7 @@ import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore.CureChoice;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
+import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
@@ -102,6 +103,7 @@ public class Encounters {
                       creature.name(),
                       entry.initiative(),
                       creature.vitals().health(),
+                      entry.breath(),
                       creature.speed(),
                       creature.vitals().exhaustion(),
                       entry.tactics().stealth() == null
@@ -578,6 +580,32 @@ public class Encounters {
         campaign, encounter, actor, envelope, "monster-actions", use, true, context -> {});
   }
 
+  public enum BreathAction {
+    HOLD,
+    CHOKE,
+    BREATHE
+  }
+
+  public record BreathChange(UUID targetId, BreathAction breath) {
+    public BreathChange {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+      if (breath == null) throw CombatSpellcasting.invalid("breath", "REQUIRED");
+    }
+  }
+
+  public Reply changeBreath(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, BreathChange breath) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "breath-changes",
+        breath,
+        true,
+        context -> CombatEnvironment.changeBreath(context, breath));
+  }
+
   public Reply triggerHazard(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, HazardInput hazard) {
     return commands.run(
@@ -794,6 +822,7 @@ public class Encounters {
     SpellFocus.expireReadied(context, next.id(), false);
     CombatEffects.expire(context, next.id(), Boundary.START);
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
+    CombatEnvironment.startTurn(context, next.id());
     ThrownItems.atTurnStart(context, next.id());
     SpellConditions.startTurn(context, next.id());
     MonsterTraits.startOfTurn(context, next.id());
@@ -940,6 +969,7 @@ public class Encounters {
       String name,
       Integer initiative,
       CombatHealth health,
+      Breath breath,
       int speed,
       int exhaustion,
       Set<UUID> stealthTies,

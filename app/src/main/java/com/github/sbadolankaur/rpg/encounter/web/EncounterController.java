@@ -303,6 +303,40 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/breath-changes")
+  Object changeBreath(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var raw = form.optional("breath");
+    Encounters.BreathAction breath = null;
+    if (raw != null) {
+      try {
+        breath = Encounters.BreathAction.valueOf(raw);
+      } catch (IllegalArgumentException invalid) {
+        throw new CampaignException(new CampaignException.FieldError("breath", "INCORRECT"));
+      }
+    }
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.changeBreath(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.BreathChange(form.spellChoiceId("targetId"), breath)),
+        "workspace");
+  }
+
   @PostMapping("/{id}/hazard-triggers")
   Object triggerHazard(
       @PathVariable UUID campaign,

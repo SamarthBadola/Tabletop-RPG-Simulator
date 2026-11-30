@@ -7,6 +7,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Tactics;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters.Recap;
+import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.sql.ResultSet;
@@ -218,13 +219,14 @@ public class EncounterStore {
             """
         SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text,
                form, legendary_points, controller_user_id, created, regen_suppressed, dying_by_trait, in_sunlight,
-               resources_spent::text
+               resources_spent::text, breath_state, breath_started_at_clock, breath_rounds_left, suffocating
         FROM combatant WHERE encounter_id = ? ORDER BY ordinal
         """)
         .param(encounter)
         .query(
             (row, index) -> {
               String vitals = row.getString(8);
+              Long rounds = row.getObject(19, Long.class);
               return new Entry(
                   row.getObject(1, UUID.class),
                   row.getObject(2, UUID.class),
@@ -245,7 +247,12 @@ public class EncounterStore {
                       json.readValue(
                           row.getString(16),
                           new tools.jackson.core.type.TypeReference<
-                              java.util.Map<String, Integer>>() {})));
+                              java.util.Map<String, Integer>>() {})),
+                  new Breath(
+                      Breath.State.valueOf(row.getString(17)),
+                      row.getObject(18, Long.class),
+                      rounds == null ? null : Math.toIntExact(rounds),
+                      row.getBoolean(20)));
             })
         .list();
   }
@@ -282,7 +289,8 @@ public class EncounterStore {
     jdbc.sql(
             """
         UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb),
-            form=?, legendary_points=?, controller_user_id=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb)
+            form=?, legendary_points=?, controller_user_id=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb),
+            breath_state=?, breath_started_at_clock=?, breath_rounds_left=?, suffocating=?
         WHERE id=?
         """)
         .params(
@@ -297,6 +305,10 @@ public class EncounterStore {
             entry.state().dyingByTrait(),
             entry.state().inSunlight(),
             json.writeValueAsString(entry.state().spent()),
+            entry.breath().state().name(),
+            entry.breath().heldSince(),
+            entry.breath().roundsLeft(),
+            entry.breath().suffocating(),
             entry.id())
         .update();
   }

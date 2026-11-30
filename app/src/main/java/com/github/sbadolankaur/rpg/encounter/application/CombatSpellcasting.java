@@ -1073,8 +1073,7 @@ public class CombatSpellcasting {
 
   private static void heal(Context context, Creature creature, int amount) {
     var before = creature.vitals().health();
-    var after = before.heal(amount);
-    context.health(creature, after);
+    var after = context.health(creature, before.heal(amount)).health();
     context.dm(
         "HitPointsRegained",
         Map.of("targetId", creature.entry().id(), "amount", after.current() - before.current()));

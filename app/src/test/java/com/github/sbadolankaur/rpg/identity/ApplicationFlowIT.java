@@ -1858,6 +1858,84 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void breathRunsOnTheClockAndSuffocationBlocksRecovery() throws Exception {
+    var bout = combatFixture(false);
+    jdbcTemplate.update(
+        "UPDATE pc_ability SET score = 8 WHERE player_character_id = ? AND ability = 'CON'",
+        bout.left());
+    UUID healer =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    makeCaster(healer, "bard", 5, "healing-word");
+    forceCombatDice(19, 8, 20, 4, 19, 11, 4);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/breath-changes", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("breath", "HOLD"))
+        .andExpect(status().isSeeOther());
+    for (int turn = 0; turn < 10; turn++) endFixtureTurn(bout);
+    assertThat(fighterHp(bout.left())).isPositive();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT breath_state FROM combatant WHERE id = ?", String.class, bout.first()))
+        .isEqualTo("CHOKING");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    assertThat(fighterHp(bout.left())).isZero();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/death-saves", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(fighterHp(bout.left())).isZero();
+    endFixtureTurn(bout);
+    var heal =
+        combatAction(bout.url() + "/spells", bout.id())
+            .param("actorId", bout.second().toString())
+            .param("spellKey", "srd-5.1:healing-word")
+            .param("targetIds", bout.first().toString());
+    mockMvc.perform(heal).andExpect(status().isSeeOther());
+    assertThat(fighterHp(bout.left())).isZero();
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/stabilizations", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("targetId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            lairView(bout).combatants().stream()
+                .filter(entry -> entry.id().equals(bout.first()))
+                .findFirst()
+                .orElseThrow()
+                .health()
+                .state()
+                .name())
+        .isEqualTo("DYING");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/breath-changes", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("breath", "BREATHE"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT suffocating FROM combatant WHERE id = ?", Boolean.class, bout.first()))
+        .isFalse();
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("spellKey", "srd-5.1:healing-word")
+                .param("targetIds", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(fighterHp(bout.left())).isPositive();
+  }
+
+  @Test
   void characterSheetsAndMonsterCardsShowTheirSenses() throws Exception {
     var bout = combatFixture(false);
     mockMvc

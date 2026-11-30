@@ -241,6 +241,22 @@
             <button type="submit">Trigger hazard</button>
         </form>
     </section>
+    <section id="breath-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2>Breath</h2>
+        <form th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
+              th:action="@{${commandPath + '/breath-changes'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <span th:text="${creature.name}"></span>
+            <span th:if="${creature.breath.suffocating}">Suffocating</span>
+            <span th:if="${creature.breath.state.name() == 'HOLDING'}">Holding breath</span>
+            <span th:if="${creature.breath.state.name() == 'CHOKING' and !creature.breath.suffocating}"
+                  th:text="|Choking, ${creature.breath.roundsLeft} rounds left|"></span>
+            <button name="breath" value="HOLD" type="submit">Hold breath</button>
+            <button name="breath" value="CHOKE" type="submit">Choke</button>
+            <button name="breath" value="BREATHE" type="submit">Can breathe</button>
+        </form>
+    </section>
     <section id="fall-calculator" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
         <h2>Fall calculator</h2>
         <form th:action="@{${commandPath + '/falls'}}" method="post">
