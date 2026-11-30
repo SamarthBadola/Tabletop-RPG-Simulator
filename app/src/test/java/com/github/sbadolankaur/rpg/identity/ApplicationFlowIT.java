@@ -1858,6 +1858,56 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void dimSceneAppliesOnlyToChecksThatRelyOnSight() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(
+            action(scene + "/edits", "combat-dm", bout.campaign(), bout.dm())
+                .param("name", "Dim corridor")
+                .param("light", "DIM")
+                .param("sunlit", "false"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(get(scene).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Dim light")));
+    forceCombatDice(17, 4, 17);
+    var sight =
+        result(
+                mockMvc
+                    .perform(
+                        action(scene + "/ability-checks", "combat-dm", bout.campaign(), bout.dm())
+                            .header("HX-Request", "true")
+                            .param("ability", "wis")
+                            .param("skillKey", "perception")
+                            .param("sightBased", "true")
+                            .param("subjectIds", bout.left().toString()))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .get(0);
+    assertThat(sight.path("roll").path("terms").get(0).path("dice").size()).isEqualTo(2);
+    assertThat(sight.path("lightPenalty").asInt()).isEqualTo(5);
+
+    var hearing =
+        result(
+                mockMvc
+                    .perform(
+                        action(scene + "/ability-checks", "combat-dm", bout.campaign(), bout.dm())
+                            .header("HX-Request", "true")
+                            .param("ability", "wis")
+                            .param("skillKey", "perception")
+                            .param("subjectIds", bout.left().toString()))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .get(0);
+    assertThat(hearing.path("roll").path("terms").get(0).path("dice").size()).isEqualTo(1);
+    assertThat(hearing.path("lightPenalty").asInt()).isZero();
+  }
+
+  @Test
   void sceneCheckReplaysAnInspirationDieAndFreezesTheSceneAndSubject() throws Exception {
     var bout = combatFixture(false);
     var scene =

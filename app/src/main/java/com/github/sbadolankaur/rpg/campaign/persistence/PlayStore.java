@@ -1,6 +1,8 @@
 package com.github.sbadolankaur.rpg.campaign.persistence;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState;
+import com.github.sbadolankaur.rpg.engine.light.LightLevel;
+import com.github.sbadolankaur.rpg.engine.light.LightScene;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -60,7 +62,7 @@ public class PlayStore {
   public List<Scene> scenes(UUID campaign) {
     return jdbc.sql(
             """
-        SELECT id, name, notes, ambient_light, active FROM scene
+        SELECT id, name, notes, ambient_light, active, sunlit, light_version FROM scene
         WHERE campaign_id = ? ORDER BY name, created_at, id
         """)
         .param(campaign)
@@ -71,7 +73,7 @@ public class PlayStore {
   public Optional<Scene> currentScene(UUID campaign, boolean dm) {
     return jdbc.sql(
             """
-        SELECT id, name, CASE WHEN ? THEN notes ELSE NULL END AS notes, ambient_light, active
+        SELECT id, name, CASE WHEN ? THEN notes ELSE NULL END AS notes, ambient_light, active, sunlit, light_version
         FROM scene WHERE campaign_id = ? AND active
         """)
         .params(dm, campaign)
@@ -79,22 +81,44 @@ public class PlayStore {
         .optional();
   }
 
+  public Optional<Scene> scene(UUID campaign, UUID id) {
+    return jdbc.sql(
+            """
+        SELECT id, name, notes, ambient_light, active, sunlit, light_version FROM scene
+        WHERE campaign_id = ? AND id = ?
+        """)
+        .params(campaign, id)
+        .query(PlayStore::scene)
+        .optional();
+  }
+
   public void addScene(
-      UUID campaign, UUID id, String name, String notes, Light light, OffsetDateTime now) {
+      UUID campaign,
+      UUID id,
+      String name,
+      String notes,
+      Light light,
+      boolean sunlit,
+      OffsetDateTime now) {
     jdbc.sql(
             """
-        INSERT INTO scene (id, campaign_id, name, notes, ambient_light, created_at) VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO scene (id, campaign_id, name, notes, ambient_light, sunlit, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
         """)
-        .params(id, campaign, name, notes, light.name(), now)
+        .params(id, campaign, name, notes, light.name(), sunlit, now)
         .update();
   }
 
-  public boolean editScene(UUID campaign, UUID id, String name, String notes, Light light) {
+  public boolean editScene(
+      UUID campaign, UUID id, String name, String notes, Light light, boolean sunlit) {
     return jdbc.sql(
                 """
-        UPDATE scene SET name = ?, notes = ?, ambient_light = ? WHERE campaign_id = ? AND id = ?
+        UPDATE scene
+        SET name = ?, notes = ?,
+            light_version = light_version + CASE WHEN ambient_light <> ? OR sunlit <> ? THEN 1 ELSE 0 END,
+            ambient_light = ?, sunlit = ?
+        WHERE campaign_id = ? AND id = ?
         """)
-            .params(name, notes, light.name(), campaign, id)
+            .params(name, notes, light.name(), sunlit, light.name(), sunlit, campaign, id)
             .update()
         == 1;
   }
@@ -129,16 +153,41 @@ public class PlayStore {
         r.getString("name"),
         r.getString("notes"),
         Light.valueOf(r.getString("ambient_light")),
-        r.getBoolean("active"));
+        r.getBoolean("active"),
+        r.getBoolean("sunlit"),
+        r.getLong("light_version"));
   }
 
   public enum Light {
-    BRIGHT,
-    DIM,
-    DARK
+    BRIGHT(LightLevel.BRIGHT, "Bright light"),
+    DIM(LightLevel.DIM, "Dim light"),
+    DARK(LightLevel.DARKNESS, "Darkness");
+
+    private final LightLevel level;
+    private final String label;
+
+    Light(LightLevel level, String label) {
+      this.level = level;
+      this.label = label;
+    }
+
+    public String label() {
+      return label;
+    }
   }
 
   public record Session(UUID id, long number, SessionState state, OffsetDateTime startedAt) {}
 
-  public record Scene(UUID id, String name, String notes, Light light, boolean active) {}
+  public record Scene(
+      UUID id,
+      String name,
+      String notes,
+      Light light,
+      boolean active,
+      boolean sunlit,
+      long lightVersion) {
+    public LightScene lighting() {
+      return new LightScene(light.level, sunlit, lightVersion);
+    }
+  }
 }

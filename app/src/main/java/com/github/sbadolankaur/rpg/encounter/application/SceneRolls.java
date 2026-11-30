@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.encounter.application;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Audience;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Change;
@@ -33,12 +34,17 @@ import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.D20Test;
+import com.github.sbadolankaur.rpg.engine.light.LightScene;
+import com.github.sbadolankaur.rpg.engine.light.LightSpot;
+import com.github.sbadolankaur.rpg.engine.light.SceneAmbientLight;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Continuation;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Disclosure;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Offer;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Step;
+import com.github.sbadolankaur.rpg.engine.vision.Obscurement;
+import com.github.sbadolankaur.rpg.engine.vision.SightPerception;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.OffsetDateTime;
@@ -112,11 +118,19 @@ public class SceneRolls {
         Kind.SCENE_TEST,
         new SceneTest(scene, request),
         clock -> {
-          requireScene(campaign, scene);
+          var location = requireScene(campaign, scene);
 
           var subjects =
               request.subjectIds().stream()
-                  .map(id -> subject(campaign, actor, id, request, clock.gameSeconds()))
+                  .map(
+                      id ->
+                          subject(
+                              campaign,
+                              actor,
+                              id,
+                              request,
+                              clock.gameSeconds(),
+                              location.lighting()))
                   .toList();
           var bards =
               request.save()
@@ -168,11 +182,11 @@ public class SceneRolls {
         });
   }
 
-  private void requireScene(UUID campaign, UUID scene) {
+  private PlayStore.Scene requireScene(UUID campaign, UUID scene) {
     if (reactions.forScene(campaign, scene).isPresent())
       throw new CampaignException(Code.REACTION_PENDING);
-    if (scenes.scenes(campaign).stream().noneMatch(item -> scene.equals(item.id())))
-      throw new CampaignException(Code.NOT_FOUND);
+    var location =
+        scenes.scene(campaign, scene).orElseThrow(() -> new CampaignException(Code.NOT_FOUND));
     if (scenes
         .latestSession(campaign)
         .filter(session -> session.state() == CampaignView.SessionState.ACTIVE)
@@ -184,6 +198,7 @@ public class SceneRolls {
                   case INITIATIVE, ACTIVE -> true;
                   default -> false;
                 })) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
+    return location;
   }
 
   public boolean owns(UUID campaign, UUID window, UUID action) {
@@ -309,13 +324,16 @@ public class SceneRolls {
             .toList();
     return new SceneView(
         location.name(),
+        location.light().label(),
+        location.sunlit(),
         clock.version(),
         reactions.forScene(campaign, scene).map(ReactionView::of).orElse(null),
         participants,
         receipts.sceneSpellResults(campaign, scene).stream().map(json::readTree).toList());
   }
 
-  private Subject subject(UUID campaign, UUID actor, UUID id, Test request, long seconds) {
+  private Subject subject(
+      UUID campaign, UUID actor, UUID id, Test request, long seconds, LightScene lighting) {
     var sheet = characters.sheet(campaign, actor, id);
     var metadata = store.combatMetadata(id);
     var conditions = conditions(sheet, metadata, seconds);
@@ -340,12 +358,27 @@ public class SceneRolls {
                         ? sheet.proficiency() / 2
                         : 0)
                 : sheet.skills().getOrDefault(request.skill(), ability.modifier());
+    var level = new SceneAmbientLight().lightAt(lighting, LightSpot.PLAIN).level();
+    var obscured =
+        switch (level) {
+          case BRIGHT -> Obscurement.NONE;
+          case DIM -> Obscurement.LIGHT;
+          case DARKNESS -> Obscurement.HEAVY;
+        };
+    var modifier =
+        SightPerception.of(
+            obscured,
+            Boolean.TRUE.equals(request.sightBased()),
+            request.lightModifier() == null
+                ? SightPerception.DmModifier.NONE
+                : request.lightModifier());
     var die = metadata.inspiration();
     return new Subject(
         id,
         bonus,
         forced,
-        disadvantage,
+        disadvantage || modifier.disadvantage(),
+        modifier.passiveReduction(),
         die != null && die.active(seconds) ? die : null,
         conditions);
   }
@@ -475,7 +508,7 @@ public class SceneRolls {
     var spent = new LinkedHashMap<UUID, Integer>();
     for (var subject : saved.subjects()) {
       if (subject.forced()) {
-        outcomes.add(new TestResult(subject.id(), null, true, false));
+        outcomes.add(new TestResult(subject.id(), null, true, false, subject.lightPenalty()));
         continue;
       }
       var roll =
@@ -535,7 +568,8 @@ public class SceneRolls {
             });
         roll = current[0];
       }
-      outcomes.add(new TestResult(subject.id(), roll, false, result(saved, roll)));
+      outcomes.add(
+          new TestResult(subject.id(), roll, false, result(saved, roll), subject.lightPenalty()));
     }
     return new Completed(outcomes, consumed, spent);
   }
@@ -552,20 +586,30 @@ public class SceneRolls {
   }
 
   public record Test(
-      Ability ability, String skill, Integer dc, boolean save, List<UUID> subjectIds) {
+      Ability ability,
+      String skill,
+      Integer dc,
+      boolean save,
+      List<UUID> subjectIds,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean sightBased,
+      @JsonInclude(JsonInclude.Include.NON_NULL) SightPerception.DmModifier lightModifier) {
     public Test {
       subjectIds = List.copyOf(subjectIds);
       if (ability == null
           || subjectIds.isEmpty()
           || subjectIds.size() > 30
           || new HashSet<>(subjectIds).size() != subjectIds.size()
-          || save && (dc == null || skill != null)
+          || save && (dc == null || skill != null || sightBased != null || lightModifier != null)
+          || Boolean.TRUE.equals(sightBased)
+              && (ability != Ability.WIS || !"perception".equals(skill))
           || dc != null && (dc < 1 || dc > 40)) throw EncounterCommands.invalid();
     }
   }
 
   public record SceneView(
       String name,
+      String ambientLight,
+      boolean sunlit,
       long version,
       ReactionView reaction,
       List<Participant> subjects,
@@ -591,6 +635,7 @@ public class SceneRolls {
       int bonus,
       boolean forced,
       boolean disadvantage,
+      int lightPenalty,
       BardicInspiration inspiration,
       Set<String> conditions) {
     Subject {
@@ -614,7 +659,11 @@ public class SceneRolls {
   }
 
   private record TestResult(
-      UUID subjectId, RollResult roll, boolean automaticFailure, Boolean success) {}
+      UUID subjectId,
+      RollResult roll,
+      boolean automaticFailure,
+      Boolean success,
+      int lightPenalty) {}
 
   private record Completed(
       List<TestResult> results, List<UUID> consumed, Map<UUID, Integer> spent) {}

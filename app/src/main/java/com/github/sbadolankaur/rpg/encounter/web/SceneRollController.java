@@ -6,6 +6,7 @@ import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.SceneRolls;
 import com.github.sbadolankaur.rpg.encounter.web.EncounterController.Fields;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.vision.SightPerception;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
@@ -68,7 +69,9 @@ class SceneRollController {
             form.optional("skillKey"),
             form.integer("dc"),
             save,
-            form.ids(save ? "targetIds" : "subjectIds"));
+            form.ids(save ? "targetIds" : "subjectIds"),
+            optionalSightBased(form.optional("sightBased")),
+            optionalLightModifier(form.optional("lightModifier")));
     return updated(
         campaign,
         scene,
@@ -135,6 +138,21 @@ class SceneRollController {
               .map(SceneRolls.Participant::name)
               .findFirst()
               .orElse("Creature"));
+    }
+  }
+
+  private static Boolean optionalSightBased(String raw) {
+    if (raw == null) return null;
+    if ("true".equals(raw) || "false".equals(raw)) return Boolean.valueOf(raw);
+    throw invalid("sightBased", "INCORRECT");
+  }
+
+  private static SightPerception.DmModifier optionalLightModifier(String raw) {
+    if (raw == null) return null;
+    try {
+      return SightPerception.DmModifier.valueOf(raw);
+    } catch (IllegalArgumentException bad) {
+      throw invalid("lightModifier", "INCORRECT");
     }
   }
 

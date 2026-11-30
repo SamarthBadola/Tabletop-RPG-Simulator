@@ -16,6 +16,10 @@
                     <option th:each="light : ${ {'BRIGHT', 'DIM', 'DARK'} }" th:value="${light}"
                             th:text="${light}" th:selected="${light == scene.light.name()}"></option>
                 </select></label>
+                <label>Sunlight <select name="sunlit">
+                    <option value="false" th:selected="${!scene.sunlit}">No</option>
+                    <option value="true" th:selected="${scene.sunlit}">Yes</option>
+                </select></label>
                 <button type="submit">Save scene</button>
             </form>
             <form th:unless="${scene.active}" th:action="@{/campaigns/{id}/scenes/{sid}/activations(id=${campaign.id},sid=${scene.id})}" method="post">
@@ -28,6 +32,7 @@
             <label>Name <input name="name" maxlength="80" required></label>
             <label>Private notes <textarea name="notes" maxlength="2000"></textarea></label>
             <label>Light <select name="light"><option>BRIGHT</option><option>DIM</option><option>DARK</option></select></label>
+            <label>Sunlight <input name="sunlit" type="checkbox" value="true"></label>
             <button type="submit">Create scene</button>
         </form>
     </section>
