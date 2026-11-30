@@ -24,6 +24,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
@@ -34,6 +35,7 @@ import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
+import com.github.sbadolankaur.rpg.engine.hazard.HazardInstance;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay;
@@ -82,6 +84,7 @@ public class EncounterCommands {
   private final ContentPacks contentPacks;
   private final MeterRegistry metrics;
   private final AfflictionStore afflictions;
+  private final HazardStore hazards;
 
   EncounterCommands(
       Campaigns campaigns,
@@ -97,7 +100,8 @@ public class EncounterCommands {
       ReactionStore reactions,
       ContentPacks contentPacks,
       MeterRegistry metrics,
-      AfflictionStore afflictions) {
+      AfflictionStore afflictions,
+      HazardStore hazards) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -112,6 +116,7 @@ public class EncounterCommands {
     this.contentPacks = contentPacks;
     this.metrics = metrics;
     this.afflictions = afflictions;
+    this.hazards = hazards;
   }
 
   CampaignCommands.Change startSceneSpell(
@@ -407,6 +412,7 @@ public class EncounterCommands {
         || request instanceof MonsterLairs.Use
         || request instanceof MonsterActions.Use
         || request instanceof Encounters.FallInput
+        || request instanceof Encounters.HazardInput
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -433,7 +439,8 @@ public class EncounterCommands {
               endTurn && request == null,
               request instanceof MonsterLairs.Use lair ? lair : null,
               request instanceof MonsterActions.Use monsterAction ? monsterAction : null,
-              request instanceof Encounters.FallInput fall ? fall : null);
+              request instanceof Encounters.FallInput fall ? fall : null,
+              request instanceof Encounters.HazardInput hazard ? hazard : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -688,7 +695,8 @@ public class EncounterCommands {
             saved.lairEnd(),
             saved.lair(),
             saved.monsterAction(),
-            saved.fall());
+            saved.fall(),
+            saved.hazard());
     var next =
         new Window(
             id,
@@ -796,7 +804,8 @@ public class EncounterCommands {
       boolean lairEnd,
       MonsterLairs.Use lair,
       MonsterActions.Use monsterAction,
-      Encounters.FallInput fall) {
+      Encounters.FallInput fall,
+      Encounters.HazardInput hazard) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -809,6 +818,7 @@ public class EncounterCommands {
       if (lair != null) return "lair-actions";
       if (monsterAction != null) return "monster-actions";
       if (fall != null) return "falls";
+      if (hazard != null) return "hazard-triggers";
       if (check != null) return check.save() ? "save" : "check";
       if (feature != null) return "turn-unholy";
       return endTurn != null || lairEnd ? "end-turn" : "death-save";
@@ -827,6 +837,7 @@ public class EncounterCommands {
       else if (lair != null) MonsterLairs.execute(context, lair);
       else if (monsterAction != null) MonsterActions.run(context, monsterAction);
       else if (fall != null) CombatEnvironment.fall(context, fall, "dm");
+      else if (hazard != null) EncounterHazards.trigger(context, hazard);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
       else if (endTurn != null || lairEnd) Encounters.resolveEndTurn(context, endTurn);
@@ -1020,6 +1031,20 @@ public class EncounterCommands {
       return monster == null
           ? "humanoid"
           : String.valueOf(content.find("monster", monster).orElseThrow().fields().get("type"));
+    }
+
+    HazardInstance activeHazard(UUID id) {
+      return hazards
+          .active(table.campaign(), id)
+          .orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
+    }
+
+    boolean hazardTriggered(UUID id) {
+      return hazards.triggered(id, rootActionId);
+    }
+
+    void hazardFired(HazardInstance before, HazardInstance after) {
+      write(() -> hazards.fire(before, after, rootActionId));
     }
 
     List<EncounterStore.Event> lairEvents(int sinceRound) {

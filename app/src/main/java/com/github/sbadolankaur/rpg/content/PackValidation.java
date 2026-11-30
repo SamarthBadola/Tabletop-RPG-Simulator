@@ -72,6 +72,23 @@ final class PackValidation {
     }
   }
 
+  static void hazardEffects(PackLayout.Draft draft, List<ContentFinding> findings) {
+    if (draft.kind() != ContentKind.HAZARD) return;
+    PackLayout.walk(
+        draft.body().path("effects"),
+        "/effects",
+        entry -> {
+          if ("save".equals(entry.node().path("type").asString()) && !entry.node().has("dc")) {
+            add(
+                findings,
+                draft,
+                entry.pointer() + "/dc",
+                "CS-ENV-001",
+                "A hazard save requires a DC");
+          }
+        });
+  }
+
   static boolean inlineProse(String pointer) {
     return pointer.matches(
             ".*/(text|source|higherLevel|equipment|languages|lairActions|regionalEffects|reactionTrigger)$")

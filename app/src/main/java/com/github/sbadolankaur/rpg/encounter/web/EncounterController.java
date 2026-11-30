@@ -303,6 +303,27 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/hazard-triggers")
+  Object triggerHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var hazard = new Encounters.HazardInput(form.spellChoiceId("hazardId"), form.ids("targetIds"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.triggerHazard(campaign, id, actor, form.envelope(), hazard),
+        "workspace");
+  }
+
   @PostMapping("/{id}/falls")
   Object fall(
       @PathVariable UUID campaign,

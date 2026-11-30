@@ -10,6 +10,7 @@ import com.github.sbadolankaur.rpg.engine.fall.FallRules;
 import com.github.sbadolankaur.rpg.engine.kernel.DurationKind;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 final class CombatEnvironment {
   private static final DmEnteredFallDistance DISTANCE = new DmEnteredFallDistance();
@@ -20,34 +21,45 @@ final class CombatEnvironment {
     if (context.table.phase() != Phase.ACTIVE) {
       throw new CampaignException(CampaignException.Code.NOT_YOUR_TURN);
     }
-    var target = CombatActions.target(context, request.targetId());
+    CombatActions.target(context, request.targetId());
     int feet =
         FallRules.roundedDistance(
             DISTANCE, new FallRequest(request.targetId(), request.distanceFeet()));
+    land(context, request.targetId(), request.distanceFeet(), feet, request.overrideDice(), cause);
+  }
+
+  static void land(
+      Context context,
+      UUID targetId,
+      int enteredFeet,
+      int feet,
+      Integer overrideDice,
+      String cause) {
+    var target = context.creature(targetId);
     boolean immune = CombatActions.defense(target, "immunity", "bludgeoning", true);
-    var landing = FallRules.landing(feet, request.overrideDice(), false, immune);
+    var landing = FallRules.landing(feet, overrideDice, false, immune);
     int damage = 0;
     if (landing.damage() != null) {
       damage =
           CombatSpellcasting.formula(
-              context, "Falling damage", request.targetId(), landing.damage(), Map.of());
-      CombatSpellcasting.environmentalDamage(context, request.targetId(), "bludgeoning", damage);
+              context, "Falling damage", targetId, landing.damage(), Map.of());
+      CombatSpellcasting.environmentalDamage(context, targetId, "bludgeoning", damage);
     }
     if (landing.prone()) {
       CombatEffects.add(
           context,
-          context.creature(request.targetId()),
+          context.creature(targetId),
           new ConditionInstance(
               "srd-5.1:prone",
               context.rootActionId,
               new ConditionInstance.End(DurationKind.UNTIL_DISPELLED, null, null, null)));
     }
     var details = new LinkedHashMap<String, Object>();
-    details.put("targetId", request.targetId());
+    details.put("targetId", targetId);
     details.put("cause", cause);
-    details.put("distanceFeet", request.distanceFeet());
+    details.put("distanceFeet", enteredFeet);
     details.put("roundedFeet", feet);
-    if (request.overrideDice() != null) details.put("overrideDice", request.overrideDice());
+    if (overrideDice != null) details.put("overrideDice", overrideDice);
     details.put("damageDice", landing.avoidsDamage() ? 0 : landing.dice());
     details.put("rolledDamage", damage);
     details.put("prone", landing.prone());

@@ -17,6 +17,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore.CureChoice;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
@@ -59,6 +60,7 @@ public class Encounters {
   private final EncounterStore store;
   private final CombatRoster roster;
   private final AfflictionStore afflictions;
+  private final HazardStore hazards;
 
   Encounters(
       Campaigns campaigns,
@@ -66,13 +68,15 @@ public class Encounters {
       EncounterCommands commands,
       EncounterStore store,
       CombatRoster roster,
-      AfflictionStore afflictions) {
+      AfflictionStore afflictions,
+      HazardStore hazards) {
     this.campaigns = campaigns;
     this.characters = characters;
     this.commands = commands;
     this.store = store;
     this.roster = roster;
     this.afflictions = afflictions;
+    this.hazards = hazards;
   }
 
   public List<Table> list(UUID campaign, UUID actor) {
@@ -196,6 +200,13 @@ public class Encounters {
         table.inLair() && table.phase() == Phase.ACTIVE
             ? MonsterLairs.entries(content, entries, entry -> entry.npcVitals().health().state())
             : List.of(),
+        hazards.forActiveScene(campaign).stream()
+            .filter(instance -> instance.state().canFire())
+            .flatMap(
+                instance ->
+                    content.find("hazard", instance.definitionKey()).stream()
+                        .map(definition -> new Choice(instance.id().toString(), definition.name())))
+            .toList(),
         EncounterXp.total(
             entries.stream()
                 .filter(Encounters::present)
@@ -567,6 +578,24 @@ public class Encounters {
         campaign, encounter, actor, envelope, "monster-actions", use, true, context -> {});
   }
 
+  public Reply triggerHazard(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, HazardInput hazard) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "hazard-triggers", hazard, true, context -> {});
+  }
+
+  public record HazardInput(UUID hazardId, List<UUID> targetIds) {
+    public HazardInput {
+      if (hazardId == null) throw CombatSpellcasting.invalid("hazardId", "REQUIRED");
+      targetIds = List.copyOf(targetIds);
+      if (targetIds.isEmpty()
+          || targetIds.size() > 30
+          || new java.util.HashSet<>(targetIds).size() != targetIds.size()) {
+        throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
+      }
+    }
+  }
+
   public Reply fall(UUID campaign, UUID encounter, UUID actor, Envelope envelope, FallInput fall) {
     return commands.run(campaign, encounter, actor, envelope, "falls", fall, true, context -> {});
   }
@@ -891,6 +920,7 @@ public class Encounters {
       Recap recap,
       Map<UUID, List<CureChoice>> cureChoices,
       List<MonsterLairs.Source> lairSources,
+      List<Choice> readyHazards,
       long encounterXp) {
     public int lairOrderIndex() {
       if (lairSources.isEmpty() && !table.lairTurn()) return -1;

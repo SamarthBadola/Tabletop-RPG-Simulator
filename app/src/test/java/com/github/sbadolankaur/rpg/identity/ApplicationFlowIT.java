@@ -1904,6 +1904,44 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void manuallyTriggeredEncounterHazardAppliesItsDamageOnlyOnce() throws Exception {
+    var bout = combatFixture(true);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "step7-test:hidden-needle"))
+        .andExpect(status().isSeeOther());
+    UUID hazard =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = ?",
+            UUID.class,
+            "step7-test:hidden-needle");
+    forceCombatDice(19, 8, 3);
+    submitBout(bout, "/start");
+    int beforeHp = fighterHp(bout.left());
+    var trigger =
+        combatAction(bout.url() + "/hazard-triggers", bout.id())
+            .header("HX-Request", "true")
+            .param("hazardId", hazard.toString())
+            .param("targetIds", bout.first().toString());
+    var result = result(mockMvc.perform(trigger).andExpect(status().isOk()).andReturn());
+    assertThat(result.path("hazard").path("state").asString()).isEqualTo("SPENT");
+    assertThat(fighterHp(bout.left())).isEqualTo(beforeHp - 3);
+    mockMvc.perform(trigger).andExpect(status().isOk());
+    assertThat(fighterHp(bout.left())).isEqualTo(beforeHp - 3);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM hazard_trigger_log WHERE hazard_instance_id = ?",
+                Integer.class,
+                hazard))
+        .isEqualTo(1);
+  }
+
+  @Test
   void aHiddenSceneHazardSurvivesRestartAndIsOnlyVisibleToTheDm() throws Exception {
     var bout = combatFixture(true);
     String scene = createSpellScene(bout);

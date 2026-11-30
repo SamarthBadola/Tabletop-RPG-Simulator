@@ -73,6 +73,7 @@ class HazardEffectVocabularyTest {
 
   @Test
   void aSaveNeedsAnAbilityADcInRangeAndAtLeastOneEffect() throws Exception {
+    assertRejected("{\"type\":\"save\",\"ability\":\"dex\"}", "CS-ENV-001");
     assertRejected(
         "{\"type\":\"save\",\"ability\":\"luck\",\"dc\":15,\"onSuccess\":\"none\","
             + "\"effects\":[{\"type\":\"start_fall\",\"distanceFeet\":10}]}",

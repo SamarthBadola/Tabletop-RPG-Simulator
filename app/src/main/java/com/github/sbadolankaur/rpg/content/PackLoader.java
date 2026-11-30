@@ -31,6 +31,7 @@ public final class PackLoader {
       schemas.checkDefinition(draft, errors, vocabularyErrors);
       PackValidation.text(draft, input.text(), errors);
       PackValidation.lairOptions(draft, errors);
+      PackValidation.hazardEffects(draft, errors);
     }
     ContentInvalid.rejectIfPresent(errors);
     errors.addAll(vocabularyErrors);

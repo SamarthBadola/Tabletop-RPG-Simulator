@@ -227,6 +227,20 @@
             <button type="submit">Save order</button>
         </form>
     </section>
+    <section id="hazard-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.readyHazards.isEmpty()}">
+        <h2>Hazards</h2>
+        <form th:action="@{${commandPath + '/hazard-triggers'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <label>Hazard <select name="hazardId" required>
+                <option th:each="hazard : ${fight.readyHazards}" th:value="${hazard.key}" th:text="${hazard.label}"></option>
+            </select></label>
+            <label>Targets <select name="targetIds" multiple required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
+                        th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <button type="submit">Trigger hazard</button>
+        </form>
+    </section>
     <section id="fall-calculator" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
         <h2>Fall calculator</h2>
         <form th:action="@{${commandPath + '/falls'}}" method="post">

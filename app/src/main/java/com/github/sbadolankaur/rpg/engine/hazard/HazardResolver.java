@@ -7,6 +7,7 @@ import com.github.sbadolankaur.rpg.engine.fall.FallRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -33,11 +34,20 @@ public final class HazardResolver {
       HazardRolls rolls,
       Supplier<UUID> fallIds,
       String cause) {
-    var shares = new ArrayList<Share>();
-    for (var target : targets) shares.add(new Share(target, false));
     var outcomes = new ArrayList<HazardOutcome>();
-    run(definition.effects(), shares, rolls, fallIds, cause, outcomes);
+    resolve(definition, targets, rolls, fallIds, cause, outcomes::add);
     return List.copyOf(outcomes);
+  }
+
+  public static void resolve(
+      HazardDefinition definition,
+      List<UUID> targets,
+      HazardRolls rolls,
+      Supplier<UUID> fallIds,
+      String cause,
+      Consumer<HazardOutcome> apply) {
+    var shares = targets.stream().map(target -> new Share(target, false)).toList();
+    run(definition.effects(), shares, rolls, fallIds, cause, apply);
   }
 
   private static void run(
@@ -46,7 +56,7 @@ public final class HazardResolver {
       HazardRolls rolls,
       Supplier<UUID> fallIds,
       String cause,
-      List<HazardOutcome> outcomes) {
+      Consumer<HazardOutcome> outcomes) {
     for (var effect : effects) {
       switch (effect) {
         case HazardEffect.Damage damage -> damage(damage, shares, rolls, outcomes);
@@ -55,7 +65,7 @@ public final class HazardResolver {
           var reached = new ArrayList<Share>();
           for (var share : shares) {
             boolean success = rolls.saveSucceeds(share.creature(), save.ability(), save.dc());
-            outcomes.add(
+            outcomes.accept(
                 new HazardOutcome.SaveRolled(share.creature(), save.ability(), save.dc(), success));
             if (!success) {
               reached.add(share);
@@ -73,12 +83,12 @@ public final class HazardResolver {
       HazardEffect.Damage damage,
       List<Share> shares,
       HazardRolls rolls,
-      List<HazardOutcome> outcomes) {
+      Consumer<HazardOutcome> outcomes) {
     if (shares.isEmpty()) return;
     int rolled = rolls.rollDamage(damage.roll(), damage.damageType());
     for (var share : shares) {
       int amount = share.half() ? rolled / 2 : rolled;
-      outcomes.add(
+      outcomes.accept(
           new HazardOutcome.DamageDealt(
               share.creature(), damage.damageType(), rolled, amount, share.half()));
     }
@@ -89,13 +99,13 @@ public final class HazardResolver {
       List<Share> shares,
       Supplier<UUID> fallIds,
       String cause,
-      List<HazardOutcome> outcomes) {
+      Consumer<HazardOutcome> outcomes) {
     for (var share : shares) {
       if (share.half()) continue;
       int feet =
           FallRules.roundedDistance(
               DISTANCES, new FallRequest(share.creature(), start.distanceFeet()));
-      outcomes.add(
+      outcomes.accept(
           new HazardOutcome.FallBegan(
               Fall.pending(fallIds.get(), share.creature(), feet, cause, null)));
     }
