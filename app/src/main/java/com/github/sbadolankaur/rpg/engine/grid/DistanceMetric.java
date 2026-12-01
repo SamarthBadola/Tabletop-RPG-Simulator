@@ -19,6 +19,14 @@ public enum DistanceMetric {
     return this == ALTERNATING && parity == 1 ? 200 : firstDiagonalCost;
   }
 
+  public int distance(int columns, int rows) {
+    int diagonals = Math.min(columns, rows);
+    int straight = Math.max(columns, rows) - diagonals;
+    return straight * COST_PER_SQUARE
+        + diagonals * firstDiagonalCost
+        + (this == ALTERNATING ? diagonals / 2 * COST_PER_SQUARE : 0);
+  }
+
   public int nextParity(boolean diagonal, int parity) {
     return this == ALTERNATING && diagonal ? parity ^ 1 : parity;
   }
