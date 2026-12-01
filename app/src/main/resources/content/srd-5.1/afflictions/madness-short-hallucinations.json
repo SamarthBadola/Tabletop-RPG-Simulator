@@ -1,0 +1,19 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-short-hallucinations",
+  "name": "Hallucinations (short-term madness)",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "The character experiences vivid hallucinations and has disadvantage on ability checks.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 60
+  },
+  "rollModifiers": [
+    {
+      "rollKind": "check",
+      "mode": "DISADVANTAGE"
+    }
+  ]
+}

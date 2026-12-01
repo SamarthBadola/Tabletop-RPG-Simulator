@@ -1,0 +1,24 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-short-unconscious",
+  "name": "Unconscious (short-term madness)",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "The character falls unconscious.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:unconscious"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 60
+  },
+  "triggers": [
+    {
+      "point": "AFTER_DAMAGE_TAKEN",
+      "endsInstance": "DAMAGED"
+    }
+  ]
+}

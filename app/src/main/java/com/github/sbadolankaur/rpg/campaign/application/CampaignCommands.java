@@ -95,7 +95,8 @@ public class CampaignCommands {
                 || kind == Kind.PREPARE_SPELLS
                 || kind == Kind.RITUAL_CAST
                 || kind == Kind.TIMED_SPELL_CAST
-                || kind == Kind.SCENE_SPELL)
+                || kind == Kind.SCENE_SPELL
+                || kind == Kind.SCENE_ENVIRONMENT)
             && reactions.campaignHasWindow(campaign)
         || (kind == Kind.SCENE_ACTIVATE || kind == Kind.SESSION_END)
             && reactions.campaignHasSceneWindow(campaign)) {
@@ -166,6 +167,9 @@ public class CampaignCommands {
     INVITE_REVOKE,
     SCENE_CREATE,
     SCENE_EDIT,
+    SCENE_HAZARD_PLACE,
+    SCENE_ENVIRONMENT,
+    SCENE_LIGHT_OVERRIDE,
     SCENE_ACTIVATE,
     SCENE_TEST,
     SCENE_SPELL,

@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "step7-test:practice-paranoia",
+  "name": "Practice paranoia",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "A timed roll modifier for encounter tests.",
+  "effects": [],
+  "rollModifiers": [
+    {"rollKind": "check", "ability": "wis", "mode": "DISADVANTAGE"},
+    {"rollKind": "check", "ability": "cha", "mode": "DISADVANTAGE"}
+  ],
+  "flags": ["Feels watched even when alone."],
+  "duration": {"kind": "CLOCK", "amount": "1d10", "seconds": 60}
+}

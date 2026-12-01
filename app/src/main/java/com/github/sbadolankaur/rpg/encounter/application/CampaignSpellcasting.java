@@ -222,11 +222,16 @@ public class CampaignSpellcasting {
   }
 
   List<Option> castOptions(ContentSet content, UUID character, boolean scene) {
+    var conditions =
+        characters.combatMetadata(character).effects().stream()
+            .map(ConditionInstance::key)
+            .collect(java.util.stream.Collectors.toSet());
     return books.selections(character).stream()
         .filter(SpellBooks.Selection::castable)
         .map(SpellBooks.Selection::spellKey)
         .distinct()
         .flatMap(key -> SpellDefinition.find(content, key).stream())
+        .filter(spell -> CombatSpellcasting.speechPermits(conditions, spell.verbal()))
         .filter(
             spell ->
                 List.of("action", "bonus_action").contains(spell.castingKind())

@@ -83,7 +83,8 @@ final class RestForm {
         slots,
         ids("songOfRestPerformerIds"),
         ids("songOfRestExcludedIds"),
-        study);
+        study,
+        ids("diseaseSaveIds"));
   }
 
   static Kind kind(String value) {

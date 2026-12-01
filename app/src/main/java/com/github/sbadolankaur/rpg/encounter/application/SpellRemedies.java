@@ -48,7 +48,9 @@ final class SpellRemedies {
   static void validate(
       Context context, CombatSpellcasting.Cast cast, List<Map<?, ?>> effects, List<UUID> targets) {
     var choice = choice(effects);
-    requireChoice(choice, cast.conditionKey(), cast.effectId());
+    var cure = SpellAfflictions.cureEffect(effects);
+    if (cure.isEmpty()) requireChoice(choice, cast.conditionKey(), cast.effectId());
+    else SpellAfflictions.validateCure(context, cast, cure, targets);
     if (!choice.isEmpty()) {
       if (targets.size() != 1) throw invalid("targetIds", "OUT_OF_RANGE");
       UUID target = targets.getFirst();
@@ -86,7 +88,9 @@ final class SpellRemedies {
       var instance = context.afflictions(id).get(cast.effectId());
       context.affliction(id, instance.cure(context.seconds));
       CombatEffects.removeAfflictionEffects(context, creature, instance.id());
-      context.dm("AfflictionEnded", Map.of("targetId", id, "afflictionId", instance.id()));
+      context.dm(
+          "AfflictionEnded",
+          Map.of("targetId", id, "afflictionId", instance.id(), "reason", Affliction.CURED));
     } else if (cast.conditionKey() != null) {
       CombatEffects.remove(context, creature, cast.conditionKey(), null);
       context.dm("SpellConditionRemoved", Map.of("targetId", id, "condition", cast.conditionKey()));
@@ -94,9 +98,7 @@ final class SpellRemedies {
   }
 
   static boolean active(Affliction effect, long now) {
-    return effect != null
-        && effect.state() == Affliction.State.ACTIVE
-        && (effect.endsAt() == null || now < effect.endsAt());
+    return effect != null && effect.live() && (effect.endsAt() == null || now < effect.endsAt());
   }
 
   static void dispel(

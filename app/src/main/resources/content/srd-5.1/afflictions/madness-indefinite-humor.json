@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-humor",
+  "name": "Humor (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I can’t take anything seriously. The more serious the situation, the funnier I find it.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I can’t take anything seriously. The more serious the situation, the funnier I find it.”"
+  ]
+}

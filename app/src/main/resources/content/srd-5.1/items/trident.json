@@ -22,7 +22,9 @@
       "normal": 20,
       "long": 60
     },
-    "versatileDamage": "1d8"
+    "versatileDamage": "1d8",
+    "underwaterMelee": true,
+    "underwaterRanged": true
   },
   "metal": true
 }

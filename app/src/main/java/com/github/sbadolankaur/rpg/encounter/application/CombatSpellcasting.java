@@ -291,7 +291,11 @@ public class CombatSpellcasting {
     if (request.webTarget() != null) {
       if (request.amount() == null) throw invalid("amount", "REQUIRED");
       SpellConditions.strikeWeb(
-          context, request.webTarget(), request.damageType(), request.amount());
+          context,
+          request.webTarget(),
+          request.damageType(),
+          request.amount(),
+          Boolean.TRUE.equals(request.underwater()));
       return;
     }
     if (request.actor() == null) throw invalid("actorId", "INCORRECT");
@@ -329,6 +333,8 @@ public class CombatSpellcasting {
     ItemIdentification.select(context, request.identifyItemId());
     var targets = targets(context, request, spell, slot);
     var itemCast = ItemCasts.select(context, caster, request, spell, slot);
+    if (!speechPermits(caster.conditions(), itemCast == null && spell.verbal()))
+      throw new CampaignException(Code.CAST_COMPONENTS_MISSING);
     Caster casting = itemCast == null ? known(context, caster, spell) : ItemCasts.profile(caster);
     if (casting == null) throw invalid("spellKey", "INCORRECT");
     if (itemCast == null && !casting.slots().canSpend(spell.level(), slot))
@@ -577,6 +583,11 @@ public class CombatSpellcasting {
         selected);
   }
 
+  static boolean speechPermits(java.util.Set<String> conditions, boolean needsSpeech) {
+    return !conditions.contains("srd-5.1:madness-babbling")
+        && !(needsSpeech && conditions.contains("srd-5.1:madness-mute"));
+  }
+
   static boolean componentsAvailable(
       String enforcement,
       java.util.Set<String> conditions,
@@ -584,6 +595,7 @@ public class CombatSpellcasting {
       SpellDefinition spell,
       String classKey,
       com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item selected) {
+    if (!speechPermits(conditions, spell.verbal())) return false;
     if (enforcement.equals("OFF")) return true;
     if (spell.verbal()
         && (conditions.contains("srd-5.1:silenced") || conditions.contains("srd-5.1:gagged")))
@@ -913,6 +925,15 @@ public class CombatSpellcasting {
         SpellRemedies.restore(context, request);
       } else if (type.equals("dispel")) {
         SpellRemedies.dispel(context, request, caster, slot, effect);
+      } else if (type.equals("ends_affliction")) {
+        SpellAfflictions.cure(context, request, targets, effect);
+      } else if (type.equals("suppress_affliction")) {
+        if (saves == null)
+          saves = spellSaves(context, request, spell, caster, targets, save.orElse(null));
+        for (UUID target : targets) {
+          if (!saves.getOrDefault(target, false))
+            SpellAfflictions.suppress(context, target, spell, request.actor(), slot, effect);
+        }
       } else if (type.equals("revive")) {
         SpellRemedies.revive(context, targets.getFirst());
       } else if (type.equals("create_creature")) {
@@ -995,6 +1016,10 @@ public class CombatSpellcasting {
       Context context, Cast cast, SpellDefinition spell, Caster caster, UUID target) {
     var defender = context.creature(target);
     var attacker = context.creature(cast.actor());
+    Cover cover = cast.targetCover().getOrDefault(target, Cover.NONE);
+    CombatActions.showCover(context, cover, attacker.owner(), defender.owner());
+    context.dm(
+        "SpellAttackCover", Map.of("casterId", cast.actor(), "targetId", target, "cover", cover));
     int distance = cast.targetDistanceFeet().getOrDefault(target, spell.rangeFeet() == 5 ? 5 : 10);
     boolean defenderSees =
         CombatConditions.canSee(
@@ -1023,6 +1048,16 @@ public class CombatSpellcasting {
             RollMode.NORMAL);
     var advantages = new ArrayList<>(sources.advantages());
     var penalties = new ArrayList<>(sources.disadvantages());
+    var ability =
+        SpellDefinition.profile(context.content, caster.classKey())
+            .map(SpellDefinition.ClassProfile::ability)
+            .orElse(null);
+    penalties.addAll(
+        CombatAfflictions.penalties(
+            context,
+            cast.actor(),
+            com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind.ATTACK,
+            ability));
     if (attacker.conditions().contains(SpellConditions.MOCKED)) penalties.add("Vicious Mockery");
     if (SpellConditions.chilledUndeadAttacksCaster(attacker, defender))
       penalties.add("Chill Touch");
@@ -1035,7 +1070,6 @@ public class CombatSpellcasting {
             defender.conditions(),
             defender.entry().tactics().hiddenFrom(cast.actor()))) advantages.add("Faerie Fire");
     sources = new com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources(advantages, penalties);
-    var cover = cast.targetCover().getOrDefault(target, Cover.NONE);
     var attack =
         CombatRolls.attack(
             caster.modifier() + caster.proficiency(),
@@ -1073,8 +1107,7 @@ public class CombatSpellcasting {
 
   private static void heal(Context context, Creature creature, int amount) {
     var before = creature.vitals().health();
-    var after = before.heal(amount);
-    context.health(creature, after);
+    var after = context.health(creature, before.heal(amount)).health();
     context.dm(
         "HitPointsRegained",
         Map.of("targetId", creature.entry().id(), "amount", after.current() - before.current()));
@@ -1084,8 +1117,17 @@ public class CombatSpellcasting {
     damage(context, target, type, value, false);
   }
 
+  static void environmentalDamage(Context context, UUID target, String type, int value) {
+    damage(context, target, type, value, false, false);
+  }
+
   private static void damage(
       Context context, UUID target, String type, int value, boolean critical) {
+    damage(context, target, type, value, critical, true);
+  }
+
+  private static void damage(
+      Context context, UUID target, String type, int value, boolean critical, boolean magical) {
     var creature = context.creature(target);
     int amount =
         CombatHealth.damageAmount(
@@ -1109,7 +1151,7 @@ public class CombatSpellcasting {
             "targetId",
             target,
             "magical",
-            true,
+            magical,
             "damageInstanceId",
             context.nextDamageInstance(),
             "damage",
@@ -1191,9 +1233,20 @@ public class CombatSpellcasting {
   public record Concentration(UUID caster, Integer dc) {}
 
   public record Support(
-      UUID actor, UUID wakeTarget, UUID webTarget, Integer amount, String damageType) {
+      UUID actor,
+      UUID wakeTarget,
+      UUID webTarget,
+      Integer amount,
+      String damageType,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Boolean underwater) {
     public Support(UUID actor, UUID wakeTarget) {
-      this(actor, wakeTarget, null, null, null);
+      this(actor, wakeTarget, null, null, null, null);
+    }
+
+    public Support(UUID actor, UUID wakeTarget, UUID webTarget, Integer amount, String damageType) {
+      this(actor, wakeTarget, webTarget, amount, damageType, null);
     }
   }
 

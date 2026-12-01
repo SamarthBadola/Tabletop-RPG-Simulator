@@ -1,0 +1,16 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-confusion",
+  "name": "Confusion on damage (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "Whenever the character takes damage, he or she must succeed on a DC 15 Wisdom saving throw or be affected as though he or she failed a saving throw against the confusion spell. The confusion effect lasts for 1 minute.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "flags": [
+    "Whenever this creature takes damage, it must succeed on a DC 15 Wisdom saving throw or be affected as if it failed a saving throw against the confusion spell. The effect lasts 1 minute."
+  ]
+}

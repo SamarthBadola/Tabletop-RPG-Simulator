@@ -1,0 +1,11 @@
+{
+  "kind": "afflictionTable",
+  "key": "step7-test:practice-madness",
+  "name": "Practice madness table",
+  "afflictionKind": "MADNESS_SHORT",
+  "die": "1d100",
+  "rows": [
+    {"from": 1, "to": 70, "affliction": "step7-test:practice-paralysis"},
+    {"from": 71, "to": 100, "affliction": "step7-test:practice-paranoia"}
+  ]
+}

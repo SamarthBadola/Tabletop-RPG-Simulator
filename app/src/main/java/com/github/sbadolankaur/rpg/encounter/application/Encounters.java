@@ -17,6 +17,8 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore.CureChoice;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
+import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
@@ -59,6 +61,7 @@ public class Encounters {
   private final EncounterStore store;
   private final CombatRoster roster;
   private final AfflictionStore afflictions;
+  private final HazardStore hazards;
 
   Encounters(
       Campaigns campaigns,
@@ -66,13 +69,15 @@ public class Encounters {
       EncounterCommands commands,
       EncounterStore store,
       CombatRoster roster,
-      AfflictionStore afflictions) {
+      AfflictionStore afflictions,
+      HazardStore hazards) {
     this.campaigns = campaigns;
     this.characters = characters;
     this.commands = commands;
     this.store = store;
     this.roster = roster;
     this.afflictions = afflictions;
+    this.hazards = hazards;
   }
 
   public List<Table> list(UUID campaign, UUID actor) {
@@ -98,6 +103,9 @@ public class Encounters {
                       creature.name(),
                       entry.initiative(),
                       creature.vitals().health(),
+                      entry.breath(),
+                      entry.underwater(),
+                      entry.lightOverride(),
                       creature.speed(),
                       creature.vitals().exhaustion(),
                       entry.tactics().stealth() == null
@@ -111,8 +119,14 @@ public class Encounters {
                           .toList(),
                       creature.resources(),
                       creature.features(),
-                      SpellConditions.canWake(creature),
+                      SpellConditions.canWake(creature)
+                          || CombatPoisons.canShake(
+                              creature, afflictions.forCombatant(entry.id()).values()),
                       SpellConditions.canEscapeWeb(creature),
+                      creature.vitals().effects().stream()
+                          .anyMatch(
+                              effect ->
+                                  effect.escape() != null && effect.escape().object() != null),
                       creature.conditions().stream()
                           .anyMatch(key -> key.startsWith(ThrownItems.FIRE_PREFIX)),
                       creature.vitals().effects().stream()
@@ -182,6 +196,19 @@ public class Encounters {
             .toList();
     if (before < 1 || limit < 1 || limit > 200) throw EncounterCommands.invalid();
     var events = store.log(id, actor, true, before, limit);
+    long seconds = commands.gameSeconds(campaign);
+    var afflictionRows =
+        afflictions.inEncounter(id, null).stream()
+            .collect(
+                Collectors.groupingBy(
+                    AfflictionStore.Active::target,
+                    Collectors.mapping(AfflictionStore.Active::affliction, Collectors.toList())))
+            .entrySet()
+            .stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    Map.Entry::getKey,
+                    entry -> AfflictionSheets.project(content, seconds, entry.getValue())));
     return new View(
         table,
         rows,
@@ -197,6 +224,17 @@ public class Encounters {
         table.inLair() && table.phase() == Phase.ACTIVE
             ? MonsterLairs.entries(content, entries, entry -> entry.npcVitals().health().state())
             : List.of(),
+        hazards.forActiveScene(campaign).stream()
+            .filter(instance -> instance.state().canFire())
+            .flatMap(
+                instance ->
+                    content.find("hazard", instance.definitionKey()).stream()
+                        .map(definition -> new Choice(instance.id().toString(), definition.name())))
+            .toList(),
+        CombatAfflictions.choices(content, "affliction"),
+        CombatAfflictions.choices(content, "afflictionTable"),
+        CombatAfflictions.choices(content, "poison"),
+        afflictionRows,
         EncounterXp.total(
             entries.stream()
                 .filter(Encounters::present)
@@ -487,6 +525,14 @@ public class Encounters {
   }
 
   static int initiative(Context context, UUID id, int modifier, RollMode mode) {
+    var penalties =
+        CombatAfflictions.penalties(
+            context,
+            id,
+            com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind.INITIATIVE,
+            com.github.sbadolankaur.rpg.engine.kernel.Ability.DEX);
+    if (!penalties.isEmpty())
+      mode = mode == RollMode.ADVANTAGE ? RollMode.NORMAL : RollMode.DISADVANTAGE;
     var roll = CombatRolls.d20("Initiative modifier", modifier, mode, context.random());
     context.dice("Initiative", id, roll);
     context.recharge(
@@ -568,6 +614,173 @@ public class Encounters {
         campaign, encounter, actor, envelope, "monster-actions", use, true, context -> {});
   }
 
+  public enum BreathAction {
+    HOLD,
+    CHOKE,
+    BREATHE
+  }
+
+  public record BreathChange(UUID targetId, BreathAction breath) {
+    public BreathChange {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+      if (breath == null) throw CombatSpellcasting.invalid("breath", "REQUIRED");
+    }
+  }
+
+  public Reply changeBreath(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, BreathChange breath) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "breath-changes",
+        breath,
+        true,
+        context -> CombatEnvironment.changeBreath(context, breath));
+  }
+
+  public record UnderwaterChange(UUID targetId, boolean underwater) {
+    public UnderwaterChange {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+    }
+  }
+
+  public record LightOverride(
+      UUID targetId, com.github.sbadolankaur.rpg.engine.light.LightLevel light) {
+    public LightOverride {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+    }
+  }
+
+  public Reply lightOverride(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, LightOverride input) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "light-overrides",
+        input,
+        false,
+        context -> {
+          if (context.table.phase() != Phase.ACTIVE)
+            throw new CampaignException(Code.NOT_YOUR_TURN);
+          var target = CombatActions.target(context, input.targetId());
+          context.update(target.entry().lightOverride(input.light()));
+          context.dm(
+              "EncounterLightOverrideChanged",
+              Map.of(
+                  "combatantId",
+                  input.targetId(),
+                  "light",
+                  input.light() == null ? "AMBIENT" : input.light().name()));
+        });
+  }
+
+  public Reply underwater(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, UnderwaterChange input) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "underwater-settings",
+        input,
+        false,
+        context -> {
+          if (context.table.phase() != Phase.ACTIVE)
+            throw new CampaignException(Code.NOT_YOUR_TURN);
+          var target = CombatActions.target(context, input.targetId());
+          context.update(target.entry().underwater(input.underwater()));
+          context.dm(
+              "UnderwaterChanged",
+              Map.of("combatantId", input.targetId(), "underwater", input.underwater()));
+          context.result("underwater", input.underwater());
+        });
+  }
+
+  public Reply changeAffliction(
+      UUID campaign,
+      UUID encounter,
+      UUID actor,
+      Envelope envelope,
+      CombatAfflictions.Change input) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "affliction-changes",
+        input,
+        false,
+        context -> CombatAfflictions.change(context, input));
+  }
+
+  public Reply applyAffliction(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, CombatAfflictions.Start input) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "afflictions", input, true, context -> {});
+  }
+
+  public Reply exposePoison(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, CombatPoisons.Exposure input) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "poison-exposures", input, true, context -> {});
+  }
+
+  public Reply checkHazard(
+      UUID campaign,
+      UUID encounter,
+      UUID actor,
+      Envelope envelope,
+      HazardInteractions.Check input) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "hazard-checks", input, true, context -> {});
+  }
+
+  public Reply triggerHazard(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, HazardInput hazard) {
+    return commands.run(
+        campaign, encounter, actor, envelope, "hazard-triggers", hazard, true, context -> {});
+  }
+
+  public record HazardInput(
+      UUID hazardId,
+      List<UUID> targetIds,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+          boolean confirmTrigger) {
+    public HazardInput(UUID hazardId, List<UUID> targetIds) {
+      this(hazardId, targetIds, false);
+    }
+
+    public HazardInput {
+      if (hazardId == null) throw CombatSpellcasting.invalid("hazardId", "REQUIRED");
+      targetIds = List.copyOf(targetIds);
+      if (targetIds.size() > 30 || new java.util.HashSet<>(targetIds).size() != targetIds.size()) {
+        throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
+      }
+    }
+  }
+
+  public Reply fall(UUID campaign, UUID encounter, UUID actor, Envelope envelope, FallInput fall) {
+    return commands.run(campaign, encounter, actor, envelope, "falls", fall, true, context -> {});
+  }
+
+  public record FallInput(UUID targetId, Integer distanceFeet, Integer overrideDice) {
+    public FallInput {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+      if (distanceFeet == null) throw CombatSpellcasting.invalid("distanceFeet", "REQUIRED");
+      if (distanceFeet < 0) throw CombatSpellcasting.invalid("distanceFeet", "OUT_OF_RANGE");
+      if (overrideDice != null
+          && (overrideDice < 0
+              || overrideDice > com.github.sbadolankaur.rpg.engine.fall.FallRules.MAXIMUM_DICE)) {
+        throw CombatSpellcasting.invalid("overrideDice", "OUT_OF_RANGE");
+      }
+    }
+  }
+
   public record FormChange(UUID actorId, String form) {}
 
   public record Sunlight(UUID combatantId, boolean inSunlight) {}
@@ -635,6 +848,7 @@ public class Encounters {
     var updated = context.entries.get(combatant);
     context.update(updated.tactics(updated.tactics().end().deathSave(false)));
     SpellConditions.repeatAtEndOfTurn(context, combatant);
+    CombatPoisons.repeatAtEndOfTurn(context, combatant);
     CombatSpellcasting.expireDelayed(context, combatant);
     CombatEffects.expire(context, combatant, Boundary.END);
     context.dm("TurnEnded", Map.of("combatantId", combatant));
@@ -749,6 +963,8 @@ public class Encounters {
     SpellFocus.expireReadied(context, next.id(), false);
     CombatEffects.expire(context, next.id(), Boundary.START);
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
+    CombatEnvironment.startTurn(context, next.id());
+    CombatPoisons.repeatAtStartOfTurn(context, next.id());
     ThrownItems.atTurnStart(context, next.id());
     SpellConditions.startTurn(context, next.id());
     MonsterTraits.startOfTurn(context, next.id());
@@ -769,6 +985,13 @@ public class Encounters {
   static void resolveDeathSave(Context context, CombatRoster.Creature creature) {
     RollMode mode =
         Exhaustion.disadvantagesAttacksAndSaves(creature.vitals().exhaustion())
+                || !CombatAfflictions.penalties(
+                        context,
+                        creature.entry().id(),
+                        com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind
+                            .DEATH_SAVE,
+                        null)
+                    .isEmpty()
             ? RollMode.DISADVANTAGE
             : RollMode.NORMAL;
     if (creature.vitals().inspiration() != null) context.preflight(List.of("rollDecisionInfo"));
@@ -875,6 +1098,12 @@ public class Encounters {
       Recap recap,
       Map<UUID, List<CureChoice>> cureChoices,
       List<MonsterLairs.Source> lairSources,
+      List<Choice> readyHazards,
+      List<Choice> afflictionDefinitions,
+      List<Choice> afflictionTables,
+      List<Choice> poisonDefinitions,
+      Map<UUID, List<com.github.sbadolankaur.rpg.character.application.CharacterAfflictions.Line>>
+          afflictions,
       long encounterXp) {
     public int lairOrderIndex() {
       if (lairSources.isEmpty() && !table.lairTurn()) return -1;
@@ -894,6 +1123,9 @@ public class Encounters {
       String name,
       Integer initiative,
       CombatHealth health,
+      Breath breath,
+      boolean underwater,
+      com.github.sbadolankaur.rpg.engine.light.LightLevel lightOverride,
       int speed,
       int exhaustion,
       Set<UUID> stealthTies,
@@ -905,6 +1137,7 @@ public class Encounters {
       Set<String> features,
       boolean canWake,
       boolean webRestrained,
+      boolean hasRestrainingObject,
       boolean burningFromItem,
       boolean concentrating,
       List<Choice> removableSpellEffects,

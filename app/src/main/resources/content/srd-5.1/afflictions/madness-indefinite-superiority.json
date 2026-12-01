@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-superiority",
+  "name": "Superiority (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I am the smartest, wisest, strongest, fastest, and most beautiful person I know.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I am the smartest, wisest, strongest, fastest, and most beautiful person I know.”"
+  ]
+}

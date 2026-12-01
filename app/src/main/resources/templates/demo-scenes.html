@@ -45,6 +45,13 @@
                                 </select>
                                 <label th:for="'light-' + ${scene.id}">Light</label>
                             </div>
+                            <div class="field">
+                                <select th:id="|sunlit-${scene.id}|" name="sunlit">
+                                    <option value="false" th:selected="${!scene.sunlit}">No</option>
+                                    <option value="true" th:selected="${scene.sunlit}">Yes</option>
+                                </select>
+                                <label th:for="|sunlit-${scene.id}|">Sunlit</label>
+                            </div>
                             <div class="btn-row"><button class="btn btn--tonal btn--sm" type="submit">Save scene</button></div>
                         </form>
                     </details>
@@ -66,6 +73,7 @@
                         <select id="scene-light" name="light"><option value="BRIGHT">Bright</option><option value="DIM">Dim</option><option value="DARK">Dark</option></select>
                         <label for="scene-light">Light</label>
                     </div>
+                    <label class="choice"><input name="sunlit" type="checkbox" value="true"> Sunlit</label>
                     <div class="btn-row"><button class="btn" type="submit">Create scene</button></div>
                 </form>
             </section>

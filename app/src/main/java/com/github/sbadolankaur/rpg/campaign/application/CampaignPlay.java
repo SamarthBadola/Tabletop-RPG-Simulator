@@ -29,6 +29,7 @@ public class CampaignPlay {
   private final PlayStore store;
   private final CampaignTimeEffects timeEffects;
   private final CampaignRecap recap;
+  private final SceneHazardVisibility hazards;
   private final com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions;
 
   public CampaignPlay(
@@ -38,6 +39,7 @@ public class CampaignPlay {
       PlayStore store,
       CampaignTimeEffects timeEffects,
       CampaignRecap recap,
+      SceneHazardVisibility hazards,
       com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions) {
     this.campaigns = campaigns;
     this.commands = commands;
@@ -45,6 +47,7 @@ public class CampaignPlay {
     this.store = store;
     this.timeEffects = timeEffects;
     this.recap = recap;
+    this.hazards = hazards;
     this.reactions = reactions;
   }
 
@@ -56,12 +59,18 @@ public class CampaignPlay {
         LocalTime.parse(settings.effective(campaign, actor).get("startTimeOfDay", String.class));
     var timeOfDay =
         LocalTime.ofSecondOfDay(GameClock.timeOfDay(clock.gameSeconds(), start.toSecondOfDay()));
+    var scene = store.currentScene(campaign, view.role() == CampaignView.Role.DM).orElse(null);
+    var visibleHazards =
+        scene == null
+            ? List.<SceneHazardVisibility.Visible>of()
+            : hazards.visible(campaign, scene.id(), campaigns.contentFor(campaign, actor));
     return new Workspace(
         view,
         clock,
         timeOfDay,
         store.latestSession(campaign).orElse(null),
-        store.currentScene(campaign, view.role() == CampaignView.Role.DM).orElse(null),
+        scene,
+        visibleHazards,
         recap.read(campaign, actor, view.role() == CampaignView.Role.DM));
   }
 
@@ -139,28 +148,58 @@ public class CampaignPlay {
   }
 
   public Reply saveScene(UUID campaign, UUID actor, Envelope envelope, UUID id, SceneInput input) {
+    return saveScene(campaign, actor, envelope, id, input, null);
+  }
+
+  public Reply saveScene(
+      UUID campaign, UUID actor, Envelope envelope, UUID id, SceneInput input, Boolean sunlit) {
+    var request = new SceneEdit(id, input);
     Kind kind = id == null ? Kind.SCENE_CREATE : Kind.SCENE_EDIT;
     return commands.run(
         campaign,
         actor,
         envelope,
         kind,
-        new SceneEdit(id, input),
+        sunlit == null ? request : new SceneLightingEdit(request, sunlit),
         clock -> {
+          var previous =
+              id == null
+                  ? null
+                  : store
+                      .scene(campaign, id)
+                      .orElseThrow(() -> new CampaignException(CampaignException.Code.NOT_FOUND));
+          boolean sunlight =
+              sunlit != null
+                  ? sunlit
+                  : previous != null && previous.sunlit() && input.light() != Light.DARK;
+          if (sunlight && input.light() == Light.DARK) {
+            throw new CampaignException(new CampaignException.FieldError("sunlit", "INCORRECT"));
+          }
           UUID result;
           if (id == null) {
             var now = OffsetDateTime.now(ZoneOffset.UTC);
             result = ServerIds.at(now.toInstant());
-            store.addScene(campaign, result, input.name(), input.notes(), input.light(), now);
+            store.addScene(
+                campaign, result, input.name(), input.notes(), input.light(), sunlight, now);
           } else {
             if (reactions.forScene(campaign, id).isPresent())
               throw new CampaignException(CampaignException.Code.REACTION_PENDING);
-            if (!store.editScene(campaign, id, input.name(), input.notes(), input.light())) {
+            if (!store.editScene(
+                campaign, id, input.name(), input.notes(), input.light(), sunlight)) {
               throw new CampaignException(CampaignException.Code.NOT_FOUND);
             }
             result = id;
           }
-          var data = Map.of("sceneId", result, "name", input.name());
+          var data =
+              Map.of(
+                  "sceneId",
+                  result,
+                  "name",
+                  input.name(),
+                  "light",
+                  input.light().name(),
+                  "sunlit",
+                  sunlight);
           return Change.at(
               clock, id == null ? "SceneCreated" : "SceneEdited", Audience.DM, data, data);
         });
@@ -228,6 +267,8 @@ public class CampaignPlay {
 
   private record SceneEdit(UUID id, SceneInput input) {}
 
+  private record SceneLightingEdit(SceneEdit scene, boolean sunlit) {}
+
   public record SceneInput(String name, String notes, Light light) {}
 
   public record Workspace(
@@ -236,5 +277,6 @@ public class CampaignPlay {
       LocalTime timeOfDay,
       Session session,
       Scene scene,
+      List<SceneHazardVisibility.Visible> hazards,
       CampaignRecap.View recap) {}
 }

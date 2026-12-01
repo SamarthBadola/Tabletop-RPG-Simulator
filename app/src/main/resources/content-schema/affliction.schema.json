@@ -27,11 +27,269 @@
           "items": {
             "$ref": "common.schema.json#/$defs/effect"
           },
-          "minItems": 1,
           "x-visibility": "dm"
         },
+        "disease": {
+          "type": "object",
+          "properties": {
+            "incubation": {
+              "$ref": "common.schema.json#/$defs/delay",
+              "x-visibility": "dm"
+            },
+            "symptoms": {
+              "type": "object",
+              "properties": {
+                "progress": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "x-visibility": "dm"
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/effect"
+                  },
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "effects"
+              ],
+              "x-visibility": "dm"
+            },
+            "perRest": {
+              "type": "object",
+              "properties": {
+                "save": {
+                  "$ref": "common.schema.json#/$defs/save",
+                  "x-visibility": "dm"
+                },
+                "worse": {
+                  "type": "object",
+                  "properties": {
+                    "progress": {
+                      "type": "integer",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647,
+                      "x-visibility": "dm"
+                    },
+                    "effects": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "common.schema.json#/$defs/effect"
+                      },
+                      "x-visibility": "dm"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "effects"
+                  ],
+                  "x-visibility": "dm"
+                },
+                "better": {
+                  "type": "object",
+                  "properties": {
+                    "progress": {
+                      "type": "integer",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647,
+                      "x-visibility": "dm"
+                    },
+                    "effects": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "common.schema.json#/$defs/effect"
+                      },
+                      "x-visibility": "dm"
+                    },
+                    "dcDrop": {
+                      "$ref": "common.schema.json#/$defs/roll",
+                      "x-visibility": "dm"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "effects"
+                  ],
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "worse"
+              ],
+              "x-visibility": "dm"
+            },
+            "recoverWhen": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "enum": [
+                    "progress",
+                    "dc",
+                    "exhaustion"
+                  ],
+                  "x-visibility": "dm"
+                },
+                "atMost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "metric",
+                "atMost"
+              ],
+              "x-visibility": "dm"
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "atProgress": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "x-visibility": "dm"
+                },
+                "startAffliction": {
+                  "enum": [
+                    "MADNESS_SHORT",
+                    "MADNESS_LONG",
+                    "MADNESS_INDEFINITE"
+                  ],
+                  "x-visibility": "dm"
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/effect"
+                  },
+                  "x-visibility": "dm"
+                },
+                "endsDisease": {
+                  "type": "boolean",
+                  "x-visibility": "dm"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "atProgress"
+              ],
+              "x-visibility": "dm"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "symptoms",
+            "perRest"
+          ],
+          "x-visibility": "dm"
+        },
+        "conditionChoice": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "condition": {
+                "$ref": "common.schema.json#/$defs/key",
+                "x-reference": "condition",
+                "x-visibility": "dm"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "x-visibility": "dm"
+              }
+            },
+            "required": ["condition", "weight"],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "x-visibility": "dm"
+        },
+        "dmToggle": {
+          "$ref": "common.schema.json#/$defs/text",
+          "x-visibility": "revealed"
+        },
+        "rollModifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rollKind": {
+                "enum": ["attack", "save", "check", "initiative", "death_save"],
+                "x-visibility": "dm"
+              },
+              "ability": {
+                "$ref": "vocabulary.json#/$defs/ability",
+                "x-visibility": "dm"
+              },
+              "mode": {
+                "const": "DISADVANTAGE",
+                "x-visibility": "dm"
+              }
+            },
+            "required": ["rollKind", "mode"],
+            "additionalProperties": false
+          },
+          "x-visibility": "dm"
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "$ref": "vocabulary.json#/$defs/trigger",
+                "const": "AFTER_DAMAGE_TAKEN",
+                "x-visibility": "dm"
+              },
+              "when": {
+                "$ref": "common.schema.json#/$defs/predicate",
+                "x-visibility": "dm"
+              },
+              "endsInstance": {
+                "const": "DAMAGED",
+                "x-visibility": "dm"
+              }
+            },
+            "required": ["point", "endsInstance"],
+            "additionalProperties": false
+          },
+          "x-visibility": "dm"
+        },
+        "flags": {
+          "type": "array",
+          "items": {"$ref": "common.schema.json#/$defs/text"},
+          "x-visibility": "revealed"
+        },
         "duration": {
-          "$ref": "common.schema.json#/$defs/duration",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {"const": "CLOCK", "x-visibility": "dm"},
+                "amount": {"$ref": "common.schema.json#/$defs/roll", "x-visibility": "dm"},
+                "seconds": {"type": "integer", "minimum": 1, "maximum": 2147483647, "x-visibility": "dm"}
+              },
+              "required": ["kind", "amount", "seconds"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {"kind": {"enum": ["UNTIL_DISPELLED", "PERMANENT"], "x-visibility": "dm"}},
+              "required": ["kind"],
+              "additionalProperties": false
+            }
+          ],
           "x-visibility": "dm"
         },
         "save": {
@@ -66,6 +324,11 @@
     "required": [
       "save"
     ]
+  },
+  "dependentSchemas": {
+    "disease": {
+      "properties": {"afflictionKind": {"const": "DISEASE"}}
+    }
   },
   "unevaluatedProperties": false
 }

@@ -16,7 +16,7 @@ Read this first. It tells an AI coding assistant what the project is, what is al
 8. Security by default: deny-by-default routes, authorization at the data layer, input validation, no secrets in the repository or logs. Uploads and imports are untrusted.
 9. Do not guess library versions or APIs from memory. Check current documentation, pin exact versions, and tell the human which versions you chose so they can be recorded in the Decision Log.
 10. Use only SRD 5.1 content (CC-BY-4.0) with its attribution notice. No 2024-rules content, no non-SRD official text or artwork.
-11. When something is ambiguous or blocked, stop and ask. When you finish a task, report what is done, what is left, and anything you added beyond the brief, so the human can update the Decision Log and Progress Tracker.
+11. When something is ambiguous or blocked, stop and ask. When you finish a task, report what is done, what is left, and anything you added beyond the brief, so the human can update the Decision Log and Progress Tracker. Ask the owner for a DEC number before assigning one so the repository and master Decision Logs stay in sync.
 12. Prefer boring technology. If a new dependency seems necessary, justify it in one paragraph and ask first.
 13. Build the backend and only demo elements of the frontend. Claude writes the real frontend from the Figma designs, in this same repository, so you never design a screen, style a page or edit a file in templates/ or static/. You build the engine, persistence, services, routes, form handling, fragment endpoints, view models and the demo elements of section 5.7. When the UX and API Specification gives no name for a route, fragment, field or view model that you need, stop and ask.
 

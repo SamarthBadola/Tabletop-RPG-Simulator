@@ -31,12 +31,21 @@ import java.util.UUID;
 public final class MonsterActions {
   private MonsterActions() {}
 
-  static AttackOption attack(String key, Map<?, ?> action, int bonus) {
-    return attack(key, action, bonus, false);
+  static AttackOption attack(
+      com.github.sbadolankaur.rpg.engine.content.ContentSet content,
+      String key,
+      Map<?, ?> action,
+      int bonus) {
+    return attack(content, key, action, bonus, false);
   }
 
   /** A swarm bites for less once it has half its hit points or fewer (RS-MON-023). */
-  static AttackOption attack(String key, Map<?, ?> action, int bonus, boolean bloodied) {
+  static AttackOption attack(
+      com.github.sbadolankaur.rpg.engine.content.ContentSet content,
+      String key,
+      Map<?, ?> action,
+      int bonus,
+      boolean bloodied) {
     var attack = object(action.get("attack"));
     String kind = text(attack, "kind");
     boolean ranged = kind.startsWith("ranged");
@@ -57,6 +66,11 @@ public final class MonsterActions {
                       return new DamageDice(text(hit, "roll"), text(hit, "damageType"));
                     })
                 .toList();
+    var weapon =
+        content
+            .find("item", text(attack, "weaponKey"))
+            .map(def -> object(def.fields().get("weaponData")))
+            .orElse(Map.of());
     return new AttackOption(
         key,
         text(action, "name"),
@@ -68,7 +82,10 @@ public final class MonsterActions {
         false,
         false,
         kind.endsWith("spell"),
-        damage);
+        damage,
+        CombatRoster.EquipmentAttack.NONE.exempt(
+            Boolean.TRUE.equals(weapon.get(ranged ? "underwaterRanged" : "underwaterMelee"))),
+        kind.endsWith("spell"));
   }
 
   static void execute(Context context, Creature source, Map<?, ?> action, List<UUID> targets) {
@@ -94,6 +111,7 @@ public final class MonsterActions {
       var health = source.vitals().health();
       var base =
           attack(
+              context.content,
               source.entry().monster() + ":action:" + name,
               action,
               bonus,
@@ -118,7 +136,9 @@ public final class MonsterActions {
                     base.magical(),
                     java.util.stream.Stream.concat(
                             base.damage().stream(), java.util.stream.Stream.of(extra))
-                        .toList());
+                        .toList(),
+                    base.equipment(),
+                    base.spellAttack());
         var request =
             new CombatActions.Attack(
                 actor,

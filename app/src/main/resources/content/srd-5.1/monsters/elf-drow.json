@@ -68,7 +68,8 @@
             "damageType": "piercing"
           }
         ],
-        "reach": 5
+        "reach": 5,
+        "weaponKey": "srd-5.1:shortsword"
       }
     },
     {
@@ -86,7 +87,8 @@
         "range": {
           "normal": 30,
           "long": 120
-        }
+        },
+        "weaponKey": "srd-5.1:crossbow-hand"
       }
     }
   ]

@@ -1,0 +1,28 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:assassins-blood",
+  "name": "Assassin’s Blood",
+  "text": "A creature subjected to this poison must make a DC 10 Constitution saving throw. On a failed save, it takes 6 (1d12) poison damage and is poisoned for 24 hours. On a successful save, the creature takes half damage and isn’t poisoned.",
+  "delivery": "ingested",
+  "save": {
+    "ability": "con",
+    "dc": "10",
+    "onSuccess": "half"
+  },
+  "effects": [
+    {
+      "type": "damage",
+      "amount": "1d12",
+      "damageType": "poison"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:poisoned"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "24",
+    "seconds": 3600
+  }
+}

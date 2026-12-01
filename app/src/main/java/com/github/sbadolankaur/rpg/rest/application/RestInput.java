@@ -28,7 +28,39 @@ public record RestInput(
     List<UUID> songOfRestExcludedIds,
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-        Map<UUID, UUID> studyItemId) {
+        Map<UUID, UUID> studyItemId,
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List<UUID> diseaseSaveIds) {
+
+  public RestInput(
+      Kind kind,
+      int durationMinutes,
+      List<UUID> participantIds,
+      Map<UUID, Integer> spendCount,
+      Map<UUID, Integer> spendUntil,
+      boolean interrupted,
+      Map<UUID, Boolean> ateAndDrank,
+      Map<UUID, Map<Integer, Integer>> recoverHitDice,
+      Map<UUID, Map<Integer, Integer>> arcaneRecovery,
+      List<UUID> songOfRestPerformerIds,
+      List<UUID> songOfRestExcludedIds,
+      Map<UUID, UUID> studyItemId) {
+    this(
+        kind,
+        durationMinutes,
+        participantIds,
+        spendCount,
+        spendUntil,
+        interrupted,
+        ateAndDrank,
+        recoverHitDice,
+        arcaneRecovery,
+        songOfRestPerformerIds,
+        songOfRestExcludedIds,
+        studyItemId,
+        List.of());
+  }
 
   public RestInput {
     participantIds = List.copyOf(participantIds);
@@ -40,6 +72,11 @@ public record RestInput(
     songOfRestPerformerIds = List.copyOf(songOfRestPerformerIds);
     songOfRestExcludedIds = List.copyOf(songOfRestExcludedIds);
     studyItemId = sorted(studyItemId == null ? Map.of() : studyItemId);
+    diseaseSaveIds = diseaseSaveIds == null ? List.of() : diseaseSaveIds.stream().sorted().toList();
+    if (diseaseSaveIds.size() > 120
+        || new HashSet<>(diseaseSaveIds).size() != diseaseSaveIds.size()
+        || !diseaseSaveIds.isEmpty() && (kind != Kind.LONG || interrupted))
+      throw invalid("diseaseSaveIds", "INCORRECT");
   }
 
   Request toRequest(boolean spendAllowed) {

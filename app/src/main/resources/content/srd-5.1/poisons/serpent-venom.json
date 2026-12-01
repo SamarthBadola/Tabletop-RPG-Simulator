@@ -1,0 +1,22 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:serpent-venom",
+  "name": "Serpent Venom",
+  "text": "This poison must be harvested from a dead or incapacitated giant poisonous snake. A creature subjected to this poison must succeed on a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one.",
+  "delivery": "injury",
+  "save": {
+    "ability": "con",
+    "dc": "11",
+    "onSuccess": "half"
+  },
+  "effects": [
+    {
+      "type": "damage",
+      "amount": "3d6",
+      "damageType": "poison"
+    }
+  ],
+  "duration": {
+    "kind": "INSTANT"
+  }
+}

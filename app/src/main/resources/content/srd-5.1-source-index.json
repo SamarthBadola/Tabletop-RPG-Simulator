@@ -8409,6 +8409,582 @@
       "sha256": "16c504a790f3650ba2c44d03d890c49e54c1d721b99d1863d6b1aa5bf6099a65",
       "definitionFile": "items/shield-plus-3.json",
       "field": "text"
+    },
+    {
+      "key": "srd-5.1:madness-short-paralysis",
+      "pdfPage": 201,
+      "flatStart": 1696,
+      "flatEnd": 1813,
+      "definitionFile": "afflictions/madness-short-paralysis.json",
+      "field": "text",
+      "sha256": "86e77b5ef25f2fb80eed54ad6c96eeb86d42831e1ce16d762506b7ee7506c99e"
+    },
+    {
+      "key": "srd-5.1:madness-short-outburst",
+      "pdfPage": 201,
+      "flatStart": 1820,
+      "flatEnd": 1912,
+      "definitionFile": "afflictions/madness-short-outburst.json",
+      "field": "text",
+      "sha256": "6871ed3c7566c78addbf39f4b7d4ec03c2359410f19306e02e46de021f24fd30"
+    },
+    {
+      "key": "srd-5.1:madness-short-flight",
+      "pdfPage": 201,
+      "flatStart": 1919,
+      "flatEnd": 2043,
+      "definitionFile": "afflictions/madness-short-flight.json",
+      "field": "text",
+      "sha256": "112a081ac4c529fd7af9708b71179d36bc279f68afd5e6f7a4ebcf8ddd0c8fc1"
+    },
+    {
+      "key": "srd-5.1:madness-short-babbling",
+      "pdfPage": 201,
+      "flatStart": 2050,
+      "flatEnd": 2130,
+      "definitionFile": "afflictions/madness-short-babbling.json",
+      "field": "text",
+      "sha256": "9b74bc11c1f0720340ff921b83a89219ed7c315fe34734d6f00ed0af297a93f6"
+    },
+    {
+      "key": "srd-5.1:madness-short-attack",
+      "pdfPage": 201,
+      "flatStart": 2137,
+      "flatEnd": 2220,
+      "definitionFile": "afflictions/madness-short-attack.json",
+      "field": "text",
+      "sha256": "a6d7f2beb1e6b197bcde74c70d81f32df6eb45f53a4f742145592debd1f0f720"
+    },
+    {
+      "key": "srd-5.1:madness-short-hallucinations",
+      "pdfPage": 201,
+      "flatStart": 2227,
+      "flatEnd": 2313,
+      "definitionFile": "afflictions/madness-short-hallucinations.json",
+      "field": "text",
+      "sha256": "f9d5e74a85257208bf1e7131d368f5530df4eb9784b70a26a7960fac286a3088"
+    },
+    {
+      "key": "srd-5.1:madness-short-obedience",
+      "pdfPage": 201,
+      "flatStart": 2320,
+      "flatEnd": 2419,
+      "definitionFile": "afflictions/madness-short-obedience.json",
+      "field": "text",
+      "sha256": "37a7bae344e985aefb24d03dea808c1da1f39658b67d0229de7daef7c7ed15fe"
+    },
+    {
+      "key": "srd-5.1:madness-short-craving",
+      "pdfPage": 201,
+      "flatStart": 2426,
+      "flatEnd": 2528,
+      "definitionFile": "afflictions/madness-short-craving.json",
+      "field": "text",
+      "sha256": "75b4be543dc735f890fda8c9c97506db0140f25b34bdafce3890bdedbde3d8d0"
+    },
+    {
+      "key": "srd-5.1:madness-short-stunned",
+      "pdfPage": 201,
+      "flatStart": 2535,
+      "flatEnd": 2560,
+      "definitionFile": "afflictions/madness-short-stunned.json",
+      "field": "text",
+      "sha256": "1fccbf86f6d81a02e618cb9df7147f57a3aed5494140ed0fee8294a574245245"
+    },
+    {
+      "key": "srd-5.1:madness-short-unconscious",
+      "pdfPage": 201,
+      "flatStart": 2568,
+      "flatEnd": 2600,
+      "definitionFile": "afflictions/madness-short-unconscious.json",
+      "field": "text",
+      "sha256": "18a7b05e39c4871af2358ee75fa49f9304bc26cb2eb5e4a14f99d018cdf76112"
+    },
+    {
+      "key": "srd-5.1:madness-long-repetition",
+      "pdfPage": 201,
+      "flatStart": 2663,
+      "flatEnd": 2805,
+      "definitionFile": "afflictions/madness-long-repetition.json",
+      "field": "text",
+      "sha256": "5b625d28015f5a3d2633630059af1ec51ed099f26edb4957fb708263cf285e3e"
+    },
+    {
+      "key": "srd-5.1:madness-long-hallucinations",
+      "pdfPage": 201,
+      "flatStart": 2812,
+      "flatEnd": 2898,
+      "definitionFile": "afflictions/madness-long-hallucinations.json",
+      "field": "text",
+      "sha256": "f9d5e74a85257208bf1e7131d368f5530df4eb9784b70a26a7960fac286a3088"
+    },
+    {
+      "key": "srd-5.1:madness-long-paranoia",
+      "pdfPage": 201,
+      "flatStart": 2905,
+      "flatEnd": 3006,
+      "definitionFile": "afflictions/madness-long-paranoia.json",
+      "field": "text",
+      "sha256": "0d1cc7c2cadaa77c630547ca093d3b879a4fd9662919554b8eba794795634dd3"
+    },
+    {
+      "key": "srd-5.1:madness-long-revulsion",
+      "pdfPage": 201,
+      "flatStart": 3013,
+      "flatEnd": 3172,
+      "definitionFile": "afflictions/madness-long-revulsion.json",
+      "field": "text",
+      "sha256": "8dfe64754cabdac929f157a19b5fd2ca5258e5b366ee9c3d2bf75edcf45b03aa"
+    },
+    {
+      "key": "srd-5.1:madness-long-delusion",
+      "pdfPage": 201,
+      "flatStart": 3179,
+      "flatEnd": 3302,
+      "definitionFile": "afflictions/madness-long-delusion.json",
+      "field": "text",
+      "sha256": "288a4751586978b3618c401dc2940f4b885cc09c7863fc9409bf5fe2faf50231"
+    },
+    {
+      "key": "srd-5.1:madness-long-lucky-charm",
+      "pdfPage": 201,
+      "flatStart": 3309,
+      "flatEnd": 3495,
+      "definitionFile": "afflictions/madness-long-lucky-charm.json",
+      "field": "text",
+      "sha256": "798ec1a7ecd9f308a6218dac884ccf118d510e16f5ddaa8d71661a77608ec66c"
+    },
+    {
+      "key": "srd-5.1:madness-long-sense-loss",
+      "pdfPage": 201,
+      "flatStart": 3502,
+      "flatEnd": 3551,
+      "definitionFile": "afflictions/madness-long-sense-loss.json",
+      "field": "text",
+      "sha256": "f1c52d729510d0bd9a83eb979424edecddacf54ffe5212ff60e99d9782dc2662"
+    },
+    {
+      "key": "srd-5.1:madness-long-tremors",
+      "pdfPage": 201,
+      "flatStart": 3558,
+      "flatEnd": 3728,
+      "definitionFile": "afflictions/madness-long-tremors.json",
+      "field": "text",
+      "sha256": "8a5d5daa5ac01852cb616365de0336c339445b6530d33f206d4a8a9851b91210"
+    },
+    {
+      "key": "srd-5.1:madness-long-amnesia",
+      "pdfPage": 201,
+      "flatStart": 3735,
+      "flatEnd": 3963,
+      "definitionFile": "afflictions/madness-long-amnesia.json",
+      "field": "text",
+      "sha256": "51ae0bf1248a188cc32c455f29564488996082d8e41ca897d2ce848a39815963"
+    },
+    {
+      "key": "srd-5.1:madness-long-confusion",
+      "pdfPage": 201,
+      "flatStart": 3970,
+      "flatEnd": 4187,
+      "definitionFile": "afflictions/madness-long-confusion.json",
+      "field": "text",
+      "sha256": "d0a6ae6e995823aa27b5bf3a6d855b7ad1d34fd362e645faed40eca3ddc6a7cf"
+    },
+    {
+      "key": "srd-5.1:madness-long-mute",
+      "pdfPage": 201,
+      "flatStart": 4194,
+      "flatEnd": 4235,
+      "definitionFile": "afflictions/madness-long-mute.json",
+      "field": "text",
+      "sha256": "98053a5918de9423419ddffd0e838811035e02cd4931193b3f559fb46436d97c"
+    },
+    {
+      "key": "srd-5.1:madness-long-unconscious",
+      "pdfPage": 201,
+      "flatStart": 4243,
+      "flatEnd": 4331,
+      "definitionFile": "afflictions/madness-long-unconscious.json",
+      "field": "text",
+      "sha256": "efd244367ba6e90145dd89adb44de394e94cf7abe85b9ee1fdbfd8568512549e"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-drink",
+      "pdfPage": 202,
+      "flatStart": 89,
+      "flatEnd": 117,
+      "definitionFile": "afflictions/madness-indefinite-drink.json",
+      "field": "text",
+      "sha256": "c9c9c8d74eea49373a249d8b474975c89265ff6b9ddbb2a85b06e2164288e788"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-possessions",
+      "pdfPage": 202,
+      "flatStart": 124,
+      "flatEnd": 149,
+      "definitionFile": "afflictions/madness-indefinite-possessions.json",
+      "field": "text",
+      "sha256": "5be92b344f4711dc85c2ec148fead2b2d4ff253e58afe3cca41cac49e376acfb"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-imitation",
+      "pdfPage": 202,
+      "flatStart": 156,
+      "flatEnd": 261,
+      "definitionFile": "afflictions/madness-indefinite-imitation.json",
+      "field": "text",
+      "sha256": "834e3197a675a2ba9405cb2c4cde92d9605f05f761a9eeb903d2b6747b53699a"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-embellishment",
+      "pdfPage": 202,
+      "flatStart": 268,
+      "flatEnd": 355,
+      "definitionFile": "afflictions/madness-indefinite-embellishment.json",
+      "field": "text",
+      "sha256": "bde473b7e11f5e859abfa08576105846599cff5c910c4e2e90951c2f8574b19d"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-single-goal",
+      "pdfPage": 202,
+      "flatStart": 362,
+      "flatEnd": 464,
+      "definitionFile": "afflictions/madness-indefinite-single-goal.json",
+      "field": "text",
+      "sha256": "301598bdb8b629a0d080f5613c8d8d0c6af5a67419bc9eb25e9ac72f7fe90070"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-indifference",
+      "pdfPage": 202,
+      "flatStart": 471,
+      "flatEnd": 534,
+      "definitionFile": "afflictions/madness-indefinite-indifference.json",
+      "field": "text",
+      "sha256": "19654160b9b5e37024e90207dbfe080451ba1cb27c1edd4afe214791d7ed4114"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-judgment",
+      "pdfPage": 202,
+      "flatStart": 541,
+      "flatEnd": 593,
+      "definitionFile": "afflictions/madness-indefinite-judgment.json",
+      "field": "text",
+      "sha256": "50a69aeac84d4a03d72580c733aeb2249646f685a0b2f3034bcc5268139767b8"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-superiority",
+      "pdfPage": 202,
+      "flatStart": 600,
+      "flatEnd": 682,
+      "definitionFile": "afflictions/madness-indefinite-superiority.json",
+      "field": "text",
+      "sha256": "87bd902948458bb1e9ff6ab9d678b4500ec3f8f6fd50791459316c890ab372a0"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-pursuit",
+      "pdfPage": 202,
+      "flatStart": 689,
+      "flatEnd": 825,
+      "definitionFile": "afflictions/madness-indefinite-pursuit.json",
+      "field": "text",
+      "sha256": "80f2fe46055d58a4d7ce53e513a0726b523c285897fdd1f844c3669d30618795"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-friend",
+      "pdfPage": 202,
+      "flatStart": 832,
+      "flatEnd": 910,
+      "definitionFile": "afflictions/madness-indefinite-friend.json",
+      "field": "text",
+      "sha256": "95fb05805cd1819f89ea089b7a120d4efc8ae8ddb32ab4f8ded34ba429972424"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-humor",
+      "pdfPage": 202,
+      "flatStart": 917,
+      "flatEnd": 1006,
+      "definitionFile": "afflictions/madness-indefinite-humor.json",
+      "field": "text",
+      "sha256": "f960166a59e9d07fa661379f4189bddc858a7d6adc185beb67003dd0f1047d39"
+    },
+    {
+      "key": "srd-5.1:madness-indefinite-killing",
+      "pdfPage": 202,
+      "flatStart": 1014,
+      "flatEnd": 1066,
+      "definitionFile": "afflictions/madness-indefinite-killing.json",
+      "field": "text",
+      "sha256": "89eace312d0d7da0410ba7f8de20d40ac77b3d9aa2efb64725305f1e18e0b098"
+    },
+    {
+      "key": "srd-5.1:collapsing-roof",
+      "definitionFile": "hazards/collapsing-roof.json",
+      "field": "text",
+      "pdfPage": 196,
+      "flatStart": 2226,
+      "flatEnd": 3338,
+      "sha256": "e0b8dc206de081905a7171ca7ff8cfa1c93ebff8e08093f2ab794220ce6a0cc1"
+    },
+    {
+      "key": "srd-5.1:falling-net",
+      "definitionFile": "hazards/falling-net.json",
+      "field": "text",
+      "segments": [
+        {
+          "pdfPage": 196,
+          "flatStart": 3366,
+          "flatEnd": 4115
+        },
+        {
+          "pdfPage": 197,
+          "flatStart": 34,
+          "flatEnd": 290
+        }
+      ],
+      "sha256": "ad58700126cf3e7539656311c94b1f434f80e152bb4a4e1a5b0098a52e1fb084"
+    },
+    {
+      "key": "srd-5.1:fire-breathing-statue",
+      "definitionFile": "hazards/fire-breathing-statue.json",
+      "field": "text",
+      "pdfPage": 197,
+      "flatStart": 323,
+      "flatEnd": 1238,
+      "sha256": "86b0693e92534e303403d992ad7cc18fd8b4e332fb4d41d5c5a1c82a9929125d"
+    },
+    {
+      "key": "srd-5.1:simple-pit",
+      "definitionFile": "hazards/simple-pit.json",
+      "field": "text",
+      "pdfPage": 197,
+      "flatStart": 1312,
+      "flatEnd": 1657,
+      "sha256": "fce2fb95e525bba6728b1df7e643ed9ef4065ac27cb45764190cc8b6a5cb2f89"
+    },
+    {
+      "key": "srd-5.1:hidden-pit",
+      "definitionFile": "hazards/hidden-pit.json",
+      "field": "text",
+      "pdfPage": 197,
+      "flatStart": 1669,
+      "flatEnd": 2504,
+      "sha256": "82a78239bb004d9c5868fae544d0bbf709f04009759b68d50230a8b59cf7c9f0"
+    },
+    {
+      "key": "srd-5.1:locking-pit",
+      "definitionFile": "hazards/locking-pit.json",
+      "field": "text",
+      "pdfPage": 197,
+      "flatStart": 2517,
+      "flatEnd": 3132,
+      "sha256": "eed1e5cb62095e63685093a5b324eae7e7396c28e8d6c9512bebf41512feb183"
+    },
+    {
+      "key": "srd-5.1:spiked-pit",
+      "definitionFile": "hazards/spiked-pit.json",
+      "field": "text",
+      "pdfPage": 197,
+      "flatStart": 3144,
+      "flatEnd": 3630,
+      "sha256": "ede30d9ad648d8ff163063f178ebe5c02c0fe471369860eef580d205c228eaf4"
+    },
+    {
+      "key": "srd-5.1:poison-darts",
+      "definitionFile": "hazards/poison-darts.json",
+      "field": "text",
+      "segments": [
+        {
+          "pdfPage": 197,
+          "flatStart": 3659,
+          "flatEnd": 4634
+        },
+        {
+          "pdfPage": 198,
+          "flatStart": 34,
+          "flatEnd": 413
+        }
+      ],
+      "sha256": "1811054623d2cb3d624b191e329ac89cd6f3d6074856873b3e51d766fcc08c26"
+    },
+    {
+      "key": "srd-5.1:poison-needle",
+      "definitionFile": "hazards/poison-needle.json",
+      "field": "text",
+      "pdfPage": 198,
+      "flatStart": 443,
+      "flatEnd": 1232,
+      "sha256": "c6b4de97d5a5bfee0576d4622ecfdfdaab665a9010bc5097eeee0b0da049ea49"
+    },
+    {
+      "key": "srd-5.1:rolling-sphere",
+      "definitionFile": "hazards/rolling-sphere.json",
+      "field": "text",
+      "pdfPage": 198,
+      "flatStart": 1263,
+      "flatEnd": 2904,
+      "sha256": "b5b6a2471978edddb45f8553270bc526663bacecd9eb67d488001aa20249fd2b"
+    },
+    {
+      "key": "srd-5.1:assassins-blood",
+      "definitionFile": "poisons/assassins-blood.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 1922,
+      "flatEnd": 2156,
+      "sha256": "129f35167377430bafc67e9c744c24a3b7f9b3d9b4ea7ac90681eac785d400bf"
+    },
+    {
+      "key": "srd-5.1:burnt-othur-fumes",
+      "definitionFile": "poisons/burnt-othur-fumes.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 2185,
+      "flatEnd": 2493,
+      "sha256": "390b96c179eccec72cd3b977868e847c365e5f9d0bcbf01decd665291c174cc4"
+    },
+    {
+      "key": "srd-5.1:crawler-mucus",
+      "definitionFile": "poisons/crawler-mucus.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 2518,
+      "flatEnd": 2853,
+      "sha256": "f1a4c9d913e8018f9ea3cd963c658bc40c23a603a5fd5d5a1330a9ea411e9164"
+    },
+    {
+      "key": "srd-5.1:drow-poison",
+      "definitionFile": "poisons/drow-poison.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 2875,
+      "flatEnd": 3283,
+      "sha256": "c992ab753a4c180551ab3d309f5bab0089e84d78a4269c6131607ed0538c442e"
+    },
+    {
+      "key": "srd-5.1:essence-of-ether",
+      "definitionFile": "poisons/essence-of-ether.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 3311,
+      "flatEnd": 3566,
+      "sha256": "291463ec46d40e4288a4a4b01a749a8d47813633d2026fc48c488b6402d34df3"
+    },
+    {
+      "key": "srd-5.1:malice",
+      "definitionFile": "poisons/malice.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 3584,
+      "flatEnd": 3735,
+      "sha256": "4f1291fb259e3d1929ed9ba0da8278a1f3fdb35f561495981da7d3a24403092e"
+    },
+    {
+      "key": "srd-5.1:midnight-tears",
+      "definitionFile": "poisons/midnight-tears.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 3762,
+      "flatEnd": 4054,
+      "sha256": "0ee7510278ee9d844f4fcb846912bc30cde7a8fdaedb57e5c7363927379ca8e3"
+    },
+    {
+      "key": "srd-5.1:oil-of-taggit",
+      "definitionFile": "poisons/oil-of-taggit.json",
+      "field": "text",
+      "pdfPage": 204,
+      "flatStart": 4079,
+      "flatEnd": 4277,
+      "sha256": "f983df4c1b208223b9c3ad3e1113c4b921b840a02a2a1327acdc150185d2933a"
+    },
+    {
+      "key": "srd-5.1:pale-tincture",
+      "definitionFile": "poisons/pale-tincture.json",
+      "field": "text",
+      "pdfPage": 205,
+      "flatStart": 60,
+      "flatEnd": 483,
+      "sha256": "fe068fe9127f76b8e940d071ce6f6137ecbaeeaba7c4684d60e977420028d516"
+    },
+    {
+      "key": "srd-5.1:purple-worm-poison",
+      "definitionFile": "poisons/purple-worm-poison.json",
+      "field": "text",
+      "pdfPage": 205,
+      "flatStart": 512,
+      "flatEnd": 758,
+      "sha256": "38df08936635d2839e384e5607aa2bc48a3d68d42503110663f9c5879717bd70"
+    },
+    {
+      "key": "srd-5.1:serpent-venom",
+      "definitionFile": "poisons/serpent-venom.json",
+      "field": "text",
+      "pdfPage": 205,
+      "flatStart": 782,
+      "flatEnd": 1043,
+      "sha256": "b4f45345451f392e6d49eb5e51868b1260da329c39550ed66bb11d394b8c6593"
+    },
+    {
+      "key": "srd-5.1:torpor",
+      "definitionFile": "poisons/torpor.json",
+      "field": "text",
+      "pdfPage": 205,
+      "flatStart": 1062,
+      "flatEnd": 1222,
+      "sha256": "4a8f96597011c7b46097e06056908e648d495cc00429771fd32eaa08a0a3b239"
+    },
+    {
+      "key": "srd-5.1:truth-serum",
+      "definitionFile": "poisons/truth-serum.json",
+      "field": "text",
+      "pdfPage": 205,
+      "flatStart": 1246,
+      "flatEnd": 1463,
+      "sha256": "b4148b6428a08d4c7d94d7e9f08afab3abe333c7e1ff12968f24965200cdf104"
+    },
+    {
+      "key": "srd-5.1:wyvern-poison",
+      "definitionFile": "poisons/wyvern-poison.json",
+      "field": "text",
+      "pdfPage": 205,
+      "flatStart": 1487,
+      "flatEnd": 1726,
+      "sha256": "7f1a1b3d44c4f7fdda9e47ab8b28cf9583c8ea6c19282dd7134a33b21b31e68e"
+    },
+    {
+      "key": "srd-5.1:cackle-fever",
+      "definitionFile": "afflictions/cackle-fever.json",
+      "field": "text",
+      "pdfPage": 199,
+      "flatStart": 1432,
+      "flatEnd": 3050,
+      "sha256": "2b57df424dc777b91567afbf28db10629dc4207dc8982b1a622e06a5a9c17f69"
+    },
+    {
+      "key": "srd-5.1:sewer-plague",
+      "definitionFile": "afflictions/sewer-plague.json",
+      "field": "text",
+      "pdfPage": 199,
+      "flatStart": 3063,
+      "flatEnd": 4196,
+      "sha256": "800cab601fd6edb0b5a8c7c9ec9c088012d9eaf651ce5350090518b33324c721"
+    },
+    {
+      "key": "srd-5.1:sight-rot",
+      "definitionFile": "afflictions/sight-rot.json",
+      "field": "text",
+      "segments": [
+        {
+          "pdfPage": 199,
+          "flatStart": 4206,
+          "flatEnd": 4591
+        },
+        {
+          "pdfPage": 200,
+          "flatStart": 34,
+          "flatEnd": 592
+        }
+      ],
+      "sha256": "3ac64a5b8cb093806a24e5df4002d889def8f75acfa5e9a2995e0e7b0b2c1e12"
     }
   ]
 }

@@ -213,6 +213,7 @@ class CharacterController {
 
   private String sheet(UUID id, UUID actor, UUID characterId, Model model) {
     model.addAttribute("sheet", characters.sheet(id, actor, characterId));
+    model.addAttribute("afflictions", characters.afflictions(id, actor, characterId));
     model.addAttribute("campaignId", id);
     envelope(id, actor, model);
     return "demo-character-sheet";

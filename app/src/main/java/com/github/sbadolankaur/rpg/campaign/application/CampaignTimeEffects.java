@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.campaign.application;
 
+import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
@@ -26,15 +27,23 @@ public interface CampaignTimeEffects {
       ContentSet content,
       RandomSource random);
 
-  void apply(List<Delta> deltas, boolean undo);
+  void apply(UUID campaign, List<Delta> deltas, boolean undo);
 
   record Sweep(List<Delta> deltas, List<Event> events) {}
 
-  record Delta(UUID character, ClockState before, ClockState after, List<ChargeChange> charges) {
+  record Delta(
+      UUID character,
+      ClockState before,
+      ClockState after,
+      List<ChargeChange> charges,
+      List<AfflictionChange> afflictions) {
     public Delta {
       charges = charges == null ? List.of() : List.copyOf(charges);
+      afflictions = afflictions == null ? List.of() : List.copyOf(afflictions);
     }
   }
+
+  record AfflictionChange(Affliction before, Affliction after) {}
 
   record ChargeChange(UUID item, int before, int after) {}
 

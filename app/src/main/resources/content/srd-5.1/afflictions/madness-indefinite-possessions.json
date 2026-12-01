@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-possessions",
+  "name": "Possessions (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I keep whatever I find.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I keep whatever I find.”"
+  ]
+}

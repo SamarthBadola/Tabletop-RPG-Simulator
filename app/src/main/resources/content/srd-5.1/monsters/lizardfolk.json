@@ -99,7 +99,8 @@
         "range": {
           "normal": 30,
           "long": 120
-        }
+        },
+        "weaponKey": "srd-5.1:javelin"
       }
     },
     {

@@ -1,0 +1,26 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-sense-loss",
+  "name": "Loss of a sense (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character is blinded (25%) or deafened (75%).",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "flags": [
+    "The character is blinded (25%) or deafened (75%)."
+  ],
+  "conditionChoice": [
+    {
+      "condition": "srd-5.1:blinded",
+      "weight": 25
+    },
+    {
+      "condition": "srd-5.1:deafened",
+      "weight": 75
+    }
+  ]
+}

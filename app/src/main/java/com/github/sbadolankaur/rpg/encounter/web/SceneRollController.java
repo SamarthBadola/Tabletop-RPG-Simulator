@@ -3,9 +3,12 @@ package com.github.sbadolankaur.rpg.encounter.web;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
+import com.github.sbadolankaur.rpg.encounter.application.Encounters;
+import com.github.sbadolankaur.rpg.encounter.application.SceneHazards;
 import com.github.sbadolankaur.rpg.encounter.application.SceneRolls;
 import com.github.sbadolankaur.rpg.encounter.web.EncounterController.Fields;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.vision.SightPerception;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
@@ -23,11 +26,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{campaign}/scenes/{scene}")
 class SceneRollController {
   private final SceneRolls rolls;
+  private final SceneHazards hazards;
   private final CampaignCommands commands;
   private final AccountDirectory accounts;
 
-  SceneRollController(SceneRolls rolls, CampaignCommands commands, AccountDirectory accounts) {
+  SceneRollController(
+      SceneRolls rolls,
+      SceneHazards hazards,
+      CampaignCommands commands,
+      AccountDirectory accounts) {
     this.rolls = rolls;
+    this.hazards = hazards;
     this.commands = commands;
     this.accounts = accounts;
   }
@@ -68,7 +77,10 @@ class SceneRollController {
             form.optional("skillKey"),
             form.integer("dc"),
             save,
-            form.ids(save ? "targetIds" : "subjectIds"));
+            form.ids(save ? "targetIds" : "subjectIds"),
+            optionalSightBased(form.optional("sightBased")),
+            optionalLightModifier(form.optional("lightModifier")),
+            form.spellChoiceId("perceivedCharacterId"));
     return updated(
         campaign,
         scene,
@@ -76,6 +88,150 @@ class SceneRollController {
         request,
         model,
         rolls.start(campaign, scene, actor, form.envelope(), test));
+  }
+
+  @PostMapping("/light-overrides")
+  Object lightOverride(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    var override =
+        new SceneRolls.LightOverride(form.spellChoiceId("characterId"), form.optional("light"));
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.lightOverride(campaign, scene, actor, form.envelope(), override));
+  }
+
+  @PostMapping("/hazards")
+  Object placeHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        hazards.place(campaign, scene, actor, form.envelope(), form.optional("hazardKey")));
+  }
+
+  @PostMapping("/hazard-checks")
+  Object checkHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.checkHazard(
+            campaign, scene, actor, form.envelope(), EncounterController.hazardCheck(form)));
+  }
+
+  @PostMapping("/hazard-triggers")
+  Object triggerHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    var hazard =
+        new Encounters.HazardInput(
+            form.spellChoiceId("hazardId"),
+            form.ids("targetIds"),
+            Boolean.TRUE.equals(form.optionalFlag("confirmTrigger")));
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.triggerHazard(campaign, scene, actor, form.envelope(), hazard));
+  }
+
+  @PostMapping("/poison-exposures")
+  Object exposePoison(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.exposePoison(
+            campaign, scene, actor, form.envelope(), EncounterController.poison(form)));
+  }
+
+  @PostMapping("/affliction-changes")
+  Object changeAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.changeAffliction(
+            campaign, scene, actor, form.envelope(), EncounterController.afflictionChange(form)));
+  }
+
+  @PostMapping("/afflictions")
+  Object applyAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        rolls.applyAffliction(
+            campaign, scene, actor, form.envelope(), EncounterController.affliction(form)));
   }
 
   @PostMapping("/spells")
@@ -120,6 +276,7 @@ class SceneRollController {
   private void populate(UUID campaign, UUID scene, UUID actor, Model model) {
     var view = rolls.view(campaign, scene, actor);
     model.addAttribute("view", view);
+    model.addAttribute("hazards", hazards.panel(campaign, scene, actor));
     model.addAttribute("commandPath", path(campaign, scene));
     model.addAttribute("abilities", Ability.values());
     model.addAttribute("reaction", view.reaction());
@@ -135,6 +292,21 @@ class SceneRollController {
               .map(SceneRolls.Participant::name)
               .findFirst()
               .orElse("Creature"));
+    }
+  }
+
+  private static Boolean optionalSightBased(String raw) {
+    if (raw == null) return null;
+    if ("true".equals(raw) || "false".equals(raw)) return Boolean.valueOf(raw);
+    throw invalid("sightBased", "INCORRECT");
+  }
+
+  private static SightPerception.DmModifier optionalLightModifier(String raw) {
+    if (raw == null) return null;
+    try {
+      return SightPerception.DmModifier.valueOf(raw);
+    } catch (IllegalArgumentException bad) {
+      throw invalid("lightModifier", "INCORRECT");
     }
   }
 

@@ -269,7 +269,8 @@ final class SpellConditions {
   }
 
   /** The DM enters damage dealt to the web that holds a creature; at 0 hit points it is gone. */
-  static void strikeWeb(Context context, UUID held, String damageType, int amount) {
+  static void strikeWeb(
+      Context context, UUID held, String damageType, int amount, boolean underwater) {
     var creature = CombatActions.target(context, held);
     var web =
         creature.vitals().effects().stream()
@@ -278,7 +279,11 @@ final class SpellConditions {
             .orElseThrow(() -> CombatSpellcasting.invalid("targetId", "INCORRECT"));
     if (amount < 0 || amount > 1000 || damageType == null || damageType.length() > 40)
       throw CombatSpellcasting.invalid("amount", "OUT_OF_RANGE");
-    var object = web.escape().object().damaged(damageType, amount);
+    boolean resistant =
+        "fire".equals(damageType)
+            && com.github.sbadolankaur.rpg.engine.hazard.UnderwaterCombat.fireResistance(
+                underwater);
+    var object = web.escape().object().damaged(damageType, amount, resistant);
     if (object.hitPoints() == 0) {
       CombatEffects.remove(context, creature, web.key(), web.source());
       context.dm("WebDestroyed", Map.of("combatantId", held, "damageType", damageType));
@@ -308,11 +313,14 @@ final class SpellConditions {
   static void shake(Context context, UUID helper, UUID target) {
     context.canAct(helper);
     var creature = CombatActions.target(context, target);
-    if (helper.equals(target) || !canWake(creature))
+    if (helper.equals(target)
+        || !canWake(creature)
+            && !CombatPoisons.canShake(creature, context.afflictions(target).values()))
       throw CombatSpellcasting.invalid("targetId", "INCORRECT");
     CombatActions.spend(context, com.github.sbadolankaur.rpg.engine.combat.TurnBudget::action);
-    removeTriggered(context, target, SpellConditions::canShake);
-    context.dm("SpellEffectEnded", Map.of("targetId", target, "reason", "SHAKEN"));
+    if (removeTriggered(context, target, SpellConditions::canShake))
+      context.dm("SpellEffectEnded", Map.of("targetId", target, "reason", "SHAKEN"));
+    CombatPoisons.shake(context, target);
   }
 
   static void escapeWeb(Context context, UUID actor) {
@@ -481,9 +489,11 @@ final class SpellConditions {
   }
 
   static void afterDamage(Context context, UUID id, int amount) {
-    if (amount <= 0
-        || context.creature(id).vitals().health().state()
-            == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) return;
+    if (amount <= 0) return;
+    CombatAfflictions.afterDamage(context, id, amount);
+    CombatPoisons.afterDamage(context, id);
+    if (context.creature(id).vitals().health().state()
+        == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) return;
     if (removeTriggered(
         context,
         id,

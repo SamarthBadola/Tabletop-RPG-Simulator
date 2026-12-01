@@ -1,0 +1,69 @@
+{
+  "kind": "afflictionTable",
+  "key": "srd-5.1:indefinite-madness",
+  "name": "Indefinite madness",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "die": "1d100",
+  "rows": [
+    {
+      "from": 1,
+      "to": 15,
+      "affliction": "srd-5.1:madness-indefinite-drink"
+    },
+    {
+      "from": 16,
+      "to": 25,
+      "affliction": "srd-5.1:madness-indefinite-possessions"
+    },
+    {
+      "from": 26,
+      "to": 30,
+      "affliction": "srd-5.1:madness-indefinite-imitation"
+    },
+    {
+      "from": 31,
+      "to": 35,
+      "affliction": "srd-5.1:madness-indefinite-embellishment"
+    },
+    {
+      "from": 36,
+      "to": 45,
+      "affliction": "srd-5.1:madness-indefinite-single-goal"
+    },
+    {
+      "from": 46,
+      "to": 50,
+      "affliction": "srd-5.1:madness-indefinite-indifference"
+    },
+    {
+      "from": 51,
+      "to": 55,
+      "affliction": "srd-5.1:madness-indefinite-judgment"
+    },
+    {
+      "from": 56,
+      "to": 70,
+      "affliction": "srd-5.1:madness-indefinite-superiority"
+    },
+    {
+      "from": 71,
+      "to": 80,
+      "affliction": "srd-5.1:madness-indefinite-pursuit"
+    },
+    {
+      "from": 81,
+      "to": 85,
+      "affliction": "srd-5.1:madness-indefinite-friend"
+    },
+    {
+      "from": 86,
+      "to": 95,
+      "affliction": "srd-5.1:madness-indefinite-humor"
+    },
+    {
+      "from": 96,
+      "to": 100,
+      "affliction": "srd-5.1:madness-indefinite-killing"
+    }
+  ]
+}

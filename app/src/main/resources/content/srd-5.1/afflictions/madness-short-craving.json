@@ -1,0 +1,16 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-short-craving",
+  "name": "Unusual craving (short-term madness)",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "The character experiences an overpowering urge to eat something strange such as dirt, slime, or offal.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 60
+  },
+  "flags": [
+    "The character experiences an overpowering urge to eat something strange such as dirt, slime, or offal."
+  ]
+}

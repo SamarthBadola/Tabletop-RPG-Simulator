@@ -63,6 +63,7 @@ public class Characters {
   private final SpellBooks books;
   private final ReactionStore reactions;
   private final CampaignTimeEffects time;
+  private final CharacterAfflictions afflictions;
   private final SecureRandom random = new SecureRandom();
 
   Characters(
@@ -72,6 +73,7 @@ public class Characters {
       CharacterStore store,
       ReactionStore reactions,
       SpellBooks books,
+      CharacterAfflictions afflictions,
       @org.springframework.context.annotation.Lazy CampaignTimeEffects time) {
     this.campaigns = campaigns;
     this.commands = commands;
@@ -80,6 +82,7 @@ public class Characters {
     this.books = books;
     this.reactions = reactions;
     this.time = time;
+    this.afflictions = afflictions;
   }
 
   @Transactional(readOnly = true)
@@ -127,6 +130,17 @@ public class Characters {
         catalog(campaign, actor),
         settings.effective(campaign, actor),
         access.dm());
+  }
+
+  @Transactional(readOnly = true)
+  public List<CharacterAfflictions.Line> afflictions(UUID campaign, UUID actor, UUID character) {
+    boolean dm = access(campaign, actor, character).dm();
+    return afflictions.forCharacter(
+        campaign,
+        character,
+        campaigns.contentFor(campaign, actor),
+        commands.readClock(campaign, actor).gameSeconds(),
+        dm);
   }
 
   @Transactional(readOnly = true)

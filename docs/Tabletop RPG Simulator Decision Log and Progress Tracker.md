@@ -202,6 +202,7 @@ Decision status: **Decided**, **Proposed** (needs confirmation), **Open**, **Sup
 | 5 | Spells: tiers 1 and 2, slots, concentration, Wizard and Bard casting | Not started |  |
 | 5 | Grid UI, distance metric setting, Java pathfinder, reach highlighting, area shapes | Not started |  |
 | 5 | Monster roster per encounter and artwork upload | Not started |  |
+| 5 | Version 1 environment (Step 13) | In review | Scene light, cover, falls, hazards, breath, poison and affliction rules, with database acceptance tests. Grid-dependent rules follow in Step 14. |
 | 6 | C++ pathfinder, adapter, circuit breaker, fallback, contract tests (specified in the Grid and Pathfinder Specification) | Not started |  |
 | 6 | Observability; milestone A complete | Not started |  |
 | 7 | Live player view with audience filtering | Not started | First v1.5 item |

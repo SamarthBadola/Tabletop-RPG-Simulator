@@ -39,7 +39,10 @@ public record AdvantageSources(List<String> advantages, List<String> disadvantag
   public enum RollKind {
     ATTACK,
     ABILITY_CHECK,
-    SAVING_THROW
+    SAVING_THROW,
+    DAMAGE,
+    INITIATIVE,
+    DEATH_SAVE
   }
 
   public record Source(

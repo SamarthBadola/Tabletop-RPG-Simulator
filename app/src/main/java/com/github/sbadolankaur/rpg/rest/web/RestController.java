@@ -117,7 +117,18 @@ class RestController {
       long version,
       Model model) {
     model.addAttribute("campaign", campaigns.requireDm(id, actor));
-    model.addAttribute("characters", rests.characters(id, actor));
+    var characters = rests.characters(id, actor);
+    model.addAttribute("characters", characters);
+    long end =
+        preview == null
+            ? Math.addExact(
+                commands.readClock(id, actor).gameSeconds(), input.durationMinutes() * 60L)
+            : preview.end();
+    model.addAttribute(
+        "diseaseChoices",
+        input.kind() == Kind.LONG && !input.interrupted()
+            ? rests.diseaseChoices(id, actor, characters, end)
+            : Map.of());
     model.addAttribute("input", input);
     model.addAttribute("longRest", input.kind() == Kind.LONG);
     model.addAttribute("preview", preview);

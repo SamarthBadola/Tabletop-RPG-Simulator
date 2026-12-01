@@ -22,8 +22,11 @@ import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.dice.CriticalDiceMode;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
+import com.github.sbadolankaur.rpg.engine.hazard.UnderwaterCombat;
+import com.github.sbadolankaur.rpg.engine.hazard.UnderwaterCombat.Effect;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources;
+import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind;
 import com.github.sbadolankaur.rpg.engine.kernel.CheckRules;
 import com.github.sbadolankaur.rpg.engine.kernel.D20Test;
 import com.github.sbadolankaur.rpg.engine.kernel.ProficiencyBonus;
@@ -105,6 +108,18 @@ public class CombatActions {
       throw new CampaignException(Code.INVALID_TARGET);
     if (!Encounters.ties(context.entries.values()).isEmpty()) throw invalid();
     var equipment = weapon.equipment();
+    var underwater =
+        weapon.spellAttack()
+            ? Effect.NONE
+            : UnderwaterCombat.attack(
+                attacker.entry().underwater(),
+                attacker.swimSpeed() > 0,
+                weapon.ranged()
+                    ? UnderwaterCombat.Weapon.ranged(
+                        equipment.underwaterExempt(), Math.max(1, weapon.normalRange()))
+                    : UnderwaterCombat.Weapon.melee(equipment.underwaterExempt()),
+                request.distance());
+    boolean automaticMiss = underwater == Effect.AUTO_MISS;
     if (equipment.lance() && !attacker.conditions().contains("srd-5.1:mounted")) {
       var worn = context.equipment(attacker);
       if (worn.containsValue("MAIN_HAND") && worn.containsValue("OFF_HAND")) throw invalid();
@@ -178,7 +193,10 @@ public class CombatActions {
     var penalties = new ArrayList<>(sources.disadvantages());
     penalties.addAll(opponentSources.disadvantages());
     penalties.addAll(ownSources.disadvantages());
+    penalties.addAll(
+        CombatAfflictions.penalties(context, request.actor(), RollKind.ATTACK, weapon.ability()));
     if (SpellConditions.chilledUndeadAttacksCaster(attacker, target)) penalties.add("Chill Touch");
+    if (underwater == Effect.DISADVANTAGE) penalties.add(UnderwaterCombat.SOURCE_LABEL);
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
     if (equipment.heavy() && (attacker.size().equals("small") || attacker.size().equals("tiny")))
       penalties.add("Heavy weapon");
@@ -192,22 +210,30 @@ public class CombatActions {
     if (target.conditions().contains(SpellConditions.ILLUMINATED) && seeTarget)
       advantages.add("Faerie Fire");
     var preflight = new ArrayList<String>();
-    if (hasDamageDice(weapon)) preflight.add("criticalDiceMode");
-    if (attacker.vitals().inspiration() != null
-        || !CuttingWords.offers(context, request.actor(), Step.DEFENDING_RESULT).isEmpty())
+    if (!automaticMiss && hasDamageDice(weapon)) preflight.add("criticalDiceMode");
+    if (!automaticMiss
+        && (attacker.vitals().inspiration() != null
+            || !CuttingWords.offers(context, request.actor(), Step.DEFENDING_RESULT).isEmpty()))
       preflight.add("rollDecisionInfo");
     var slots = DivineSmite.available(context, attacker);
-    if (!slots.isEmpty() || request.smiteSlotLevel() != null) preflight.add(DivineSmite.SETTING);
-    if (target.vitals().health().current() == 0 && target.vitals().health().temporary() > 0)
+    if (!automaticMiss && !slots.isEmpty() || request.smiteSlotLevel() != null)
+      preflight.add(DivineSmite.SETTING);
+    if (!automaticMiss
+        && target.vitals().health().current() == 0
+        && target.vitals().health().temporary() > 0)
       preflight.add("temporaryHpAbsorbsDeathSaveFailure");
     context.preflight(preflight);
-    String smiteTiming = DivineSmite.validate(context, weapon, request.smiteSlotLevel(), slots);
-    String criticalMode = context.setting("criticalDiceMode", String.class);
+    String smiteTiming =
+        !automaticMiss || request.smiteSlotLevel() != null
+            ? DivineSmite.validate(context, weapon, request.smiteSlotLevel(), slots)
+            : null;
+    String criticalMode = automaticMiss ? null : context.setting("criticalDiceMode", String.class);
     boolean absorb =
-        target.vitals().health().current() == 0
+        !automaticMiss
+            && target.vitals().health().current() == 0
             && target.vitals().health().temporary() > 0
             && context.setting("temporaryHpAbsorbsDeathSaveFailure", Boolean.class);
-    protection(context, request, target, penalties);
+    if (!automaticMiss) protection(context, request, target, penalties);
     RollMode mode = new AdvantageSources(advantages, penalties).mode();
     boolean sacred =
         !"unarmed".equals(weapon.key())
@@ -254,6 +280,23 @@ public class CombatActions {
               consumable.key(),
               "units",
               1));
+    }
+    if (automaticMiss) {
+      var current = context.creature(request.actor());
+      revealAttack(context, current);
+      prepareAttackResult(context, request, false, false);
+      context.result("missReason", "UNDERWATER_RANGE");
+      context.dm(
+          "UnderwaterRangeMiss",
+          Map.of(
+              "combatantId",
+              request.actor(),
+              "distanceFeet",
+              request.distance(),
+              "normalRangeFeet",
+              weapon.normalRange()));
+      recordAttack(context, request, weapon, false, false);
+      return false;
     }
     var attack =
         CombatRolls.attack(
@@ -303,20 +346,7 @@ public class CombatActions {
       attack = new CombatRolls.Attack(attack.roll(), attack.target(), false, false);
     context.result("attack", attack);
     var currentAttacker = context.creature(attacker.entry().id());
-    if (currentAttacker.entry().tactics().hidden()
-        || currentAttacker.entry().tactics().stealth() != null) {
-      Tactics flags = currentAttacker.entry().tactics();
-      context.update(
-          currentAttacker
-              .entry()
-              .tactics(
-                  flags.flags(
-                      flags.dodging(),
-                      false,
-                      flags.helping(),
-                      flags.helpedTarget(),
-                      flags.readied())));
-    }
+    revealAttack(context, currentAttacker);
     if (helper != null) {
       var flags = helper.tactics();
       context.update(
@@ -327,10 +357,7 @@ public class CombatActions {
         attack.hit()
             && SpellReactions.defendHit(
                 context, request.target(), attack, request.actor(), weapon.criticalOn());
-    context.result("actorId", request.actor());
-    context.result("action", "attack");
-    context.result("outcome", hit ? (attack.critical() ? "critical-hit" : "hit") : "miss");
-    context.result("hit", hit);
+    prepareAttackResult(context, request, hit, attack.critical());
     if (hit && equipment.net()) {
       if (!List.of("huge", "gargantuan").contains(target.size())
           && !target.conditions().contains("srd-5.1:formless")) {
@@ -501,7 +528,47 @@ public class CombatActions {
               "itemKey",
               shot.key()));
     }
+    recordAttack(context, request, weapon, hit, attack.critical());
+    return hit;
+  }
+
+  private static void revealAttack(Context context, Creature attacker) {
+    var flags = attacker.entry().tactics();
+    if (flags.hidden() || flags.stealth() != null) {
+      context.update(
+          attacker
+              .entry()
+              .tactics(
+                  flags.flags(
+                      flags.dodging(),
+                      false,
+                      flags.helping(),
+                      flags.helpedTarget(),
+                      flags.readied())));
+    }
+  }
+
+  private static void prepareAttackResult(
+      Context context, Attack request, boolean hit, boolean critical) {
+    context.result("actorId", request.actor());
+    context.result("action", "attack");
+    context.result("cover", request.cover());
+    context.result("outcome", hit ? (critical ? "critical-hit" : "hit") : "miss");
+    context.result("hit", hit);
+  }
+
+  private static void recordAttack(
+      Context context,
+      Attack request,
+      CombatRoster.AttackOption weapon,
+      boolean hit,
+      boolean critical) {
     SpellConditions.endOnCast(context, request.actor());
+    showCover(
+        context,
+        request.cover(),
+        context.creature(request.actor()).owner(),
+        context.creature(request.target()).owner());
     context.dm(
         "AttackResolved",
         Map.of(
@@ -516,8 +583,19 @@ public class CombatActions {
             "hit",
             hit,
             "critical",
-            hit && attack.critical()));
-    return hit;
+            hit && critical));
+  }
+
+  static void showCover(Context context, Cover cover, UUID first, UUID second) {
+    String line =
+        switch (cover) {
+          case HALF -> "Half cover applied to the roll.";
+          case THREE_QUARTERS -> "Three-quarters cover applied to the roll.";
+          default -> null;
+        };
+    if (line == null) return;
+    if (first != null) context.tell("CoverApplied", first, line);
+    if (second != null && !second.equals(first)) context.tell("CoverApplied", second, line);
   }
 
   private static com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item attackItem(
@@ -1178,7 +1256,7 @@ public class CombatActions {
                 CombatRolls.d20(
                     "Athletics",
                     first.skills().getOrDefault("athletics", first.abilities().get(Ability.STR)),
-                    checkSources(context, first, null).mode(),
+                    checkSources(context, first, null, Ability.STR).mode(),
                     context.random());
             String defense = form.acrobatics() ? "acrobatics" : "athletics";
             Ability ability = form.acrobatics() ? Ability.DEX : Ability.STR;
@@ -1186,7 +1264,7 @@ public class CombatActions {
                 CombatRolls.d20(
                     defense,
                     second.skills().getOrDefault(defense, second.abilities().get(ability)),
-                    checkSources(context, second, null).mode(),
+                    checkSources(context, second, null, ability).mode(),
                     context.random());
             context.dice("Contest", form.actor(), check);
             context.dice("Contest defense", form.target(), opposed);
@@ -1348,6 +1426,9 @@ public class CombatActions {
         var authored = CombatEffects.rollSources(context, creature, "save", "holder", null, null);
         var saveAdvantages = new ArrayList<>(authored.advantages());
         var savePenalties = new ArrayList<>(authored.disadvantages());
+        if (form.save())
+          savePenalties.addAll(
+              CombatAfflictions.penalties(context, subject, RollKind.SAVING_THROW, form.ability()));
         if (dodge) saveAdvantages.add("Dodge");
         if (selectedMode == RollMode.ADVANTAGE) saveAdvantages.add("Spell");
         if (selectedMode == RollMode.DISADVANTAGE || disadvantaged.contains(subject))
@@ -1360,7 +1441,8 @@ public class CombatActions {
         var sources =
             form.save()
                 ? new AdvantageSources(saveAdvantages, savePenalties)
-                : assistedCheck(context, creature, form.skill(), form.fearSourceVisible());
+                : assistedCheck(
+                    context, creature, form.ability(), form.skill(), form.fearSourceVisible());
         // Keen senses: advantage on a Perception check that relies on the named sense (RS-MON-029).
         if (form.sense() != null && "perception".equals(form.skill()) && !form.save()) {
           boolean keen =
@@ -1373,6 +1455,25 @@ public class CombatActions {
             var advantages = new ArrayList<>(sources.advantages());
             advantages.add("Keen senses");
             sources = new AdvantageSources(advantages, sources.disadvantages());
+          }
+        }
+        if (!form.save()
+            && (form.lightModifier() != null
+                || "sight".equals(form.sense())
+                || form.searchTarget() != null)) {
+          var sight =
+              com.github.sbadolankaur.rpg.engine.vision.SightPerception.of(
+                  context.obscurement(form.searchTarget() == null ? subject : form.searchTarget()),
+                  form.ability() == Ability.WIS && "perception".equals(form.skill()),
+                  form.lightModifier() == null
+                      ? com.github.sbadolankaur.rpg.engine.vision.SightPerception.DmModifier.NONE
+                      : com.github.sbadolankaur.rpg.engine.vision.SightPerception.DmModifier
+                          .valueOf(form.lightModifier()));
+          result.put("lightPenalty", sight.passiveReduction());
+          if (sight.disadvantage()) {
+            var penalties = new ArrayList<>(sources.disadvantages());
+            penalties.add("Light");
+            sources = new AdvantageSources(sources.advantages(), penalties);
           }
         }
         if (context.escapeDisadvantage != null && !form.save()) {
@@ -1395,6 +1496,10 @@ public class CombatActions {
           sources = new AdvantageSources(sources.advantages(), penalties);
         }
         Cover cover = form.cover().getOrDefault(subject, Cover.NONE);
+        if (form.save() && form.ability() == Ability.DEX) {
+          result.put("cover", cover);
+          showCover(context, cover, creature.owner(), null);
+        }
         var roll = CombatRolls.coveredSave(bonus, cover, sources.mode(), context.random());
         if (form.save()
             && form.ability() == Ability.DEX
@@ -1487,11 +1592,13 @@ public class CombatActions {
               CombatRolls.d20(
                   "Medicine",
                   helper.skills().getOrDefault("medicine", helper.abilities().get(Ability.WIS)),
-                  checkSources(context, helper, "medicine").mode(),
+                  checkSources(context, helper, "medicine", Ability.WIS).mode(),
                   context.random());
           context.dice("Stabilize", form.actor(), roll);
-          boolean success = roll.total() >= 10;
-          if (success) context.health(target, target.vitals().health().stabilize());
+          boolean success =
+              roll.total() >= 10
+                  && context.health(target, target.vitals().health().stabilize()).health().state()
+                      == State.STABLE;
           context.dm("FirstAidResolved", Map.of("targetId", form.recipient(), "success", success));
           context.result("success", success);
         });
@@ -1519,8 +1626,12 @@ public class CombatActions {
   }
 
   private static AdvantageSources assistedCheck(
-      Context context, Creature creature, String skill, boolean fearSourceVisible) {
-    var sources = checkSources(context, creature, skill);
+      Context context,
+      Creature creature,
+      Ability ability,
+      String skill,
+      boolean fearSourceVisible) {
+    var sources = checkSources(context, creature, skill, ability);
     var bonuses = new ArrayList<>(sources.advantages());
     var penalties = new ArrayList<>(sources.disadvantages());
     if (fearSourceVisible && creature.conditions().contains("srd-5.1:frightened"))
@@ -1543,9 +1654,13 @@ public class CombatActions {
     return new AdvantageSources(bonuses, penalties);
   }
 
-  static AdvantageSources checkSources(Context context, Creature creature, String skill) {
+  static AdvantageSources checkSources(
+      Context context, Creature creature, String skill, Ability ability) {
     var authored = CombatEffects.rollSources(context, creature, "check", "holder", null, null);
     var penalties = new ArrayList<>(authored.disadvantages());
+    penalties.addAll(
+        CombatAfflictions.penalties(
+            context, creature.entry().id(), RollKind.ABILITY_CHECK, ability));
     if (creature.conditions().contains("srd-5.1:poisoned")) penalties.add("Poisoned");
     if (Exhaustion.disadvantagesChecks(creature.vitals().exhaustion())) penalties.add("Exhaustion");
     if ("stealth".equals(skill) && creature.noisyArmor()) penalties.add("Armor");
@@ -1558,6 +1673,9 @@ public class CombatActions {
 
   private static boolean defense(
       Creature target, String kind, String type, boolean magical, boolean silvered) {
+    if (kind.equals("resistance")
+        && type.equals("fire")
+        && UnderwaterCombat.fireResistance(target.entry().underwater())) return true;
     return target.defenses().stream()
         .anyMatch(
             defense ->
@@ -1677,7 +1795,41 @@ public class CombatActions {
       boolean requiresHearing,
       boolean fearSourceVisible,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String sense) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String sense,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String lightModifier) {
+    public Check(
+        UUID actor,
+        List<UUID> combatants,
+        Ability ability,
+        String skill,
+        Integer dc,
+        boolean save,
+        Map<UUID, Cover> cover,
+        UUID searchTarget,
+        Boolean noticedOnTie,
+        boolean requiresSight,
+        boolean requiresHearing,
+        boolean fearSourceVisible,
+        Boolean bonusAction,
+        String sense) {
+      this(
+          actor,
+          combatants,
+          ability,
+          skill,
+          dc,
+          save,
+          cover,
+          searchTarget,
+          noticedOnTie,
+          requiresSight,
+          requiresHearing,
+          fearSourceVisible,
+          bonusAction,
+          sense,
+          null);
+    }
+
     public Check(
         UUID actor,
         List<UUID> combatants,
@@ -1711,6 +1863,8 @@ public class CombatActions {
 
     public Check {
       if (sense != null && !List.of("hearing", "sight", "smell").contains(sense)) throw invalid();
+      if (lightModifier != null && (save || !List.of("ADD", "REMOVE").contains(lightModifier)))
+        throw CombatSpellcasting.invalid("lightModifier", "INCORRECT");
       combatants = List.copyOf(combatants);
       cover = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(cover));
     }

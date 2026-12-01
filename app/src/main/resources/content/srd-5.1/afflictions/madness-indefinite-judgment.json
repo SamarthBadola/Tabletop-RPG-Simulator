@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-judgment",
+  "name": "Fear of judgment (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“I don’t like the way people judge me all the time.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“I don’t like the way people judge me all the time.”"
+  ]
+}

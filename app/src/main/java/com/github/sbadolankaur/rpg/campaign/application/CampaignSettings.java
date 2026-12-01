@@ -40,7 +40,10 @@ public class CampaignSettings {
     campaigns.requireDm(campaign, actor);
     var decisions = store.decisions(campaign);
     var rows =
-        SettingsRegistry.all().stream().map(definition -> row(definition, decisions)).toList();
+        SettingsRegistry.all().stream()
+            .filter(definition -> available(definition.key()))
+            .map(definition -> row(definition, decisions))
+            .toList();
     var setup = store.setup(campaign);
     return new Panel(setup.step(), setup.mode(), rows);
   }
@@ -52,16 +55,7 @@ public class CampaignSettings {
         envelope,
         Kind.SETTING_DECIDE,
         new Input(key, value),
-        clock ->
-            change(
-                campaign,
-                actor,
-                clock,
-                SettingsRegistry.require(key),
-                value,
-                false,
-                "PANEL",
-                null));
+        clock -> change(campaign, actor, clock, configurable(key), value, false, "PANEL", null));
   }
 
   public Reply reset(UUID campaign, UUID actor, Envelope envelope, String key) {
@@ -71,9 +65,19 @@ public class CampaignSettings {
         envelope,
         Kind.SETTING_RESET,
         key,
-        clock ->
-            change(
-                campaign, actor, clock, SettingsRegistry.require(key), null, true, "PANEL", null));
+        clock -> change(campaign, actor, clock, configurable(key), null, true, "PANEL", null));
+  }
+
+  private static Definition configurable(String key) {
+    if (!available(key)) throw new CampaignException(CampaignException.Code.SETTING_INVALID);
+    return SettingsRegistry.require(key);
+  }
+
+  static boolean available(String key) {
+    return switch (key) {
+      case "coverMethod", "flanking", "fallDescentPerRound" -> false;
+      default -> true;
+    };
   }
 
   public Reply mode(UUID campaign, UUID actor, Envelope envelope, String mode) {

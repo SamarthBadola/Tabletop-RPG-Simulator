@@ -24,6 +24,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
@@ -34,6 +35,7 @@ import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
+import com.github.sbadolankaur.rpg.engine.hazard.HazardInstance;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay;
@@ -82,6 +84,8 @@ public class EncounterCommands {
   private final ContentPacks contentPacks;
   private final MeterRegistry metrics;
   private final AfflictionStore afflictions;
+  private final HazardStore hazards;
+  private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
 
   EncounterCommands(
       Campaigns campaigns,
@@ -97,7 +101,9 @@ public class EncounterCommands {
       ReactionStore reactions,
       ContentPacks contentPacks,
       MeterRegistry metrics,
-      AfflictionStore afflictions) {
+      AfflictionStore afflictions,
+      HazardStore hazards,
+      com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -112,6 +118,8 @@ public class EncounterCommands {
     this.contentPacks = contentPacks;
     this.metrics = metrics;
     this.afflictions = afflictions;
+    this.hazards = hazards;
+    this.scenes = scenes;
   }
 
   CampaignCommands.Change startSceneSpell(
@@ -126,10 +134,39 @@ public class EncounterCommands {
       throw CombatSpellcasting.invalid("casterId", "INCORRECT");
     if (!participants.containsAll(cast.targetIds()))
       throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
+    return startSceneAction(
+        campaign, scene, actor, envelope, clock, participants, cast, null, null, null, null, null);
+  }
+
+  CampaignCommands.Change startSceneAction(
+      UUID campaign,
+      UUID scene,
+      UUID actor,
+      Envelope envelope,
+      CampaignCommands.Clock clock,
+      List<UUID> participants,
+      CombatSpellcasting.Cast cast,
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck,
+      CombatAfflictions.Change afflictionChange,
+      CombatPoisons.Exposure poison) {
+    if (hazard != null && !participants.containsAll(hazard.targetIds()))
+      throw CombatSpellcasting.invalid("targetIds", "INCORRECT");
+    if (affliction != null && !participants.contains(affliction.targetId()))
+      throw CombatSpellcasting.invalid("targetId", "INCORRECT");
+    if (hazardCheck != null
+        && hazardCheck.observerId() != null
+        && !participants.contains(hazardCheck.observerId()))
+      throw CombatSpellcasting.invalid("observerId", "INCORRECT");
+    if (afflictionChange != null && !participants.contains(afflictionChange.targetId()))
+      throw CombatSpellcasting.invalid("targetId", "INCORRECT");
+    if (poison != null && !participants.contains(poison.targetId()))
+      throw CombatSpellcasting.invalid("targetId", "INCORRECT");
     var content = roster.content(campaign, actor);
     var effective = settings.effective(campaign, actor);
     var saved =
-        new SceneSpell(
+        new SceneAction(
             cast,
             participants,
             json.valueToTree(effective.values()),
@@ -137,33 +174,30 @@ public class EncounterCommands {
             ReactionReplay.Continuation.empty(),
             0,
             0,
-            null);
-    return resolveSceneSpell(campaign, scene, actor, envelope, clock, saved, null, null);
+            null,
+            hazard,
+            affliction,
+            hazardCheck,
+            afflictionChange,
+            poison);
+    return resolveSceneAction(campaign, scene, actor, envelope, clock, saved, null, null);
   }
 
-  CampaignCommands.Change resumeSceneSpell(
+  CampaignCommands.Change resumeSceneAction(
       UUID campaign,
       UUID actor,
       Envelope envelope,
       CampaignCommands.Clock clock,
       Window window,
       String option) {
-    var saved = json.treeToValue(window.continuation(), SceneSpell.class);
-    return resolveSceneSpell(
+    var saved = json.treeToValue(window.continuation(), SceneAction.class);
+    return resolveSceneAction(
         campaign, window.scene(), actor, envelope, clock, saved, window, option);
   }
 
-  private CampaignCommands.Change resolveSceneSpell(
-      UUID campaign,
-      UUID scene,
-      UUID actor,
-      Envelope envelope,
-      CampaignCommands.Clock clock,
-      SceneSpell saved,
-      Window window,
-      String option) {
+  private static List<Entry> sceneEntries(List<UUID> participants) {
     var entries = new ArrayList<Entry>();
-    for (UUID participant : saved.subjectIds()) {
+    for (UUID participant : participants) {
       int position = entries.size() + 1;
       entries.add(
           new Entry(
@@ -176,6 +210,167 @@ public class EncounterCommands {
               EncounterState.Tactics.initial(1, false, List.of()),
               null));
     }
+    return entries;
+  }
+
+  public List<CampaignCommands.Event> advanceBreath(
+      UUID campaign, UUID actor, UUID encounter, long seconds) {
+    var table = store.find(campaign, encounter, true).orElseThrow();
+    var entries = store.entries(encounter);
+    boolean holding =
+        entries.stream()
+            .anyMatch(
+                entry ->
+                    entry.present()
+                        && entry.breath().state()
+                            == com.github.sbadolankaur.rpg.engine.affliction.Breath.State.HOLDING);
+    if (!holding) return List.of();
+    var context =
+        new Context(
+            table,
+            actor,
+            seconds,
+            table.version(),
+            settings.effective(campaign, actor),
+            roster.content(campaign, actor),
+            entries);
+    CombatEnvironment.advanceBreath(context);
+    return context.events.stream().map(EncounterCommands::environmentAudit).toList();
+  }
+
+  /** Called by campaign clock commands while holding the campaign lock. */
+  public List<CampaignCommands.Event> activateAfflictions(UUID campaign, UUID actor, long end) {
+    var due = afflictions.activatingInCampaign(campaign, end);
+    if (due.isEmpty()) return List.of();
+    var effective = settings.effective(campaign, actor);
+    var content = roster.content(campaign, actor);
+    var audit = new ArrayList<CampaignCommands.Event>();
+    var detached = new HashMap<UUID, Context>();
+    for (var activation : due) {
+      var context =
+          detached.computeIfAbsent(
+              activation.encounter(),
+              encounter -> {
+                if (encounter == null)
+                  return clockScene(campaign, actor, end, effective, content, due);
+                var table = store.find(campaign, encounter, true).orElseThrow();
+                return new Context(
+                    table,
+                    actor,
+                    end,
+                    table.version(),
+                    effective,
+                    content,
+                    store.entries(encounter));
+              });
+      context.activate(activation.target(), activation.instance());
+      for (var event : context.events)
+        audit.add(
+            new CampaignCommands.Event(
+                "SceneEnvironmentEvent",
+                event.gameSeconds(),
+                CampaignCommands.Audience.valueOf(event.audience()),
+                Map.of("eventType", event.type(), "data", event.payload()),
+                event.recipient()));
+      context.events.clear();
+    }
+    for (var context : detached.values()) {
+      if (!context.scene
+          && !context.originals.isEmpty()
+          && context.table.phase() != EncounterState.Phase.FINISHED)
+        store.update(context.table, Math.incrementExact(context.table.version()));
+    }
+    return List.copyOf(audit);
+  }
+
+  public List<CampaignCommands.Event> diseasesAfterRest(
+      UUID campaign, UUID actor, long end, List<UUID> participants, Set<UUID> diseaseSaves) {
+    var context =
+        campaignContext(
+            campaign,
+            actor,
+            end,
+            settings.effective(campaign, actor),
+            roster.content(campaign, actor),
+            participants);
+    for (UUID character : participants) {
+      if (context.creature(character).vitals().health().state()
+          == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) continue;
+      var instances =
+          context.afflictions(character).values().stream()
+              .filter(
+                  instance ->
+                      instance.kind() == Affliction.Kind.DISEASE
+                          && instance.state() == Affliction.State.ACTIVE
+                          && instance.timing().applied())
+              .sorted(java.util.Comparator.comparing(Affliction::id))
+              .toList();
+      for (var instance : instances) {
+        context.rootActionId = instance.id();
+        CombatDiseases.afterLongRest(
+            context, character, instance, diseaseSaves.contains(instance.id()));
+      }
+    }
+    return context.events.stream().map(EncounterCommands::environmentAudit).toList();
+  }
+
+  private static CampaignCommands.Event environmentAudit(PendingEvent event) {
+    return new CampaignCommands.Event(
+        "SceneEnvironmentEvent",
+        event.gameSeconds(),
+        CampaignCommands.Audience.valueOf(event.audience()),
+        Map.of("eventType", event.type(), "data", event.payload()),
+        event.recipient());
+  }
+
+  private Context clockScene(
+      UUID campaign,
+      UUID actor,
+      long end,
+      SettingsView effective,
+      ContentSet content,
+      List<AfflictionStore.Activation> due) {
+    var participants =
+        due.stream()
+            .filter(row -> row.encounter() == null)
+            .map(AfflictionStore.Activation::target)
+            .distinct()
+            .toList();
+    return campaignContext(campaign, actor, end, effective, content, participants);
+  }
+
+  private Context campaignContext(
+      UUID campaign,
+      UUID actor,
+      long end,
+      SettingsView effective,
+      ContentSet content,
+      List<UUID> participants) {
+    var table =
+        new Table(
+            campaign,
+            campaign,
+            "",
+            EncounterState.Phase.ACTIVE,
+            1,
+            null,
+            com.github.sbadolankaur.rpg.engine.combat.TurnBudget.start(),
+            0L);
+    var scene = new Context(table, actor, end, 0L, effective, content, sceneEntries(participants));
+    scene.scene = true;
+    return scene;
+  }
+
+  private CampaignCommands.Change resolveSceneAction(
+      UUID campaign,
+      UUID scene,
+      UUID actor,
+      Envelope envelope,
+      CampaignCommands.Clock clock,
+      SceneAction saved,
+      Window window,
+      String option) {
+    var entries = sceneEntries(saved.subjectIds());
     var table =
         new Table(
             scene,
@@ -183,7 +378,7 @@ public class EncounterCommands {
             "",
             EncounterState.Phase.ACTIVE,
             1,
-            saved.cast().actor(),
+            saved.cast() == null ? null : saved.cast().actor(),
             com.github.sbadolankaur.rpg.engine.combat.TurnBudget.start(),
             clock.version());
     var context =
@@ -205,13 +400,13 @@ public class EncounterCommands {
         window == null ? saved.replay() : saved.replay().answer(window.prompt(), option);
     var outcome =
         ReactionReplay.run(
-            "scene spell",
+            saved.cast() == null ? "scene environment" : "scene spell",
             continuation,
             random,
             engine -> {
               context.replay = engine;
               CombatEffects.expire(context, null, ConditionInstance.Boundary.CLOCK);
-              CombatSpellcasting.resolve(context, saved.cast());
+              saved.resolve(context);
               return context;
             });
     var result = new LinkedHashMap<String, Object>();
@@ -221,7 +416,7 @@ public class EncounterCommands {
       result.put("reactionWindowId", window.id());
       audit.add(
           new CampaignCommands.Event(
-              "SceneSpellEvent",
+              saved.eventType(),
               clock.gameSeconds(),
               CampaignCommands.Audience.DM,
               Map.of(
@@ -241,7 +436,7 @@ public class EncounterCommands {
         if (read++ < saved.audited()) continue;
       } else if (pending) continue;
       if (event.recipient() != null) {
-        String type = event.type().equals("CounterspellAlert") ? event.type() : "SceneSpellEvent";
+        String type = event.type().equals("CounterspellAlert") ? event.type() : saved.eventType();
         audit.add(
             new CampaignCommands.Event(
                 type,
@@ -252,7 +447,7 @@ public class EncounterCommands {
       } else {
         audit.add(
             new CampaignCommands.Event(
-                "SceneSpellEvent",
+                saved.eventType(),
                 event.gameSeconds(),
                 CampaignCommands.Audience.valueOf(event.audience()),
                 Map.of("sceneId", scene, "eventType", event.type(), "data", event.payload())));
@@ -266,13 +461,13 @@ public class EncounterCommands {
       for (var point : outcome.depthLimits())
         audit.add(
             new CampaignCommands.Event(
-                "SceneSpellEvent",
+                saved.eventType(),
                 clock.gameSeconds(),
                 CampaignCommands.Audience.DM,
                 Map.of("sceneId", scene, "eventType", "ReactionDepthLimit", "point", point)));
       return new CampaignCommands.Change(
           context.seconds,
-          "SceneSpellResolved",
+          saved.cast() == null ? "SceneEnvironmentResolved" : "SceneSpellResolved",
           CampaignCommands.Audience.DM,
           result,
           result,
@@ -283,7 +478,7 @@ public class EncounterCommands {
     var now = OffsetDateTime.now(ZoneOffset.UTC);
     UUID id = window == null ? ServerIds.at(now.toInstant()) : window.id();
     var next =
-        new SceneSpell(
+        new SceneAction(
             saved.cast(),
             saved.subjectIds(),
             saved.settings(),
@@ -291,7 +486,12 @@ public class EncounterCommands {
             outcome.continuation(),
             read,
             context.criticalWarnings.size(),
-            context.spellPayments());
+            context.spellPayments(),
+            saved.hazard(),
+            saved.affliction(),
+            saved.hazardCheck(),
+            saved.afflictionChange(),
+            saved.poison());
     var reaction =
         new Window(
             id,
@@ -318,7 +518,7 @@ public class EncounterCommands {
         audit);
   }
 
-  private record SceneSpell(
+  private record SceneAction(
       CombatSpellcasting.Cast cast,
       List<UUID> subjectIds,
       JsonNode settings,
@@ -326,7 +526,25 @@ public class EncounterCommands {
       ReactionReplay.Continuation replay,
       int audited,
       int auditedWarnings,
-      SpellPayments payments) {}
+      SpellPayments payments,
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck,
+      CombatAfflictions.Change afflictionChange,
+      CombatPoisons.Exposure poison) {
+    void resolve(Context context) {
+      if (cast != null) CombatSpellcasting.resolve(context, cast);
+      else if (hazard != null) EncounterHazards.trigger(context, hazard);
+      else if (hazardCheck != null) HazardInteractions.resolve(context, hazardCheck);
+      else if (afflictionChange != null) CombatAfflictions.change(context, afflictionChange);
+      else if (poison != null) CombatPoisons.expose(context, poison);
+      else CombatAfflictions.start(context, affliction);
+    }
+
+    String eventType() {
+      return cast == null ? "SceneEnvironmentEvent" : "SceneSpellEvent";
+    }
+  }
 
   public Reply create(UUID campaign, UUID actor, Envelope envelope, String name) {
     return create(campaign, actor, envelope, name, false);
@@ -406,6 +624,11 @@ public class EncounterCommands {
         || request instanceof CombatSpellcasting.TriggerReadied
         || request instanceof MonsterLairs.Use
         || request instanceof MonsterActions.Use
+        || request instanceof Encounters.FallInput
+        || request instanceof CombatPoisons.Exposure
+        || request instanceof HazardInteractions.Check
+        || request instanceof Encounters.HazardInput
+        || request instanceof CombatAfflictions.Start
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -431,7 +654,12 @@ public class EncounterCommands {
               request instanceof CombatSpellcasting.TriggerReadied trigger ? trigger : null,
               endTurn && request == null,
               request instanceof MonsterLairs.Use lair ? lair : null,
-              request instanceof MonsterActions.Use monsterAction ? monsterAction : null);
+              request instanceof MonsterActions.Use monsterAction ? monsterAction : null,
+              request instanceof Encounters.FallInput fall ? fall : null,
+              request instanceof Encounters.HazardInput hazard ? hazard : null,
+              request instanceof CombatAfflictions.Start affliction ? affliction : null,
+              request instanceof HazardInteractions.Check hazardCheck ? hazardCheck : null,
+              request instanceof CombatPoisons.Exposure poison ? poison : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -685,7 +913,12 @@ public class EncounterCommands {
             saved.triggerReadied(),
             saved.lairEnd(),
             saved.lair(),
-            saved.monsterAction());
+            saved.monsterAction(),
+            saved.fall(),
+            saved.hazard(),
+            saved.affliction(),
+            saved.hazardCheck(),
+            saved.poison());
     var next =
         new Window(
             id,
@@ -792,7 +1025,12 @@ public class EncounterCommands {
       CombatSpellcasting.TriggerReadied triggerReadied,
       boolean lairEnd,
       MonsterLairs.Use lair,
-      MonsterActions.Use monsterAction) {
+      MonsterActions.Use monsterAction,
+      Encounters.FallInput fall,
+      Encounters.HazardInput hazard,
+      CombatAfflictions.Start affliction,
+      HazardInteractions.Check hazardCheck,
+      CombatPoisons.Exposure poison) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -804,6 +1042,11 @@ public class EncounterCommands {
       if (move != null) return "move";
       if (lair != null) return "lair-actions";
       if (monsterAction != null) return "monster-actions";
+      if (fall != null) return "falls";
+      if (hazard != null) return "hazard-triggers";
+      if (hazardCheck != null) return "hazard-checks";
+      if (poison != null) return "poison-exposures";
+      if (affliction != null) return "afflictions";
       if (check != null) return check.save() ? "save" : "check";
       if (feature != null) return "turn-unholy";
       return endTurn != null || lairEnd ? "end-turn" : "death-save";
@@ -821,6 +1064,11 @@ public class EncounterCommands {
       else if (move != null) CombatActions.resolveManualMove(context, move);
       else if (lair != null) MonsterLairs.execute(context, lair);
       else if (monsterAction != null) MonsterActions.run(context, monsterAction);
+      else if (fall != null) CombatEnvironment.fall(context, fall, "dm");
+      else if (hazard != null) EncounterHazards.trigger(context, hazard);
+      else if (hazardCheck != null) HazardInteractions.resolve(context, hazardCheck);
+      else if (poison != null) CombatPoisons.expose(context, poison);
+      else if (affliction != null) CombatAfflictions.start(context, affliction);
       else if (check != null) CombatActions.resolveCheck(context, check);
       else if (feature != null) CombatFeatures.use(context, feature);
       else if (endTurn != null || lairEnd) Encounters.resolveEndTurn(context, endTurn);
@@ -853,6 +1101,10 @@ public class EncounterCommands {
 
   private static String safeLog(String text) {
     return text == null ? "" : text.replace('\r', ' ').replace('\n', ' ');
+  }
+
+  long gameSeconds(UUID campaign) {
+    return clocks.clock(campaign, false).gameSeconds();
   }
 
   Table require(UUID campaign, UUID encounter, boolean lock) {
@@ -900,6 +1152,7 @@ public class EncounterCommands {
     final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private final Map<UUID, Creature> profiles = new HashMap<>();
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
+    private final Map<UUID, Map<UUID, Affliction>> pendingAfflictions = new HashMap<>();
     private final Map<UUID, Map<Integer, Integer>> pendingSlots = new HashMap<>();
     private final Map<UUID, SpellPayment> baseSpellPayments = new LinkedHashMap<>();
     private final Map<UUID, SpellPayment> paidSpells = new LinkedHashMap<>();
@@ -978,6 +1231,7 @@ public class EncounterCommands {
       writes.forEach(Runnable::run);
       writes.clear();
       pendingVitals.clear();
+      pendingAfflictions.clear();
       pendingSlots.clear();
       baseSpellPayments.clear();
       materialBefore.clear();
@@ -1009,11 +1263,158 @@ public class EncounterCommands {
           entry, vitals, pendingResources.getOrDefault(id, profile.resources()));
     }
 
+    com.github.sbadolankaur.rpg.engine.vision.Obscurement obscurement(UUID combatant) {
+      var entry = entries.get(combatant);
+      var level = entry.lightOverride();
+      if (level == null) {
+        var active = scenes.currentScene(table.campaign(), false).orElse(null);
+        if (active == null) level = com.github.sbadolankaur.rpg.engine.light.LightLevel.BRIGHT;
+        else {
+          var override =
+              entry.character() == null
+                  ? null
+                  : scenes.lightOverrides(active.id()).get(entry.character());
+          level =
+              override == null
+                  ? active.lighting().ambient()
+                  : override.override(active.sunlit()).level();
+        }
+      }
+      return switch (level) {
+        case BRIGHT -> com.github.sbadolankaur.rpg.engine.vision.Obscurement.NONE;
+        case DIM -> com.github.sbadolankaur.rpg.engine.vision.Obscurement.LIGHT;
+        case DARKNESS -> com.github.sbadolankaur.rpg.engine.vision.Obscurement.HEAVY;
+      };
+    }
+
     String creatureType(Creature creature) {
       String monster = creature.entry().monster();
       return monster == null
           ? "humanoid"
           : String.valueOf(content.find("monster", monster).orElseThrow().fields().get("type"));
+    }
+
+    HazardInstance activeHazard(UUID id) {
+      var hazard =
+          scene
+              ? hazards.find(table.campaign(), table.id(), id)
+              : hazards.active(table.campaign(), id);
+      return hazard.orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
+    }
+
+    void changeHazard(HazardInstance before, HazardInstance after) {
+      disableUndo();
+      write(() -> hazards.update(before, after));
+    }
+
+    boolean hazardTriggered(UUID id) {
+      return hazards.triggered(id, rootActionId);
+    }
+
+    void hazardFired(HazardInstance before, HazardInstance after) {
+      write(() -> hazards.fire(before, after, rootActionId));
+    }
+
+    List<AfflictionStore.Active> expiringAfflictions() {
+      var expiring = new ArrayList<AfflictionStore.Active>();
+      for (UUID target : entries.keySet())
+        for (var instance : afflictions(target).values())
+          if (instance.live() && instance.endsAt() != null && instance.endsAt() <= seconds)
+            expiring.add(new AfflictionStore.Active(target, instance));
+      expiring.sort(
+          java.util.Comparator.comparingLong(
+                  (AfflictionStore.Active row) -> row.affliction().endsAt())
+              .thenComparing(row -> row.affliction().id()));
+      return expiring;
+    }
+
+    void activate(UUID target, Affliction candidate) {
+      var instance = afflictions(target).get(candidate.id());
+      if (instance == null || !instance.live()) return;
+      if (instance.state() == Affliction.State.SUPPRESSED) {
+        SpellAfflictions.reconcile(this, target);
+        return;
+      }
+      Long deadline = instance.nextDeadline();
+      if (deadline == null
+          || deadline > seconds
+          || instance.endsAt() != null && instance.endsAt() <= deadline) return;
+      long end = seconds;
+      UUID action = rootActionId;
+      seconds = deadline;
+      rootActionId =
+          UUID.nameUUIDFromBytes(
+              (instance.id() + "/" + deadline).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      try {
+        if (!entries.get(target).present()
+            || creature(target).vitals().health().state()
+                == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) {
+          affliction(target, instance.ended(seconds, "TARGET_DEAD"));
+        } else if (instance.kind() == Affliction.Kind.POISON) {
+          if (instance.timing().applied()) CombatPoisons.repeatOnClock(this, target, instance);
+          else CombatPoisons.activate(this, target, instance);
+        } else if (instance.kind() == Affliction.Kind.DISEASE) {
+          CombatDiseases.activate(this, target, instance);
+        }
+      } finally {
+        seconds = end;
+        rootActionId = action;
+      }
+    }
+
+    private void activateDue() {
+      record Due(Context owner, UUID target, Affliction instance, long deadline) {}
+      var due = afflictions.activatingInCampaign(table.campaign(), seconds);
+      var pending =
+          new java.util.PriorityQueue<Due>(
+              java.util.Comparator.comparingLong(Due::deadline)
+                  .thenComparing(row -> row.instance().id()));
+      Context outside = null;
+      for (var row : due) {
+        UUID target = row.target();
+        if (row.encounter() == null && !scene) {
+          target =
+              entries.values().stream()
+                  .filter(entry -> entry.present() && row.target().equals(entry.character()))
+                  .map(Entry::id)
+                  .findFirst()
+                  .orElse(null);
+        } else if (row.encounter() != null && !row.encounter().equals(table.id())) {
+          continue;
+        }
+        if (target != null && entries.containsKey(target)) {
+          pending.add(new Due(this, target, row.instance(), row.instance().nextDeadline()));
+        } else if (row.encounter() == null) {
+          if (outside == null) {
+            outside = clockScene(table.campaign(), actor, seconds, effective, content, due);
+            outside.stage = stage;
+          }
+          pending.add(
+              new Due(outside, row.target(), row.instance(), row.instance().nextDeadline()));
+        }
+      }
+      while (!pending.isEmpty()) {
+        var work = pending.remove();
+        var owner = work.owner();
+        var current = owner.afflictions(work.target()).get(work.instance().id());
+        if (current == null || !java.util.Objects.equals(current.nextDeadline(), work.deadline()))
+          continue;
+        disableUndo();
+        int before = owner.events.size();
+        owner.activate(work.target(), current);
+        if (owner != this) events.addAll(owner.events.subList(before, owner.events.size()));
+        var next = owner.afflictions(work.target()).get(current.id());
+        Long nextDeadline = next.nextDeadline();
+        if (nextDeadline != null && nextDeadline > work.deadline() && nextDeadline <= seconds)
+          pending.add(new Due(owner, work.target(), next, nextDeadline));
+      }
+      if (stage && outside != null) write(outside::flush);
+    }
+
+    void addAffliction(UUID target, String source, Affliction affliction) {
+      var entry = entries.get(target);
+      noteAffliction(target, affliction);
+      write(() -> afflictions.insert(target, entry.character(), source, affliction));
     }
 
     List<EncounterStore.Event> lairEvents(int sinceRound) {
@@ -1185,6 +1586,8 @@ public class EncounterCommands {
     private Vitals health(Creature current, CombatHealth next, int exhaustion) {
       remember(current.entry().id());
       var before = current.vitals();
+      var breath = entries.get(current.entry().id()).breath();
+      next = CombatEnvironment.limitRecovery(breath, before.health(), next);
       if (!MonsterTraits.effects(this, current.entry(), "swarm").isEmpty()
           && (next.current() > before.health().current()
               || next.temporary() > before.health().temporary())) {
@@ -1270,6 +1673,9 @@ public class EncounterCommands {
                 next.health(),
                 com.github.sbadolankaur.rpg.engine.spell.SpellHealth.maximum(
                     current.baseMaximumHp(), next.exhaustion(), next.effects()));
+        health =
+            CombatEnvironment.limitRecovery(
+                entries.get(current.entry().id()).breath(), current.vitals().health(), health);
         var keys = new HashSet<>(next.conditions());
         if (health.current() > 0) keys.remove(CombatConditions.UNCONSCIOUS);
         next =
@@ -1295,7 +1701,7 @@ public class EncounterCommands {
       dmAt(type, seconds, data);
     }
 
-    private void dmAt(String type, long at, Map<String, ?> data) {
+    void dmAt(String type, long at, Map<String, ?> data) {
       events.add(new PendingEvent(type, "DM", null, data, at, table.round()));
     }
 
@@ -1336,13 +1742,23 @@ public class EncounterCommands {
     }
 
     Map<UUID, Affliction> afflictions(UUID combatant) {
-      return scene
-          ? afflictions.forCharacter(table.campaign(), combatant)
-          : afflictions.forCombatant(combatant);
+      return pendingAfflictions.computeIfAbsent(
+          combatant,
+          id ->
+              scene
+                  ? afflictions.forCharacter(table.campaign(), id)
+                  : afflictions.forCombatant(id));
+    }
+
+    private void noteAffliction(UUID combatant, Affliction instance) {
+      var current = new HashMap<>(afflictions(combatant));
+      current.put(instance.id(), instance);
+      pendingAfflictions.put(combatant, Map.copyOf(current));
     }
 
     void affliction(UUID combatant, Affliction affliction) {
       remember(combatant);
+      noteAffliction(combatant, affliction);
       if (scene)
         write(() -> afflictions.updateForCharacter(table.campaign(), combatant, affliction));
       else write(() -> afflictions.update(combatant, affliction));
@@ -1701,22 +2117,28 @@ public class EncounterCommands {
               content,
               random());
       clockChanges.addAll(sweep.deltas());
-      write(() -> timeEffects.apply(sweep.deltas(), false));
+      write(() -> timeEffects.apply(table.campaign(), sweep.deltas(), false));
+      recordClockEvents(
+          sweep.events().stream().filter(event -> event.type().equals("ClockAdvanced")).toList());
+      activateDue();
+      CombatEnvironment.advanceBreath(this);
+      var afflictionEvents = CombatAfflictions.expire(this);
       var timed = new ArrayList<>(CombatEffects.expireClock(this));
+      timed.addAll(afflictionEvents);
       for (var event : sweep.events()) {
-        if (event.type().equals("EffectExpired") || event.type().equals("StableRecovered"))
-          timed.add(event);
+        if (event.type().equals("EffectExpired")
+            || event.type().equals("StableRecovered")
+            || event.type().equals("AfflictionEnded")) timed.add(event);
       }
       timed.sort(
           java.util.Comparator.comparingLong(Event::seconds)
               .thenComparingLong(Event::creationOrder));
-      recordClockEvents(
-          sweep.events().stream().filter(event -> event.type().equals("ClockAdvanced")).toList());
       recordClockEvents(timed);
       for (var event : sweep.events()) {
         if (event.type().equals("ClockAdvanced")
             || event.type().equals("EffectExpired")
-            || event.type().equals("StableRecovered")) continue;
+            || event.type().equals("StableRecovered")
+            || event.type().equals("AfflictionEnded")) continue;
         recordClockEvents(List.of(event));
         if ("DawnReached".equals(event.type())) {
           for (var entry : present) {
@@ -1749,7 +2171,7 @@ public class EncounterCommands {
     }
 
     void restoreClockEffects(List<Delta> changes) {
-      write(() -> timeEffects.apply(changes, true));
+      write(() -> timeEffects.apply(table.campaign(), changes, true));
     }
 
     void resource(Creature creature, String key, int used) {

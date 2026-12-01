@@ -11,12 +11,15 @@ import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.AmmunitionRecoveries;
 import com.github.sbadolankaur.rpg.encounter.application.CampaignSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
+import com.github.sbadolankaur.rpg.encounter.application.CombatAfflictions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatFeatures;
 import com.github.sbadolankaur.rpg.encounter.application.CombatOverrides;
+import com.github.sbadolankaur.rpg.encounter.application.CombatPoisons;
 import com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
+import com.github.sbadolankaur.rpg.encounter.application.HazardInteractions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
@@ -303,6 +306,263 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/underwater-settings")
+  Object underwater(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    String state = form.optional("underwater");
+    if (!List.of("true", "false").contains(state == null ? "" : state))
+      throw new CampaignException(
+          new CampaignException.FieldError("underwater", state == null ? "REQUIRED" : "INCORRECT"));
+    var input =
+        new Encounters.UnderwaterChange(
+            form.spellChoiceId("targetId"), Boolean.parseBoolean(state));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.underwater(campaign, id, actor, form.envelope(), input),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/light-overrides")
+  Object lightOverride(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var raw = form.optional("light");
+    if (raw == null)
+      throw new CampaignException(new CampaignException.FieldError("light", "REQUIRED"));
+    com.github.sbadolankaur.rpg.engine.light.LightLevel light;
+    try {
+      light =
+          "AMBIENT".equals(raw)
+              ? null
+              : com.github.sbadolankaur.rpg.engine.light.LightLevel.valueOf(raw);
+    } catch (IllegalArgumentException invalid) {
+      throw new CampaignException(new CampaignException.FieldError("light", "INCORRECT"));
+    }
+    var result =
+        encounters.lightOverride(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.LightOverride(form.spellChoiceId("targetId"), light));
+    return updated(campaign, id, actor, request, model, result, "workspace");
+  }
+
+  @PostMapping("/{id}/breath-changes")
+  Object changeBreath(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var raw = form.optional("breath");
+    Encounters.BreathAction breath = null;
+    if (raw != null) {
+      try {
+        breath = Encounters.BreathAction.valueOf(raw);
+      } catch (IllegalArgumentException invalid) {
+        throw new CampaignException(new CampaignException.FieldError("breath", "INCORRECT"));
+      }
+    }
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.changeBreath(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.BreathChange(form.spellChoiceId("targetId"), breath)),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/poison-exposures")
+  Object exposePoison(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.exposePoison(campaign, id, actor, form.envelope(), poison(form)),
+        "workspace");
+  }
+
+  static CombatPoisons.Exposure poison(Fields form) {
+    return new CombatPoisons.Exposure(
+        form.spellChoiceId("targetId"), form.optional("poisonKey"), form.optional("source"));
+  }
+
+  @PostMapping("/{id}/affliction-changes")
+  Object changeAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.changeAffliction(campaign, id, actor, form.envelope(), afflictionChange(form)),
+        "workspace");
+  }
+
+  static CombatAfflictions.Change afflictionChange(Fields form) {
+    return new CombatAfflictions.Change(
+        form.spellChoiceId("targetId"),
+        form.spellChoiceId("afflictionId"),
+        form.choice("operation", CombatAfflictions.ChangeKind.class, null));
+  }
+
+  @PostMapping("/{id}/afflictions")
+  Object applyAffliction(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.applyAffliction(campaign, id, actor, form.envelope(), affliction(form)),
+        "workspace");
+  }
+
+  static CombatAfflictions.Start affliction(Fields form) {
+    return new CombatAfflictions.Start(
+        form.spellChoiceId("targetId"),
+        form.optional("definitionKey"),
+        form.optional("tableKey"),
+        form.optional("source"),
+        Fields.parse(form.optional("durationSeconds"), Long::valueOf),
+        form.choice("saveAbility", Ability.class, null),
+        form.integer("saveDc"),
+        form.optional("note"));
+  }
+
+  @PostMapping("/{id}/hazard-checks")
+  Object checkHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.checkHazard(campaign, id, actor, form.envelope(), hazardCheck(form)),
+        "workspace");
+  }
+
+  static HazardInteractions.Check hazardCheck(Fields form) {
+    return new HazardInteractions.Check(
+        form.spellChoiceId("hazardId"),
+        form.spellChoiceId("observerId"),
+        form.choice("operation", HazardInteractions.Operation.class, null),
+        form.optional("skillKey"),
+        form.flag("magicTrap"),
+        form.integer("checkTotal"));
+  }
+
+  @PostMapping("/{id}/hazard-triggers")
+  Object triggerHazard(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var hazard =
+        new Encounters.HazardInput(
+            form.spellChoiceId("hazardId"),
+            form.ids("targetIds"),
+            Boolean.TRUE.equals(form.optionalFlag("confirmTrigger")));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.triggerHazard(campaign, id, actor, form.envelope(), hazard),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/falls")
+  Object fall(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var fall =
+        new Encounters.FallInput(
+            form.spellChoiceId("targetId"),
+            form.integer("distanceFeet"),
+            form.integer("overrideDice"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.fall(campaign, id, actor, form.envelope(), fall),
+        "workspace");
+  }
+
   @PostMapping("/{id}/lair-actions")
   Object lairAction(
       @PathVariable UUID campaign,
@@ -571,7 +831,12 @@ class EncounterController {
             form.envelope(),
             striking
                 ? new CombatSpellcasting.Support(
-                    null, null, target, form.integer("amount"), form.optional("damageType"))
+                    null,
+                    null,
+                    target,
+                    form.integer("amount"),
+                    form.optional("damageType"),
+                    form.optionalFlag("underwater"))
                 : new CombatSpellcasting.Support(form.uuid("actorId"), target)),
         "workspace");
   }
@@ -1079,7 +1344,8 @@ class EncounterController {
                 form.flag("requiresHearing"),
                 form.flag("fearSourceVisible"),
                 form.optionalFlag("bonusAction"),
-                form.optional("sense")));
+                form.optional("sense"),
+                form.optional("lightModifier")));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 

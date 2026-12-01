@@ -1,10 +1,12 @@
 package com.github.sbadolankaur.rpg.encounter.application;
 
+import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
+import com.github.sbadolankaur.rpg.engine.light.LightLevel;
 import com.github.sbadolankaur.rpg.engine.spell.SpellTurn;
 import java.util.HashSet;
 import java.util.List;
@@ -62,11 +64,15 @@ public final class EncounterState {
       Integer tie,
       Tactics tactics,
       Vitals npcVitals,
-      MonsterState state) {
+      MonsterState state,
+      Breath breath,
+      boolean underwater,
+      LightLevel lightOverride) {
     private static final int REMOVED = Integer.MAX_VALUE;
 
     public Entry {
       if (state == null) state = MonsterState.NONE;
+      if (breath == null) breath = Breath.NORMAL;
     }
 
     public Entry(
@@ -81,6 +87,79 @@ public final class EncounterState {
       this(id, character, monster, ordinal, initiative, tie, tactics, npcVitals, null);
     }
 
+    public Entry(
+        UUID id,
+        UUID character,
+        String monster,
+        int ordinal,
+        Integer initiative,
+        Integer tie,
+        Tactics tactics,
+        Vitals npcVitals,
+        MonsterState state) {
+      this(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          Breath.NORMAL,
+          false,
+          null);
+    }
+
+    public Entry lightOverride(LightLevel next) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          underwater,
+          next);
+    }
+
+    public Entry breath(Breath next) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          next,
+          underwater,
+          lightOverride);
+    }
+
+    public Entry underwater(boolean next) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          next,
+          lightOverride);
+    }
+
     public boolean present() {
       return tactics.firstRound() != REMOVED;
     }
@@ -90,19 +169,67 @@ public final class EncounterState {
     }
 
     public Entry initiative(Integer next, Integer tie) {
-      return new Entry(id, character, monster, ordinal, next, tie, tactics, npcVitals, state);
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          next,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          underwater,
+          lightOverride);
     }
 
     public Entry tactics(Tactics next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, next, npcVitals, state);
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          next,
+          npcVitals,
+          state,
+          breath,
+          underwater,
+          lightOverride);
     }
 
     public Entry vitals(Vitals next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, tactics, next, state);
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          next,
+          state,
+          breath,
+          underwater,
+          lightOverride);
     }
 
     public Entry state(MonsterState next) {
-      return new Entry(id, character, monster, ordinal, initiative, tie, tactics, npcVitals, next);
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          next,
+          breath,
+          underwater,
+          lightOverride);
     }
   }
 

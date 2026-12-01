@@ -45,6 +45,10 @@ final class PackExpressions {
                   variables,
                   (table, column) -> column(tables.get(table), column));
           Type expected = asType(field.value());
+          if (draft.kind() == ContentKind.POISON
+              && field.pointer().equals("/duration/amount")
+              && "CLOCK".equals(draft.body().path("duration").path("kind").asString()))
+            expected = Type.ROLL;
           if (formula.type() != expected
               && !(expected == Type.ROLL && formula.type() == Type.INT)) {
             throw new IllegalArgumentException("Expected " + field.value() + " formula");
@@ -139,6 +143,9 @@ final class PackExpressions {
   private static Map<String, Type> variables(ContentKind kind, String pointer, String expression) {
     if (kind == ContentKind.ITEM && pointer.equals("/activation/chargeCost"))
       return Map.of("slot_level", Type.INT);
+    if (kind == ContentKind.AFFLICTION
+        && pointer.startsWith("/triggers/")
+        && pointer.endsWith("/when")) return Map.of("damage_taken", Type.INT);
     var available = new HashMap<String, Type>();
     boolean character =
         switch (kind) {

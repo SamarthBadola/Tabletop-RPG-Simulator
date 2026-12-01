@@ -1,0 +1,45 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-tremors",
+  "name": "Tremors (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character experiences uncontrollable tremors or tics, which impose disadvantage on attack rolls, ability checks, and saving throws that involve Strength or Dexterity.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "rollModifiers": [
+    {
+      "rollKind": "attack",
+      "mode": "DISADVANTAGE",
+      "ability": "str"
+    },
+    {
+      "rollKind": "attack",
+      "mode": "DISADVANTAGE",
+      "ability": "dex"
+    },
+    {
+      "rollKind": "check",
+      "mode": "DISADVANTAGE",
+      "ability": "str"
+    },
+    {
+      "rollKind": "check",
+      "mode": "DISADVANTAGE",
+      "ability": "dex"
+    },
+    {
+      "rollKind": "save",
+      "mode": "DISADVANTAGE",
+      "ability": "str"
+    },
+    {
+      "rollKind": "save",
+      "mode": "DISADVANTAGE",
+      "ability": "dex"
+    }
+  ]
+}

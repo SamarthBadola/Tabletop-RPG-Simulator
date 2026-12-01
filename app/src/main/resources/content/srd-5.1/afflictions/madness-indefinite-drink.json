@@ -1,0 +1,14 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-indefinite-drink",
+  "name": "Drinking (indefinite madness)",
+  "afflictionKind": "MADNESS_INDEFINITE",
+  "text": "“Being drunk keeps me sane.”",
+  "effects": [],
+  "duration": {
+    "kind": "UNTIL_DISPELLED"
+  },
+  "flags": [
+    "“Being drunk keeps me sane.”"
+  ]
+}

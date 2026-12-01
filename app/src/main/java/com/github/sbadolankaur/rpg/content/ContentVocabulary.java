@@ -14,14 +14,18 @@ import tools.jackson.databind.JsonNode;
 
 final class ContentVocabulary {
   static final int VERSION = 3;
+  private static final List<String> ABILITIES = names("str dex con int wis cha");
   private static final List<String> SKILLS =
       names(
           "acrobatics animal_handling arcana athletics deception history insight intimidation "
               + "investigation medicine nature perception performance persuasion religion sleight_of_hand stealth survival");
   private static final Map<String, List<String>> ENUMS =
       Map.ofEntries(
-          Map.entry("ability", names("str dex con int wis cha")),
+          Map.entry("ability", ABILITIES),
           Map.entry("skill", SKILLS),
+          Map.entry(
+              "hazardCheck",
+              java.util.stream.Stream.concat(ABILITIES.stream(), SKILLS.stream()).toList()),
           Map.entry("duration", Arrays.stream(DurationKind.values()).map(Enum::name).toList()),
           Map.entry("operation", Arrays.stream(ModOp.values()).map(Enum::name).toList()),
           Map.entry(
@@ -135,14 +139,6 @@ final class ContentVocabulary {
         """,
             node -> new FeatureAmount(node.path("amount").asString())));
     entries.put(
-        "save",
-        new Entry(
-            """
-        {"type":"object","additionalProperties":false,"required":["type","ability"],
-        "properties":{"type":{"const":"save"},"ability":{"$ref":"#/$defs/ability"}}}
-        """,
-            node -> new FeatureAmount(node.path("ability").asString())));
-    entries.put(
         "hp_pool",
         new Entry(
             """
@@ -160,6 +156,8 @@ final class ContentVocabulary {
         "repeatSave":{"enum":["end_turn","end_turn_or_damage"]},
         "endsOn":{"enum":["attack_or_cast","attack_roll","damage"]},
         "creature":{"enum":["target","caster"]},
+        "levels":{"type":"integer","minimum":-6,"maximum":6},
+        "duration":{"$ref":"common.schema.json#/$defs/duration"},
         "inForm":{"type":"string","minLength":1,"maxLength":40},
         "escape":{"type":"object","additionalProperties":false,"required":["ability","dc"],
           "properties":{"ability":{"enum":["strength","dexterity"]},"dc":{"type":"integer","minimum":1,"maximum":40},
@@ -243,6 +241,47 @@ final class ContentVocabulary {
               """
           {"type":"object","additionalProperties":false,"required":["type"],
            "properties":{"type":{"const":"%s"}}}
+          """
+                  .formatted(name),
+              node -> Boolean.TRUE));
+    }
+    entries.put(
+        "save",
+        new Entry(
+            """
+            {"type":"object","additionalProperties":false,
+             "oneOf":[{"required":["type","ability"],"not":{"anyOf":[
+               {"required":["dc"]},{"required":["onSuccess"]},{"required":["effects"]}]}},
+               {"required":["type","ability","dc","onSuccess","effects"]}],
+             "properties":{"type":{"const":"save"},"ability":{"$ref":"#/$defs/ability"},
+              "dc":{"type":"integer","minimum":1,"maximum":40},
+              "onSuccess":{"enum":["none","half"]},
+              "effects":{"type":"array","minItems":1,"items":{"type":"object"}}}}
+            """,
+            node ->
+                new SaveEffect(
+                    node.path("ability").asString(),
+                    node.path("dc").asInt(),
+                    node.path("onSuccess").asString())));
+    entries.put(
+        "start_fall",
+        new Entry(
+            """
+            {"type":"object","additionalProperties":false,"required":["type","distanceFeet"],
+             "properties":{"type":{"const":"start_fall"},
+              "distanceFeet":{"type":"integer","minimum":0}}}
+            """,
+            node -> new StartFallEffect(node.path("distanceFeet").asInt())));
+    for (String name : List.of("ends_affliction", "suppress_affliction")) {
+      entries.put(
+          name,
+          new Entry(
+              """
+          {"type":"object","additionalProperties":false,"required":["type","kinds"],
+           "properties":{"type":{"const":"%s"},
+             "kinds":{"type":"array","minItems":1,"uniqueItems":true,"items":{
+               "enum":["MADNESS_SHORT","MADNESS_LONG","MADNESS_INDEFINITE","DISEASE","POISON"]}},
+             "dmJudged":{"type":"boolean"}}}
           """
                   .formatted(name),
               node -> Boolean.TRUE));
@@ -396,6 +435,10 @@ final class ContentVocabulary {
 
   private record FeatureAdvantage(String roll, String activeWhen) {}
 
+  private record SaveEffect(String ability, int dc, String onSuccess) {}
+
+  private record StartFallEffect(int distanceFeet) {}
+
   private ContentVocabulary() {}
 
   static String export() {
@@ -431,7 +474,9 @@ final class ContentVocabulary {
           String pointer = located.pointer();
           if (!node.isObject()) return;
           boolean part = pointer.matches("^/parts/[0-9]+$");
-          if (!part && !pointer.matches(".*/effects/[0-9]+$")) return;
+          boolean poisonRepeat =
+              draft.kind() == ContentKind.POISON && pointer.matches("^/repeat/onFail/[0-9]+$");
+          if (!part && !poisonRepeat && !pointer.matches(".*/effects/[0-9]+$")) return;
           String name = node.path("type").asString("");
           Entry entry = (part ? PARTS : EFFECTS).get(name);
           if (entry == null) {

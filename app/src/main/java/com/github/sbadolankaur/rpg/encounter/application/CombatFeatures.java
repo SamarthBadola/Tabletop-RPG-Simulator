@@ -115,8 +115,7 @@ public final class CombatFeatures {
     CombatActions.spend(context, TurnBudget::action);
     var health = target.vitals().health();
     if (form.healPoints() > 0) {
-      health = health.heal(form.healPoints());
-      context.health(target, health);
+      health = context.health(target, health.heal(form.healPoints())).health();
       if (target.owner() != null)
         context.tell(
             "OwnHitPointsChanged",
@@ -164,7 +163,7 @@ public final class CombatFeatures {
   static RollResult inspireRoll(
       Context context, Creature creature, RollResult roll, Point point, Boolean success) {
     var die = creature.vitals().inspiration();
-    if (die == null || !die.active(context.seconds)) return roll;
+    if (context.reactions() == null || die == null || !die.active(context.seconds)) return roll;
     var disclosure =
         Disclosure.forRoll(context.setting("rollDecisionInfo", String.class), roll, success);
     UUID decider = creature.entry().id();

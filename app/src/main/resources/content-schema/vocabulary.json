@@ -60,6 +60,14 @@
         "creature" : {
           "enum" : [ "target", "caster" ]
         },
+        "levels" : {
+          "type" : "integer",
+          "minimum" : -6,
+          "maximum" : 6
+        },
+        "duration" : {
+          "$ref" : "common.schema.json#/$defs/duration"
+        },
         "inForm" : {
           "type" : "string",
           "minLength" : 1,
@@ -250,6 +258,27 @@
         },
         "checkAbility" : {
           "enum" : [ "spellcasting", "str", "dex", "con", "int", "wis", "cha" ]
+        }
+      }
+    },
+    "effect-ends_affliction" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "kinds" ],
+      "properties" : {
+        "type" : {
+          "const" : "ends_affliction"
+        },
+        "kinds" : {
+          "type" : "array",
+          "minItems" : 1,
+          "uniqueItems" : true,
+          "items" : {
+            "enum" : [ "MADNESS_SHORT", "MADNESS_LONG", "MADNESS_INDEFINITE", "DISEASE", "POISON" ]
+          }
+        },
+        "dmJudged" : {
+          "type" : "boolean"
         }
       }
     },
@@ -660,13 +689,41 @@
     "effect-save" : {
       "type" : "object",
       "additionalProperties" : false,
-      "required" : [ "type", "ability" ],
+      "oneOf" : [ {
+        "required" : [ "type", "ability" ],
+        "not" : {
+          "anyOf" : [ {
+            "required" : [ "dc" ]
+          }, {
+            "required" : [ "onSuccess" ]
+          }, {
+            "required" : [ "effects" ]
+          } ]
+        }
+      }, {
+        "required" : [ "type", "ability", "dc", "onSuccess", "effects" ]
+      } ],
       "properties" : {
         "type" : {
           "const" : "save"
         },
         "ability" : {
           "$ref" : "#/$defs/ability"
+        },
+        "dc" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 40
+        },
+        "onSuccess" : {
+          "enum" : [ "none", "half" ]
+        },
+        "effects" : {
+          "type" : "array",
+          "minItems" : 1,
+          "items" : {
+            "type" : "object"
+          }
         }
       }
     },
@@ -747,6 +804,20 @@
         }
       }
     },
+    "effect-start_fall" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "distanceFeet" ],
+      "properties" : {
+        "type" : {
+          "const" : "start_fall"
+        },
+        "distanceFeet" : {
+          "type" : "integer",
+          "minimum" : 0
+        }
+      }
+    },
     "effect-stay_up" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -787,6 +858,27 @@
       "properties" : {
         "type" : {
           "const" : "sunlight_sensitivity"
+        }
+      }
+    },
+    "effect-suppress_affliction" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "kinds" ],
+      "properties" : {
+        "type" : {
+          "const" : "suppress_affliction"
+        },
+        "kinds" : {
+          "type" : "array",
+          "minItems" : 1,
+          "uniqueItems" : true,
+          "items" : {
+            "enum" : [ "MADNESS_SHORT", "MADNESS_LONG", "MADNESS_INDEFINITE", "DISEASE", "POISON" ]
+          }
+        },
+        "dmJudged" : {
+          "type" : "boolean"
         }
       }
     },
@@ -875,6 +967,9 @@
     },
     "equipmentPick" : {
       "enum" : [ "martial_weapon", "simple_weapon", "armor", "gear" ]
+    },
+    "hazardCheck" : {
+      "enum" : [ "str", "dex", "con", "int", "wis", "cha", "acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival" ]
     },
     "hazardTrigger" : {
       "enum" : [ "STEP_ON", "ENTER_AREA", "START_TURN_IN_AREA", "ACTION", "DM" ]

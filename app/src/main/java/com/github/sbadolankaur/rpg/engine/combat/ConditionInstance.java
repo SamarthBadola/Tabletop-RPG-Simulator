@@ -69,15 +69,28 @@ public record ConditionInstance(
 
     /** Hit points left after damage of one type: vulnerability doubles it, immunity removes it. */
     public WebObject damaged(String damageType, int amount) {
+      return damaged(damageType, amount, false);
+    }
+
+    public WebObject damaged(String damageType, int amount, boolean resistant) {
       int taken =
-          immune.contains(damageType) ? 0 : vulnerable.contains(damageType) ? amount * 2 : amount;
+          CombatHealth.damageAmount(
+              amount,
+              0,
+              false,
+              resistant,
+              vulnerable.contains(damageType),
+              immune.contains(damageType));
       return new WebObject(
           name, armorClass, Math.max(0, hitPoints - Math.max(0, taken)), vulnerable, immune);
     }
   }
 
+  public static final String AFFLICTION_SUPPRESSION_PREFIX = "affliction-suppressed:";
+
   public boolean internal() {
     return concentrationRecord()
+        || key.startsWith(AFFLICTION_SUPPRESSION_PREFIX)
         || key.equals(com.github.sbadolankaur.rpg.engine.spell.SpellHealth.HEROISM_TEMP_HP);
   }
 

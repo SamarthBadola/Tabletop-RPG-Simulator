@@ -1,0 +1,10 @@
+{
+  "kind": "poison",
+  "key": "step7-test:practice-poison",
+  "name": "Practice poison",
+  "delivery": "contact",
+  "text": "An exercise for testing the source of each poisoned condition.",
+  "save": {"ability": "con", "dc": "14", "onSuccess": "none"},
+  "effects": [{"type": "condition", "condition": "srd-5.1:poisoned"}],
+  "duration": {"kind": "CLOCK", "amount": "1", "seconds": 60}
+}

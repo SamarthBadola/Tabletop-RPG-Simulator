@@ -21,7 +21,8 @@
     "range": {
       "normal": 20,
       "long": 60
-    }
+    },
+    "underwaterRanged": true
   },
   "metal": true
 }

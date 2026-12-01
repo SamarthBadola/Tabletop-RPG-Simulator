@@ -170,6 +170,50 @@
       ],
       "additionalProperties": false
     },
+    "delay": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "after",
+              "x-visibility": "dm"
+            },
+            "dice": {
+              "$ref": "common.schema.json#/$defs/roll",
+              "x-visibility": "dm"
+            },
+            "unit": {
+              "enum": [
+                "minutes",
+                "hours",
+                "days"
+              ],
+              "x-visibility": "dm"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "dice",
+            "unit"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "next_midnight",
+              "x-visibility": "dm"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
     "duration": {
       "type": "object",
       "properties": {
@@ -638,6 +682,11 @@
         "attack": {
           "type": "object",
           "properties": {
+            "weaponKey": {
+              "$ref": "common.schema.json#/$defs/key",
+              "x-reference": "item",
+              "x-visibility": "dm"
+            },
             "kind": {
               "enum": [
                 "melee_weapon",

@@ -23,6 +23,7 @@
     "range": {
       "normal": 30,
       "long": 120
-    }
+    },
+    "underwaterRanged": true
   }
 }

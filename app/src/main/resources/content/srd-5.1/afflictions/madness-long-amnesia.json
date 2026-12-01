@@ -1,0 +1,16 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-amnesia",
+  "name": "Partial amnesia (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character suffers from partial amnesia. The character knows who he or she is and retains racial traits and class features, but doesn’t recognize other people or remember anything that happened before the madness took effect.",
+  "effects": [],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  },
+  "flags": [
+    "The character suffers from partial amnesia. The character knows who he or she is and retains racial traits and class features, but doesn’t recognize other people or remember anything that happened before the madness took effect."
+  ]
+}

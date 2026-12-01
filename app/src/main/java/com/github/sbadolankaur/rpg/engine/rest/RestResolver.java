@@ -91,6 +91,20 @@ public final class RestResolver {
   public static Resolution resolve(
       long start, Request request, List<Participant> party, Settings rules, RandomSource random) {
     var preview = preview(start, request, party, rules);
+    var advance = advance(start, request.durationMinutes() * 60L, party, rules, random);
+    return finish(start, request, preview, advance, rules, random);
+  }
+
+  /** Apply the rest benefits after clock effects have been resolved at their boundaries. */
+  public static Resolution finish(
+      long start,
+      Request request,
+      Preview preview,
+      Resolution advance,
+      Settings rules,
+      RandomSource random) {
+    if (preview.end() != advance.end())
+      throw new IllegalArgumentException("Clock ends before rest");
     var events = new ArrayList<Event>();
     events.add(
         new Event(
@@ -98,7 +112,6 @@ public final class RestResolver {
             start,
             null,
             Map.of("kind", request.kind().name(), "durationMinutes", request.durationMinutes())));
-    var advance = advance(start, request.durationMinutes() * 60L, party, rules, random);
     events.addAll(advance.events());
 
     var states = new LinkedHashMap<UUID, Working>();
@@ -106,6 +119,7 @@ public final class RestResolver {
     for (int i = 0; i < request.plans().size(); i++) {
       var plan = request.plans().get(i);
       var state = states.get(plan.id());
+      if (state.health.state() == CombatHealth.State.DEAD) continue;
       if (preview.benefit() == Kind.SHORT) {
         shortRest(
             state,

@@ -1,0 +1,27 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:malice",
+  "name": "Malice",
+  "text": "A creature subjected to this poison must succeed on a DC 15 Constitution saving throw or become poisoned for 1 hour. The poisoned creature is blinded.",
+  "delivery": "inhaled",
+  "save": {
+    "ability": "con",
+    "dc": "15",
+    "onSuccess": "none"
+  },
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:poisoned"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:blinded"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  }
+}

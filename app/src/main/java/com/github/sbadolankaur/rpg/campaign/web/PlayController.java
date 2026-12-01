@@ -139,7 +139,8 @@ class PlayController {
         actor,
         new CommandForm(form.actionId(), form.expectedVersion()).envelope(),
         sceneId,
-        new CampaignPlay.SceneInput(name, form.notes(), parse(Light.class, form.light())));
+        new CampaignPlay.SceneInput(name, form.notes(), parse(Light.class, form.light())),
+        form.sunlit());
     sceneList(id, actor, model);
     return CampaignWeb.region(request, "demo-scenes :: scene-list", "/campaigns/" + id + "/scenes");
   }
@@ -173,6 +174,7 @@ class PlayController {
     model.addAttribute("timeOfDay", view.timeOfDay());
     model.addAttribute("gameSession", view.session());
     model.addAttribute("scene", view.scene());
+    model.addAttribute("visibleHazards", view.hazards());
     model.addAttribute("recap", view.recap());
     model.addAttribute("isDm", view.campaign().role() == CampaignView.Role.DM);
     model.addAttribute("events", commands.recentEvents(id, actor));
@@ -206,5 +208,11 @@ class PlayController {
 
   record ClockForm(UUID actionId, Long expectedVersion, Long amount, String unit) {}
 
-  record SceneForm(UUID actionId, Long expectedVersion, String name, String notes, String light) {}
+  record SceneForm(
+      UUID actionId,
+      Long expectedVersion,
+      String name,
+      String notes,
+      String light,
+      Boolean sunlit) {}
 }

@@ -1,0 +1,59 @@
+{
+  "kind": "afflictionTable",
+  "key": "srd-5.1:short-term-madness",
+  "name": "Short-term madness",
+  "afflictionKind": "MADNESS_SHORT",
+  "die": "1d100",
+  "rows": [
+    {
+      "from": 1,
+      "to": 20,
+      "affliction": "srd-5.1:madness-short-paralysis"
+    },
+    {
+      "from": 21,
+      "to": 30,
+      "affliction": "srd-5.1:madness-short-outburst"
+    },
+    {
+      "from": 31,
+      "to": 40,
+      "affliction": "srd-5.1:madness-short-flight"
+    },
+    {
+      "from": 41,
+      "to": 50,
+      "affliction": "srd-5.1:madness-short-babbling"
+    },
+    {
+      "from": 51,
+      "to": 60,
+      "affliction": "srd-5.1:madness-short-attack"
+    },
+    {
+      "from": 61,
+      "to": 70,
+      "affliction": "srd-5.1:madness-short-hallucinations"
+    },
+    {
+      "from": 71,
+      "to": 75,
+      "affliction": "srd-5.1:madness-short-obedience"
+    },
+    {
+      "from": 76,
+      "to": 80,
+      "affliction": "srd-5.1:madness-short-craving"
+    },
+    {
+      "from": 81,
+      "to": 90,
+      "affliction": "srd-5.1:madness-short-stunned"
+    },
+    {
+      "from": 91,
+      "to": 100,
+      "affliction": "srd-5.1:madness-short-unconscious"
+    }
+  ]
+}

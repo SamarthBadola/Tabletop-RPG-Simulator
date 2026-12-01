@@ -1,0 +1,18 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-long-unconscious",
+  "name": "Unconscious (long-term madness)",
+  "afflictionKind": "MADNESS_LONG",
+  "text": "The character falls unconscious. No amount of jostling or damage can wake the character.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:unconscious"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 36000
+  }
+}

@@ -1435,7 +1435,7 @@ At level 5 a bard or wizard casts spells up to 3rd level and a paladin up to 2nd
 | Free-form control | Command, Suggestion, Dominate Person | Needs a forced-behavior model |
 | Information and travel | Detect Magic, Identify, Clairvoyance, Teleport | The DM adjudicates, usually outside combat |
 
-**Candidates for the version 1.5 tier-2 additions (levels 6 to 12).** Mirror Image, Flaming Sphere, Heat Metal, Silence, Calm Emotions, Sleet Storm, Stinking Cloud, Vampiric Touch, Feather Fall, Cone of Cold, Ice Storm, Greater Invisibility, Confusion, Cloudkill, Chain Lightning, Disintegrate, Mass Cure Wounds and Hold Monster. They are a starting point for refinement, not a decision (E-85).
+**Candidates for the version 1.5 tier-2 additions (levels 6 to 12).** Mirror Image, Flaming Sphere, Heat Metal, Silence, the remaining Calm Emotions effects (Step 13 implements madness suppression, E-149), Sleet Storm, Stinking Cloud, Vampiric Touch, Feather Fall, Cone of Cold, Ice Storm, Greater Invisibility, Confusion, Cloudkill, Chain Lightning, Disintegrate, Mass Cure Wounds and Hold Monster. They are a starting point for refinement, not a decision (E-85).
 
 ### 10.10 Edge cases and community conflicts
 

@@ -545,6 +545,7 @@ This section lists the fields of each kind. What a field means in play is the Ru
 | `species` | `text` | `Text` | Yes | The description |
 |  | `size` | `Enum<size>` | Yes |  |
 |  | `speed` | `Int` | Yes | In feet |
+|  | `senses` | object | No | Darkvision, blindsight, tremorsense and truesight ranges in feet. Normal sight is implicit (RS-ENV-010). |
 |  | `abilityBonuses` | list | No | `{ability, amount}` entries, or a `Choice` |
 |  | `languages`, `features` | list | No | Languages and `Ref<feature>[]` |
 | `subspecies` | `species` | `Ref<species>` | Yes | The species it varies |
@@ -658,7 +659,7 @@ Fields follow Part H (13.7, 13.8).
 |  | `area` | `Area` | Yes |  |
 |  | `trigger` | hazard trigger kind | Yes |  |
 |  | `detection`, `disabling` | object | No | A `check` (skill or ability) and a `dc` |
-|  | `effects` | `Effect[]` | Yes |  |
+|  | `effects` | `Effect[]` | Yes | May be empty with an attack. |
 |  | `visibility` | `hidden` or `visible` | No | Default `hidden` (section 15) |
 |  | `resets` | bool | No |  |
 |  | attack | object | No | Weapon attacks of the hazard (Ruleset E-174). count (a whole number, 1 or more), target (random\_in\_area, the only value) and action (an ActionDef). The attack, save and effects of the action work as they do for a monster action. recharge, limit, cost, attacks and replacements are refused by the content build. Each of the count attacks picks its own target through the dice engine among the creatures in the area, so one creature can be picked more than once, and the pick and the attack roll are recorded. In version 1 the DM lists the creatures when triggering the hazard (version 1.5: the area supplies them), and with none listed nothing is rolled. effects may be empty when attack is present. |

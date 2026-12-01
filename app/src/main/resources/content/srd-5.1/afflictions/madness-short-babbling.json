@@ -1,0 +1,21 @@
+{
+  "kind": "affliction",
+  "key": "srd-5.1:madness-short-babbling",
+  "name": "Babbling (short-term madness)",
+  "afflictionKind": "MADNESS_SHORT",
+  "text": "The character begins babbling and is incapable of normal speech or spellcasting.",
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:madness-babbling"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1d10",
+    "seconds": 60
+  },
+  "flags": [
+    "The character begins babbling and is incapable of normal speech or spellcasting."
+  ]
+}

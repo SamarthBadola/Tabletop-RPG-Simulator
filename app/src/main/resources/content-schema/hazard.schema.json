@@ -24,14 +24,7 @@
           "type": "object",
           "properties": {
             "check": {
-              "anyOf": [
-                {
-                  "$ref": "vocabulary.json#/$defs/ability"
-                },
-                {
-                  "$ref": "vocabulary.json#/$defs/skill"
-                }
-              ],
+              "$ref": "vocabulary.json#/$defs/hazardCheck",
               "x-visibility": "dm"
             },
             "dc": {
@@ -50,14 +43,7 @@
           "type": "object",
           "properties": {
             "check": {
-              "anyOf": [
-                {
-                  "$ref": "vocabulary.json#/$defs/ability"
-                },
-                {
-                  "$ref": "vocabulary.json#/$defs/skill"
-                }
-              ],
+              "$ref": "vocabulary.json#/$defs/hazardCheck",
               "x-visibility": "dm"
             },
             "dc": {
@@ -77,7 +63,71 @@
           "items": {
             "$ref": "common.schema.json#/$defs/effect"
           },
-          "minItems": 1,
+          "x-visibility": "dm"
+        },
+        "attack": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "x-visibility": "dm"
+            },
+            "target": {
+              "const": "random_in_area",
+              "x-visibility": "dm"
+            },
+            "action": {
+              "allOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/action"
+                },
+                {
+                  "required": ["attack"],
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "recharge"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "limit"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "cost"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "attacks"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "replacements"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "x-visibility": "dm"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "target",
+            "action"
+          ],
+          "x-visibility": "dm"
+        },
+        "requiresDmConfirmation": {
+          "type": "boolean",
           "x-visibility": "dm"
         },
         "visibility": {
@@ -107,6 +157,10 @@
         "effects"
       ]
     }
+  ],
+  "anyOf": [
+    {"required": ["attack"]},
+    {"properties": {"effects": {"minItems": 1}}}
   ],
   "unevaluatedProperties": false
 }

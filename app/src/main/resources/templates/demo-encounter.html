@@ -659,6 +659,137 @@
             <button class="btn btn--tonal btn--sm" type="submit">Apply correction</button>
         </form>
     </section>
+
+    <section class="stack" id="environment-controls" aria-label="Encounter environment">
+<section class="card" id="hazard-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.readyHazards.isEmpty()}">
+        <h2 class="t-title-medium">Hazards</h2>
+        <form class="cmd" th:action="@{${commandPath + '/hazard-triggers'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Hazard <select name="hazardId" required>
+                <option th:each="hazard : ${fight.readyHazards}" th:value="${hazard.key}" th:text="${hazard.label}"></option>
+            </select></label>
+            <label>Targets <select name="targetIds" multiple>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
+                        th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <label><input type="checkbox" name="confirmTrigger" value="true"> Trigger conditions confirmed</label>
+                <button class="btn btn--tonal btn--sm" type="submit">Trigger hazard</button>
+        </form>
+        <form class="cmd" th:action="@{${commandPath + '/hazard-checks'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Hazard <select name="hazardId" required>
+                <option th:each="hazard : ${fight.readyHazards}" th:value="${hazard.key}" th:text="${hazard.label}"></option>
+            </select></label>
+            <label>Creature <select name="observerId">
+                <option value="">Choose an observer</option>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"
+                        th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: hazard-check-fields}"></th:block>
+        </form>
+    </section>
+    <section class="card" id="affliction-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.afflictionDefinitions.isEmpty()}">
+        <h2 class="t-title-medium">Apply an affliction</h2>
+        <form class="cmd" th:action="@{${commandPath + '/afflictions'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
+                        th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: affliction-fields (${fight.afflictionDefinitions}, ${fight.afflictionTables})}"></th:block>
+            <button class="btn btn--tonal btn--sm" type="submit">Apply affliction</button>
+        </form>
+        <section th:each="creature : ${fight.combatants}"
+                 th:if="${fight.afflictions.containsKey(creature.id) and !fight.afflictions.get(creature.id).isEmpty()}">
+            <h3 th:text="${creature.name}"></h3>
+            <th:block th:replace="~{demo-encounter :: affliction-changes (${creature.id}, ${fight.afflictions.get(creature.id)}, false)}"></th:block>
+        </section>
+    </section>
+    <section class="card" id="poison-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.poisonDefinitions.isEmpty()}">
+        <h2 class="t-title-medium">Expose a creature to poison</h2>
+        <form class="cmd" th:action="@{${commandPath + '/poison-exposures'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"
+                        th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: poison-fields (${fight.poisonDefinitions})}"></th:block>
+        </form>
+    </section>
+    <section class="card" id="light-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2 class="t-title-medium">Creature lighting</h2>
+        <form class="cmd" th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
+              th:action="@{${commandPath + '/light-overrides'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <label><span th:text="${creature.name}"></span>
+                <select name="light">
+                    <option value="AMBIENT" th:selected="${creature.lightOverride == null}">Scene light</option>
+                    <option value="BRIGHT" th:selected="${creature.lightOverride?.name() == 'BRIGHT'}">Bright</option>
+                    <option value="DIM" th:selected="${creature.lightOverride?.name() == 'DIM'}">Dim</option>
+                    <option value="DARKNESS" th:selected="${creature.lightOverride?.name() == 'DARKNESS'}">Darkness</option>
+                </select>
+            </label>
+            <button class="btn btn--tonal btn--sm" type="submit">Set light</button>
+        </form>
+    </section>
+    <section class="card" id="underwater-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2 class="t-title-medium">Underwater</h2>
+        <form class="cmd" th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
+              th:action="@{${commandPath + '/underwater-settings'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <span th:text="${creature.name}"></span>
+            <span th:if="${creature.underwater}">Fully immersed</span>
+            <button class="btn btn--tonal btn--sm" name="underwater" type="submit" th:value="${!creature.underwater}"
+                    th:text="${creature.underwater ? 'Mark out of water' : 'Mark underwater'}"></button>
+        </form>
+    </section>
+    <section class="card" id="restraining-objects" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.combatants.?[hasRestrainingObject].isEmpty()}">
+        <h2 class="t-title-medium">Restraining objects</h2>
+        <form class="cmd" th:each="creature : ${fight.combatants.?[hasRestrainingObject]}"
+              th:action="@{${commandPath + '/web-strikes'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <p th:text="|Object restraining ${creature.name}|"></p>
+            <label>Damage <input name="amount" type="number" min="0" max="1000" required></label>
+            <label>Damage type <input name="damageType" required></label>
+            <label><input name="underwater" type="checkbox" value="true"> Fully immersed</label>
+            <button class="btn btn--tonal btn--sm" type="submit">Apply damage</button>
+        </form>
+    </section>
+    <section class="card" id="breath-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2 class="t-title-medium">Breath</h2>
+        <form class="cmd" th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
+              th:action="@{${commandPath + '/breath-changes'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <span th:text="${creature.name}"></span>
+            <span th:if="${creature.breath.suffocating}">Suffocating</span>
+            <span th:if="${creature.breath.state.name() == 'HOLDING'}">Holding breath</span>
+            <span th:if="${creature.breath.state.name() == 'CHOKING' and !creature.breath.suffocating}"
+                  th:text="|Choking, ${creature.breath.roundsLeft} rounds left|"></span>
+            <button class="btn btn--tonal btn--sm" name="breath" value="HOLD" type="submit">Hold breath</button>
+            <button class="btn btn--tonal btn--sm" name="breath" value="CHOKE" type="submit">Choke</button>
+            <button class="btn btn--tonal btn--sm" name="breath" value="BREATHE" type="submit">Can breathe</button>
+        </form>
+    </section>
+    <section class="card" id="fall-calculator" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2 class="t-title-medium">Fall calculator</h2>
+        <form class="cmd" th:action="@{${commandPath + '/falls'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
+                        th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
+            </select></label>
+            <label>Distance in feet <input type="number" name="distanceFeet" min="0" required></label>
+            <label>Override d6 count (optional, 0 for a safe landing)
+                <input type="number" name="overrideDice" min="0" max="20">
+            </label>
+            <button class="btn btn--tonal btn--sm" type="submit">Resolve landing</button>
+        </form>
+    </section>
+    </section>
     <section class="card" id="result" th:fragment="result" th:if="${result != null}">
         <h2>Result</h2>
         <pre class="payload" th:text="${result.toPrettyString()}"></pre>
@@ -815,5 +946,85 @@
 </div>
 <script defer th:src="@{/js/spell-targets.js}"></script>
 <footer th:replace="~{fragments/shell :: footer}"></footer>
+    <th:block th:fragment="hazard-check-fields">
+        <label>Hazard action <select name="operation">
+            <option value="SEARCH">Search</option>
+            <option value="CONFIRM_PASSIVE">Confirm passive detection</option>
+            <option value="DISARM">Disarm</option>
+            <option value="DETECT_MAGIC">Reveal after Detect Magic</option>
+            <option value="DISPEL_MAGIC">Dispel</option>
+            <option value="RESET">Reset</option>
+        </select></label>
+        <label>Alternate check <select name="skillKey">
+            <option value="">Use definition's check</option>
+            <option value="perception">Perception</option>
+            <option value="investigation">Investigation</option>
+            <option value="arcana">Arcana</option>
+        </select></label>
+        <label><input type="checkbox" name="magicTrap" value="true">Magical trap</label>
+        <label>Dispel check total <input type="number" name="checkTotal" min="-30" max="100"></label>
+        <button class="btn btn--tonal btn--sm" type="submit">Resolve hazard action</button>
+    </th:block>
+    <th:block th:fragment="poison-fields(definitions)">
+        <label>Poison <select name="poisonKey" required>
+            <option th:each="definition : ${definitions}" th:value="${definition.key}" th:text="${definition.label}"></option>
+        </select></label>
+        <label>Source <input name="source" maxlength="120" required></label>
+        <button class="btn btn--tonal btn--sm" type="submit">Resolve exposure</button>
+    </th:block>
+    <th:block th:fragment="affliction-changes(target, entries, scene)">
+        <article th:each="affliction : ${entries}">
+            <h4 th:text="${affliction.name}"></h4>
+            <p th:if="${affliction.activationAt != null}"
+               th:text="|Effects begin at game-clock second ${affliction.activationAt}.|"></p>
+            <p th:if="${affliction.currentDc != null}"
+               th:text="|Current save DC ${affliction.currentDc}|"></p>
+            <p th:if="${affliction.note != null}" th:text="${affliction.note}"></p>
+            <p th:if="${affliction.toggleLabel != null}"
+               th:text="|${affliction.toggleLabel}: ${affliction.toggleOn ? 'Yes' : 'No'}|"></p>
+            <ul th:unless="${affliction.flags.isEmpty()}">
+                <li th:each="flag : ${affliction.flags}" th:text="${flag}"></li>
+            </ul>
+            <form class="cmd" th:action="@{${commandPath + '/affliction-changes'}}" method="post">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="targetId" th:value="${target}">
+                <input type="hidden" name="afflictionId" th:value="${affliction.id}">
+                <button class="btn btn--tonal btn--sm" th:if="${affliction.toggleLabel != null}"
+                        type="submit" name="operation"
+                        th:value="${affliction.toggleOn ? 'DISABLE_TOGGLE' : 'ENABLE_TOGGLE'}"
+                        th:text="${affliction.toggleOn ? 'Set to No' : 'Set to Yes'}"></button>
+                <th:block th:if="${affliction.offersManualSpellCure}">
+                    <p>Confirm a cure after resolving the spell if the source of madness allows it.</p>
+                    <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="CURE_REMOVE_CURSE">Confirm Remove Curse cure</button>
+                    <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="CURE_DISPEL_EVIL">Confirm Dispel Evil and Good cure</button>
+                </th:block>
+                <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="REPEAT_POISON"
+                        th:if="${scene and affliction.offersManualPoisonRepeat}">Roll the poison save</button>
+                <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="END">End affliction</button>
+            </form>
+        </article>
+    </th:block>
+    <th:block th:fragment="affliction-fields(definitions, tables)" th:remove="tag">
+            <label>Choose an affliction <select name="definitionKey">
+                <option value="">Choose a definition</option>
+                <option th:each="definition : ${definitions}" th:value="${definition.key}"
+                        th:text="${definition.label}"></option>
+            </select></label>
+            <label th:if="${tables != null and !tables.isEmpty()}">Or roll on a table <select name="tableKey">
+                <option value="">Choose a table</option>
+                <option th:each="table : ${tables}" th:value="${table.key}" th:text="${table.label}"></option>
+            </select></label>
+            <label>Source <input name="source" maxlength="120" required></label>
+            <label>Affliction note <input name="note" maxlength="300"></label>
+            <label>Duration override in seconds <input type="number" name="durationSeconds" min="1" max="2147483647"></label>
+            <label>Saving throw <select name="saveAbility">
+                <option value="">No save</option>
+                <option value="STR">Strength</option><option value="DEX">Dexterity</option>
+                <option value="CON">Constitution</option><option value="INT">Intelligence</option>
+                <option value="WIS">Wisdom</option><option value="CHA">Charisma</option>
+            </select></label>
+            <label>Save DC <input name="saveDc" type="number" min="1" max="40"></label>
+    </th:block>
+</template>
 </body>
 </html>
