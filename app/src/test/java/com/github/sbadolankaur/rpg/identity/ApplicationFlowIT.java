@@ -3219,6 +3219,71 @@ class ApplicationFlowIT {
         .isEqualTo("DISABLED");
   }
 
+  @Test
+  void arcanaAndConfirmedSpellsUseTheMagicTrapDetectionAndDisableRules() throws Exception {
+    var bout = combatFixture(true);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "step7-test:hidden-needle"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = 'step7-test:hidden-needle'",
+            UUID.class);
+    assertThat(
+            magicTrapCheck(bout, scene, trap, "DETECT_MAGIC", null, null, true)
+                .path("state")
+                .asString())
+        .isEqualTo("DETECTED");
+    assertThat(
+            magicTrapCheck(bout, scene, trap, "DISPEL_MAGIC", null, "13", true)
+                .path("outcome")
+                .asString())
+        .isEqualTo("FAILURE");
+    var disabled = magicTrapCheck(bout, scene, trap, "DISPEL_MAGIC", null, "14", true);
+    assertThat(disabled.path("dc").asInt()).isEqualTo(14);
+    assertThat(disabled.path("state").asString()).isEqualTo("DISABLED");
+
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "step7-test:hidden-needle"))
+        .andExpect(status().isSeeOther());
+    UUID hidden =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = 'step7-test:hidden-needle' AND id <> ?",
+            UUID.class,
+            trap);
+    forceCombatDice(19);
+    var arcana = magicTrapCheck(bout, scene, hidden, "SEARCH", "arcana", null, true);
+    assertThat(arcana.path("dc").asInt()).isEqualTo(15);
+    assertThat(arcana.path("state").asString()).isEqualTo("DETECTED");
+  }
+
+  private tools.jackson.databind.JsonNode magicTrapCheck(
+      CombatFixture bout,
+      String scene,
+      UUID trap,
+      String operation,
+      String skill,
+      String total,
+      boolean magic)
+      throws Exception {
+    var request =
+        action(scene + "/hazard-checks", "combat-dm", bout.campaign(), bout.dm())
+            .header("HX-Request", "true")
+            .param("hazardId", trap.toString())
+            .param("observerId", bout.left().toString())
+            .param("operation", operation)
+            .param("magicTrap", Boolean.toString(magic));
+    if (skill != null) request.param("skillKey", skill);
+    if (total != null) request.param("checkTotal", total);
+    return result(mockMvc.perform(request).andExpect(status().isOk()).andReturn())
+        .path("hazardCheck");
+  }
+
   private tools.jackson.databind.JsonNode sceneHazardCheck(
       CombatFixture bout, String scene, UUID trap, String operation) throws Exception {
     return result(
