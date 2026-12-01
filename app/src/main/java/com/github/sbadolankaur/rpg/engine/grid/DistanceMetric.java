@@ -1,0 +1,25 @@
+package com.github.sbadolankaur.rpg.engine.grid;
+
+/** Movement costs in hundredths of one 5-foot square. */
+public enum DistanceMetric {
+  EQUAL_COST(100),
+  TRUE_DIAGONAL(141),
+  ALTERNATING(100);
+
+  public static final int COST_PER_SQUARE = 100;
+  public static final int COST_PER_FOOT = 20;
+  private final int firstDiagonalCost;
+
+  DistanceMetric(int firstDiagonalCost) {
+    this.firstDiagonalCost = firstDiagonalCost;
+  }
+
+  public int stepCost(boolean diagonal, int parity) {
+    if (!diagonal) return COST_PER_SQUARE;
+    return this == ALTERNATING && parity == 1 ? 200 : firstDiagonalCost;
+  }
+
+  public int nextParity(boolean diagonal, int parity) {
+    return this == ALTERNATING && diagonal ? parity ^ 1 : parity;
+  }
+}
