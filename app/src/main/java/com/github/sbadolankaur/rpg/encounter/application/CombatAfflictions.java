@@ -62,6 +62,10 @@ public final class CombatAfflictions {
   }
 
   static void start(Context context, Start request) {
+    start(context, request, null);
+  }
+
+  static void start(Context context, Start request, UUID cause) {
     if (context.table.phase() != Phase.ACTIVE) throw new CampaignException(Code.NOT_YOUR_TURN);
     var target = CombatActions.target(context, request.targetId());
     var definition =
@@ -153,8 +157,14 @@ public final class CombatAfflictions {
         instance.withDetails(
             new Affliction.Details(conditionRoll, chosenCondition, false, request.note()));
     context.disableUndo();
+    if (cause != null) instance = instance.causedBy(cause);
+    boolean disease = fields.containsKey("disease");
+    if (disease)
+      instance = CombatDiseases.schedule(context, request.targetId(), definition, instance);
     context.addAffliction(request.targetId(), request.source(), instance);
-    applyConditions(context, request.targetId(), definition, instance);
+    if (!instance.timing().applied()) result.put("activationAt", instance.timing().activationAt());
+    else if (disease) CombatDiseases.symptoms(context, request.targetId(), definition, instance);
+    else applyConditions(context, request.targetId(), definition, instance);
     result.put("afflictionId", instance.id());
     result.put("applied", true);
     context.dm("AfflictionStarted", result);

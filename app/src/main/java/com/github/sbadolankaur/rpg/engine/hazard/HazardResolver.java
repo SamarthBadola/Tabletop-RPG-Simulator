@@ -68,7 +68,8 @@ public final class HazardResolver {
                     share ->
                         outcomes.accept(
                             new HazardOutcome.ConditionApplied(
-                                share.creature(), condition.condition())));
+                                share.creature(), condition.condition(),
+                                condition.clockAmount(), condition.clockUnitSeconds())));
         case HazardEffect.Attack attack -> {
           var targets =
               shares.stream().filter(share -> !share.half()).map(Share::creature).toList();

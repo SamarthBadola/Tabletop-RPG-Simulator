@@ -45,6 +45,10 @@ final class PackExpressions {
                   variables,
                   (table, column) -> column(tables.get(table), column));
           Type expected = asType(field.value());
+          if (draft.kind() == ContentKind.POISON
+              && field.pointer().equals("/duration/amount")
+              && "CLOCK".equals(draft.body().path("duration").path("kind").asString()))
+            expected = Type.ROLL;
           if (formula.type() != expected
               && !(expected == Type.ROLL && formula.type() == Type.INT)) {
             throw new IllegalArgumentException("Expected " + field.value() + " formula");

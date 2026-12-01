@@ -66,5 +66,34 @@ class AfflictionSchemaTest {
     }
   }
 
+  @Test
+  void bundledEnvironmentPacksRejectBadDelaysAttacksAndRecovery() throws Exception {
+    var files = BundledContent.resources();
+    var loader = new PackLoader();
+    for (var invalid :
+        List.of(
+            new Invalid("poisons/midnight-tears.json", "next_midnight", "sunrise"),
+            new Invalid("hazards/poison-darts.json", "\"count\": 4", "\"count\": 0"),
+            new Invalid("hazards/poison-darts.json", "random_in_area", "all_in_area"),
+            new Invalid(
+                "afflictions/sewer-plague.json",
+                "\"metric\": \"exhaustion\"",
+                "\"metric\": \"health\""))) {
+      var copy = new HashMap<>(files);
+      String original = new String(files.get(invalid.file()), StandardCharsets.UTF_8);
+      assertThat(original).contains(invalid.valid());
+      copy.put(
+          invalid.file(),
+          original.replace(invalid.valid(), invalid.invalid()).getBytes(StandardCharsets.UTF_8));
+      assertThatThrownBy(() -> loader.load(copy, true, List.of()))
+          .isInstanceOfSatisfying(
+              ContentInvalid.class,
+              error ->
+                  assertThat(error.findings())
+                      .extracting(ContentFinding::file)
+                      .contains(invalid.file()));
+    }
+  }
+
   private record Invalid(String file, String valid, String invalid) {}
 }

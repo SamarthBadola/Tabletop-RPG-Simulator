@@ -17,7 +17,12 @@ public sealed interface HazardEffect {
     }
   }
 
-  record Condition(String condition) implements HazardEffect {}
+  record Condition(String condition, String clockAmount, long clockUnitSeconds)
+      implements HazardEffect {
+    public Condition(String condition) {
+      this(condition, null, 0L);
+    }
+  }
 
   record Attack(int count, int bonus, List<HazardEffect> onHit) implements HazardEffect {
     public Attack {

@@ -34,6 +34,10 @@
         <h2>Afflictions</h2>
         <article th:each="affliction : ${afflictions}">
             <h3 th:text="${affliction.name}"></h3>
+            <p th:if="${affliction.activationAt != null}"
+               th:text="|Effects begin at game-clock second ${affliction.activationAt}.|"></p>
+            <p th:if="${affliction.currentDc != null}"
+               th:text="|Current save DC ${affliction.currentDc}|"></p>
             <p th:if="${affliction.suppressed}">Suppressed</p>
             <p th:if="${affliction.toggleLabel != null}"
                th:text="|${affliction.toggleLabel}: ${affliction.toggleOn ? 'Yes' : 'No'}|"></p>

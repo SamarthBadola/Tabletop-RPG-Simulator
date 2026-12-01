@@ -160,7 +160,11 @@ class SceneRollController {
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     var form = new Fields(fields);
-    var hazard = new Encounters.HazardInput(form.spellChoiceId("hazardId"), form.ids("targetIds"));
+    var hazard =
+        new Encounters.HazardInput(
+            form.spellChoiceId("hazardId"),
+            form.ids("targetIds"),
+            Boolean.TRUE.equals(form.optionalFlag("confirmTrigger")));
     return updated(
         campaign,
         scene,

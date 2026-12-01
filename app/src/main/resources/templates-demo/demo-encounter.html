@@ -238,7 +238,8 @@
                 <option th:each="creature : ${fight.combatants}" th:value="${creature.id}"
                         th:text="${creature.name}" th:unless="${creature.health.state.name() == 'DEAD'}"></option>
             </select></label>
-            <button type="submit">Trigger hazard</button>
+            <label><input type="checkbox" name="confirmTrigger" value="true"> Trigger conditions confirmed</label>
+                <button type="submit">Trigger hazard</button>
         </form>
         <form th:action="@{${commandPath + '/hazard-checks'}}" method="post">
             <th:block th:replace="~{demo-encounter :: command}"></th:block>
@@ -841,6 +842,10 @@
     <th:block th:fragment="affliction-changes(target, entries)">
         <article th:each="affliction : ${entries}">
             <h4 th:text="${affliction.name}"></h4>
+            <p th:if="${affliction.activationAt != null}"
+               th:text="|Effects begin at game-clock second ${affliction.activationAt}.|"></p>
+            <p th:if="${affliction.currentDc != null}"
+               th:text="|Current save DC ${affliction.currentDc}|"></p>
             <p th:if="${affliction.note != null}" th:text="${affliction.note}"></p>
             <p th:if="${affliction.toggleLabel != null}"
                th:text="|${affliction.toggleLabel}: ${affliction.toggleOn ? 'Yes' : 'No'}|"></p>

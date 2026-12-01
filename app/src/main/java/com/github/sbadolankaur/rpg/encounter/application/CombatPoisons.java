@@ -10,6 +10,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Conte
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.affliction.Afflictions;
+import com.github.sbadolankaur.rpg.engine.content.Definition;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardEffect.OnSuccess;
 import com.github.sbadolankaur.rpg.engine.hazard.PoisonDefinition;
 import com.github.sbadolankaur.rpg.engine.hazard.PoisonDelivery;
@@ -18,8 +19,10 @@ import com.github.sbadolankaur.rpg.engine.hazard.PoisonOutcome;
 import com.github.sbadolankaur.rpg.engine.hazard.PoisonRolls;
 import com.github.sbadolankaur.rpg.engine.hazard.Poisons;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.kernel.Delay;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -47,6 +50,55 @@ public final class CombatPoisons {
             .content
             .find("poison", exposure.poisonKey())
             .orElseThrow(() -> invalid("poisonKey", "UNKNOWN_VALUE"));
+    UUID owner = target.entry().character() == null ? targetId : target.entry().character();
+    var instance =
+        Afflictions.start(
+            ServerIds.at(Instant.now()),
+            owner,
+            Affliction.Kind.POISON,
+            null,
+            definition.key(),
+            context.seconds,
+            null);
+    context.disableUndo();
+    if (definition.fields().get("onset") instanceof Map<?, ?> onset) {
+      long at = deadline(context, targetId, definition.name() + " onset", onset);
+      var pending = instance.advance(new Affliction.Timing(at, false, null), 0, null);
+      context.addAffliction(targetId, exposure.source(), pending);
+      var result =
+          Map.of(
+              "afflictionId",
+              pending.id(),
+              "targetId",
+              targetId,
+              "poisonKey",
+              definition.key(),
+              "activationAt",
+              at);
+      context.dm("PoisonScheduled", result);
+      context.result("poison", result);
+      return;
+    }
+    takeHold(context, targetId, definition, instance, exposure.source());
+  }
+
+  static long deadline(Context context, UUID target, String purpose, Map<?, ?> fields) {
+    return Delay.from(fields)
+        .endAt(
+            context.seconds,
+            LocalTime.parse(context.setting("startTimeOfDay", String.class)).toSecondOfDay(),
+            expression ->
+                CombatSpellcasting.formula(context, purpose, target, expression, Map.of()));
+  }
+
+  static void activate(Context context, UUID target, Affliction pending) {
+    var definition = context.content.find("poison", pending.definitionKey()).orElseThrow();
+    takeHold(context, target, definition, pending, null);
+  }
+
+  private static void takeHold(
+      Context context, UUID targetId, Definition definition, Affliction instance, String source) {
+    var target = context.creature(targetId);
     var fields = definition.fields();
     var save = object(fields.get("save"));
     String ability = text(save, "ability");
@@ -62,7 +114,7 @@ public final class CombatPoisons {
     boolean lasting = effects.stream().anyMatch(effect -> effect instanceof PoisonEffect.Condition);
     // A successful save leaves no condition, so the duration receives no roll in that case.
     long duration = lasting ? saved ? 1L : duration(context, targetId, fields) : 0L;
-    UUID id = ServerIds.at(Instant.now());
+    UUID id = instance.id();
     var poison =
         new PoisonDefinition(
             definition.key(), delivery, ability, dc, onSuccess, effects, duration, 0);
@@ -94,15 +146,18 @@ public final class CombatPoisons {
         case PoisonOutcome.TimerSet ignored -> throw new IllegalStateException("Unexpected timer");
       }
     }
-    if (result.containsKey("afflictionId")) {
-      UUID owner = target.entry().character() == null ? targetId : target.entry().character();
-      var affliction =
-          Afflictions.start(
-              id, owner, Affliction.Kind.POISON, null, definition.key(), context.seconds, duration);
-      context.disableUndo();
-      context.addAffliction(targetId, exposure.source(), affliction);
+    boolean applied = result.containsKey("afflictionId");
+    Long endsAt = applied ? Math.addExact(context.seconds, duration) : null;
+    var after = instance.advance(instance.timing().activated(), 0, endsAt);
+    if (source == null) {
+      context.affliction(
+          targetId,
+          applied ? after : after.ended(context.seconds, saved ? "RESISTED" : "RESOLVED"));
+      result.put("afflictionId", id);
+    } else if (applied) {
+      context.addAffliction(targetId, source, after);
     }
-    context.dm("PoisonExposed", result);
+    context.dm(source == null ? "PoisonActivated" : "PoisonExposed", result);
     context.result("poison", result);
   }
 

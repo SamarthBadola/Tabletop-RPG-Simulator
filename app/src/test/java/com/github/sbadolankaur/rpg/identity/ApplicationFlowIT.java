@@ -1066,7 +1066,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.9.0"))
+                    .param("targetVersion", "0.10.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1076,20 +1076,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.9.0")
+                .param("targetVersion", "0.10.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.9.0")
+                .param("targetVersion", "0.10.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.9.0")
+                .param("targetVersion", "0.10.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -2290,11 +2290,233 @@ class ApplicationFlowIT {
     assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:poisoned");
   }
 
+  @Test
+  void midnightTearsKeepsOneDeadlineAndActivatesOnTheCampaignClock() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 20, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    submitBout(bout, "/start");
+    int hp = combatant(bout, bout.first()).health().current();
+    var exposure = poison(bout, "srd-5.1:midnight-tears");
+    var result =
+        result(mockMvc.perform(exposure).andExpect(status().isOk()).andReturn()).path("poison");
+    UUID instance = UUID.fromString(result.path("afflictionId").asString());
+    assertThat(result.path("activationAt").asLong()).isEqualTo(57_600L);
+    assertThat(combatant(bout, bout.first()).health().current()).isEqualTo(hp);
+    mockMvc.perform(exposure).andExpect(status().isOk());
+    submitBout(bout, "/end");
+    advanceEnvironmentClock(bout, 15, ClockUnit.HOURS);
+    assertThat(afflictionRow(instance)).containsEntry("activation_applied", false);
+    var envelope = combatCampaignEnvelope(bout.campaign(), bout.dm());
+    play.advance(bout.campaign(), bout.dm(), envelope, 1, ClockUnit.HOURS);
+    play.advance(bout.campaign(), bout.dm(), envelope, 1, ClockUnit.HOURS);
+    assertThat(afflictionRow(instance))
+        .containsEntry("activation_applied", true)
+        .containsEntry("ended_at_clock", 57_600L);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT hp_current::integer FROM player_character WHERE id = ?",
+                Integer.class,
+                bout.left()))
+        .isEqualTo(hp - 4);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM campaign_event WHERE action_id = ?
+          AND type = 'SceneEnvironmentEvent' AND payload->>'eventType' = 'PoisonActivated'
+          AND (payload->'data')->>'afflictionId' = ?
+        """,
+                Integer.class,
+                envelope.actionId(),
+                instance.toString()))
+        .isOne();
+  }
+
+  @Test
+  void midnightTearsAtMidnightWaitsOneDayAndCanBeCuredBeforeItActs() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8);
+    advanceEnvironmentClock(bout, 16, ClockUnit.HOURS);
+    submitBout(bout, "/start");
+    var result =
+        result(
+                mockMvc
+                    .perform(poison(bout, "srd-5.1:midnight-tears"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("poison");
+    UUID instance = UUID.fromString(result.path("afflictionId").asString());
+    assertThat(result.path("activationAt").asLong()).isEqualTo(57_600L + 86_400L);
+    mockMvc.perform(afflictionChange(bout, instance, "END")).andExpect(status().isSeeOther());
+    submitBout(bout, "/end");
+    advanceEnvironmentClock(bout, 24, ClockUnit.HOURS);
+    assertThat(afflictionRow(instance))
+        .containsEntry("activation_applied", false)
+        .containsEntry("ended_at_clock", 57_600L);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(2)).nextInt(20);
+  }
+
+  @Test
+  void cackleFeverRollsIncubationOnceAndAThirdFailedSaveStartsLinkedMadness() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 1, 2, 2, 2, 45);
+    submitBout(bout, "/start");
+    var disease = srdDisease(bout, "cackle-fever");
+    var applied =
+        result(mockMvc.perform(disease).andExpect(status().isOk()).andReturn()).path("affliction");
+    UUID instance = UUID.fromString(applied.path("afflictionId").asString());
+    mockMvc.perform(disease).andExpect(status().isOk());
+    assertThat(afflictionRow(instance))
+        .containsEntry("activation_at_clock", 3_600L)
+        .containsEntry("activation_applied", false);
+    mockMvc
+        .perform(
+            get("/campaigns/" + bout.campaign() + "/characters/" + bout.left())
+                .with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Cackle Fever"))));
+    submitBout(bout, "/end");
+    advanceEnvironmentClock(bout, 1, ClockUnit.HOURS);
+    for (int failed = 1; failed <= 3; failed++) {
+      mockMvc.perform(diseaseRest(bout, instance)).andExpect(status().isOk());
+      assertThat(afflictionRow(instance)).containsEntry("progress", (long) failed);
+    }
+    assertThat(afflictionRow(instance)).containsEntry("state", "ENDED");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT kind FROM affliction WHERE caused_by = ? AND character_id = ? AND state = 'ACTIVE'
+        """,
+                String.class,
+                instance,
+                bout.left()))
+        .isEqualTo("MADNESS_INDEFINITE");
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(1)).nextInt(4);
+  }
+
+  @Test
+  void cackleFeverSaveDropsItsDcAndCuresItAtZero() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 1, 20, 6, 20, 6, 20, 6);
+    submitBout(bout, "/start");
+    UUID instance = diseaseInstance(bout, "cackle-fever");
+    submitBout(bout, "/end");
+    advanceEnvironmentClock(bout, 1, ClockUnit.HOURS);
+    for (long dc : new long[] {7L, 1L, 0L}) {
+      mockMvc.perform(diseaseRest(bout, instance)).andExpect(status().isOk());
+      assertThat(afflictionRow(instance)).containsEntry("current_dc", dc);
+    }
+    assertThat(afflictionRow(instance)).containsEntry("state", "ENDED");
+  }
+
+  @Test
+  void sewerPlagueSymptomsAndRestSavesChangeExhaustionOneLevelAtATime() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 1, 2, 20, 20);
+    submitBout(bout, "/start");
+    UUID instance = diseaseInstance(bout, "sewer-plague");
+    assertThat(exhaustion(bout)).isZero();
+    submitBout(bout, "/end");
+    advanceEnvironmentClock(bout, 24, ClockUnit.HOURS);
+    assertThat(exhaustion(bout)).isOne();
+    for (int level : new int[] {2, 1, 0}) {
+      mockMvc.perform(diseaseRest(bout, instance)).andExpect(status().isOk());
+      assertThat(exhaustion(bout)).isEqualTo(level);
+    }
+    assertThat(afflictionRow(instance)).containsEntry("state", "ENDED");
+  }
+
+  @Test
+  void sightRotLongRestsReachBlindnessAtFiveAndRemoveItOnCure() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8);
+    submitBout(bout, "/start");
+    UUID instance = diseaseInstance(bout, "sight-rot");
+    submitBout(bout, "/end");
+    advanceEnvironmentClock(bout, 24, ClockUnit.HOURS);
+    assertThat(afflictionRow(instance)).containsEntry("progress", 1L);
+    for (long progress = 2; progress <= 5; progress++) {
+      mockMvc.perform(diseaseRest(bout, null)).andExpect(status().isOk());
+      assertThat(afflictionRow(instance)).containsEntry("progress", progress);
+    }
+    var character = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    mockMvc
+        .perform(get(character).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Sight Rot")));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM player_character WHERE id = ?
+            AND condition_effects::text LIKE '%blinded%'
+        """,
+                Integer.class, bout.left()))
+        .isOne();
+  }
+
+  private UUID diseaseInstance(CombatFixture bout, String key) throws Exception {
+    return UUID.fromString(
+        result(mockMvc.perform(srdDisease(bout, key)).andExpect(status().isOk()).andReturn())
+            .path("affliction")
+            .path("afflictionId")
+            .asString());
+  }
+
+  private MockHttpServletRequestBuilder srdDisease(CombatFixture bout, String key) {
+    return combatAction(bout.url() + "/afflictions", bout.id())
+        .header("HX-Request", "true")
+        .param("targetId", bout.first().toString())
+        .param("definitionKey", "srd-5.1:" + key)
+        .param("source", "Disease exposure");
+  }
+
+  private MockHttpServletRequestBuilder diseaseRest(CombatFixture bout, UUID instance) {
+    var rest =
+        action("/campaigns/" + bout.campaign() + "/rests", "combat-dm", bout.campaign(), bout.dm())
+            .param("kind", "long")
+            .param("durationMinutes", "1440")
+            .param("participantIds", bout.left().toString())
+            .param("ateAndDrank[" + bout.left() + "]", "no");
+    return instance == null ? rest : rest.param("diseaseSaveIds", instance.toString());
+  }
+
+  private Map<String, Object> afflictionRow(UUID instance) {
+    return jdbcTemplate.queryForMap(
+        """
+        SELECT state, progress, current_dc, activation_applied, activation_at_clock, ended_at_clock
+        FROM affliction WHERE id = ?
+        """,
+        instance);
+  }
+
+  private void advanceEnvironmentClock(CombatFixture bout, int amount, ClockUnit unit) {
+    play.advance(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        amount,
+        unit);
+  }
+
+  private int exhaustion(CombatFixture bout) {
+    return jdbcTemplate.queryForObject(
+        "SELECT exhaustion::integer FROM player_character WHERE id = ?",
+        Integer.class,
+        bout.left());
+  }
+
   private MockHttpServletRequestBuilder poison(CombatFixture bout) {
+    return poison(bout, "step7-test:practice-poison");
+  }
+
+  private MockHttpServletRequestBuilder poison(CombatFixture bout, String key) {
     return combatAction(bout.url() + "/poison-exposures", bout.id())
         .header("HX-Request", "true")
         .param("targetId", bout.first().toString())
-        .param("poisonKey", "step7-test:practice-poison")
+        .param("poisonKey", key)
         .param("source", "Practice needle");
   }
 
@@ -2659,12 +2881,12 @@ class ApplicationFlowIT {
       mockMvc
           .perform(
               action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
-                  .param("hazardKey", "step7-test:practice-darts"))
+                  .param("hazardKey", "srd-5.1:poison-darts"))
           .andExpect(status().isSeeOther());
     }
     var hazards =
         jdbcTemplate.queryForList(
-            "SELECT id FROM hazard_instance WHERE definition_key = 'step7-test:practice-darts' ORDER BY id",
+            "SELECT id FROM hazard_instance WHERE definition_key = 'srd-5.1:poison-darts' ORDER BY id",
             UUID.class);
     forceCombatDice(19, 8, 7, 1, 18, 1, 19, 1, 1, 1, 1, 2, 1, 3, 1);
     submitBout(bout, "/start");
@@ -2675,6 +2897,7 @@ class ApplicationFlowIT {
             combatAction(bout.url() + "/hazard-triggers", bout.id())
                 .with(user("combat-one"))
                 .param("hazardId", hazards.getFirst().toString())
+                .param("confirmTrigger", "true")
                 .param("targetIds", targets))
         .andExpect(status().isForbidden());
     int health = fighterHp(bout.left());
@@ -2682,6 +2905,7 @@ class ApplicationFlowIT {
         .perform(
             combatAction(bout.url() + "/hazard-triggers", bout.id())
                 .param("hazardId", hazards.getFirst().toString())
+                .param("confirmTrigger", "true")
                 .param("targetIds", targets))
         .andExpect(status().isSeeOther());
     assertThat(
@@ -2706,7 +2930,8 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             combatAction(bout.url() + "/hazard-triggers", bout.id())
-                .param("hazardId", hazards.getLast().toString()))
+                .param("hazardId", hazards.getLast().toString())
+                .param("confirmTrigger", "true"))
         .andExpect(status().isSeeOther());
     assertThat(
             jdbcTemplate.queryForObject(
@@ -10679,14 +10904,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.9.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.10.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.9.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.10.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -10702,18 +10927,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.9.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.10.0'",
                 String.class))
-        .isEqualTo("0.9.0");
+        .isEqualTo("0.10.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.9.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.10.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.9.0",
+            "0.10.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

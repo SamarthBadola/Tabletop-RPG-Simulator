@@ -60,6 +60,14 @@
         "creature" : {
           "enum" : [ "target", "caster" ]
         },
+        "levels" : {
+          "type" : "integer",
+          "minimum" : -6,
+          "maximum" : 6
+        },
+        "duration" : {
+          "$ref" : "common.schema.json#/$defs/duration"
+        },
         "inForm" : {
           "type" : "string",
           "minLength" : 1,

@@ -192,17 +192,9 @@ public class EncounterCommands {
         campaign, window.scene(), actor, envelope, clock, saved, window, option);
   }
 
-  private CampaignCommands.Change resolveSceneAction(
-      UUID campaign,
-      UUID scene,
-      UUID actor,
-      Envelope envelope,
-      CampaignCommands.Clock clock,
-      SceneAction saved,
-      Window window,
-      String option) {
+  private static List<Entry> sceneEntries(List<UUID> participants) {
     var entries = new ArrayList<Entry>();
-    for (UUID participant : saved.subjectIds()) {
+    for (UUID participant : participants) {
       int position = entries.size() + 1;
       entries.add(
           new Entry(
@@ -215,6 +207,142 @@ public class EncounterCommands {
               EncounterState.Tactics.initial(1, false, List.of()),
               null));
     }
+    return entries;
+  }
+
+  /** Called by campaign clock commands while holding the campaign lock. */
+  public List<CampaignCommands.Event> activateAfflictions(UUID campaign, UUID actor, long end) {
+    var due = afflictions.activatingInCampaign(campaign, end);
+    if (due.isEmpty()) return List.of();
+    var effective = settings.effective(campaign, actor);
+    var content = roster.content(campaign, actor);
+    var audit = new ArrayList<CampaignCommands.Event>();
+    var detached = new HashMap<UUID, Context>();
+    for (var activation : due) {
+      var context =
+          detached.computeIfAbsent(
+              activation.encounter(),
+              encounter -> {
+                if (encounter == null)
+                  return clockScene(campaign, actor, end, effective, content, due);
+                var table = store.find(campaign, encounter, true).orElseThrow();
+                return new Context(
+                    table,
+                    actor,
+                    end,
+                    table.version(),
+                    effective,
+                    content,
+                    store.entries(encounter));
+              });
+      context.activate(activation.target(), activation.instance());
+      for (var event : context.events)
+        audit.add(
+            new CampaignCommands.Event(
+                "SceneEnvironmentEvent",
+                event.gameSeconds(),
+                CampaignCommands.Audience.valueOf(event.audience()),
+                Map.of("eventType", event.type(), "data", event.payload()),
+                event.recipient()));
+      context.events.clear();
+    }
+    for (var context : detached.values()) {
+      if (!context.scene
+          && !context.originals.isEmpty()
+          && context.table.phase() != EncounterState.Phase.FINISHED)
+        store.update(context.table, Math.incrementExact(context.table.version()));
+    }
+    return List.copyOf(audit);
+  }
+
+  public List<CampaignCommands.Event> diseasesAfterRest(
+      UUID campaign, UUID actor, long end, List<UUID> participants, Set<UUID> diseaseSaves) {
+    var context =
+        campaignContext(
+            campaign,
+            actor,
+            end,
+            settings.effective(campaign, actor),
+            roster.content(campaign, actor),
+            participants);
+    for (UUID character : participants) {
+      if (context.creature(character).vitals().health().state()
+          == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) continue;
+      var instances =
+          context.afflictions(character).values().stream()
+              .filter(
+                  instance ->
+                      instance.kind() == Affliction.Kind.DISEASE
+                          && instance.state() == Affliction.State.ACTIVE
+                          && instance.timing().applied())
+              .sorted(java.util.Comparator.comparing(Affliction::id))
+              .toList();
+      for (var instance : instances) {
+        context.rootActionId = instance.id();
+        CombatDiseases.afterLongRest(
+            context, character, instance, diseaseSaves.contains(instance.id()));
+      }
+    }
+    return context.events.stream().map(EncounterCommands::environmentAudit).toList();
+  }
+
+  private static CampaignCommands.Event environmentAudit(PendingEvent event) {
+    return new CampaignCommands.Event(
+        "SceneEnvironmentEvent",
+        event.gameSeconds(),
+        CampaignCommands.Audience.valueOf(event.audience()),
+        Map.of("eventType", event.type(), "data", event.payload()),
+        event.recipient());
+  }
+
+  private Context clockScene(
+      UUID campaign,
+      UUID actor,
+      long end,
+      SettingsView effective,
+      ContentSet content,
+      List<AfflictionStore.Activation> due) {
+    var participants =
+        due.stream()
+            .filter(row -> row.encounter() == null)
+            .map(AfflictionStore.Activation::target)
+            .distinct()
+            .toList();
+    return campaignContext(campaign, actor, end, effective, content, participants);
+  }
+
+  private Context campaignContext(
+      UUID campaign,
+      UUID actor,
+      long end,
+      SettingsView effective,
+      ContentSet content,
+      List<UUID> participants) {
+    var table =
+        new Table(
+            campaign,
+            campaign,
+            "",
+            EncounterState.Phase.ACTIVE,
+            1,
+            null,
+            com.github.sbadolankaur.rpg.engine.combat.TurnBudget.start(),
+            0L);
+    var scene = new Context(table, actor, end, 0L, effective, content, sceneEntries(participants));
+    scene.scene = true;
+    return scene;
+  }
+
+  private CampaignCommands.Change resolveSceneAction(
+      UUID campaign,
+      UUID scene,
+      UUID actor,
+      Envelope envelope,
+      CampaignCommands.Clock clock,
+      SceneAction saved,
+      Window window,
+      String option) {
+    var entries = sceneEntries(saved.subjectIds());
     var table =
         new Table(
             scene,
@@ -1136,11 +1264,70 @@ public class EncounterCommands {
     }
 
     List<AfflictionStore.Active> expiringAfflictions() {
-      if (!scene) return afflictions.inEncounter(table.id(), seconds);
-      return afflictions.expiringInCampaign(table.campaign(), seconds).stream()
-          .filter(row -> row.character() && entries.containsKey(row.target()))
-          .map(row -> new AfflictionStore.Active(row.target(), row.before()))
-          .toList();
+      var expiring = new ArrayList<AfflictionStore.Active>();
+      for (UUID target : entries.keySet())
+        for (var instance : afflictions(target).values())
+          if (instance.live() && instance.endsAt() != null && instance.endsAt() <= seconds)
+            expiring.add(new AfflictionStore.Active(target, instance));
+      expiring.sort(
+          java.util.Comparator.comparingLong(
+                  (AfflictionStore.Active row) -> row.affliction().endsAt())
+              .thenComparing(row -> row.affliction().id()));
+      return expiring;
+    }
+
+    void activate(UUID target, Affliction candidate) {
+      var instance = afflictions(target).get(candidate.id());
+      if (instance == null || !instance.live() || !instance.timing().due(seconds)) return;
+      long end = seconds;
+      UUID action = rootActionId;
+      seconds = instance.timing().activationAt();
+      rootActionId = instance.id();
+      try {
+        if (creature(target).vitals().health().state()
+            == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) {
+          affliction(target, instance.ended(seconds, "TARGET_DEAD"));
+        } else if (instance.kind() == Affliction.Kind.POISON) {
+          CombatPoisons.activate(this, target, instance);
+        } else if (instance.kind() == Affliction.Kind.DISEASE) {
+          CombatDiseases.activate(this, target, instance);
+        }
+      } finally {
+        seconds = end;
+        rootActionId = action;
+      }
+    }
+
+    private void activateDue() {
+      var due = afflictions.activatingInCampaign(table.campaign(), seconds);
+      var detached = new HashMap<UUID, Context>();
+      for (var row : due) {
+        UUID target = row.target();
+        if (row.encounter() == null && !scene) {
+          target =
+              entries.values().stream()
+                  .filter(entry -> row.target().equals(entry.character()))
+                  .map(Entry::id)
+                  .findFirst()
+                  .orElse(null);
+        } else if (row.encounter() != null && !row.encounter().equals(table.id())) {
+          continue;
+        }
+        if (target != null && entries.containsKey(target)) {
+          disableUndo();
+          activate(target, row.instance());
+        } else if (row.encounter() == null) {
+          disableUndo();
+          var outside =
+              detached.computeIfAbsent(
+                  table.campaign(), id -> clockScene(id, actor, seconds, effective, content, due));
+          outside.stage = stage;
+          int before = outside.events.size();
+          outside.activate(row.target(), row.instance());
+          events.addAll(outside.events.subList(before, outside.events.size()));
+        }
+      }
+      if (stage) detached.values().forEach(outside -> write(outside::flush));
     }
 
     void addAffliction(UUID target, String source, Affliction affliction) {
@@ -1850,6 +2037,9 @@ public class EncounterCommands {
               random());
       clockChanges.addAll(sweep.deltas());
       write(() -> timeEffects.apply(table.campaign(), sweep.deltas(), false));
+      recordClockEvents(
+          sweep.events().stream().filter(event -> event.type().equals("ClockAdvanced")).toList());
+      activateDue();
       CombatEnvironment.advanceBreath(this);
       var afflictionEvents = CombatAfflictions.expire(this);
       var timed = new ArrayList<>(CombatEffects.expireClock(this));
@@ -1862,8 +2052,6 @@ public class EncounterCommands {
       timed.sort(
           java.util.Comparator.comparingLong(Event::seconds)
               .thenComparingLong(Event::creationOrder));
-      recordClockEvents(
-          sweep.events().stream().filter(event -> event.type().equals("ClockAdvanced")).toList());
       recordClockEvents(timed);
       for (var event : sweep.events()) {
         if (event.type().equals("ClockAdvanced")

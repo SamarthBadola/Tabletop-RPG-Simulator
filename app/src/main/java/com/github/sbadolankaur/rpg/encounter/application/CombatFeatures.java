@@ -163,7 +163,7 @@ public final class CombatFeatures {
   static RollResult inspireRoll(
       Context context, Creature creature, RollResult roll, Point point, Boolean success) {
     var die = creature.vitals().inspiration();
-    if (die == null || !die.active(context.seconds)) return roll;
+    if (context.reactions() == null || die == null || !die.active(context.seconds)) return roll;
     var disclosure =
         Disclosure.forRoll(context.setting("rollDecisionInfo", String.class), roll, success);
     UUID decider = creature.entry().id();

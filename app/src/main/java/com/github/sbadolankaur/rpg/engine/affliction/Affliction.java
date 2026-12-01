@@ -25,7 +25,8 @@ public record Affliction(
     long startedAt,
     int progress,
     UUID causedBy,
-    Details details) {
+    Details details,
+    Timing timing) {
   public static final String EXPIRED = "EXPIRED";
   public static final String CURED = "CURED";
   public static final String DAMAGED = "DAMAGED";
@@ -76,7 +77,31 @@ public record Affliction(
         startedAt,
         progress,
         causedBy,
-        Details.EMPTY);
+        Details.EMPTY,
+        Timing.IMMEDIATE);
+  }
+
+  public record Timing(Long activationAt, boolean applied, Integer currentDc) {
+    static final Timing IMMEDIATE = new Timing(null, true, null);
+
+    public Timing {
+      if (activationAt != null && activationAt < 0
+          || !applied && activationAt == null
+          || currentDc != null && currentDc < 0)
+        throw new IllegalArgumentException("Invalid affliction timing");
+    }
+
+    public boolean due(long seconds) {
+      return !applied && activationAt <= seconds;
+    }
+
+    public Timing activated() {
+      return new Timing(activationAt, true, currentDc);
+    }
+
+    public Timing dc(int next) {
+      return new Timing(activationAt, applied, next);
+    }
   }
 
   public record Details(
@@ -92,6 +117,7 @@ public record Affliction(
 
   public Affliction {
     if (details == null) details = Details.EMPTY;
+    if (timing == null) timing = Timing.IMMEDIATE;
     if (id == null || kind == null || state == null) {
       throw new IllegalArgumentException("An affliction needs an id, a kind and a state");
     }
@@ -148,12 +174,49 @@ public record Affliction(
         startedAt,
         progress,
         causedBy,
-        next);
+        next,
+        timing);
   }
 
   public Affliction toggle(boolean on) {
     return withDetails(
         new Details(details.conditionRoll(), details.chosenCondition(), on, details.note()));
+  }
+
+  public Affliction advance(Timing next, int nextProgress, Long deadline) {
+    return new Affliction(
+        id,
+        kind,
+        state,
+        deadline,
+        endedAt,
+        endReason,
+        creature,
+        source,
+        definitionKey,
+        startedAt,
+        nextProgress,
+        causedBy,
+        details,
+        next);
+  }
+
+  public Affliction causedBy(UUID cause) {
+    return new Affliction(
+        id,
+        kind,
+        state,
+        endsAt,
+        endedAt,
+        endReason,
+        creature,
+        source,
+        definitionKey,
+        startedAt,
+        progress,
+        cause,
+        details,
+        timing);
   }
 
   private Affliction with(State next, Long end, String reason) {
@@ -170,6 +233,7 @@ public record Affliction(
         startedAt,
         progress,
         causedBy,
-        details);
+        details,
+        timing);
   }
 }

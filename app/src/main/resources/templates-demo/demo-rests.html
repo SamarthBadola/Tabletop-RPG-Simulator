@@ -68,6 +68,11 @@
                     </th:block>
                 </th:block>
                 <th:block th:if="${longRest}">
+                    <label th:each="disease : ${diseaseChoices.get(character.id)}">
+                        <input type="checkbox" name="diseaseSaveIds" th:value="${disease.id}"
+                               th:checked="${input.diseaseSaveIds.contains(disease.id)}">
+                        <span th:text="|Roll the ${disease.name} save (DC ${disease.dc})|"></span>
+                    </label>
                     <label th:if="${character.exhaustion > 0}" th:with="food=${input.ateAndDrank.get(character.id)}">
                         Ate and drank
                         <select th:name="|ateAndDrank[${character.id}]|">

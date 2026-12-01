@@ -20,25 +20,37 @@ class AfflictionSheets implements CharacterAfflictions {
   }
 
   @Override
-  public List<Line> forCharacter(UUID campaign, UUID character, ContentSet content, long seconds) {
-    return project(content, seconds, store.forCharacter(campaign, character).values());
+  public List<Line> forCharacter(
+      UUID campaign, UUID character, ContentSet content, long seconds, boolean dm) {
+    return project(content, seconds, store.forCharacter(campaign, character).values(), dm);
   }
 
   static List<Line> project(
       ContentSet content, long seconds, java.util.Collection<Affliction> instances) {
+    return project(content, seconds, instances, true);
+  }
+
+  private static List<Line> project(
+      ContentSet content, long seconds, java.util.Collection<Affliction> instances, boolean dm) {
     return instances.stream()
         .filter(Affliction::live)
+        .filter(instance -> dm || instance.timing().applied())
         .filter(instance -> instance.endsAt() == null || instance.endsAt() > seconds)
         .sorted(Comparator.comparingLong(Affliction::startedAt).thenComparing(Affliction::id))
-        .map(instance -> line(content, seconds, instance))
+        .map(instance -> line(content, seconds, instance, dm))
         .filter(Objects::nonNull)
         .toList();
   }
 
-  private static Line line(ContentSet content, long seconds, Affliction instance) {
+  private static Line line(ContentSet content, long seconds, Affliction instance, boolean dm) {
     return content
         .find("affliction", instance.definitionKey())
         .or(() -> content.find("poison", instance.definitionKey()))
+        .or(
+            () ->
+                instance.kind() == Affliction.Kind.POISON
+                    ? content.find("hazard", instance.definitionKey())
+                    : java.util.Optional.empty())
         .map(
             definition ->
                 new Line(
@@ -53,7 +65,9 @@ class AfflictionSheets implements CharacterAfflictions {
                     instance.details().chosenCondition(),
                     (String) definition.fields().get("dmToggle"),
                     instance.details().toggleOn(),
-                    instance.details().note()))
+                    instance.details().note(),
+                    dm && !instance.timing().applied() ? instance.timing().activationAt() : null,
+                    dm ? instance.timing().currentDc() : null))
         .orElse(null);
   }
 }

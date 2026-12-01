@@ -1,0 +1,22 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:burnt-othur-fumes",
+  "name": "Burnt Othur Fumes",
+  "text": "A creature subjected to this poison must succeed on a DC 13 Constitution saving throw or take 10 (3d6) poison damage, and must repeat the saving throw at the start of each of its turns. On each successive failed save, the character takes 3 (1d6) poison damage. After three successful saves, the poison ends.",
+  "delivery": "inhaled",
+  "save": {
+    "ability": "con",
+    "dc": "13",
+    "onSuccess": "none"
+  },
+  "effects": [
+    {
+      "type": "damage",
+      "amount": "3d6",
+      "damageType": "poison"
+    }
+  ],
+  "duration": {
+    "kind": "INSTANT"
+  }
+}

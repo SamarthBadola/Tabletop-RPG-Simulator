@@ -1,0 +1,22 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:wyvern-poison",
+  "name": "Wyvern Poison",
+  "text": "This poison must be harvested from a dead or incapacitated wyvern. A creature subjected to this poison must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+  "delivery": "injury",
+  "save": {
+    "ability": "con",
+    "dc": "15",
+    "onSuccess": "half"
+  },
+  "effects": [
+    {
+      "type": "damage",
+      "amount": "7d6",
+      "damageType": "poison"
+    }
+  ],
+  "duration": {
+    "kind": "INSTANT"
+  }
+}

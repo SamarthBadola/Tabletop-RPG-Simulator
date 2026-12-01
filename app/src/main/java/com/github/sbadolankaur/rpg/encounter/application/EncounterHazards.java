@@ -37,6 +37,8 @@ final class EncounterHazards {
             .find("hazard", instance.definitionKey())
             .orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
     var fields = data.fields();
+    if (Boolean.TRUE.equals(fields.get("requiresDmConfirmation")) && !request.confirmTrigger())
+      throw CombatSpellcasting.invalid("confirmTrigger", "REQUIRED");
     var attack = object(fields.get("attack"));
     if (attack.isEmpty() && request.targetIds().isEmpty())
       throw CombatSpellcasting.invalid("targetIds", "REQUIRED");
@@ -72,7 +74,7 @@ final class EncounterHazards {
               request.targetIds().isEmpty() ? instance.id() : request.targetIds().getFirst()),
           context::nextDamageInstance,
           data.key(),
-          outcome -> apply(context, outcome, instance.id()));
+          outcome -> apply(context, outcome, instance.id(), data.key()));
       if (!attack.isEmpty() && request.targetIds().isEmpty())
         context.dm("HazardAttacksHitNothing", Map.of("hazardId", instance.id()));
       context.hazardFired(instance, firing.instance());
@@ -122,7 +124,14 @@ final class EncounterHazards {
     var field = object(value);
     return switch (text(field, "type")) {
       case "damage" -> new HazardEffect.Damage(text(field, "amount"), text(field, "damageType"));
-      case "condition" -> new HazardEffect.Condition(text(field, "condition"));
+      case "condition" -> {
+        var duration = object(field.get("duration"));
+        String name = text(field, "condition");
+        if (duration.isEmpty()) yield new HazardEffect.Condition(name);
+        if (!"CLOCK".equals(text(duration, "kind"))) throw unsupported();
+        yield new HazardEffect.Condition(
+            name, text(duration, "amount"), ((Number) duration.get("seconds")).longValue());
+      }
       case "start_fall" ->
           new HazardEffect.StartFall(((Number) field.get("distanceFeet")).intValue());
       case "save" -> {
@@ -140,11 +149,45 @@ final class EncounterHazards {
     };
   }
 
+  private static void applyCondition(
+      Context context, HazardOutcome.ConditionApplied condition, UUID hazard, String key) {
+    var target = context.creature(condition.creature());
+    if (target.immunities().contains(condition.condition())) return;
+    var end = ConditionInstance.End.untilDispelled();
+    UUID source = hazard;
+    if (condition.clockAmount() != null) {
+      int amount =
+          CombatSpellcasting.formula(
+              context,
+              "Hazard condition duration",
+              condition.creature(),
+              condition.clockAmount(),
+              Map.of());
+      long duration = Math.multiplyExact(amount, condition.clockUnitSeconds());
+      end = ConditionInstance.End.clock(Math.addExact(context.seconds, duration));
+      if ("srd-5.1:poisoned".equals(condition.condition())) {
+        source = context.nextDamageInstance();
+        var affliction =
+            com.github.sbadolankaur.rpg.engine.affliction.Afflictions.start(
+                source,
+                condition.creature(),
+                com.github.sbadolankaur.rpg.engine.affliction.Affliction.Kind.POISON,
+                hazard,
+                key,
+                context.seconds,
+                duration);
+        context.disableUndo();
+        context.addAffliction(condition.creature(), key, affliction);
+      }
+    }
+    CombatEffects.add(context, target, new ConditionInstance(condition.condition(), source, end));
+  }
+
   private static CampaignException unsupported() {
     return CampaignException.ruleRefusal(new FieldError("hazardId", "INCORRECT"));
   }
 
-  private static void apply(Context context, HazardOutcome outcome, UUID hazard) {
+  private static void apply(Context context, HazardOutcome outcome, UUID hazard, String key) {
     switch (outcome) {
       case HazardOutcome.AttackAttempt attack ->
           context.dm(
@@ -159,11 +202,7 @@ final class EncounterHazards {
                   "critical",
                   attack.critical()));
       case HazardOutcome.ConditionApplied condition ->
-          CombatEffects.add(
-              context,
-              context.creature(condition.creature()),
-              new ConditionInstance(
-                  condition.condition(), hazard, ConditionInstance.End.untilDispelled()));
+          applyCondition(context, condition, hazard, key);
       case HazardOutcome.DamageDealt damage ->
           CombatSpellcasting.environmentalDamage(
               context, damage.creature(), damage.damageType(), damage.amount());

@@ -156,6 +156,8 @@ final class ContentVocabulary {
         "repeatSave":{"enum":["end_turn","end_turn_or_damage"]},
         "endsOn":{"enum":["attack_or_cast","attack_roll","damage"]},
         "creature":{"enum":["target","caster"]},
+        "levels":{"type":"integer","minimum":-6,"maximum":6},
+        "duration":{"$ref":"common.schema.json#/$defs/duration"},
         "inForm":{"type":"string","minLength":1,"maxLength":40},
         "escape":{"type":"object","additionalProperties":false,"required":["ability","dc"],
           "properties":{"ability":{"enum":["strength","dexterity"]},"dc":{"type":"integer","minimum":1,"maximum":40},

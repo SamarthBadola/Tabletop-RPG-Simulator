@@ -26,7 +26,9 @@ public class AfflictionStore {
       """
       a.id, a.kind, a.state, a.ends_at_clock, a.ended_at_clock, a.end_reason,
       COALESCE(a.character_id, a.combatant_id) AS creature_id, a.definition_key, a.started_at_clock,
-      a.progress, a.caused_by, a.condition_roll::integer AS condition_roll, a.chosen_condition, a.dm_toggle_on, a.dm_note
+      a.progress, a.caused_by, a.condition_roll::integer AS condition_roll, a.chosen_condition,
+      a.dm_toggle_on, a.dm_note, a.activation_at_clock, a.activation_applied,
+      a.current_dc::integer AS current_dc
       """;
   private final JdbcClient jdbc;
 
@@ -70,7 +72,11 @@ public class AfflictionStore {
             row.getObject("condition_roll", Integer.class),
             row.getString("chosen_condition"),
             row.getBoolean("dm_toggle_on"),
-            row.getString("dm_note")));
+            row.getString("dm_note")),
+        new Affliction.Timing(
+            row.getObject("activation_at_clock", Long.class),
+            row.getBoolean("activation_applied"),
+            row.getObject("current_dc", Integer.class)));
   }
 
   public void insert(UUID combatant, UUID character, String source, Affliction affliction) {
@@ -78,8 +84,9 @@ public class AfflictionStore {
             """
         INSERT INTO affliction (id, combatant_id, character_id, kind, state, definition_key, source,
             started_at_clock, ends_at_clock, progress, caused_by,
-            condition_roll, chosen_condition, dm_toggle_on, dm_note)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            condition_roll, chosen_condition, dm_toggle_on, dm_note,
+            activation_at_clock, activation_applied, current_dc)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """)
         .params(
             affliction.id(),
@@ -96,7 +103,10 @@ public class AfflictionStore {
             affliction.details().conditionRoll(),
             affliction.details().chosenCondition(),
             affliction.details().toggleOn(),
-            affliction.details().note())
+            affliction.details().note(),
+            affliction.timing().activationAt(),
+            affliction.timing().applied(),
+            affliction.timing().currentDc())
         .update();
   }
 
@@ -113,6 +123,32 @@ public class AfflictionStore {
         """)
         .params(encounter, expiringBy, expiringBy)
         .query((r, i) -> new Active(r.getObject("target_id", UUID.class), row(r, i)))
+        .list();
+  }
+
+  public record Activation(UUID target, UUID encounter, Affliction instance) {}
+
+  public List<Activation> activatingInCampaign(UUID campaign, long end) {
+    return jdbc.sql(
+            "SELECT COALESCE(pc.id, c.id) AS target_id, "
+                + "CASE WHEN pc.id IS NULL THEN e.id END AS encounter_id, "
+                + COLUMNS
+                + """
+        FROM affliction a
+        LEFT JOIN combatant c ON c.id = a.combatant_id
+        LEFT JOIN encounter e ON e.id = c.encounter_id
+        LEFT JOIN player_character pc ON pc.id = COALESCE(a.character_id, c.character_id)
+        WHERE COALESCE(pc.campaign_id, e.campaign_id) = ?
+          AND a.state = 'ACTIVE' AND NOT a.activation_applied AND a.activation_at_clock <= ?
+        ORDER BY a.activation_at_clock, a.id
+        """)
+        .params(campaign, end)
+        .query(
+            (r, i) ->
+                new Activation(
+                    r.getObject("target_id", UUID.class),
+                    r.getObject("encounter_id", UUID.class),
+                    row(r, i)))
         .list();
   }
 
@@ -188,12 +224,16 @@ public class AfflictionStore {
     arguments.add(affliction.endReason());
     arguments.add(affliction.progress());
     arguments.add(affliction.details().toggleOn());
+    arguments.add(affliction.endsAt());
+    arguments.add(affliction.timing().applied());
+    arguments.add(affliction.timing().currentDc());
     arguments.add(affliction.id());
     arguments.addAll(ids);
     int changed =
         jdbc.sql(
                 """
-        UPDATE affliction a SET state = ?, ended_at_clock = ?, end_reason = ?, progress = ?, dm_toggle_on = ?
+        UPDATE affliction a SET state = ?, ended_at_clock = ?, end_reason = ?, progress = ?, dm_toggle_on = ?,
+            ends_at_clock = ?, activation_applied = ?, current_dc = ?
         WHERE a.id = ? AND
         """
                     + scope)

@@ -92,6 +92,7 @@ public final class AfflictionDefinitions {
 
   private static boolean isActive(Affliction instance, long now) {
     return instance.state() == Affliction.State.ACTIVE
+        && instance.timing().applied()
         && (instance.endsAt() == null || instance.endsAt() > now);
   }
 

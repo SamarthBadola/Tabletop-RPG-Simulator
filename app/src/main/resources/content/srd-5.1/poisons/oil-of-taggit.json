@@ -1,0 +1,27 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:oil-of-taggit",
+  "name": "Oil of Taggit",
+  "text": "A creature subjected to this poison must succeed on a DC 13 Constitution saving throw or become poisoned for 24 hours. The poisoned creature is unconscious. The creature wakes up if it takes damage.",
+  "delivery": "contact",
+  "save": {
+    "ability": "con",
+    "dc": "13",
+    "onSuccess": "none"
+  },
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:poisoned"
+    },
+    {
+      "type": "condition",
+      "condition": "srd-5.1:unconscious"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "24",
+    "seconds": 3600
+  }
+}

@@ -491,7 +491,11 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
-    var hazard = new Encounters.HazardInput(form.spellChoiceId("hazardId"), form.ids("targetIds"));
+    var hazard =
+        new Encounters.HazardInput(
+            form.spellChoiceId("hazardId"),
+            form.ids("targetIds"),
+            Boolean.TRUE.equals(form.optionalFlag("confirmTrigger")));
     return updated(
         campaign,
         id,

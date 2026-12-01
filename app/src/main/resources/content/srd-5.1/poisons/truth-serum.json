@@ -1,0 +1,23 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:truth-serum",
+  "name": "Truth Serum",
+  "text": "A creature subjected to this poison must succeed on a DC 11 Constitution saving throw or become poisoned for 1 hour. The poisoned creature can’t knowingly speak a lie, as if under the effect of a zone of truth spell.",
+  "delivery": "ingested",
+  "save": {
+    "ability": "con",
+    "dc": "11",
+    "onSuccess": "none"
+  },
+  "effects": [
+    {
+      "type": "condition",
+      "condition": "srd-5.1:poisoned"
+    }
+  ],
+  "duration": {
+    "kind": "CLOCK",
+    "amount": "1",
+    "seconds": 3600
+  }
+}

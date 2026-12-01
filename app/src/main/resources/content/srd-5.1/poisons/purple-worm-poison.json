@@ -1,0 +1,22 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:purple-worm-poison",
+  "name": "Purple Worm Poison",
+  "text": "This poison must be harvested from a dead or incapacitated purple worm. A creature subjected to this poison must make a DC 19 Constitution saving throw, taking 42 (12d6) poison damage on a failed save, or half as much damage on a successful one.",
+  "delivery": "injury",
+  "save": {
+    "ability": "con",
+    "dc": "19",
+    "onSuccess": "half"
+  },
+  "effects": [
+    {
+      "type": "damage",
+      "amount": "12d6",
+      "damageType": "poison"
+    }
+  ],
+  "duration": {
+    "kind": "INSTANT"
+  }
+}

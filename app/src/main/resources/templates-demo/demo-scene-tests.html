@@ -148,7 +148,8 @@
                     <label>Targets <select name="targetIds" multiple>
                         <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
                     </select></label>
-                    <button type="submit">Trigger hazard</button>
+                    <label><input type="checkbox" name="confirmTrigger" value="true"> Trigger conditions confirmed</label>
+                <button type="submit">Trigger hazard</button>
                 </form>
             </li>
         </ul>

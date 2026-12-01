@@ -131,12 +131,13 @@ public class Characters {
 
   @Transactional(readOnly = true)
   public List<CharacterAfflictions.Line> afflictions(UUID campaign, UUID actor, UUID character) {
-    access(campaign, actor, character);
+    boolean dm = access(campaign, actor, character).dm();
     return afflictions.forCharacter(
         campaign,
         character,
         campaigns.contentFor(campaign, actor),
-        commands.readClock(campaign, actor).gameSeconds());
+        commands.readClock(campaign, actor).gameSeconds(),
+        dm);
   }
 
   @Transactional(readOnly = true)

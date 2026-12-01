@@ -4,7 +4,7 @@ Nov 21, 2026 · @Samarth
 
 ## 1. Purpose, scope and status
 
-This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.12. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
+This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.13. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
 
 | This document owns | Where the rest lives |
 | --- | --- |
@@ -661,11 +661,13 @@ Fields follow Part H (13.7, 13.8).
 |  | `area` | `Area` | Yes |  |
 |  | `trigger` | hazard trigger kind | Yes |  |
 |  | `detection`, `disabling` | object | No | A `check` (skill or ability) and a `dc` |
-|  | `effects` | `Effect[]` | Yes |  |
+|  | `effects` | `Effect[]` | Yes | May be empty with an attack. |
+|  | `attack` | object | No | E-174. Positive integer count, target random_in_area, and action (ActionDef). The action cannot use recharge, limit, cost, attacks or replacements. |
 |  | `visibility` | `hidden` or `visible` | No | Default `hidden` (section 15) |
 |  | `resets` | bool | No |  |
 | `poison` | `delivery` | `ingested`, `inhaled`, `injury` or `contact` | Yes |  |
 |  | `save`, `effects`, `duration` | `Save`, `Effect[]`, `Duration` | Yes | The duration runs on the game clock |
+|  | `onset` | Delay | No | E-174. The poison is tracked before onset. The save and effects wait until the deadline. |
 |  | text | Text | No | The description of the poison. In the SRD pack it holds the SRD wording unedited. Absent means no text, and a player sees the name only (section 15). It follows the Text rules of section 6, including the pointer to a file under text/poisons/ |
 | `affliction` | `afflictionKind` | `MADNESS_SHORT`, `MADNESS_LONG`, `MADNESS_INDEFINITE`, `DISEASE` or `POISON` | Yes |  |
 |  | `text`, `effects`, `duration` |  | Yes | A disease or a poison adds `save` for resisting it. A condition stays in effects |
@@ -674,9 +676,14 @@ Fields follow Part H (13.7, 13.8).
 |  | `flags` | `Text[]` | No | Display-only text with the visibility of the instance. E-172 |
 |  | `conditionChoice` | list | No | Each entry has a condition reference and an integer weight. Weights total 100. The result of one d100 and the selected condition are stored on the instance. E-173 |
 |  | `dmToggle` | Text | No | Label of a fact the DM judges. Its stored state starts OFF and gates only this instance's rollModifiers. E-173 |
+|  | `disease` | object | No | E-174. DISEASE only. Optional incubation (Delay); symptoms with progress (default 0) and effects; perRest with optional save, worse and optional better steps; optional recoverWhen and result. |
 | `afflictionTable` | `afflictionKind` | as above | Yes |  |
 |  | `die` | `Dice` | Yes | The roll that picks a row, such as a d100 |
 |  | `rows` | list | Yes | Entries of `from`, `to` and `affliction` (`Ref<affliction>`), covering every face of the die once |
+
+`Delay` is either `{kind: "after", dice: Roll, unit: "minutes" | "hours" | "days"}` or `{kind: "next_midnight"}`. Roll once at creation and store an absolute clock deadline. An instance started exactly at midnight waits until the next midnight.
+
+A disease step has an optional signed progress increment (default 0) and an effects list. The better step can also have a dcDrop roll. The initial current DC is the per-rest save DC. It never goes below zero. Recovery checks the selected metric (progress, dc or exhaustion) against atMost after a step. A result at atProgress can start a madness of the named kind, with caused_by set, apply effects and end the disease. Symptoms, step and result effects use the disease instance as their source.
 
 ## 10. Validation
 
@@ -1104,3 +1111,4 @@ These were the points of the draft that rested on something not yet confirmed. E
 | 1.6 | 2026-11-24 | The affliction kind gains POISON (Ruleset E-158, 13.8), so a lasting poison from a spell, trap or monster attack is a tracked instance with an id, and a cure such as Lay on Hands can name it. A poison-kind affliction adds save, like a disease. The poison kind of section 13.7 is unchanged. No other change. |
 | 1.11 | 2026-11-30 | E-172 (DEC-129) adds optional rollModifiers, triggers and flags to afflictions. The shared vocabulary registry is unchanged. |
 | 1.12 | 2026-11-30 | E-173 adds optional conditionChoice and dmToggle fields to afflictions. The shared vocabulary and the E-172 modifier and trigger shapes are unchanged. |
+| 1.13 | 2026-11-30 | E-174 specifies shared delays, poison onset, counted hazard attacks and disease progression. |

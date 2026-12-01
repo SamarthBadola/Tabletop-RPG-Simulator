@@ -705,7 +705,16 @@ public class Encounters {
         campaign, encounter, actor, envelope, "hazard-triggers", hazard, true, context -> {});
   }
 
-  public record HazardInput(UUID hazardId, List<UUID> targetIds) {
+  public record HazardInput(
+      UUID hazardId,
+      List<UUID> targetIds,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+          boolean confirmTrigger) {
+    public HazardInput(UUID hazardId, List<UUID> targetIds) {
+      this(hazardId, targetIds, false);
+    }
+
     public HazardInput {
       if (hazardId == null) throw CombatSpellcasting.invalid("hazardId", "REQUIRED");
       targetIds = List.copyOf(targetIds);

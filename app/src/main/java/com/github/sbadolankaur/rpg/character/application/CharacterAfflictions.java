@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface CharacterAfflictions {
-  List<Line> forCharacter(UUID campaign, UUID character, ContentSet content, long seconds);
+  List<Line> forCharacter(
+      UUID campaign, UUID character, ContentSet content, long seconds, boolean dm);
 
   record Line(
       UUID id,
@@ -17,5 +18,7 @@ public interface CharacterAfflictions {
       String chosenCondition,
       String toggleLabel,
       boolean toggleOn,
-      String note) {}
+      String note,
+      Long activationAt,
+      Integer currentDc) {}
 }

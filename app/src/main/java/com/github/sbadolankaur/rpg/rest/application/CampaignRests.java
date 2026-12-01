@@ -54,6 +54,7 @@ public class CampaignRests implements CampaignTimeEffects {
   private final AfflictionStore afflictions;
   private final RestParty party;
   private final EncounterDice random;
+  private final com.github.sbadolankaur.rpg.encounter.application.EncounterCommands environment;
 
   CampaignRests(
       Campaigns campaigns,
@@ -63,7 +64,9 @@ public class CampaignRests implements CampaignTimeEffects {
       EncounterStore encounters,
       AfflictionStore afflictions,
       RestParty party,
-      EncounterDice random) {
+      EncounterDice random,
+      @org.springframework.context.annotation.Lazy
+          com.github.sbadolankaur.rpg.encounter.application.EncounterCommands environment) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.settings = settings;
@@ -72,6 +75,7 @@ public class CampaignRests implements CampaignTimeEffects {
     this.afflictions = afflictions;
     this.party = party;
     this.random = random;
+    this.environment = environment;
   }
 
   @Transactional(readOnly = true)
@@ -119,6 +123,19 @@ public class CampaignRests implements CampaignTimeEffects {
                   prepared.rules(),
                   random);
           party.save(prepared.party(), result.participants());
+          var onset = environment.activateAfflictions(campaign, actor, result.end());
+          var completed =
+              prepared.preview().benefit() == Kind.LONG
+                  ? prepared.preview().participants().stream()
+                      .filter(row -> row.warnings().isEmpty())
+                      .map(RestResolver.PreviewRow::id)
+                      .toList()
+                  : List.<UUID>of();
+          var progression =
+              completed.isEmpty()
+                  ? List.<Event>of()
+                  : environment.diseasesAfterRest(
+                      campaign, actor, result.end(), completed, Set.copyOf(input.diseaseSaveIds()));
           var expiry = expireCampaign(campaign, result);
           result = expiry.result();
           var equipmentEvents =
@@ -128,6 +145,9 @@ public class CampaignRests implements CampaignTimeEffects {
                       prepared.party(),
                       result.events(),
                       random));
+          equipmentEvents.addAll(onset);
+          equipmentEvents.addAll(progression);
+          equipmentEvents.sort(java.util.Comparator.comparingLong(Event::seconds));
           var reportEvents = new ArrayList<>(result.events());
           long end = result.end();
           prepared
@@ -153,6 +173,39 @@ public class CampaignRests implements CampaignTimeEffects {
                   "interruptionOutcome", prepared.preview().interruptionOutcome());
           return change(result, report, prepared.reads(), expiry.npcIds(), equipmentEvents);
         });
+  }
+
+  public record DiseaseChoice(UUID id, String name, int dc) {}
+
+  @Transactional(readOnly = true)
+  public Map<UUID, List<DiseaseChoice>> diseaseChoices(
+      UUID campaign, UUID actor, List<View> candidates, long end) {
+    campaigns.requireDm(campaign, actor);
+    var result = new LinkedHashMap<UUID, List<DiseaseChoice>>();
+    for (var candidate : candidates)
+      result.put(candidate.id(), diseaseChoices(campaign, actor, candidate.id(), end));
+    return Map.copyOf(result);
+  }
+
+  private List<DiseaseChoice> diseaseChoices(UUID campaign, UUID actor, UUID character, long end) {
+    var content = campaigns.contentFor(campaign, actor);
+    return afflictions.forCharacter(campaign, character).values().stream()
+        .filter(
+            instance ->
+                instance.state()
+                        == com.github.sbadolankaur.rpg.engine.affliction.Affliction.State.ACTIVE
+                    && instance.timing().currentDc() != null
+                    && (instance.endsAt() == null || instance.endsAt() > end)
+                    && (instance.timing().applied() || instance.timing().due(end)))
+        .map(
+            instance ->
+                new DiseaseChoice(
+                    instance.id(),
+                    content.find("affliction", instance.definitionKey()).orElseThrow().name(),
+                    instance.timing().currentDc()))
+        .sorted(
+            java.util.Comparator.comparing(DiseaseChoice::name).thenComparing(DiseaseChoice::id))
+        .toList();
   }
 
   private Prepared prepare(UUID campaign, UUID actor, long start, RestInput input) {
@@ -211,6 +264,16 @@ public class CampaignRests implements CampaignTimeEffects {
                   studies.put(
                       character, party.studyItem(content, character, id, !input.interrupted())));
     }
+    if (!input.diseaseSaveIds().isEmpty()) {
+      var eligible =
+          preview.participants().stream()
+              .filter(row -> row.warnings().isEmpty())
+              .flatMap(row -> diseaseChoices(campaign, actor, row.id(), preview.end()).stream())
+              .map(DiseaseChoice::id)
+              .collect(java.util.stream.Collectors.toSet());
+      if (!eligible.containsAll(input.diseaseSaveIds()))
+        throw RestInput.invalid("diseaseSaveIds", "INCORRECT");
+    }
     return new Prepared(
         request,
         participants,
@@ -247,6 +310,7 @@ public class CampaignRests implements CampaignTimeEffects {
       var next = result.participants().get(characters.size() + i);
       npcChanged |= saveNpcClockEffects(old, next);
     }
+    var onset = environment.activateAfflictions(campaign, actor, result.end());
     var expiry = expireCampaign(campaign, result);
     result = expiry.result();
     var npcIds = new java.util.HashSet<>(expiry.npcIds());
@@ -264,13 +328,17 @@ public class CampaignRests implements CampaignTimeEffects {
             ended,
             "timeOfDaySeconds",
             GameClock.timeOfDay(result.end(), rules.startTimeOfDay()));
+    var otherEvents =
+        new ArrayList<>(
+            party.rechargeItems(
+                campaigns.contentFor(campaign, actor), characters, result.events(), random));
+    otherEvents.addAll(onset);
     return change(
         result,
         report,
         readValues(effective, List.of("startTimeOfDay", "dawnTime")),
         npcIds,
-        party.rechargeItems(
-            campaigns.contentFor(campaign, actor), characters, result.events(), random));
+        otherEvents);
   }
 
   private static Participant npcTimers(Entry npc) {
@@ -468,8 +536,19 @@ public class CampaignRests implements CampaignTimeEffects {
                         && recharge.seconds() == event.seconds())
             .forEach(ordered::add);
     }
+    int first = 0;
+    while (first < ordered.size() && !ordered.get(first).type().equals("ClockAdvanced")) first++;
+    int insertAt = Math.min(ordered.size(), first + 1);
+    for (var event : equipmentEvents) {
+      if (!event.type().equals("SceneEnvironmentEvent")) continue;
+      while (insertAt < ordered.size() && ordered.get(insertAt).seconds() < event.seconds())
+        insertAt++;
+      ordered.add(insertAt++, event);
+    }
     equipmentEvents.stream()
-        .filter(event -> !event.type().equals("ItemChargesRestored"))
+        .filter(
+            event ->
+                !List.of("ItemChargesRestored", "SceneEnvironmentEvent").contains(event.type()))
         .forEach(ordered::add);
     return new Change(result.end(), null, Audience.DM, Map.of(), report, reads, ordered);
   }

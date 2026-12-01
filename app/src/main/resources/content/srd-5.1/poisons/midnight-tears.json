@@ -1,0 +1,25 @@
+{
+  "kind": "poison",
+  "key": "srd-5.1:midnight-tears",
+  "name": "Midnight Tears",
+  "text": "A creature that ingests this poison suffers no effect until the stroke of midnight. If the poison has not been neutralized before then, the creature must succeed on a DC 17 Constitution saving throw, taking 31 (9d6) poison damage on a failed save, or half as much damage on a successful one.",
+  "delivery": "ingested",
+  "save": {
+    "ability": "con",
+    "dc": "17",
+    "onSuccess": "half"
+  },
+  "effects": [
+    {
+      "type": "damage",
+      "amount": "9d6",
+      "damageType": "poison"
+    }
+  ],
+  "duration": {
+    "kind": "INSTANT"
+  },
+  "onset": {
+    "kind": "next_midnight"
+  }
+}
