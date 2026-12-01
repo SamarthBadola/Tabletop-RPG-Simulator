@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Scene rolls')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip (skipTarget='scene')}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Scene rolls')}"></header>
+<main id="scene" class="page page--narrow page--stack" th:fragment="workspace">
+    <div class="page-heading"><h2 class="t-headline-small" th:text="${view.name}">Scene</h2></div>
+    <div th:replace="~{demo-encounter :: reaction}"></div>
+    <p class="t-body-medium muted" th:text="${view.ambientLight}"></p>
+    <p class="tag" th:if="${view.sunlit}">Sunlit</p>
+    <section class="card" id="light-overrides" th:unless="${view.subjects.isEmpty()}">
+        <h2 class="t-title-medium">Creature light</h2>
+        <form class="cmd" th:each="subject : ${view.subjects}" th:unless="${reaction != null}"
+              th:action="@{${commandPath + '/light-overrides'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <input type="hidden" name="characterId" th:value="${subject.id}">
+            <label><span th:text="${subject.name}"></span> <select name="light">
+                <option value="">Use scene light</option>
+                <option th:each="level : ${ {'BRIGHT', 'DIM', 'DARK'} }" th:value="${level}"
+                        th:text="${level}" th:selected="${view.lightOverrides.containsKey(subject.id) and view.lightOverrides.get(subject.id).name() == level}"></option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Set light</button>
+        </form>
+    </section>
+    <section class="card" id="hazards">
+        <h2 class="t-title-medium">Hazards</h2>
+        <p th:if="${hazards.placed.isEmpty()}">No hazards placed.</p>
+        <ul th:unless="${hazards.placed.isEmpty()}">
+            <li th:each="hazard : ${hazards.placed}">
+                <strong th:text="${hazard.name}"></strong>
+                <span th:text="${hazard.state}"></span>
+                <p th:unless="${hazard.passiveSuggestions.isEmpty()}"
+                   th:text="|Might notice: ${#strings.listJoin(hazard.passiveSuggestions, ', ')}|"></p>
+                <form class="cmd" th:if="${reaction == null}"
+                      th:action="@{${commandPath + '/hazard-checks'}}" method="post">
+                    <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                    <input type="hidden" name="hazardId" th:value="${hazard.id}">
+                    <label>Creature <select name="observerId">
+                        <option value="">Choose an observer</option>
+                        <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+                    </select></label>
+                    <th:block th:replace="~{demo-encounter :: hazard-check-fields}"></th:block>
+                </form>
+                <form class="cmd" th:if="${reaction == null and hazard.state.canFire()}"
+                      th:action="@{${commandPath + '/hazard-triggers'}}" method="post">
+                    <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                    <input type="hidden" name="hazardId" th:value="${hazard.id}">
+                    <label>Targets <select name="targetIds" multiple>
+                        <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+                    </select></label>
+                    <label><input type="checkbox" name="confirmTrigger" value="true"> Trigger conditions confirmed</label>
+                <button class="btn btn--tonal btn--sm" type="submit">Trigger hazard</button>
+                </form>
+            </li>
+        </ul>
+        <form class="cmd" th:if="${reaction == null and !hazards.choices.isEmpty()}"
+              th:action="@{${commandPath + '/hazards'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Hazard <select name="hazardKey" required>
+                <option th:each="choice : ${hazards.choices}" th:value="${choice.key}" th:text="${choice.name}"></option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Place hazard</button>
+        </form>
+    </section>
+    <section class="card" id="poison-controls" th:if="${reaction == null and !view.poisonDefinitions.isEmpty()}">
+        <h2 class="t-title-medium">Expose a creature to poison</h2>
+        <form class="cmd" th:action="@{${commandPath + '/poison-exposures'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: poison-fields (${view.poisonDefinitions})}"></th:block>
+        </form>
+    </section>
+    <section class="card" id="affliction-controls" th:if="${reaction == null and !view.afflictionDefinitions.isEmpty()}">
+        <h2 class="t-title-medium">Apply an affliction</h2>
+        <form class="cmd" th:action="@{${commandPath + '/afflictions'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Creature <select name="targetId" required>
+                <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+            </select></label>
+            <th:block th:replace="~{demo-encounter :: affliction-fields (${view.afflictionDefinitions}, ${view.afflictionTables})}"></th:block>
+            <button class="btn btn--tonal btn--sm" type="submit">Apply affliction</button>
+        </form>
+        <section th:each="subject : ${view.subjects}"
+                 th:unless="${view.afflictions.get(subject.id).isEmpty()}">
+            <h3 th:text="${subject.name}"></h3>
+            <th:block th:replace="~{demo-encounter :: affliction-changes (${subject.id}, ${view.afflictions.get(subject.id)})}"></th:block>
+        </section>
+    </section>
+    <section class="stack" th:unless="${reaction != null}">
+        <th:block th:each="caster : ${view.subjects}">
+            <form class="cmd card" th:each="item : ${caster.equipment}" th:if="${!item.spellKey.isEmpty() and item.slot != null}"
+                  th:action="@{${commandPath + '/spells'}}" method="post">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="casterId" th:value="${caster.id}">
+                <input type="hidden" name="spellKey" th:value="${item.spellKey}">
+                <input type="hidden" name="itemId" th:value="${item.id}">
+                <label>Cast at level <input type="number" name="slotLevel" min="1" max="9" value="1" required></label>
+                <label>Targets <select name="targetIds" required multiple>
+                    <option th:each="target : ${view.subjects}" th:value="${target.id}" th:text="${target.name}"></option>
+                </select></label>
+                <button class="btn btn--tonal btn--sm" type="submit" th:text="|${caster.name} casts from ${item.label}|"></button>
+            </form>
+        </th:block>
+        <form class="cmd card" th:each="caster : ${view.subjects}" th:unless="${caster.spells.isEmpty()}"
+              th:action="@{${commandPath + '/spells'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <input type="hidden" name="casterId" th:value="${caster.id}">
+            <fieldset>
+                <legend th:text="|Cast a spell as ${caster.name}|"></legend>
+                <label>Spell <select name="spellKey" required>
+                    <option th:each="spell : ${caster.spells}" th:value="${spell.key}" th:text="${spell.name}"></option>
+                </select></label>
+                <label>Slot level <input type="number" name="slotLevel" min="0" max="9"></label>
+                <fieldset>
+                    <legend>Targets</legend>
+                    <div th:each="target : ${view.subjects}">
+                        <label><input type="checkbox" name="targetIds" th:value="${target.id}">
+                            <span th:text="${target.name}"></span></label>
+                        <label>Distance (feet)<input type="number" min="0" max="1000"
+                            th:name="|targetDistanceFeet[${target.id}]|"></label>
+                        <label>Cover <select th:name="|targetCover[${target.id}]|">
+                            <option value="">None</option><option value="half">Half</option>
+                            <option value="three_quarters">Three-quarters</option><option value="total">Total</option>
+                        </select></label>
+                    </div>
+                </fieldset>
+                <label>Ailment to remove <select name="conditionKey">
+                    <option value="">Choose a condition</option>
+                    <optgroup th:each="target : ${view.subjects}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
+                        <option th:each="condition : ${target.conditions}"
+                                th:if="${#lists.contains({'srd-5.1:blinded', 'srd-5.1:deafened', 'srd-5.1:paralyzed', 'srd-5.1:poisoned'}, condition)}"
+                                th:value="${condition}" th:text="${condition.substring(8)}"></option>
+                    </optgroup>
+                </select></label>
+                <label>Effect to end <select name="effectId">
+                    <option value="">Choose an effect</option>
+                    <optgroup th:each="target : ${view.subjects}" th:label="${target.name}" th:attr="data-spell-target=${target.id}">
+                        <option th:each="effect : ${target.effects}" th:value="${effect.id}" th:text="${effect.name}"></option>
+                    </optgroup>
+                </select></label>
+                <label th:if="${caster.spells.?[key == 'srd-5.1:identify'].size() > 0}">Item for Identify
+                    <select name="identifyItemId">
+                        <option value="">Choose an item</option>
+                        <optgroup th:each="target : ${view.subjects}" th:label="${target.name}">
+                            <option th:each="item : ${target.equipment.?[unidentified]}" th:value="${item.id}" th:text="${item.label}"></option>
+                        </optgroup>
+                    </select>
+                </label>
+                <label th:unless="${caster.materials.isEmpty()}">Priced material
+                    <select name="materialItemId">
+                        <option value="">DM confirms the material</option>
+                        <option th:each="item : ${caster.materials}" th:value="${item.id}" th:text="${item.name}"></option>
+                    </select>
+                </label>
+                <button class="btn btn--tonal btn--sm" type="submit">Cast</button>
+            </fieldset>
+        </form>
+        <form class="cmd card" th:action="@{${commandPath + '/ability-checks'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Ability <select name="ability"><option th:each="ability : ${abilities}" th:text="${ability}"></option></select></label>
+            <label>Difficulty class <input name="dc" type="number" min="1" max="40"></label>
+            <label>Subjects <select name="subjectIds" multiple required>
+                <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+            </select></label>
+            <label>Skill <select name="skillKey"><option value="">None</option>
+                <option value="perception">Perception</option>
+            </select></label>
+            <label><input name="sightBased" type="checkbox" value="true"> Relies on sight (Wisdom (Perception))</label>
+            <label>Creature being perceived (optional) <select name="perceivedCharacterId">
+                <option value="">Use the check subject's light</option>
+                <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+            </select></label>
+            <label>Dim-light penalty <select name="lightModifier">
+                <option value="">Use the scene lighting</option><option value="ADD">Apply</option>
+                <option value="REMOVE">Ignore</option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Roll ability check</button>
+        </form>
+        <form class="cmd card" th:action="@{${commandPath + '/saving-throws'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Ability <select name="ability"><option th:each="ability : ${abilities}" th:text="${ability}"></option></select></label>
+            <label>Difficulty class <input name="dc" type="number" min="1" max="40" required></label>
+            <label>Targets <select name="targetIds" multiple required>
+                <option th:each="subject : ${view.subjects}" th:value="${subject.id}" th:text="${subject.name}"></option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Roll saving throw</button>
+        </form>
+    </section>
+    <section class="stack" id="result" th:if="${result != null and reaction == null}" aria-live="polite">
+        <h2>Result</h2>
+        <pre class="payload" th:text="${result.toPrettyString()}"></pre>
+    </section>
+    <section class="stack" th:unless="${view.spellResults.isEmpty()}">
+        <h2>Spell log</h2>
+        <ol><li th:each="cast : ${view.spellResults}">
+            <pre class="payload" th:text="${cast.toPrettyString()}"></pre>
+        </li></ol>
+    </section>
+</main>
+<script defer th:src="@{/js/spell-targets.js}"></script>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

@@ -1,26 +1,20 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Workspace · Tabletop RPG Simulator</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-</head>
+<head th:replace="~{fragments/shell :: head (pageTitle='Your workspace')}"></head>
 <body>
-<main class="panel panel-wide">
-    <p class="eyebrow">TABLETOP RPG SIMULATOR</p>
-    <h1>Your workspace</h1>
-    <p class="muted">Signed in as <strong th:text="${user.displayName}">Player</strong> (<span th:text="${user.username}">username</span>).</p>
-    <div class="notice success" th:if="${user.instanceAdmin}">
-        Instance administrator account is ready.
-    </div>
-    <section class="next-step">
-        <h2>Walking skeleton is running</h2>
-        <p>Authentication, database migrations, and health checks are connected. Campaign and encounter features will be added in later milestones.</p>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Your workspace')}"></header>
+<main id="main" class="page page--narrow page--stack">
+    <section class="card" aria-labelledby="hello">
+        <h2 id="hello" class="t-title-large">Welcome, <span th:text="${user.displayName}">Player</span></h2>
+        <p class="muted">Signed in as <strong th:text="${user.username}">username</strong>.</p>
+        <p class="banner banner--success" th:if="${user.instanceAdmin}">Instance administrator account is ready.</p>
+        <div class="btn-row">
+            <a class="btn" th:href="@{/campaigns}">Open my campaigns</a>
+            <a class="btn btn--tonal" th:href="@{/join}">Join with a code</a>
+        </div>
     </section>
-    <form th:action="@{/logout}" method="post">
-        <button class="secondary" type="submit">Sign out</button>
-    </form>
 </main>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
 </body>
 </html>

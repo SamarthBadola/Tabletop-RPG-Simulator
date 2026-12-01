@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Register')}"></head>
+<body class="auth-page">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<main id="main" class="auth">
+    <p class="auth__product">TTRPG DM Tool</p>
+    <section class="card card--dialog" aria-labelledby="register-title">
+        <h1 id="register-title" th:text="${firstAccount} ? 'Create the administrator account' : 'Create your account'">Create your account</h1>
+
+        <p class="banner" th:if="${firstAccount}">This is a new installation. The first account becomes the administrator and can create campaigns.</p>
+        <p class="banner banner--danger" role="alert" th:if="${validationCode}" th:attr="data-error-code=${validationCode}">Check the marked fields.</p>
+
+        <form class="field-group" th:action="@{/register}" th:object="${form}" method="post" novalidate>
+            <input type="hidden" th:field="*{formToken}">
+
+            <div th:unless="${firstAccount}">
+                <div class="field">
+                    <input id="inviteCode" name="inviteCode" maxlength="10" autocomplete="off" required
+                           th:value="*{inviteCode}" th:attr="aria-invalid=${#fields.hasErrors('inviteCode')} ? 'true'">
+                    <label for="inviteCode">Invite code</label>
+                </div>
+                <span class="support">The code your DM gave you. It works once.</span>
+            </div>
+
+            <div>
+                <div class="field">
+                    <input id="username" th:field="*{username}" autocomplete="username" minlength="3" maxlength="32" required
+                           th:attr="aria-invalid=${#fields.hasErrors('username')} ? 'true', aria-describedby='username-help'">
+                    <label for="username">Username</label>
+                </div>
+                <span class="support support--error" role="alert" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">Invalid username</span>
+                <span class="support" id="username-help">Letters, numbers and dashes. Other players see this name.</span>
+            </div>
+
+            <div>
+                <div class="field">
+                    <input id="password" name="password" type="password" autocomplete="new-password" required
+                           th:attr="aria-invalid=${#fields.hasErrors('password')} ? 'true', aria-describedby='password-help'">
+                    <label for="password">Password</label>
+                </div>
+                <span class="support support--error" role="alert" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Invalid password</span>
+                <span class="support" id="password-help">At least 10 characters. A long phrase works well.</span>
+            </div>
+
+            <button class="btn btn--block" type="submit" th:text="${firstAccount} ? 'Create administrator account' : 'Create account'">Create account</button>
+        </form>
+
+        <p class="auth__alt">Already have an account? <a class="btn btn--text btn--sm" th:href="@{/login}">Sign in</a></p>
+    </section>
+</main>
+</body>
+</html>

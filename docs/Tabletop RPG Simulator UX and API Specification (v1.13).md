@@ -603,6 +603,8 @@ Measured contrast. In Sky the lowest text pair is on surface variant on surface 
 
 Every screen in 4.3 has a frame in the Figma file "TTRPG DM Tool: UX screens (draft)", page "v2 Material 3", in the dark theme and in Sky. The Index page lists each frame with its screen id, its dark frame, its Sky frame and its milestone. This part holds the rules and the frames are examples of them. Where a frame and a rule differ, the rule wins and the frame is corrected.
 
+View model additions for the real templates (Step 12 frontend). Every view model carries `viewerName`, the signed-in person's username, which the account menu in the page header shows. The combatant view model of the encounter workspace carries `monster` (true for a creature from a stat block), so that the turn order draws a character as a circle and a monster as a rounded square (4.11). The sign-in page loads its stylesheet, font and script before anyone is signed in, so `/css`, `/js`, `/fonts` and `/vendor` are public static paths.
+
 | Item | What the frames show |
 | --- | --- |
 | Coverage | All 39 screens in 4.3 are drawn. Several have more than one frame for a state that matters: first run, empty list, invite code expired, localhost warning, a long and a short rest, and the prompt and sent forms of a player reaction. |

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<body>
+<!-- The action id and the expected version of a command (UXD-5), for pages whose model holds `ids` and `version`. -->
+<th:block th:fragment="envelope">
+    <input type="hidden" name="actionId" th:value="${ids.newActionId()}">
+    <input type="hidden" name="expectedVersion" th:value="${version}">
+</th:block>
+<!-- The same two fields for pages whose model holds `actionId` and `expectedVersion`. -->
+<th:block th:fragment="fields">
+    <input type="hidden" name="actionId" th:value="${actionId}">
+    <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
+</th:block>
+</body>
+</html>

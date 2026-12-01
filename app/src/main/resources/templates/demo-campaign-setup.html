@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Campaign setup')}"></head>
+<body>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='New campaign: ' + ${campaign.name}, ctx=${campaign}, cid=${campaign.id}, dm=${isDm != null ? isDm : true})}"></header>
+<main id="main" class="page page--center">
+    <section id="setup" class="card card--dialog setup" th:fragment="setup" aria-labelledby="setup-title">
+        <p class="t-label-large muted" th:text="|Step ${panel.setupStep} of 5|">Step 1 of 5</p>
+        <progress class="progress" max="5" th:value="${panel.setupStep}" th:attr="aria-label=|Step ${panel.setupStep} of 5|"></progress>
+        <h1 id="setup-title" class="t-headline-small" th:text="${row.definition.label}">Which rules does this campaign use?</h1>
+        <p class="muted" th:text="${row.definition.explanation}">Explanation</p>
+        <form class="stack" th:action="@{/campaigns/{id}/setup(id=${campaign.id})}" method="post">
+            <div th:replace="~{fragments/command :: envelope}"></div>
+            <input type="hidden" name="step" th:value="${panel.setupStep}">
+            <fieldset class="group stack stack--tight">
+                <legend class="visually-hidden" th:text="${row.definition.label}">Preset</legend>
+                <label class="option" th:each="option : ${row.definition.options}">
+                    <input type="radio" th:name="${row.definition.key}" th:value="${option.key}"
+                           th:checked="${option.key == row.text()}">
+                    <span class="option__label" th:text="${option.value}">Option</span>
+                </label>
+            </fieldset>
+            <p class="t-body-small muted">Every choice can be changed later in House rules.</p>
+            <div class="row row--between">
+                <button class="btn btn--text" th:if="${panel.setupStep == 1}" name="skip" value="true" type="submit">Use the defaults and decide later</button>
+                <span th:unless="${panel.setupStep == 1}"></span>
+                <button class="btn" type="submit">Next</button>
+            </div>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

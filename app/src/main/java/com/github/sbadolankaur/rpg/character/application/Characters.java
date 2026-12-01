@@ -40,12 +40,15 @@ import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -177,7 +180,44 @@ public class Characters {
         dm,
         CharacterSheets.SKILLS.keySet().stream().sorted().toList(),
         "srd-5.1:rogue".equals(form.classKey()),
-        CharacterSpellChoices.options(catalog.content(), form.classKey(), 1, List.of()));
+        CharacterSpellChoices.options(catalog.content(), form.classKey(), 1, List.of()),
+        form.classKey() == null
+            ? 0
+            : catalog
+                .require("class", form.classKey())
+                .object("proficiencies")
+                .object("skillChoice")
+                .number("count"),
+        form.speciesKey() == null ? 0 : speciesLanguages(catalog, form.speciesKey()),
+        backgroundLanguages(catalog),
+        styledClasses(catalog));
+  }
+
+  private static int speciesLanguages(CharacterCatalog catalog, String species) {
+    return catalog
+        .optional("ruleTable", species + "-languages")
+        .map(table -> table.rows("rows").getFirst().number("count"))
+        .orElse(0);
+  }
+
+  private static Map<String, Integer> backgroundLanguages(CharacterCatalog catalog) {
+    var counts = new LinkedHashMap<String, Integer>();
+    for (var background : catalog.choices("background")) {
+      counts.put(
+          background.key(),
+          catalog.require("background", background.key()).rows("languages").stream()
+              .mapToInt(row -> row.number("count"))
+              .sum());
+    }
+    return Collections.unmodifiableMap(counts);
+  }
+
+  private static Set<String> styledClasses(CharacterCatalog catalog) {
+    var keys = new LinkedHashSet<String>();
+    for (var choice : catalog.choices("class")) {
+      if (!startingStyles(catalog, choice.key()).isEmpty()) keys.add(choice.key());
+    }
+    return Collections.unmodifiableSet(keys);
   }
 
   public void validateCreation(UUID campaign, UUID actor, Creation form, Step through) {
@@ -350,7 +390,9 @@ public class Characters {
       if (styles.isEmpty()
           ? form.fightingStyleKey() != null
           : styles.stream().noneMatch(choice -> choice.key().equals(form.fightingStyleKey())))
-        throw invalid();
+        throw new CampaignException(
+            new CampaignException.FieldError(
+                "fightingStyleKey", form.fightingStyleKey() == null ? "REQUIRED" : "INCORRECT"));
     }
     if (through.ordinal() >= Step.ABILITIES.ordinal()) {
       var set = store.rolled(campaign, actor);
@@ -362,7 +404,7 @@ public class Characters {
             set.map(CharacterStore.Rolled::values).orElseGet(List::of),
             role == Role.DM);
       } catch (IllegalArgumentException invalid) {
-        throw invalid();
+        throw new CampaignException(new CampaignException.FieldError("abilityScores", "INCORRECT"));
       }
     }
     if (through.ordinal() >= Step.BACKGROUND.ordinal()) proficiencies(catalog, form, effective);
@@ -423,7 +465,10 @@ public class Characters {
                                     && ("skill".equals(entry.kind())
                                         || tools
                                             && "tool".equals(entry.kind())
-                                            && "thieves_tools".equals(key))))) throw invalid();
+                                            && "thieves_tools".equals(key)))))
+      throw new CampaignException(
+          new CampaignException.FieldError(
+              "expertiseChoices", choices.size() != count ? "OUT_OF_RANGE" : "INCORRECT"));
     return choices.stream()
         .map(key -> new CharacterStore.Proficiency("expertise", key, source))
         .toList();
@@ -1020,16 +1065,16 @@ public class Characters {
   }
 
   private static String name(String text) {
-    if (text == null) throw invalid();
+    if (text == null || text.isBlank())
+      throw new CampaignException(new CampaignException.FieldError("name", "REQUIRED"));
     String stripped = text.strip();
-    if (stripped.isEmpty()
-        || stripped.codePointCount(0, stripped.length()) > 80
+    if (stripped.codePointCount(0, stripped.length()) > 80
         || stripped
             .codePoints()
             .anyMatch(
                 code ->
                     Character.isISOControl(code) || Character.getType(code) == Character.FORMAT))
-      throw invalid();
+      throw new CampaignException(new CampaignException.FieldError("name", "INCORRECT"));
     return stripped;
   }
 
@@ -1067,7 +1112,26 @@ public class Characters {
       List<String> equipmentChoices,
       String name,
       List<String> expertiseChoices,
-      CharacterSpellChoices.Form spells) {}
+      CharacterSpellChoices.Form spells) {
+
+    /** The same choices with another fighting style, or none, for a class that takes no style. */
+    public Creation withFightingStyle(String key) {
+      return new Creation(
+          speciesKey,
+          classKey,
+          key,
+          abilityMethod,
+          abilityScores,
+          backgroundKey,
+          skillChoices,
+          skillReplacements,
+          languageChoices,
+          equipmentChoices,
+          name,
+          expertiseChoices,
+          spells);
+    }
+  }
 
   public record Wizard(
       List<Choice> species,
@@ -1082,7 +1146,11 @@ public class Characters {
       boolean dm,
       List<String> replacements,
       boolean rogueExpertise,
-      CharacterSpellChoices.Options spells) {}
+      CharacterSpellChoices.Options spells,
+      int skillCount,
+      int speciesLanguages,
+      Map<String, Integer> backgroundLanguages,
+      Set<String> styledClasses) {}
 
   public record Advancement(
       String classKey,

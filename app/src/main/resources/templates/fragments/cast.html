@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<body>
+<!-- Targets, an item for Identify and a priced material, shared by the ritual and the long cast. -->
+<th:block th:fragment="details">
+    <fieldset class="group card card--filled">
+        <legend class="t-title-small">Targets</legend>
+        <div class="stack" th:each="target : ${spells.targets}">
+            <label class="choice"><input type="checkbox" name="targetIds" th:value="${target.id}">
+                <span th:text="${target.name}">Target</span>
+            </label>
+            <div class="row row--nowrap">
+                <div class="field">
+                    <input th:id="'distance-' + ${target.id}" type="number" min="0" max="1000" th:name="|targetDistanceFeet[${target.id}]|">
+                    <label th:for="'distance-' + ${target.id}">Distance (feet)</label>
+                </div>
+                <div class="field">
+                    <select th:id="'cover-' + ${target.id}" th:name="|targetCover[${target.id}]|">
+                        <option value="">None</option><option value="half">Half</option>
+                        <option value="three_quarters">Three-quarters</option><option value="total">Total</option>
+                    </select>
+                    <label th:for="'cover-' + ${target.id}">Cover</label>
+                </div>
+            </div>
+        </div>
+    </fieldset>
+    <div class="field" th:unless="${spells.unidentified.isEmpty()}">
+        <select id="identifyItemId" name="identifyItemId">
+            <option value="">Choose an item</option>
+            <option th:each="stack : ${spells.unidentified}" th:value="${stack.id}" th:text="${stack.name}"></option>
+        </select>
+        <label for="identifyItemId">Item for Identify</label>
+    </div>
+    <div class="field" th:unless="${spells.materials.isEmpty()}">
+        <select id="materialItemId" name="materialItemId">
+            <option value="">DM confirms the material</option>
+            <option th:each="stack : ${spells.materials}" th:value="${stack.id}" th:text="${stack.name}"></option>
+        </select>
+        <label for="materialItemId">Priced material</label>
+    </div>
+</th:block>
+</body>
+</html>

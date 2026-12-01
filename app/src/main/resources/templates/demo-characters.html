@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle=${dm ? 'Party' : 'My characters'})}"></head>
+<body th:class="${dm} ? 'dm' : 'player'">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading=${campaign.name}, ctx=${campaign}, cid=${campaign.id}, dm=${dm})}"></header>
+<th:block th:unless="${dm}"><nav th:replace="~{fragments/shell :: player-nav (navActive='characters', cid=${campaign.id})}"></nav></th:block>
+<div th:class="${dm} ? 'shell'">
+    <th:block th:if="${dm}"><nav th:replace="~{fragments/shell :: rail (navActive='party', cid=${campaign.id})}"></nav></th:block>
+    <main id="main" th:class="${dm} ? 'page page--stack' : 'player-page stack'">
+        <div class="page-heading">
+            <h2 class="t-headline-small" th:text="${dm ? 'Party' : 'My characters'}">Characters</h2>
+            <a class="btn btn--outlined btn--sm" th:href="@{/campaigns/{id}/characters/new(id=${campaign.id})}">Create a character</a>
+        </div>
+        <section class="empty" th:if="${characters.isEmpty()}">
+            <p class="t-title-medium">No characters yet.</p>
+            <p class="muted">Create a character to take part in the campaign.</p>
+            <a class="btn" th:href="@{/campaigns/{id}/characters/new(id=${campaign.id})}">Create a character</a>
+        </section>
+        <ul class="list-grid" th:unless="${characters.isEmpty()}">
+            <li class="card" th:each="character : ${characters}">
+                <div class="row row--nowrap">
+                    <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(character.name, 0, 1))}">M</span>
+                    <h3 class="t-title-large grow" th:text="${character.name}">Character</h3>
+                </div>
+                <p class="t-body-large">
+                    <span th:each="entry, stat : ${character.classes}" th:text="|${stat.first ? 'Level ' : ' / '}${entry.level} ${entry.name}|">Level 5 Wizard</span><span th:text="|, ${character.species}|">, Human</span>
+                </p>
+                <p class="t-body-medium muted">
+                    <span class="num" th:text="|${character.currentHp} / ${character.maximumHp} hit points|">27 / 31 hit points</span><span th:if="${dm}" th:text="|, armor class ${character.armorClass}|">, armor class 15</span>
+                </p>
+                <meter class="hp" min="0" th:max="${character.maximumHp}" th:value="${character.currentHp}"
+                       th:classappend="${character.currentHp * 4 <= character.maximumHp} ? 'hp--low'"
+                       th:attr="aria-label=|${character.name} hit points|"></meter>
+                <div class="btn-row">
+                    <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{id}/characters/{pc}(id=${campaign.id},pc=${character.id})}">Open sheet</a>
+                </div>
+            </li>
+        </ul>
+    </main>
+</div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>
