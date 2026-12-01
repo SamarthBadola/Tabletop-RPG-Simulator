@@ -2327,6 +2327,25 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void voluntarilyEndingCalmEmotionsRestoresOnlyTheSuppressedSources() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 3, "calm-emotions");
+    forceCombatDice(19, 8, 2);
+    submitBout(bout, "/start");
+    UUID id = shortTermFear(bout, 420);
+    castCalmEmotions(bout);
+    assertThat(afflictionRow(id)).containsEntry("state", "SUPPRESSED");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/overrides", bout.id())
+                .param("kind", "end-concentration")
+                .param("combatantId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(afflictionRow(id)).containsEntry("state", "ACTIVE");
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:frightened");
+  }
+
+  @Test
   void calmEmotionsNeverRestoresAnAfflictionThatEndsDuringSuppression() throws Exception {
     var bout = combatFixture(false);
     makeCaster(bout.left(), "bard", 3, "calm-emotions");
@@ -2443,6 +2462,153 @@ class ApplicationFlowIT {
     assertThat(combatant(bout, bout.first()).conditions())
         .contains("srd-5.1:poisoned")
         .doesNotContain("srd-5.1:unconscious");
+  }
+
+  @Test
+  void burntOthurFumesRepeatsOnTheVictimsTurnsUntilThreeSuccessfulSaves() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 20, 2, 1, 1, 1, 2, 3, 20, 20, 20);
+    submitBout(bout, "/start");
+    int hp = fighterHp(bout.left());
+    mockMvc.perform(poison(bout, "srd-5.1:burnt-othur-fumes")).andExpect(status().isOk());
+    assertThat(fighterHp(bout.left())).isEqualTo(hp);
+    var application = poison(bout, "srd-5.1:burnt-othur-fumes");
+    UUID instance = poisonId(application);
+    assertThat(poisonId(application)).isEqualTo(instance);
+    assertThat(afflictionRow(instance))
+        .containsEntry("state", "ACTIVE")
+        .containsEntry("progress", 0L);
+    assertThat(fighterHp(bout.left())).isEqualTo(hp - 3);
+    endFixtureTurn(bout);
+    assertThat(fighterHp(bout.left())).isEqualTo(hp - 3);
+    endFixtureTurn(bout);
+    assertThat(fighterHp(bout.left())).isEqualTo(hp - 6);
+    for (int successes = 1; successes <= 3; successes++) {
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+      assertThat(afflictionRow(instance)).containsEntry("progress", (long) successes);
+    }
+    assertThat(afflictionRow(instance)).containsEntry("state", "ENDED");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(8)).nextInt(20);
+  }
+
+  @Test
+  void dmCanRepeatATurnBasedPoisonInASceneAndReplayDoesNotRollAgain() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    forceCombatDice(2, 1, 1, 1, 20);
+    UUID instance =
+        poisonId(
+            action(scene + "/poison-exposures", "combat-dm", bout.campaign(), bout.dm())
+                .header("HX-Request", "true")
+                .param("targetId", bout.left().toString())
+                .param("poisonKey", "srd-5.1:burnt-othur-fumes")
+                .param("source", "Inhaled"));
+    mockMvc
+        .perform(
+            action(scene + "/affliction-changes", "combat-one", bout.campaign(), bout.dm())
+                .param("targetId", bout.left().toString())
+                .param("afflictionId", instance.toString())
+                .param("operation", "REPEAT_POISON"))
+        .andExpect(status().isForbidden());
+    var repeat =
+        action(scene + "/affliction-changes", "combat-dm", bout.campaign(), bout.dm())
+            .header("HX-Request", "true")
+            .param("targetId", bout.left().toString())
+            .param("afflictionId", instance.toString())
+            .param("operation", "REPEAT_POISON");
+    mockMvc.perform(repeat).andExpect(status().isOk());
+    mockMvc.perform(repeat).andExpect(status().isOk());
+    assertThat(afflictionRow(instance)).containsEntry("progress", 1L);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(2)).nextInt(20);
+  }
+
+  @Test
+  void paleTinctureRepeatsAcrossEveryIntervalInAClockJumpAndLongRest() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 2, 1, 2, 1, 20, 20, 20, 20, 20, 20, 20);
+    submitBout(bout, "/start");
+    int hp = fighterHp(bout.left());
+    UUID instance = poisonId(poison(bout, "srd-5.1:pale-tincture"));
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:poisoned");
+    submitBout(bout, "/end");
+    advanceEnvironmentClock(bout, 72, ClockUnit.HOURS);
+    assertThat(afflictionRow(instance))
+        .containsEntry("progress", 2L)
+        .containsEntry("next_repeat_at_clock", 345_600L);
+    assertThat(fighterHp(bout.left())).isEqualTo(hp - 2);
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/rests",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("kind", "long")
+                .param("durationMinutes", "7200")
+                .param("confirmWarnings", "true")
+                .param("participantIds", bout.left().toString()))
+        .andExpect(status().isOk());
+    assertThat(afflictionRow(instance))
+        .containsEntry("progress", 7L)
+        .containsEntry("state", "ENDED")
+        .containsEntry("ended_at_clock", 691_200L);
+    assertThat(fighterHp(bout.left())).isEqualTo(hp);
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT game_time_seconds FROM campaign_event
+        WHERE campaign_id = ? AND payload->>'eventType' = 'PoisonSaveRepeated'
+          AND (payload->'data')->>'afflictionId' = ?
+        ORDER BY game_time_seconds
+        """,
+                Long.class,
+                bout.campaign(),
+                instance.toString()))
+        .containsExactly(
+            86_400L, 172_800L, 259_200L, 345_600L, 432_000L, 518_400L, 604_800L, 691_200L);
+    // A further pulse cannot reroll a poison that has already ended.
+    advanceEnvironmentClock(bout, 24, ClockUnit.HOURS);
+    org.mockito.Mockito.verify(combatDice, org.mockito.Mockito.times(11)).nextInt(20);
+  }
+
+  @Test
+  void drowPoisonFailsByFiveExactlyAndShakingEndsOnlyItsUnconsciousness() throws Exception {
+    var bout = combatFixture(false);
+    // The fighter adds +2 Constitution save proficiency and no ability modifier.
+    jdbcTemplate.update(
+        "UPDATE pc_ability SET score = 10 WHERE player_character_id = ? AND ability = 'CON'",
+        bout.left());
+    forceCombatDice(19, 8, 7, 6);
+    submitBout(bout, "/start");
+    UUID mild = poisonId(poison(bout, "srd-5.1:drow-poison"));
+    assertThat(combatant(bout, bout.first()).conditions())
+        .contains("srd-5.1:poisoned")
+        .doesNotContain("srd-5.1:unconscious");
+    UUID severe = poisonId(poison(bout, "srd-5.1:drow-poison"));
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:unconscious");
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/wake-ups", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("targetId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions())
+        .contains("srd-5.1:poisoned")
+        .doesNotContain("srd-5.1:unconscious");
+    assertThat(afflictionRow(mild)).containsEntry("state", "ACTIVE");
+    assertThat(afflictionRow(severe)).containsEntry("state", "ACTIVE");
+  }
+
+  private UUID poisonId(MockHttpServletRequestBuilder application) throws Exception {
+    return UUID.fromString(
+        result(mockMvc.perform(application).andExpect(status().isOk()).andReturn())
+            .path("poison")
+            .path("afflictionId")
+            .asString());
   }
 
   @Test
@@ -2663,7 +2829,8 @@ class ApplicationFlowIT {
   private Map<String, Object> afflictionRow(UUID instance) {
     return jdbcTemplate.queryForMap(
         """
-        SELECT state, progress, current_dc, activation_applied, activation_at_clock, ended_at_clock
+        SELECT state, progress, current_dc, activation_applied, activation_at_clock, ended_at_clock,
+               next_repeat_at_clock
         FROM affliction WHERE id = ?
         """,
         instance);
@@ -2741,6 +2908,27 @@ class ApplicationFlowIT {
                 Integer.class,
                 instance.toString()))
         .isOne();
+  }
+
+  @Test
+  void manualClockAdvanceEntersChokingWithoutSpendingAnyTurns() throws Exception {
+    var bout = combatFixture(false);
+    jdbcTemplate.update(
+        "UPDATE pc_ability SET score = 8 WHERE player_character_id = ? AND ability = 'CON'",
+        bout.left());
+    forceCombatDice(19, 8);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/breath-changes", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("breath", "HOLD"))
+        .andExpect(status().isSeeOther());
+    advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+    var breath = combatant(bout, bout.first()).breath();
+    assertThat(breath.state().name()).isEqualTo("CHOKING");
+    assertThat(breath.roundsLeft()).isOne();
+    assertThat(breath.suffocating()).isFalse();
   }
 
   @Test

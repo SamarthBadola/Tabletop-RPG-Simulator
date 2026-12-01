@@ -201,6 +201,7 @@ public final class CombatAfflictions {
     DISABLE_TOGGLE,
     CURE_REMOVE_CURSE,
     CURE_DISPEL_EVIL,
+    REPEAT_POISON,
     END
   }
 
@@ -216,6 +217,10 @@ public final class CombatAfflictions {
     if (!context.entries.containsKey(request.targetId())) throw invalid("targetId", "INCORRECT");
     var before = context.afflictions(request.targetId()).get(request.afflictionId());
     if (before == null) throw invalid("afflictionId", "INCORRECT");
+    if (request.operation() == ChangeKind.REPEAT_POISON) {
+      CombatPoisons.repeatInScene(context, request.targetId(), before);
+      return;
+    }
     if (request.operation() == ChangeKind.CURE_REMOVE_CURSE
         || request.operation() == ChangeKind.CURE_DISPEL_EVIL) {
       if (!SpellRemedies.active(before, context.seconds)
@@ -277,6 +282,12 @@ public final class CombatAfflictions {
   }
 
   static boolean saveSucceeds(Context context, UUID creature, Ability ability, int dc) {
+    return savingThrow(context, creature, ability, dc).succeeded();
+  }
+
+  record Save(boolean succeeded, Integer total) {}
+
+  static Save savingThrow(Context context, UUID creature, Ability ability, int dc) {
     var save =
         new CombatActions.Check(
             null,
@@ -292,8 +303,10 @@ public final class CombatAfflictions {
             false,
             false,
             null);
-    return Boolean.TRUE.equals(
-        CombatActions.resolveCheck(context, save, true).getFirst().get("success"));
+    var outcome = CombatActions.resolveCheck(context, save, true).getFirst();
+    var roll = (com.github.sbadolankaur.rpg.engine.dice.RollResult) outcome.get("roll");
+    return new Save(
+        Boolean.TRUE.equals(outcome.get("success")), roll == null ? null : roll.total());
   }
 
   static List<String> penalties(Context context, UUID target, RollKind roll, Ability ability) {

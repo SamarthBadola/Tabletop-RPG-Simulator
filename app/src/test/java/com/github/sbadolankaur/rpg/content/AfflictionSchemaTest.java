@@ -21,6 +21,7 @@ class AfflictionSchemaTest {
     for (var invalid :
         List.of(
             new Invalid("afflictions/practice-paranoia.json", "DISADVANTAGE", "ADVANTAGE"),
+            new Invalid("afflictions/practice-paranoia.json", "\"check\"", "\"damage\""),
             new Invalid("afflictions/practice-paralysis.json", "AFTER_DAMAGE_TAKEN", "ON_CAST"))) {
       var changed = new HashMap<>(files);
       String fixture = new String(files.get(invalid.file()), StandardCharsets.UTF_8);
@@ -73,6 +74,19 @@ class AfflictionSchemaTest {
     for (var invalid :
         List.of(
             new Invalid("poisons/midnight-tears.json", "next_midnight", "sunrise"),
+            new Invalid("poisons/burnt-othur-fumes.json", "PERMANENT", "UNTIL_DISPELLED"),
+            new Invalid(
+                "poisons/burnt-othur-fumes.json",
+                "\"endsAfterSuccesses\": 3",
+                "\"endsAfterSuccesses\": 0"),
+            new Invalid("poisons/pale-tincture.json", "\"unit\": \"hours\"", "\"unit\": \"weeks\""),
+            new Invalid(
+                "poisons/burnt-othur-fumes.json",
+                "\"amount\": \"1d6\"",
+                "\"amount\": \"1d6\", \"surprise\": 42"),
+            new Invalid("poisons/drow-poison.json", "\"margin\": 5", "\"margin\": 0"),
+            new Invalid(
+                "poisons/drow-poison.json", "\"type\": \"condition\"", "\"type\": \"unknown\""),
             new Invalid("hazards/poison-darts.json", "\"count\": 4", "\"count\": 0"),
             new Invalid("hazards/poison-darts.json", "random_in_area", "all_in_area"),
             new Invalid(

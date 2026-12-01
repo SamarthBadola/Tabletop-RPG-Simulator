@@ -119,7 +119,9 @@ public class Encounters {
                           .toList(),
                       creature.resources(),
                       creature.features(),
-                      SpellConditions.canWake(creature),
+                      SpellConditions.canWake(creature)
+                          || CombatPoisons.canShake(
+                              creature, afflictions.forCombatant(entry.id()).values()),
                       SpellConditions.canEscapeWeb(creature),
                       creature.vitals().effects().stream()
                           .anyMatch(
@@ -962,6 +964,7 @@ public class Encounters {
     CombatEffects.expire(context, next.id(), Boundary.START);
     context.dm("TurnStarted", Map.of("combatantId", next.id()));
     CombatEnvironment.startTurn(context, next.id());
+    CombatPoisons.repeatAtStartOfTurn(context, next.id());
     ThrownItems.atTurnStart(context, next.id());
     SpellConditions.startTurn(context, next.id());
     MonsterTraits.startOfTurn(context, next.id());

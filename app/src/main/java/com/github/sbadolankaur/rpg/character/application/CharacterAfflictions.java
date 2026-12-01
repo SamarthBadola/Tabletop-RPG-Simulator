@@ -21,5 +21,6 @@ public interface CharacterAfflictions {
       String note,
       Long activationAt,
       Integer currentDc,
-      boolean offersManualSpellCure) {}
+      boolean offersManualSpellCure,
+      boolean offersManualPoisonRepeat) {}
 }

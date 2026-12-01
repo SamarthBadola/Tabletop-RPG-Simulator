@@ -702,7 +702,7 @@
         <section th:each="creature : ${fight.combatants}"
                  th:if="${fight.afflictions.containsKey(creature.id) and !fight.afflictions.get(creature.id).isEmpty()}">
             <h3 th:text="${creature.name}"></h3>
-            <th:block th:replace="~{demo-encounter :: affliction-changes (${creature.id}, ${fight.afflictions.get(creature.id)})}"></th:block>
+            <th:block th:replace="~{demo-encounter :: affliction-changes (${creature.id}, ${fight.afflictions.get(creature.id)}, false)}"></th:block>
         </section>
     </section>
     <section class="card" id="poison-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.poisonDefinitions.isEmpty()}">
@@ -972,7 +972,7 @@
         <label>Source <input name="source" maxlength="120" required></label>
         <button class="btn btn--tonal btn--sm" type="submit">Resolve exposure</button>
     </th:block>
-    <th:block th:fragment="affliction-changes(target, entries)">
+    <th:block th:fragment="affliction-changes(target, entries, scene)">
         <article th:each="affliction : ${entries}">
             <h4 th:text="${affliction.name}"></h4>
             <p th:if="${affliction.activationAt != null}"
@@ -998,6 +998,8 @@
                     <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="CURE_REMOVE_CURSE">Confirm Remove Curse cure</button>
                     <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="CURE_DISPEL_EVIL">Confirm Dispel Evil and Good cure</button>
                 </th:block>
+                <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="REPEAT_POISON"
+                        th:if="${scene and affliction.offersManualPoisonRepeat}">Roll the poison save</button>
                 <button class="btn btn--tonal btn--sm" type="submit" name="operation" value="END">End affliction</button>
             </form>
         </article>

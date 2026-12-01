@@ -108,7 +108,6 @@ public final class AfflictionDefinitions {
       case "attack" -> RollKind.ATTACK;
       case "save" -> RollKind.SAVING_THROW;
       case "check" -> RollKind.ABILITY_CHECK;
-      case "damage" -> RollKind.DAMAGE;
       case "initiative" -> RollKind.INITIATIVE;
       case "death_save" -> RollKind.DEATH_SAVE;
       default -> throw new IllegalArgumentException("Unknown affliction roll kind " + key);

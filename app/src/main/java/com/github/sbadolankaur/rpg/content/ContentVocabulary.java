@@ -474,7 +474,9 @@ final class ContentVocabulary {
           String pointer = located.pointer();
           if (!node.isObject()) return;
           boolean part = pointer.matches("^/parts/[0-9]+$");
-          if (!part && !pointer.matches(".*/effects/[0-9]+$")) return;
+          boolean poisonRepeat =
+              draft.kind() == ContentKind.POISON && pointer.matches("^/repeat/onFail/[0-9]+$");
+          if (!part && !poisonRepeat && !pointer.matches(".*/effects/[0-9]+$")) return;
           String name = node.path("type").asString("");
           Entry entry = (part ? PARTS : EFFECTS).get(name);
           if (entry == null) {

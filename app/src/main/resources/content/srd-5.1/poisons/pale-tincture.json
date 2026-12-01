@@ -21,8 +21,24 @@
     }
   ],
   "duration": {
-    "kind": "CLOCK",
-    "amount": "7",
-    "seconds": 86400
-  }
+    "kind": "PERMANENT"
+  },
+  "repeat": {
+    "every": {
+      "kind": "interval",
+      "amount": 24,
+      "unit": "hours"
+    },
+    "endsAfterSuccesses": 7,
+    "onFail": [
+      {
+        "type": "damage",
+        "amount": "1d6",
+        "damageType": "poison"
+      }
+    ]
+  },
+  "notes": [
+    "Until this poison ends, damage caused by it cannot be healed. The DM tracks that damage separately."
+  ]
 }

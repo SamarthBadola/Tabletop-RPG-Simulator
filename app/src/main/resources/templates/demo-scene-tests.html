@@ -86,7 +86,7 @@
         <section th:each="subject : ${view.subjects}"
                  th:unless="${view.afflictions.get(subject.id).isEmpty()}">
             <h3 th:text="${subject.name}"></h3>
-            <th:block th:replace="~{demo-encounter :: affliction-changes (${subject.id}, ${view.afflictions.get(subject.id)})}"></th:block>
+            <th:block th:replace="~{demo-encounter :: affliction-changes (${subject.id}, ${view.afflictions.get(subject.id)}, true)}"></th:block>
         </section>
     </section>
     <section class="stack" th:unless="${reaction != null}">

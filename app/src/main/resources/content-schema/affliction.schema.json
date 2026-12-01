@@ -225,7 +225,7 @@
             "type": "object",
             "properties": {
               "rollKind": {
-                "$ref": "vocabulary.json#/$defs/rollKind",
+                "enum": ["attack", "save", "check", "initiative", "death_save"],
                 "x-visibility": "dm"
               },
               "ability": {

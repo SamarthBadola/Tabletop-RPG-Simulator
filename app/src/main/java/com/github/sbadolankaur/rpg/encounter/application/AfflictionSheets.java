@@ -57,7 +57,7 @@ class AfflictionSheets implements CharacterAfflictions {
                     instance.id(),
                     definition.name(),
                     String.valueOf(definition.fields().getOrDefault("text", "")),
-                    AfflictionDefinitions.flags(definition).stream()
+                    flags(definition, dm).stream()
                         .filter(flag -> !flag.equals(definition.fields().get("text")))
                         .toList(),
                     instance.timeLeft(seconds),
@@ -68,7 +68,21 @@ class AfflictionSheets implements CharacterAfflictions {
                     instance.details().note(),
                     dm && !instance.timing().applied() ? instance.timing().activationAt() : null,
                     dm ? instance.timing().currentDc() : null,
-                    dm && instance.kind().name().startsWith("MADNESS_")))
+                    dm && instance.kind().name().startsWith("MADNESS_"),
+                    dm
+                        && instance.timing().applied()
+                        && instance.state() == Affliction.State.ACTIVE
+                        && instance.timing().currentDc() != null
+                        && CombatPoisons.startOfTurnRepeat(definition)))
         .orElse(null);
+  }
+
+  private static List<String> flags(
+      com.github.sbadolankaur.rpg.engine.content.Definition definition, boolean dm) {
+    if (dm
+        && definition.kind().equals("poison")
+        && definition.fields().get("notes") instanceof List<?> notes)
+      return notes.stream().map(String.class::cast).toList();
+    return AfflictionDefinitions.flags(definition);
   }
 }

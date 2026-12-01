@@ -29,6 +29,104 @@
           "minItems": 1,
           "x-visibility": "dm"
         },
+        "repeat": {
+          "type": "object",
+          "properties": {
+            "every": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "start_of_turn",
+                      "x-visibility": "dm"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false,
+                  "x-visibility": "dm"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "interval",
+                      "x-visibility": "dm"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647,
+                      "x-visibility": "dm"
+                    },
+                    "unit": {
+                      "enum": [
+                        "minutes",
+                        "hours",
+                        "days"
+                      ],
+                      "x-visibility": "dm"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "amount",
+                    "unit"
+                  ],
+                  "additionalProperties": false,
+                  "x-visibility": "dm"
+                }
+              ],
+              "x-visibility": "dm"
+            },
+            "endsAfterSuccesses": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "x-visibility": "dm"
+            },
+            "onFail": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/effect"
+              },
+              "x-visibility": "dm"
+            }
+          },
+          "required": [
+            "every",
+            "endsAfterSuccesses",
+            "onFail"
+          ],
+          "additionalProperties": false,
+          "x-visibility": "dm"
+        },
+        "severeFail": {
+          "type": "object",
+          "properties": {
+            "margin": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "x-visibility": "dm"
+            },
+            "effects": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/effect"
+              },
+              "x-visibility": "dm"
+            }
+          },
+          "required": [
+            "margin",
+            "effects"
+          ],
+          "additionalProperties": false,
+          "x-visibility": "dm"
+        },
         "onset": {
           "$ref": "common.schema.json#/$defs/delay",
           "x-visibility": "dm"
@@ -58,5 +156,12 @@
       ]
     }
   ],
+  "dependentSchemas": {
+    "repeat": {
+      "properties": {
+        "duration": {"properties": {"kind": {"const": "PERMANENT"}}}
+      }
+    }
+  },
   "unevaluatedProperties": false
 }

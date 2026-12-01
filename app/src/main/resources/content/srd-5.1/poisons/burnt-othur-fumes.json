@@ -17,6 +17,19 @@
     }
   ],
   "duration": {
-    "kind": "INSTANT"
+    "kind": "PERMANENT"
+  },
+  "repeat": {
+    "every": {
+      "kind": "start_of_turn"
+    },
+    "endsAfterSuccesses": 3,
+    "onFail": [
+      {
+        "type": "damage",
+        "amount": "1d6",
+        "damageType": "poison"
+      }
+    ]
   }
 }

@@ -82,9 +82,13 @@ public record Affliction(
   }
 
   public record Timing(
-      Long activationAt, boolean applied, Integer currentDc, Long suppressedUntil) {
+      Long activationAt,
+      boolean applied,
+      Integer currentDc,
+      Long suppressedUntil,
+      Long nextRepeatAt) {
     public Timing(Long activationAt, boolean applied, Integer currentDc) {
-      this(activationAt, applied, currentDc, null);
+      this(activationAt, applied, currentDc, null, null);
     }
 
     static final Timing IMMEDIATE = new Timing(null, true, null);
@@ -101,15 +105,19 @@ public record Affliction(
     }
 
     public Timing activated() {
-      return new Timing(activationAt, true, currentDc, suppressedUntil);
+      return new Timing(activationAt, true, currentDc, suppressedUntil, nextRepeatAt);
     }
 
     public Timing dc(int next) {
-      return new Timing(activationAt, applied, next, suppressedUntil);
+      return new Timing(activationAt, applied, next, suppressedUntil, nextRepeatAt);
     }
 
     public Timing suppression(Long until) {
-      return new Timing(activationAt, applied, currentDc, until);
+      return new Timing(activationAt, applied, currentDc, until, nextRepeatAt);
+    }
+
+    public Timing repeatAt(Long deadline) {
+      return new Timing(activationAt, applied, currentDc, suppressedUntil, deadline);
     }
   }
 
@@ -133,6 +141,14 @@ public record Affliction(
     if (startedAt < 0 || progress < 0) {
       throw new IllegalArgumentException("A time and a progress are not negative");
     }
+  }
+
+  public Long nextDeadline() {
+    return switch (state) {
+      case ENDED -> null;
+      case SUPPRESSED -> timing.suppressedUntil();
+      case ACTIVE -> timing.applied() ? timing.nextRepeatAt() : timing.activationAt();
+    };
   }
 
   public boolean canLayOnHandsCure(long now) {

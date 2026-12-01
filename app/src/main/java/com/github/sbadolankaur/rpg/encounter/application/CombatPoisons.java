@@ -23,6 +23,7 @@ import com.github.sbadolankaur.rpg.engine.kernel.Delay;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -106,14 +107,21 @@ public final class CombatPoisons {
         CombatSpellcasting.formula(
             context, definition.name() + " DC", targetId, text(save, "dc"), Map.of());
     var delivery = PoisonDelivery.valueOf(text(fields, "delivery").toUpperCase(Locale.ROOT));
-    var effects = ((List<?>) fields.get("effects")).stream().map(CombatPoisons::effect).toList();
+    var effects = new ArrayList<PoisonEffect>();
+    effectRows(fields.get("effects")).stream().map(CombatPoisons::effect).forEach(effects::add);
     var onSuccess = "half".equals(text(save, "onSuccess")) ? OnSuccess.HALF : OnSuccess.NONE;
-    boolean saved =
-        CombatAfflictions.saveSucceeds(
-            context, targetId, Ability.valueOf(ability.toUpperCase(Locale.ROOT)), dc);
+    var rolled = CombatAfflictions.savingThrow(context, targetId, ability(ability), dc);
+    boolean saved = rolled.succeeded();
+    var severe = object(fields.get("severeFail"));
+    if (!saved
+        && rolled.total() != null
+        && !severe.isEmpty()
+        && (long) dc - rolled.total() >= ((Number) severe.get("margin")).longValue())
+      effectRows(severe.get("effects")).stream().map(CombatPoisons::effect).forEach(effects::add);
     boolean lasting = effects.stream().anyMatch(effect -> effect instanceof PoisonEffect.Condition);
     // A successful save leaves no condition, so the duration receives no roll in that case.
-    long duration = lasting ? saved ? 1L : duration(context, targetId, fields) : 0L;
+    Long duration = 0L;
+    if (lasting) duration = saved ? Long.valueOf(1L) : duration(context, targetId, fields);
     UUID id = instance.id();
     var poison =
         new PoisonDefinition(
@@ -137,7 +145,8 @@ public final class CombatPoisons {
             CombatSpellcasting.environmentalDamage(
                 context, targetId, damage.damageType(), damage.amount());
         case PoisonOutcome.ConditionApplied condition -> {
-          if (!target.immunities().contains(condition.instance().key())) {
+          if (alive(context, targetId)
+              && !target.immunities().contains(condition.instance().key())) {
             CombatEffects.add(context, context.creature(targetId), condition.instance());
             result.put("afflictionId", id);
           }
@@ -146,9 +155,18 @@ public final class CombatPoisons {
         case PoisonOutcome.TimerSet ignored -> throw new IllegalStateException("Unexpected timer");
       }
     }
-    boolean applied = result.containsKey("afflictionId");
-    Long endsAt = applied ? Math.addExact(context.seconds, duration) : null;
-    var after = instance.advance(instance.timing().activated(), 0, endsAt);
+    var repeat = object(fields.get("repeat"));
+    boolean repeats = !saved && !repeat.isEmpty() && alive(context, targetId);
+    boolean applied = repeats || result.containsKey("afflictionId");
+    Long endsAt =
+        applied && !repeats && duration != null ? Math.addExact(context.seconds, duration) : null;
+    var timing = instance.timing().activated();
+    if (repeats) {
+      var every = object(repeat.get("every"));
+      timing = timing.dc(dc).repeatAt(nextRepeat(context.seconds, every));
+      result.put("afflictionId", id);
+    }
+    var after = instance.advance(timing, 0, endsAt);
     if (source == null) {
       context.affliction(
           targetId,
@@ -159,6 +177,163 @@ public final class CombatPoisons {
     }
     context.dm(source == null ? "PoisonActivated" : "PoisonExposed", result);
     context.result("poison", result);
+  }
+
+  static void repeatAtStartOfTurn(Context context, UUID target) {
+    for (var instance : activePoisons(context, target)) {
+      if (!alive(context, target)) return;
+      var definition = context.content.find("poison", instance.definitionKey()).orElse(null);
+      if (definition != null && startOfTurnRepeat(definition))
+        repeat(context, target, instance, definition);
+    }
+  }
+
+  static void repeatInScene(Context context, UUID target, Affliction instance) {
+    var definition = context.content.find("poison", instance.definitionKey()).orElse(null);
+    if (!context.scene
+        || !alive(context, target)
+        || definition == null
+        || !startOfTurnRepeat(definition)
+        || !activePoisons(context, target).contains(instance))
+      throw invalid("afflictionId", "INCORRECT");
+    repeat(context, target, instance, definition);
+  }
+
+  static boolean startOfTurnRepeat(Definition definition) {
+    return "start_of_turn"
+        .equals(text(object(object(definition.fields().get("repeat")).get("every")), "kind"));
+  }
+
+  static void repeatOnClock(Context context, UUID target, Affliction instance) {
+    var definition = context.content.find("poison", instance.definitionKey()).orElseThrow();
+    repeat(context, target, instance, definition);
+  }
+
+  private static void repeat(
+      Context context, UUID target, Affliction instance, Definition definition) {
+    var repeat = object(definition.fields().get("repeat"));
+    var save = object(definition.fields().get("save"));
+    int dc = instance.timing().currentDc();
+    var rolled = CombatAfflictions.savingThrow(context, target, ability(text(save, "ability")), dc);
+    final int successes =
+        rolled.succeeded() ? Math.incrementExact(instance.progress()) : instance.progress();
+    boolean ends = successes >= ((Number) repeat.get("endsAfterSuccesses")).intValue();
+    var timing =
+        instance
+            .timing()
+            .repeatAt(ends ? null : nextRepeat(context.seconds, object(repeat.get("every"))));
+    var next = instance.advance(timing, successes, instance.endsAt());
+    context.disableUndo();
+    context.affliction(target, ends ? next.ended(context.seconds, "RESISTED") : next);
+    var result =
+        Map.of(
+            "targetId",
+            target,
+            "afflictionId",
+            instance.id(),
+            "saveSucceeded",
+            rolled.succeeded(),
+            "successes",
+            successes,
+            "ended",
+            ends);
+    context.dm("PoisonSaveRepeated", result);
+    context.result("poisonRepeat", result);
+    if (ends) {
+      CombatEffects.removeAfflictionEffects(context, context.creature(target), instance.id());
+      context.dm(
+          "AfflictionEnded",
+          Map.of("targetId", target, "afflictionId", instance.id(), "reason", "RESISTED"));
+    } else if (!rolled.succeeded()) {
+      for (var data : effectRows(repeat.get("onFail"))) {
+        if (!alive(context, target)) break;
+        switch (effect(data)) {
+          case PoisonEffect.Damage damage ->
+              CombatSpellcasting.environmentalDamage(
+                  context,
+                  target,
+                  damage.damageType(),
+                  CombatSpellcasting.formula(
+                      context, definition.name() + " damage", target, damage.roll(), Map.of()));
+          case PoisonEffect.Condition condition ->
+              CombatEffects.add(
+                  context,
+                  context.creature(target),
+                  new com.github.sbadolankaur.rpg.engine.combat.ConditionInstance(
+                      condition.condition(),
+                      instance.id(),
+                      com.github.sbadolankaur.rpg.engine.combat.ConditionInstance.End
+                          .untilDispelled()));
+        }
+      }
+    }
+  }
+
+  private static Ability ability(String key) {
+    return Ability.valueOf(key.toUpperCase(Locale.ROOT));
+  }
+
+  private static boolean alive(Context context, UUID target) {
+    return context.creature(target).vitals().health().state()
+        != com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD;
+  }
+
+  private static Long nextRepeat(long now, Map<?, ?> every) {
+    if (!"interval".equals(text(every, "kind"))) return null;
+    long unit =
+        switch (text(every, "unit")) {
+          case "minutes" -> 60L;
+          case "hours" -> 3_600L;
+          case "days" -> com.github.sbadolankaur.rpg.engine.kernel.GameClock.SECONDS_PER_DAY;
+          default -> throw new IllegalStateException("Unvalidated poison interval");
+        };
+    return Math.addExact(now, Math.multiplyExact(unit, ((Number) every.get("amount")).longValue()));
+  }
+
+  static boolean canShake(
+      CombatRoster.Creature target, java.util.Collection<Affliction> instances) {
+    return !shakeable(target, instances).isEmpty();
+  }
+
+  static boolean shake(Context context, UUID target) {
+    var current = context.creature(target);
+    var ids = shakeable(current, activePoisons(context, target));
+    for (UUID source : ids) {
+      CombatEffects.remove(context, context.creature(target), "srd-5.1:unconscious", source);
+      context.dm(
+          "PoisonConditionEnded",
+          Map.of(
+              "targetId",
+              target,
+              "afflictionId",
+              source,
+              "condition",
+              "srd-5.1:unconscious",
+              "reason",
+              "SHAKEN"));
+    }
+    return !ids.isEmpty();
+  }
+
+  private static List<UUID> shakeable(
+      CombatRoster.Creature creature, java.util.Collection<Affliction> instances) {
+    // The SRD allows shaking a victim awake for these two poisons.
+    return instances.stream()
+        .filter(Affliction::live)
+        .filter(
+            instance ->
+                List.of("srd-5.1:drow-poison", "srd-5.1:essence-of-ether")
+                    .contains(instance.definitionKey()))
+        .map(Affliction::id)
+        .filter(
+            id ->
+                creature.vitals().effects().stream()
+                    .anyMatch(
+                        condition ->
+                            id.equals(condition.source())
+                                && "srd-5.1:unconscious".equals(condition.key())))
+        .sorted()
+        .toList();
   }
 
   static void afterDamage(Context context, UUID target) {
@@ -228,16 +403,26 @@ public final class CombatPoisons {
   private static List<Map<?, ?>> conditions(Context context, Affliction instance) {
     var definition = context.content.find("poison", instance.definitionKey()).orElse(null);
     if (definition == null) return List.of();
-    return ((List<?>) definition.fields().get("effects"))
-        .stream()
-            .map(com.github.sbadolankaur.rpg.engine.spell.SpellDefinition::object)
-            .filter(effect -> "condition".equals(effect.get("type")))
-            .toList();
+    var base = effectRows(definition.fields().get("effects"));
+    var severe = effectRows(object(definition.fields().get("severeFail")).get("effects"));
+    return java.util.stream.Stream.concat(base.stream(), severe.stream())
+        .filter(effect -> "condition".equals(effect.get("type")))
+        .toList();
   }
 
-  private static long duration(Context context, UUID target, Map<?, ?> fields) {
+  private static List<Map<?, ?>> effectRows(Object value) {
+    return value instanceof List<?> rows
+        ? rows.stream()
+            .map(com.github.sbadolankaur.rpg.engine.spell.SpellDefinition::object)
+            .toList()
+        : List.of();
+  }
+
+  private static Long duration(Context context, UUID target, Map<?, ?> fields) {
     var duration = object(fields.get("duration"));
-    if (!"CLOCK".equals(text(duration, "kind"))) throw invalid("poisonKey", "INCORRECT");
+    String kind = text(duration, "kind");
+    if (List.of("UNTIL_DISPELLED", "PERMANENT").contains(kind)) return null;
+    if (!"CLOCK".equals(kind)) throw invalid("poisonKey", "INCORRECT");
     int amount =
         CombatSpellcasting.formula(
             context, "Poison duration", target, text(duration, "amount"), Map.of());

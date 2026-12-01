@@ -51,10 +51,11 @@ public final class Poisons {
         }
         case PoisonEffect.Condition condition -> {
           if (!success) {
-            long end = Math.addExact(now, poison.durationSeconds());
-            var instance =
-                new ConditionInstance(
-                    condition.condition(), exposure, ConditionInstance.End.clock(end));
+            var end =
+                poison.durationSeconds() == null
+                    ? ConditionInstance.End.untilDispelled()
+                    : ConditionInstance.End.clock(Math.addExact(now, poison.durationSeconds()));
+            var instance = new ConditionInstance(condition.condition(), exposure, end);
             outcomes.add(new PoisonOutcome.ConditionApplied(creature, instance));
           }
         }

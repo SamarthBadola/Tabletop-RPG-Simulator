@@ -313,11 +313,14 @@ final class SpellConditions {
   static void shake(Context context, UUID helper, UUID target) {
     context.canAct(helper);
     var creature = CombatActions.target(context, target);
-    if (helper.equals(target) || !canWake(creature))
+    if (helper.equals(target)
+        || !canWake(creature)
+            && !CombatPoisons.canShake(creature, context.afflictions(target).values()))
       throw CombatSpellcasting.invalid("targetId", "INCORRECT");
     CombatActions.spend(context, com.github.sbadolankaur.rpg.engine.combat.TurnBudget::action);
-    removeTriggered(context, target, SpellConditions::canShake);
-    context.dm("SpellEffectEnded", Map.of("targetId", target, "reason", "SHAKEN"));
+    if (removeTriggered(context, target, SpellConditions::canShake))
+      context.dm("SpellEffectEnded", Map.of("targetId", target, "reason", "SHAKEN"));
+    CombatPoisons.shake(context, target);
   }
 
   static void escapeWeb(Context context, UUID actor) {

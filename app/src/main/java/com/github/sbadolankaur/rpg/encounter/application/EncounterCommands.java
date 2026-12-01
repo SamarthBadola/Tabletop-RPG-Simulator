@@ -217,11 +217,23 @@ public class EncounterCommands {
       UUID campaign, UUID actor, UUID encounter, long seconds) {
     var table = store.find(campaign, encounter, true).orElseThrow();
     var entries = store.entries(encounter);
-    boolean holding = entries.stream().anyMatch(entry -> entry.present()
-        && entry.breath().state() == com.github.sbadolankaur.rpg.engine.affliction.Breath.State.HOLDING);
+    boolean holding =
+        entries.stream()
+            .anyMatch(
+                entry ->
+                    entry.present()
+                        && entry.breath().state()
+                            == com.github.sbadolankaur.rpg.engine.affliction.Breath.State.HOLDING);
     if (!holding) return List.of();
-    var context = new Context(table, actor, seconds, table.version(),
-        settings.effective(campaign, actor), roster.content(campaign, actor), entries);
+    var context =
+        new Context(
+            table,
+            actor,
+            seconds,
+            table.version(),
+            settings.effective(campaign, actor),
+            roster.content(campaign, actor),
+            entries);
     CombatEnvironment.advanceBreath(context);
     return context.events.stream().map(EncounterCommands::environmentAudit).toList();
   }
@@ -1323,20 +1335,24 @@ public class EncounterCommands {
         SpellAfflictions.reconcile(this, target);
         return;
       }
-      if (!instance.timing().due(seconds)
-          || instance.endsAt() != null && instance.endsAt() <= instance.timing().activationAt())
-        return;
+      Long deadline = instance.nextDeadline();
+      if (deadline == null
+          || deadline > seconds
+          || instance.endsAt() != null && instance.endsAt() <= deadline) return;
       long end = seconds;
       UUID action = rootActionId;
-      seconds = instance.timing().activationAt();
-      rootActionId = instance.id();
+      seconds = deadline;
+      rootActionId =
+          UUID.nameUUIDFromBytes(
+              (instance.id() + "/" + deadline).getBytes(java.nio.charset.StandardCharsets.UTF_8));
       try {
         if (!entries.get(target).present()
             || creature(target).vitals().health().state()
                 == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) {
           affliction(target, instance.ended(seconds, "TARGET_DEAD"));
         } else if (instance.kind() == Affliction.Kind.POISON) {
-          CombatPoisons.activate(this, target, instance);
+          if (instance.timing().applied()) CombatPoisons.repeatOnClock(this, target, instance);
+          else CombatPoisons.activate(this, target, instance);
         } else if (instance.kind() == Affliction.Kind.DISEASE) {
           CombatDiseases.activate(this, target, instance);
         }
@@ -1347,8 +1363,13 @@ public class EncounterCommands {
     }
 
     private void activateDue() {
+      record Due(Context owner, UUID target, Affliction instance, long deadline) {}
       var due = afflictions.activatingInCampaign(table.campaign(), seconds);
-      var detached = new HashMap<UUID, Context>();
+      var pending =
+          new java.util.PriorityQueue<Due>(
+              java.util.Comparator.comparingLong(Due::deadline)
+                  .thenComparing(row -> row.instance().id()));
+      Context outside = null;
       for (var row : due) {
         UUID target = row.target();
         if (row.encounter() == null && !scene) {
@@ -1362,20 +1383,32 @@ public class EncounterCommands {
           continue;
         }
         if (target != null && entries.containsKey(target)) {
-          disableUndo();
-          activate(target, row.instance());
+          pending.add(new Due(this, target, row.instance(), row.instance().nextDeadline()));
         } else if (row.encounter() == null) {
-          disableUndo();
-          var outside =
-              detached.computeIfAbsent(
-                  table.campaign(), id -> clockScene(id, actor, seconds, effective, content, due));
-          outside.stage = stage;
-          int before = outside.events.size();
-          outside.activate(row.target(), row.instance());
-          events.addAll(outside.events.subList(before, outside.events.size()));
+          if (outside == null) {
+            outside = clockScene(table.campaign(), actor, seconds, effective, content, due);
+            outside.stage = stage;
+          }
+          pending.add(
+              new Due(outside, row.target(), row.instance(), row.instance().nextDeadline()));
         }
       }
-      if (stage) detached.values().forEach(outside -> write(outside::flush));
+      while (!pending.isEmpty()) {
+        var work = pending.remove();
+        var owner = work.owner();
+        var current = owner.afflictions(work.target()).get(work.instance().id());
+        if (current == null || !java.util.Objects.equals(current.nextDeadline(), work.deadline()))
+          continue;
+        disableUndo();
+        int before = owner.events.size();
+        owner.activate(work.target(), current);
+        if (owner != this) events.addAll(owner.events.subList(before, owner.events.size()));
+        var next = owner.afflictions(work.target()).get(current.id());
+        Long nextDeadline = next.nextDeadline();
+        if (nextDeadline != null && nextDeadline > work.deadline() && nextDeadline <= seconds)
+          pending.add(new Due(owner, work.target(), next, nextDeadline));
+      }
+      if (stage && outside != null) write(outside::flush);
     }
 
     void addAffliction(UUID target, String source, Affliction affliction) {

@@ -19,5 +19,15 @@
     "kind": "CLOCK",
     "amount": "1",
     "seconds": 3600
+  },
+  "severeFail": {
+    "margin": 5,
+    "effects": [
+      {
+        "type": "condition",
+        "condition": "srd-5.1:unconscious",
+        "endsOn": "damage"
+      }
+    ]
   }
 }
