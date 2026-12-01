@@ -49,7 +49,7 @@ The initial full image build took approximately **197.8 seconds**. This is a col
 - [Decision Log and Progress Tracker v1.35](docs/Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md)
 - [Content Schema Specification v1.2](docs/Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md)
 - [Grid and Pathfinder Specification v0.4 (draft)](docs/Tabletop%20RPG%20Simulator%20Grid%20and%20Pathfinder%20Specification%20%28v0.4%29.md)
-- [UX and API Specification v1.5](docs/Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification%20%28v1.5%29.md)
+- [UX and API Specification v1.18](docs/Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md)
 - [AI handoff and Step 2 contract review](docs/AI-HANDOFF.md)
 - [Repository governance](docs/REPOSITORY-GOVERNANCE.md)
 
