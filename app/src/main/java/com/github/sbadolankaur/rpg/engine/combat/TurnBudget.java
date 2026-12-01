@@ -1,5 +1,7 @@
 package com.github.sbadolankaur.rpg.engine.combat;
 
+import static com.github.sbadolankaur.rpg.engine.grid.DistanceMetric.COST_PER_FOOT;
+
 /** Remaining turn resources. Movement is tracked as spent so modifiers can change the allowance. */
 public record TurnBudget(
     int actions,
@@ -12,9 +14,17 @@ public record TurnBudget(
     boolean mainHandLightAttack,
     boolean actionSurged,
     java.util.Set<java.util.UUID> sneakAttackUsed,
-    Boolean hasteActionSpent) {
+    Boolean hasteActionSpent,
+    Integer movementRemainder,
+    Integer diagonalParity) {
   public TurnBudget {
     if (hasteActionSpent == null) hasteActionSpent = false;
+    if (movementRemainder == null) movementRemainder = 0;
+    if (diagonalParity == null) diagonalParity = 0;
+    if (movementRemainder < 0
+        || movementRemainder >= COST_PER_FOOT
+        || diagonalParity < 0
+        || diagonalParity > 1) throw new IllegalArgumentException("Invalid scaled movement state");
     sneakAttackUsed =
         sneakAttackUsed == null
             ? java.util.Set.of()
@@ -22,7 +32,8 @@ public record TurnBudget(
   }
 
   public static TurnBudget start() {
-    return new TurnBudget(1, 0, true, true, 0, 0, false, false, false, java.util.Set.of(), false);
+    return new TurnBudget(
+        1, 0, true, true, 0, 0, false, false, false, java.util.Set.of(), false, 0, 0);
   }
 
   public TurnBudget hasteAction(boolean attackWithLightWeapon, boolean dash, boolean disengage) {
@@ -38,7 +49,9 @@ public record TurnBudget(
         mainHandLightAttack || attackWithLightWeapon,
         actionSurged,
         sneakAttackUsed,
-        true);
+        true,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget attack(int attacksPerAction, boolean lightMainHand) {
@@ -56,7 +69,9 @@ public record TurnBudget(
         mainHandLightAttack || lightMainHand,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget offHand() {
@@ -73,7 +88,9 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget action() {
@@ -89,7 +106,9 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget sneakAttack(java.util.UUID attacker) {
@@ -108,7 +127,9 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         used,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget surge() {
@@ -124,7 +145,9 @@ public record TurnBudget(
         mainHandLightAttack,
         true,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget bonusAction() {
@@ -140,7 +163,9 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget dash() {
@@ -160,7 +185,9 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget disengage() {
@@ -180,7 +207,9 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget refreshInteraction() {
@@ -195,7 +224,9 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public TurnBudget interact(boolean usesAction) {
@@ -211,28 +242,48 @@ public record TurnBudget(
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        movementRemainder,
+        diagonalParity);
   }
 
   public int movementRemaining(int speed) {
-    return Math.max(0, Math.multiplyExact(speed, 1 + dashes) - movementSpent);
+    return movementRemainingScaled(speed) / COST_PER_FOOT;
+  }
+
+  public int movementRemainingScaled(int speed) {
+    int allowance = Math.multiplyExact(Math.multiplyExact(speed, 1 + dashes), COST_PER_FOOT);
+    return Math.max(0, allowance - movementSpentScaled());
+  }
+
+  public int movementSpentScaled() {
+    return Math.addExact(Math.multiplyExact(movementSpent, COST_PER_FOOT), movementRemainder);
   }
 
   public TurnBudget move(int cost, int speed) {
     if (cost < 0 || cost > movementRemaining(speed))
       throw new IllegalStateException("No movement left");
+    return moveScaled(Math.multiplyExact(cost, COST_PER_FOOT), speed, diagonalParity);
+  }
+
+  public TurnBudget moveScaled(int cost, int speed, int nextParity) {
+    if (cost < 0 || cost > movementRemainingScaled(speed))
+      throw new IllegalStateException("No movement left");
+    int spent = Math.addExact(movementSpentScaled(), cost);
     return new TurnBudget(
         actions,
         attacksLeft,
         bonusAvailable,
         interactionAvailable,
-        movementSpent + cost,
+        spent / COST_PER_FOOT,
         dashes,
         disengaged,
         mainHandLightAttack,
         actionSurged,
         sneakAttackUsed,
-        hasteActionSpent);
+        hasteActionSpent,
+        spent % COST_PER_FOOT,
+        nextParity);
   }
 
   public static int movementCost(int feet, boolean difficult, boolean crawling, boolean squeezing) {
