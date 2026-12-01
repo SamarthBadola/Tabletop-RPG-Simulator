@@ -7,7 +7,7 @@
     "shape": "cube",
     "size": 5
   },
-  "trigger": "STEP_ON",
+  "trigger": "ACTION",
   "visibility": "hidden",
   "detection": {
     "check": "investigation",

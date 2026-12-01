@@ -333,6 +333,38 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/light-overrides")
+  Object lightOverride(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var raw = form.optional("light");
+    if (raw == null)
+      throw new CampaignException(new CampaignException.FieldError("light", "REQUIRED"));
+    com.github.sbadolankaur.rpg.engine.light.LightLevel light;
+    try {
+      light =
+          "AMBIENT".equals(raw)
+              ? null
+              : com.github.sbadolankaur.rpg.engine.light.LightLevel.valueOf(raw);
+    } catch (IllegalArgumentException invalid) {
+      throw new CampaignException(new CampaignException.FieldError("light", "INCORRECT"));
+    }
+    var result =
+        encounters.lightOverride(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.LightOverride(form.spellChoiceId("targetId"), light));
+    return updated(campaign, id, actor, request, model, result, "workspace");
+  }
+
   @PostMapping("/{id}/breath-changes")
   Object changeBreath(
       @PathVariable UUID campaign,
@@ -799,7 +831,12 @@ class EncounterController {
             form.envelope(),
             striking
                 ? new CombatSpellcasting.Support(
-                    null, null, target, form.integer("amount"), form.optional("damageType"))
+                    null,
+                    null,
+                    target,
+                    form.integer("amount"),
+                    form.optional("damageType"),
+                    form.optionalFlag("underwater"))
                 : new CombatSpellcasting.Support(form.uuid("actorId"), target)),
         "workspace");
   }
@@ -1307,7 +1344,8 @@ class EncounterController {
                 form.flag("requiresHearing"),
                 form.flag("fearSourceVisible"),
                 form.optionalFlag("bonusAction"),
-                form.optional("sense")));
+                form.optional("sense"),
+                form.optional("lightModifier")));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 

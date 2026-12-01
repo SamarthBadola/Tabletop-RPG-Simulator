@@ -91,6 +91,7 @@ public final class HazardResolver {
         case HazardEffect.Save save -> {
           var reached = new ArrayList<Share>();
           for (var share : shares) {
+            if (!rolls.canSave(share.creature())) continue;
             boolean success = rolls.saveSucceeds(share.creature(), save.ability(), save.dc());
             outcomes.accept(
                 new HazardOutcome.SaveRolled(share.creature(), save.ability(), save.dc(), success));

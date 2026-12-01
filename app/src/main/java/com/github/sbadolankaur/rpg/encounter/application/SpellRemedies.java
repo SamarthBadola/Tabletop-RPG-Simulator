@@ -48,7 +48,9 @@ final class SpellRemedies {
   static void validate(
       Context context, CombatSpellcasting.Cast cast, List<Map<?, ?>> effects, List<UUID> targets) {
     var choice = choice(effects);
-    requireChoice(choice, cast.conditionKey(), cast.effectId());
+    var cure = SpellAfflictions.cureEffect(effects);
+    if (cure.isEmpty()) requireChoice(choice, cast.conditionKey(), cast.effectId());
+    else SpellAfflictions.validateCure(context, cast, cure, targets);
     if (!choice.isEmpty()) {
       if (targets.size() != 1) throw invalid("targetIds", "OUT_OF_RANGE");
       UUID target = targets.getFirst();

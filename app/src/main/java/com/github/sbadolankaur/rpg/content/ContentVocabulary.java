@@ -272,6 +272,20 @@ final class ContentVocabulary {
               "distanceFeet":{"type":"integer","minimum":0}}}
             """,
             node -> new StartFallEffect(node.path("distanceFeet").asInt())));
+    for (String name : List.of("ends_affliction", "suppress_affliction")) {
+      entries.put(
+          name,
+          new Entry(
+              """
+          {"type":"object","additionalProperties":false,"required":["type","kinds"],
+           "properties":{"type":{"const":"%s"},
+             "kinds":{"type":"array","minItems":1,"uniqueItems":true,"items":{
+               "enum":["MADNESS_SHORT","MADNESS_LONG","MADNESS_INDEFINITE","DISEASE","POISON"]}},
+             "dmJudged":{"type":"boolean"}}}
+          """
+                  .formatted(name),
+              node -> Boolean.TRUE));
+    }
     return Map.copyOf(entries);
   }
 

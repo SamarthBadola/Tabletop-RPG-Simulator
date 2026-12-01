@@ -161,6 +161,80 @@ public final class CombatPoisons {
     context.result("poison", result);
   }
 
+  static void afterDamage(Context context, UUID target) {
+    for (var instance : activePoisons(context, target)) {
+      var existing = context.creature(target).vitals().effects();
+      for (var effect : conditions(context, instance)) {
+        String condition = text(effect, "condition");
+        if (!"damage".equals(text(effect, "endsOn"))
+            || existing.stream()
+                .noneMatch(
+                    current ->
+                        instance.id().equals(current.source()) && condition.equals(current.key())))
+          continue;
+        CombatEffects.remove(context, context.creature(target), condition, instance.id());
+        context.dm(
+            "PoisonConditionEnded",
+            Map.of(
+                "targetId",
+                target,
+                "afflictionId",
+                instance.id(),
+                "condition",
+                condition,
+                "reason",
+                "DAMAGED"));
+      }
+    }
+  }
+
+  static void repeatAtEndOfTurn(Context context, UUID target) {
+    if (context.creature(target).vitals().health().state()
+        == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) return;
+    for (var instance : activePoisons(context, target)) {
+      boolean repeat =
+          conditions(context, instance).stream()
+              .anyMatch(effect -> "end_turn".equals(text(effect, "repeatSave")));
+      if (!repeat) continue;
+      var definition = context.content.find("poison", instance.definitionKey()).orElseThrow();
+      var save = object(definition.fields().get("save"));
+      int dc =
+          CombatSpellcasting.formula(
+              context, definition.name() + " DC", target, text(save, "dc"), Map.of());
+      var ability = Ability.valueOf(text(save, "ability").toUpperCase(Locale.ROOT));
+      boolean saved = CombatAfflictions.saveSucceeds(context, target, ability, dc);
+      context.dm(
+          "PoisonSaveRepeated",
+          Map.of("targetId", target, "afflictionId", instance.id(), "saveSucceeded", saved));
+      if (!saved) continue;
+      context.disableUndo();
+      context.affliction(target, instance.ended(context.seconds, "RESISTED"));
+      CombatEffects.removeAfflictionEffects(context, context.creature(target), instance.id());
+    }
+  }
+
+  private static List<Affliction> activePoisons(Context context, UUID target) {
+    return context.afflictions(target).values().stream()
+        .filter(
+            instance ->
+                instance.kind() == Affliction.Kind.POISON
+                    && instance.state() == Affliction.State.ACTIVE
+                    && instance.timing().applied()
+                    && (instance.endsAt() == null || instance.endsAt() > context.seconds))
+        .sorted(java.util.Comparator.comparing(Affliction::id))
+        .toList();
+  }
+
+  private static List<Map<?, ?>> conditions(Context context, Affliction instance) {
+    var definition = context.content.find("poison", instance.definitionKey()).orElse(null);
+    if (definition == null) return List.of();
+    return ((List<?>) definition.fields().get("effects"))
+        .stream()
+            .map(com.github.sbadolankaur.rpg.engine.spell.SpellDefinition::object)
+            .filter(effect -> "condition".equals(effect.get("type")))
+            .toList();
+  }
+
   private static long duration(Context context, UUID target, Map<?, ?> fields) {
     var duration = object(fields.get("duration"));
     if (!"CLOCK".equals(text(duration, "kind"))) throw invalid("poisonKey", "INCORRECT");

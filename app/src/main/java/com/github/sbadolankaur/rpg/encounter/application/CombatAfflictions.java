@@ -199,6 +199,8 @@ public final class CombatAfflictions {
   public enum ChangeKind {
     ENABLE_TOGGLE,
     DISABLE_TOGGLE,
+    CURE_REMOVE_CURSE,
+    CURE_DISPEL_EVIL,
     END
   }
 
@@ -214,6 +216,33 @@ public final class CombatAfflictions {
     if (!context.entries.containsKey(request.targetId())) throw invalid("targetId", "INCORRECT");
     var before = context.afflictions(request.targetId()).get(request.afflictionId());
     if (before == null) throw invalid("afflictionId", "INCORRECT");
+    if (request.operation() == ChangeKind.CURE_REMOVE_CURSE
+        || request.operation() == ChangeKind.CURE_DISPEL_EVIL) {
+      if (!SpellRemedies.active(before, context.seconds)
+          || !before.kind().name().startsWith("MADNESS_"))
+        throw invalid("afflictionId", "INCORRECT");
+      String spell =
+          request.operation() == ChangeKind.CURE_REMOVE_CURSE
+              ? "srd-5.1:remove-curse"
+              : "srd-5.1:dispel-evil-and-good";
+      context.disableUndo();
+      context.affliction(request.targetId(), before.cure(context.seconds));
+      CombatEffects.removeAfflictionEffects(
+          context, context.creature(request.targetId()), before.id());
+      var details =
+          Map.of(
+              "targetId",
+              request.targetId(),
+              "afflictionId",
+              before.id(),
+              "reason",
+              Affliction.CURED,
+              "spellKey",
+              spell);
+      context.dm("AfflictionEnded", details);
+      context.result("affliction", details);
+      return;
+    }
     if (request.operation() == ChangeKind.END) {
       if (!before.live()) return;
       var ended = Afflictions.endByDm(before, context.seconds);

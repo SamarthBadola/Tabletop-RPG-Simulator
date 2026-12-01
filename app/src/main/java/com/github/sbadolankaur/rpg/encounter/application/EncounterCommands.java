@@ -85,6 +85,7 @@ public class EncounterCommands {
   private final MeterRegistry metrics;
   private final AfflictionStore afflictions;
   private final HazardStore hazards;
+  private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
 
   EncounterCommands(
       Campaigns campaigns,
@@ -101,7 +102,8 @@ public class EncounterCommands {
       ContentPacks contentPacks,
       MeterRegistry metrics,
       AfflictionStore afflictions,
-      HazardStore hazards) {
+      HazardStore hazards,
+      com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -117,6 +119,7 @@ public class EncounterCommands {
     this.metrics = metrics;
     this.afflictions = afflictions;
     this.hazards = hazards;
+    this.scenes = scenes;
   }
 
   CampaignCommands.Change startSceneSpell(
@@ -208,6 +211,19 @@ public class EncounterCommands {
               null));
     }
     return entries;
+  }
+
+  public List<CampaignCommands.Event> advanceBreath(
+      UUID campaign, UUID actor, UUID encounter, long seconds) {
+    var table = store.find(campaign, encounter, true).orElseThrow();
+    var entries = store.entries(encounter);
+    boolean holding = entries.stream().anyMatch(entry -> entry.present()
+        && entry.breath().state() == com.github.sbadolankaur.rpg.engine.affliction.Breath.State.HOLDING);
+    if (!holding) return List.of();
+    var context = new Context(table, actor, seconds, table.version(),
+        settings.effective(campaign, actor), roster.content(campaign, actor), entries);
+    CombatEnvironment.advanceBreath(context);
+    return context.events.stream().map(EncounterCommands::environmentAudit).toList();
   }
 
   /** Called by campaign clock commands while holding the campaign lock. */
@@ -1235,6 +1251,30 @@ public class EncounterCommands {
           entry, vitals, pendingResources.getOrDefault(id, profile.resources()));
     }
 
+    com.github.sbadolankaur.rpg.engine.vision.Obscurement obscurement(UUID combatant) {
+      var entry = entries.get(combatant);
+      var level = entry.lightOverride();
+      if (level == null) {
+        var active = scenes.currentScene(table.campaign(), false).orElse(null);
+        if (active == null) level = com.github.sbadolankaur.rpg.engine.light.LightLevel.BRIGHT;
+        else {
+          var override =
+              entry.character() == null
+                  ? null
+                  : scenes.lightOverrides(active.id()).get(entry.character());
+          level =
+              override == null
+                  ? active.lighting().ambient()
+                  : override.override(active.sunlit()).level();
+        }
+      }
+      return switch (level) {
+        case BRIGHT -> com.github.sbadolankaur.rpg.engine.vision.Obscurement.NONE;
+        case DIM -> com.github.sbadolankaur.rpg.engine.vision.Obscurement.LIGHT;
+        case DARKNESS -> com.github.sbadolankaur.rpg.engine.vision.Obscurement.HEAVY;
+      };
+    }
+
     String creatureType(Creature creature) {
       String monster = creature.entry().monster();
       return monster == null
@@ -1278,14 +1318,22 @@ public class EncounterCommands {
 
     void activate(UUID target, Affliction candidate) {
       var instance = afflictions(target).get(candidate.id());
-      if (instance == null || !instance.live() || !instance.timing().due(seconds)) return;
+      if (instance == null || !instance.live()) return;
+      if (instance.state() == Affliction.State.SUPPRESSED) {
+        SpellAfflictions.reconcile(this, target);
+        return;
+      }
+      if (!instance.timing().due(seconds)
+          || instance.endsAt() != null && instance.endsAt() <= instance.timing().activationAt())
+        return;
       long end = seconds;
       UUID action = rootActionId;
       seconds = instance.timing().activationAt();
       rootActionId = instance.id();
       try {
-        if (creature(target).vitals().health().state()
-            == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) {
+        if (!entries.get(target).present()
+            || creature(target).vitals().health().state()
+                == com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD) {
           affliction(target, instance.ended(seconds, "TARGET_DEAD"));
         } else if (instance.kind() == Affliction.Kind.POISON) {
           CombatPoisons.activate(this, target, instance);
@@ -1306,7 +1354,7 @@ public class EncounterCommands {
         if (row.encounter() == null && !scene) {
           target =
               entries.values().stream()
-                  .filter(entry -> row.target().equals(entry.character()))
+                  .filter(entry -> entry.present() && row.target().equals(entry.character()))
                   .map(Entry::id)
                   .findFirst()
                   .orElse(null);
@@ -1620,7 +1668,7 @@ public class EncounterCommands {
       dmAt(type, seconds, data);
     }
 
-    private void dmAt(String type, long at, Map<String, ?> data) {
+    void dmAt(String type, long at, Map<String, ?> data) {
       events.add(new PendingEvent(type, "DM", null, data, at, table.round()));
     }
 

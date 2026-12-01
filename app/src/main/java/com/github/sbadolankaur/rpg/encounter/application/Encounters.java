@@ -105,6 +105,7 @@ public class Encounters {
                       creature.vitals().health(),
                       entry.breath(),
                       entry.underwater(),
+                      entry.lightOverride(),
                       creature.speed(),
                       creature.vitals().exhaustion(),
                       entry.tactics().stealth() == null
@@ -120,6 +121,10 @@ public class Encounters {
                       creature.features(),
                       SpellConditions.canWake(creature),
                       SpellConditions.canEscapeWeb(creature),
+                      creature.vitals().effects().stream()
+                          .anyMatch(
+                              effect ->
+                                  effect.escape() != null && effect.escape().object() != null),
                       creature.conditions().stream()
                           .anyMatch(key -> key.startsWith(ThrownItems.FIRE_PREFIX)),
                       creature.vitals().effects().stream()
@@ -638,6 +643,38 @@ public class Encounters {
     }
   }
 
+  public record LightOverride(
+      UUID targetId, com.github.sbadolankaur.rpg.engine.light.LightLevel light) {
+    public LightOverride {
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+    }
+  }
+
+  public Reply lightOverride(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, LightOverride input) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "light-overrides",
+        input,
+        false,
+        context -> {
+          if (context.table.phase() != Phase.ACTIVE)
+            throw new CampaignException(Code.NOT_YOUR_TURN);
+          var target = CombatActions.target(context, input.targetId());
+          context.update(target.entry().lightOverride(input.light()));
+          context.dm(
+              "EncounterLightOverrideChanged",
+              Map.of(
+                  "combatantId",
+                  input.targetId(),
+                  "light",
+                  input.light() == null ? "AMBIENT" : input.light().name()));
+        });
+  }
+
   public Reply underwater(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, UnderwaterChange input) {
     return commands.run(
@@ -808,6 +845,7 @@ public class Encounters {
     var updated = context.entries.get(combatant);
     context.update(updated.tactics(updated.tactics().end().deathSave(false)));
     SpellConditions.repeatAtEndOfTurn(context, combatant);
+    CombatPoisons.repeatAtEndOfTurn(context, combatant);
     CombatSpellcasting.expireDelayed(context, combatant);
     CombatEffects.expire(context, combatant, Boundary.END);
     context.dm("TurnEnded", Map.of("combatantId", combatant));
@@ -1083,6 +1121,7 @@ public class Encounters {
       CombatHealth health,
       Breath breath,
       boolean underwater,
+      com.github.sbadolankaur.rpg.engine.light.LightLevel lightOverride,
       int speed,
       int exhaustion,
       Set<UUID> stealthTies,
@@ -1094,6 +1133,7 @@ public class Encounters {
       Set<String> features,
       boolean canWake,
       boolean webRestrained,
+      boolean hasRestrainingObject,
       boolean burningFromItem,
       boolean concentrating,
       List<Choice> removableSpellEffects,

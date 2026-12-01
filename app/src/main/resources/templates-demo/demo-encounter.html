@@ -282,6 +282,23 @@
             <th:block th:replace="~{demo-encounter :: poison-fields (${fight.poisonDefinitions})}"></th:block>
         </form>
     </section>
+    <section id="light-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
+        <h2>Creature lighting</h2>
+        <form th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
+              th:action="@{${commandPath + '/light-overrides'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <label><span th:text="${creature.name}"></span>
+                <select name="light">
+                    <option value="AMBIENT" th:selected="${creature.lightOverride == null}">Scene light</option>
+                    <option value="BRIGHT" th:selected="${creature.lightOverride?.name() == 'BRIGHT'}">Bright</option>
+                    <option value="DIM" th:selected="${creature.lightOverride?.name() == 'DIM'}">Dim</option>
+                    <option value="DARKNESS" th:selected="${creature.lightOverride?.name() == 'DARKNESS'}">Darkness</option>
+                </select>
+            </label>
+            <button type="submit">Set light</button>
+        </form>
+    </section>
     <section id="underwater-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
         <h2>Underwater</h2>
         <form th:each="creature : ${fight.combatants}" th:unless="${creature.health.state.name() == 'DEAD'}"
@@ -292,6 +309,19 @@
             <span th:if="${creature.underwater}">Fully immersed</span>
             <button name="underwater" type="submit" th:value="${!creature.underwater}"
                     th:text="${creature.underwater ? 'Mark out of water' : 'Mark underwater'}"></button>
+        </form>
+    </section>
+    <section id="restraining-objects" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.combatants.?[hasRestrainingObject].isEmpty()}">
+        <h2>Restraining objects</h2>
+        <form th:each="creature : ${fight.combatants.?[hasRestrainingObject]}"
+              th:action="@{${commandPath + '/web-strikes'}}" method="post">
+            <th:block th:replace="~{demo-encounter :: command}"></th:block>
+            <input type="hidden" name="targetId" th:value="${creature.id}">
+            <p th:text="|Object restraining ${creature.name}|"></p>
+            <label>Damage <input name="amount" type="number" min="0" max="1000" required></label>
+            <label>Damage type <input name="damageType" required></label>
+            <label><input name="underwater" type="checkbox" value="true"> Fully immersed</label>
+            <button type="submit">Apply damage</button>
         </form>
     </section>
     <section id="breath-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null}">
@@ -860,6 +890,11 @@
                         type="submit" name="operation"
                         th:value="${affliction.toggleOn ? 'DISABLE_TOGGLE' : 'ENABLE_TOGGLE'}"
                         th:text="${affliction.toggleOn ? 'Set to No' : 'Set to Yes'}"></button>
+                <th:block th:if="${affliction.offersManualSpellCure}">
+                    <p>Confirm a cure after resolving the spell if the source of madness allows it.</p>
+                    <button type="submit" name="operation" value="CURE_REMOVE_CURSE">Confirm Remove Curse cure</button>
+                    <button type="submit" name="operation" value="CURE_DISPEL_EVIL">Confirm Dispel Evil and Good cure</button>
+                </th:block>
                 <button type="submit" name="operation" value="END">End affliction</button>
             </form>
         </article>

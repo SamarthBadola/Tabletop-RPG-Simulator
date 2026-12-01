@@ -67,7 +67,8 @@ class AfflictionSheets implements CharacterAfflictions {
                     instance.details().toggleOn(),
                     instance.details().note(),
                     dm && !instance.timing().applied() ? instance.timing().activationAt() : null,
-                    dm ? instance.timing().currentDc() : null))
+                    dm ? instance.timing().currentDc() : null,
+                    dm && instance.kind().name().startsWith("MADNESS_")))
         .orElse(null);
   }
 }

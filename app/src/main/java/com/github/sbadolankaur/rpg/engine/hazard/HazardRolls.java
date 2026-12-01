@@ -24,6 +24,11 @@ public interface HazardRolls {
 
   record AttackResult(boolean hit, boolean critical) {}
 
+  /** A previous effect can remove a creature before a later effect asks for its save. */
+  default boolean canSave(UUID creature) {
+    return true;
+  }
+
   /** Whether the creature succeeds on its own saving throw. */
   boolean saveSucceeds(UUID creature, String ability, int dc);
 }

@@ -95,5 +95,72 @@ class AfflictionSchemaTest {
     }
   }
 
+  @Test
+  void srdEnvironmentCatalogIncludesEverySampleAndItsAuthoredSaveNumbers() throws Exception {
+    var definitions =
+        new PackLoader().load(BundledContent.resources(), true, List.of()).definitions();
+    var poisonDcs =
+        java.util.Map.ofEntries(
+            java.util.Map.entry("assassins-blood", "10"),
+                java.util.Map.entry("burnt-othur-fumes", "13"),
+            java.util.Map.entry("crawler-mucus", "13"), java.util.Map.entry("drow-poison", "13"),
+            java.util.Map.entry("essence-of-ether", "15"), java.util.Map.entry("malice", "15"),
+            java.util.Map.entry("midnight-tears", "17"), java.util.Map.entry("oil-of-taggit", "13"),
+            java.util.Map.entry("pale-tincture", "16"),
+                java.util.Map.entry("purple-worm-poison", "19"),
+            java.util.Map.entry("serpent-venom", "11"), java.util.Map.entry("torpor", "15"),
+            java.util.Map.entry("truth-serum", "11"), java.util.Map.entry("wyvern-poison", "15"));
+    var poisons =
+        definitions.stream()
+            .filter(definition -> definition.kind().equals("poison"))
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    definition -> definition.key().split(":")[1],
+                    definition ->
+                        String.valueOf(
+                            ((java.util.Map<?, ?>) definition.fields().get("save")).get("dc"))));
+    assertThat(poisons).containsExactlyInAnyOrderEntriesOf(poisonDcs);
+    var trapDcs =
+        java.util.Map.of(
+            "collapsing-roof",
+            "10",
+            "falling-net",
+            "10",
+            "fire-breathing-statue",
+            "15",
+            "simple-pit",
+            "10",
+            "hidden-pit",
+            "15",
+            "locking-pit",
+            "15",
+            "spiked-pit",
+            "15",
+            "poison-darts",
+            "15",
+            "poison-needle",
+            "20",
+            "rolling-sphere",
+            "15");
+    var traps =
+        definitions.stream()
+            .filter(definition -> definition.kind().equals("hazard"))
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    definition -> definition.key().split(":")[1],
+                    definition ->
+                        String.valueOf(
+                            ((java.util.Map<?, ?>) definition.fields().get("detection"))
+                                .get("dc"))));
+    assertThat(traps).containsExactlyInAnyOrderEntriesOf(trapDcs);
+    assertThat(
+            definitions.stream()
+                .filter(definition -> "DISEASE".equals(definition.fields().get("afflictionKind")))
+                .map(com.github.sbadolankaur.rpg.engine.content.Definition::key)
+                .toList())
+        .containsExactlyInAnyOrder(
+            "srd-5.1:cackle-fever", "srd-5.1:sewer-plague", "srd-5.1:sight-rot");
+  }
+
   private record Invalid(String file, String valid, String invalid) {}
 }

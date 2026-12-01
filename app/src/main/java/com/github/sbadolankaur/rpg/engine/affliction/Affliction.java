@@ -81,7 +81,12 @@ public record Affliction(
         Timing.IMMEDIATE);
   }
 
-  public record Timing(Long activationAt, boolean applied, Integer currentDc) {
+  public record Timing(
+      Long activationAt, boolean applied, Integer currentDc, Long suppressedUntil) {
+    public Timing(Long activationAt, boolean applied, Integer currentDc) {
+      this(activationAt, applied, currentDc, null);
+    }
+
     static final Timing IMMEDIATE = new Timing(null, true, null);
 
     public Timing {
@@ -96,11 +101,15 @@ public record Affliction(
     }
 
     public Timing activated() {
-      return new Timing(activationAt, true, currentDc);
+      return new Timing(activationAt, true, currentDc, suppressedUntil);
     }
 
     public Timing dc(int next) {
-      return new Timing(activationAt, applied, next);
+      return new Timing(activationAt, applied, next, suppressedUntil);
+    }
+
+    public Timing suppression(Long until) {
+      return new Timing(activationAt, applied, currentDc, until);
     }
   }
 

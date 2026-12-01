@@ -6,6 +6,7 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
+import com.github.sbadolankaur.rpg.engine.light.LightLevel;
 import com.github.sbadolankaur.rpg.engine.spell.SpellTurn;
 import java.util.HashSet;
 import java.util.List;
@@ -65,7 +66,8 @@ public final class EncounterState {
       Vitals npcVitals,
       MonsterState state,
       Breath breath,
-      boolean underwater) {
+      boolean underwater,
+      LightLevel lightOverride) {
     private static final int REMOVED = Integer.MAX_VALUE;
 
     public Entry {
@@ -106,7 +108,24 @@ public final class EncounterState {
           npcVitals,
           state,
           Breath.NORMAL,
-          false);
+          false,
+          null);
+    }
+
+    public Entry lightOverride(LightLevel next) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          underwater,
+          next);
     }
 
     public Entry breath(Breath next) {
@@ -121,7 +140,8 @@ public final class EncounterState {
           npcVitals,
           state,
           next,
-          underwater);
+          underwater,
+          lightOverride);
     }
 
     public Entry underwater(boolean next) {
@@ -136,7 +156,8 @@ public final class EncounterState {
           npcVitals,
           state,
           breath,
-          next);
+          next,
+          lightOverride);
     }
 
     public boolean present() {
@@ -159,7 +180,8 @@ public final class EncounterState {
           npcVitals,
           state,
           breath,
-          underwater);
+          underwater,
+          lightOverride);
     }
 
     public Entry tactics(Tactics next) {
@@ -174,7 +196,8 @@ public final class EncounterState {
           npcVitals,
           state,
           breath,
-          underwater);
+          underwater,
+          lightOverride);
     }
 
     public Entry vitals(Vitals next) {
@@ -189,7 +212,8 @@ public final class EncounterState {
           next,
           state,
           breath,
-          underwater);
+          underwater,
+          lightOverride);
     }
 
     public Entry state(MonsterState next) {
@@ -204,7 +228,8 @@ public final class EncounterState {
           npcVitals,
           next,
           breath,
-          underwater);
+          underwater,
+          lightOverride);
     }
   }
 

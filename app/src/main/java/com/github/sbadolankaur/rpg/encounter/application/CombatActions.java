@@ -194,11 +194,7 @@ public class CombatActions {
     penalties.addAll(opponentSources.disadvantages());
     penalties.addAll(ownSources.disadvantages());
     penalties.addAll(
-        CombatAfflictions.penalties(
-            context,
-            request.actor(),
-            RollKind.ATTACK,
-            weapon.ranged() ? Ability.DEX : Ability.STR));
+        CombatAfflictions.penalties(context, request.actor(), RollKind.ATTACK, weapon.ability()));
     if (SpellConditions.chilledUndeadAttacksCaster(attacker, target)) penalties.add("Chill Touch");
     if (underwater == Effect.DISADVANTAGE) penalties.add(UnderwaterCombat.SOURCE_LABEL);
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
@@ -568,6 +564,11 @@ public class CombatActions {
       boolean hit,
       boolean critical) {
     SpellConditions.endOnCast(context, request.actor());
+    showCover(
+        context,
+        request.cover(),
+        context.creature(request.actor()).owner(),
+        context.creature(request.target()).owner());
     context.dm(
         "AttackResolved",
         Map.of(
@@ -583,6 +584,18 @@ public class CombatActions {
             hit,
             "critical",
             hit && critical));
+  }
+
+  static void showCover(Context context, Cover cover, UUID first, UUID second) {
+    String line =
+        switch (cover) {
+          case HALF -> "Half cover applied to the roll.";
+          case THREE_QUARTERS -> "Three-quarters cover applied to the roll.";
+          default -> null;
+        };
+    if (line == null) return;
+    if (first != null) context.tell("CoverApplied", first, line);
+    if (second != null && !second.equals(first)) context.tell("CoverApplied", second, line);
   }
 
   private static com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item attackItem(
@@ -1444,6 +1457,25 @@ public class CombatActions {
             sources = new AdvantageSources(advantages, sources.disadvantages());
           }
         }
+        if (!form.save()
+            && (form.lightModifier() != null
+                || "sight".equals(form.sense())
+                || form.searchTarget() != null)) {
+          var sight =
+              com.github.sbadolankaur.rpg.engine.vision.SightPerception.of(
+                  context.obscurement(form.searchTarget() == null ? subject : form.searchTarget()),
+                  form.ability() == Ability.WIS && "perception".equals(form.skill()),
+                  form.lightModifier() == null
+                      ? com.github.sbadolankaur.rpg.engine.vision.SightPerception.DmModifier.NONE
+                      : com.github.sbadolankaur.rpg.engine.vision.SightPerception.DmModifier
+                          .valueOf(form.lightModifier()));
+          result.put("lightPenalty", sight.passiveReduction());
+          if (sight.disadvantage()) {
+            var penalties = new ArrayList<>(sources.disadvantages());
+            penalties.add("Light");
+            sources = new AdvantageSources(sources.advantages(), penalties);
+          }
+        }
         if (context.escapeDisadvantage != null && !form.save()) {
           var penalties = new ArrayList<>(sources.disadvantages());
           penalties.add("Adhesive");
@@ -1464,6 +1496,10 @@ public class CombatActions {
           sources = new AdvantageSources(sources.advantages(), penalties);
         }
         Cover cover = form.cover().getOrDefault(subject, Cover.NONE);
+        if (form.save() && form.ability() == Ability.DEX) {
+          result.put("cover", cover);
+          showCover(context, cover, creature.owner(), null);
+        }
         var roll = CombatRolls.coveredSave(bonus, cover, sources.mode(), context.random());
         if (form.save()
             && form.ability() == Ability.DEX
@@ -1759,7 +1795,41 @@ public class CombatActions {
       boolean requiresHearing,
       boolean fearSourceVisible,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String sense) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String sense,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String lightModifier) {
+    public Check(
+        UUID actor,
+        List<UUID> combatants,
+        Ability ability,
+        String skill,
+        Integer dc,
+        boolean save,
+        Map<UUID, Cover> cover,
+        UUID searchTarget,
+        Boolean noticedOnTie,
+        boolean requiresSight,
+        boolean requiresHearing,
+        boolean fearSourceVisible,
+        Boolean bonusAction,
+        String sense) {
+      this(
+          actor,
+          combatants,
+          ability,
+          skill,
+          dc,
+          save,
+          cover,
+          searchTarget,
+          noticedOnTie,
+          requiresSight,
+          requiresHearing,
+          fearSourceVisible,
+          bonusAction,
+          sense,
+          null);
+    }
+
     public Check(
         UUID actor,
         List<UUID> combatants,
@@ -1793,6 +1863,8 @@ public class CombatActions {
 
     public Check {
       if (sense != null && !List.of("hearing", "sight", "smell").contains(sense)) throw invalid();
+      if (lightModifier != null && (save || !List.of("ADD", "REMOVE").contains(lightModifier)))
+        throw CombatSpellcasting.invalid("lightModifier", "INCORRECT");
       combatants = List.copyOf(combatants);
       cover = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(cover));
     }

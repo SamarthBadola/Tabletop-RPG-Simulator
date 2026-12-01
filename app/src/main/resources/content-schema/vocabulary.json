@@ -261,6 +261,27 @@
         }
       }
     },
+    "effect-ends_affliction" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "kinds" ],
+      "properties" : {
+        "type" : {
+          "const" : "ends_affliction"
+        },
+        "kinds" : {
+          "type" : "array",
+          "minItems" : 1,
+          "uniqueItems" : true,
+          "items" : {
+            "enum" : [ "MADNESS_SHORT", "MADNESS_LONG", "MADNESS_INDEFINITE", "DISEASE", "POISON" ]
+          }
+        },
+        "dmJudged" : {
+          "type" : "boolean"
+        }
+      }
+    },
     "effect-evocation_savant" : {
       "type" : "object",
       "additionalProperties" : false,
@@ -837,6 +858,27 @@
       "properties" : {
         "type" : {
           "const" : "sunlight_sensitivity"
+        }
+      }
+    },
+    "effect-suppress_affliction" : {
+      "type" : "object",
+      "additionalProperties" : false,
+      "required" : [ "type", "kinds" ],
+      "properties" : {
+        "type" : {
+          "const" : "suppress_affliction"
+        },
+        "kinds" : {
+          "type" : "array",
+          "minItems" : 1,
+          "uniqueItems" : true,
+          "items" : {
+            "enum" : [ "MADNESS_SHORT", "MADNESS_LONG", "MADNESS_INDEFINITE", "DISEASE", "POISON" ]
+          }
+        },
+        "dmJudged" : {
+          "type" : "boolean"
         }
       }
     },

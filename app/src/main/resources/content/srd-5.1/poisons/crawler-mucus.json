@@ -16,7 +16,8 @@
     },
     {
       "type": "condition",
-      "condition": "srd-5.1:paralyzed"
+      "condition": "srd-5.1:paralyzed",
+      "repeatSave": "end_turn"
     }
   ],
   "duration": {

@@ -78,7 +78,7 @@ final class CombatDiseases {
       int drop =
           CombatSpellcasting.formula(
               context, definition.name() + " DC reduction", target, text(step, "dcDrop"), Map.of());
-      timing = timing.dc(Math.max(0, Math.subtractExact(dc, drop)));
+      timing = timing.dc(Math.max(0, dc - Math.max(0, drop)));
     }
     int progress = Math.max(0, Math.addExact(instance.progress(), number(step, "progress")));
     var next = instance.advance(timing, progress, instance.endsAt());

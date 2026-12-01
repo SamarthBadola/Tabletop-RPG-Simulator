@@ -20,5 +20,6 @@ public interface CharacterAfflictions {
       boolean toggleOn,
       String note,
       Long activationAt,
-      Integer currentDc) {}
+      Integer currentDc,
+      boolean offersManualSpellCure) {}
 }

@@ -284,20 +284,21 @@ class CombatRoster {
       String key = main == null ? "unarmed" : main.key() + (thrown ? "-thrown" : "");
       options.add(
           new AttackOption(
-              key,
-              line.name(),
-              line.attackBonus(),
-              line.criticalOn(),
-              ranged,
-              ranged ? range.path("normal").asInt(5) : reach,
-              ranged ? range.path("long").asInt(range.path("normal").asInt(5)) : reach,
-              light,
-              false,
-              main != null && main.magical(),
-              mainData.path("special").asString().equals("net")
-                  ? List.of()
-                  : List.of(new DamageDice(line.damage(), line.damageType())),
-              equipment(main, mainData, ranged, thrown)));
+                  key,
+                  line.name(),
+                  line.attackBonus(),
+                  line.criticalOn(),
+                  ranged,
+                  ranged ? range.path("normal").asInt(5) : reach,
+                  ranged ? range.path("long").asInt(range.path("normal").asInt(5)) : reach,
+                  light,
+                  false,
+                  main != null && main.magical(),
+                  mainData.path("special").asString().equals("net")
+                      ? List.of()
+                      : List.of(new DamageDice(line.damage(), line.damageType())),
+                  equipment(main, mainData, ranged, thrown))
+              .usingAbility(weaponAbility(sheet, mainData)));
     }
     if (main != null) {
       boolean twoHanded = "BOTH_HANDS".equals(main.slot());
@@ -314,18 +315,19 @@ class CombatRoster {
                     mainData.path("versatileDamage").asString());
         options.add(
             new AttackOption(
-                main.key() + "-two-handed",
-                main.name() + " (two hands)",
-                one.bonus(),
-                one.criticalOn(),
-                false,
-                one.normalRange(),
-                one.longRange(),
-                false,
-                false,
-                one.magical(),
-                List.of(new DamageDice(dice, one.damage().getFirst().type())),
-                one.equipment()));
+                    main.key() + "-two-handed",
+                    main.name() + " (two hands)",
+                    one.bonus(),
+                    one.criticalOn(),
+                    false,
+                    one.normalRange(),
+                    one.longRange(),
+                    false,
+                    false,
+                    one.magical(),
+                    List.of(new DamageDice(dice, one.damage().getFirst().type())),
+                    one.equipment())
+                .usingAbility(one.ability()));
       }
     }
     for (var item : sheet.inventory()) {
@@ -341,34 +343,36 @@ class CombatRoster {
         if (!item.category().equals("weapon") || data.path("kind").asString().equals("ranged"))
           options.add(
               new AttackOption(
-                  item.key() + "-improvised",
-                  item.name() + " (improvised)",
-                  str,
-                  20,
-                  false,
-                  5,
-                  5,
-                  false,
-                  false,
-                  false,
-                  List.of(new DamageDice("1d4" + signed(str), "bludgeoning"))));
+                      item.key() + "-improvised",
+                      item.name() + " (improvised)",
+                      str,
+                      20,
+                      false,
+                      5,
+                      5,
+                      false,
+                      false,
+                      false,
+                      List.of(new DamageDice("1d4" + signed(str), "bludgeoning")))
+                  .usingAbility(Ability.STR));
         if (!contains(properties, "thrown")
             && ThrownItems.throwRule(content.find("item", item.key()).orElseThrow().fields())
                 .isEmpty())
           options.add(
               new AttackOption(
-                  item.key() + "-improvised-thrown",
-                  item.name() + " (improvised, thrown)",
-                  str,
-                  20,
-                  true,
-                  20,
-                  60,
-                  false,
-                  false,
-                  false,
-                  List.of(new DamageDice("1d4" + signed(str), "bludgeoning")),
-                  new EquipmentAttack(item.id(), null, true, false, false, false, false, false)));
+                      item.key() + "-improvised-thrown",
+                      item.name() + " (improvised, thrown)",
+                      str,
+                      20,
+                      true,
+                      20,
+                      60,
+                      false,
+                      false,
+                      false,
+                      List.of(new DamageDice("1d4" + signed(str), "bludgeoning")),
+                      new EquipmentAttack(item.id(), null, true, false, false, false, false, false))
+                  .usingAbility(Ability.STR));
       }
       if (item.slot() != null || item.container() != null || !contains(properties, "thrown"))
         continue;
@@ -381,27 +385,28 @@ class CombatRoster {
       var use = equipment(item, data, true, true);
       options.add(
           new AttackOption(
-              item.key() + "-thrown",
-              item.name() + " (thrown)",
-              ability
-                  + (sheet.weaponTraining().contains(data.path("proficiencyGroup").asString())
-                          || sheet.weaponTraining().contains(item.key())
-                      ? sheet.proficiency()
-                      : 0),
-              sheet.attacks().getFirst().criticalOn(),
-              true,
-              range.path("normal").asInt(),
-              range.path("long").asInt(),
-              false,
-              false,
-              false,
-              use.net()
-                  ? List.of()
-                  : List.of(
-                      new DamageDice(
-                          data.path("damage").asString() + signed(ability),
-                          data.path("damageType").asString())),
-              use));
+                  item.key() + "-thrown",
+                  item.name() + " (thrown)",
+                  ability
+                      + (sheet.weaponTraining().contains(data.path("proficiencyGroup").asString())
+                              || sheet.weaponTraining().contains(item.key())
+                          ? sheet.proficiency()
+                          : 0),
+                  sheet.attacks().getFirst().criticalOn(),
+                  true,
+                  range.path("normal").asInt(),
+                  range.path("long").asInt(),
+                  false,
+                  false,
+                  false,
+                  use.net()
+                      ? List.of()
+                      : List.of(
+                          new DamageDice(
+                              data.path("damage").asString() + signed(ability),
+                              data.path("damageType").asString())),
+                  use)
+              .usingAbility(weaponAbility(sheet, data)));
     }
     if (contains(mainData.path("properties"), "light")
         && mainData.path("kind").asString().equals("melee")) {
@@ -433,34 +438,36 @@ class CombatRoster {
         var damage = List.of(new DamageDice(notation, data.path("damageType").asString()));
         options.add(
             new AttackOption(
-                item.key() + "-off-hand",
-                item.name() + " (off hand)",
-                sheet.proficiency() + ability,
-                critical,
-                false,
-                5,
-                5,
-                false,
-                true,
-                false,
-                damage,
-                EquipmentAttack.NONE.exempt(data.path("underwaterMelee").asBoolean())));
+                    item.key() + "-off-hand",
+                    item.name() + " (off hand)",
+                    sheet.proficiency() + ability,
+                    critical,
+                    false,
+                    5,
+                    5,
+                    false,
+                    true,
+                    false,
+                    damage,
+                    EquipmentAttack.NONE.exempt(data.path("underwaterMelee").asBoolean()))
+                .usingAbility(weaponAbility(sheet, data)));
         if (contains(data.path("properties"), "thrown")) {
           var range = data.path("range");
           options.add(
               new AttackOption(
-                  item.key() + "-off-hand-thrown",
-                  item.name() + " (off hand, thrown)",
-                  sheet.proficiency() + ability,
-                  critical,
-                  true,
-                  range.path("normal").asInt(),
-                  range.path("long").asInt(),
-                  false,
-                  true,
-                  false,
-                  damage,
-                  equipment(item, data, true, true)));
+                      item.key() + "-off-hand-thrown",
+                      item.name() + " (off hand, thrown)",
+                      sheet.proficiency() + ability,
+                      critical,
+                      true,
+                      range.path("normal").asInt(),
+                      range.path("long").asInt(),
+                      false,
+                      true,
+                      false,
+                      damage,
+                      equipment(item, data, true, true))
+                  .usingAbility(weaponAbility(sheet, data)));
         }
       }
     }
@@ -468,19 +475,30 @@ class CombatRoster {
       int strength = sheet.abilities().get(Ability.STR).modifier();
       options.add(
           new AttackOption(
-              "unarmed",
-              "Unarmed strike",
-              strength + sheet.proficiency(),
-              20,
-              false,
-              5,
-              5,
-              false,
-              false,
-              false,
-              List.of(new DamageDice(Integer.toString(1 + strength), "bludgeoning"))));
+                  "unarmed",
+                  "Unarmed strike",
+                  strength + sheet.proficiency(),
+                  20,
+                  false,
+                  5,
+                  5,
+                  false,
+                  false,
+                  false,
+                  List.of(new DamageDice(Integer.toString(1 + strength), "bludgeoning")))
+              .usingAbility(Ability.STR));
     }
     return List.copyOf(options);
+  }
+
+  private static Ability weaponAbility(View sheet, JsonNode data) {
+    if (contains(data.path("properties"), "finesse")) {
+      return sheet.abilities().get(Ability.DEX).modifier()
+              > sheet.abilities().get(Ability.STR).modifier()
+          ? Ability.DEX
+          : Ability.STR;
+    }
+    return data.path("kind").asString().equals("ranged") ? Ability.DEX : Ability.STR;
   }
 
   private static String signed(int modifier) {
@@ -803,7 +821,57 @@ class CombatRoster {
       boolean magical,
       List<DamageDice> damage,
       EquipmentAttack equipment,
-      boolean spellAttack) {
+      boolean spellAttack,
+      Ability ability) {
+    AttackOption usingAbility(Ability selected) {
+      return new AttackOption(
+          key,
+          label,
+          bonus,
+          criticalOn,
+          ranged,
+          normalRange,
+          longRange,
+          light,
+          offHand,
+          magical,
+          damage,
+          equipment,
+          spellAttack,
+          selected);
+    }
+
+    AttackOption(
+        String key,
+        String label,
+        int bonus,
+        int criticalOn,
+        boolean ranged,
+        int normalRange,
+        int longRange,
+        boolean light,
+        boolean offHand,
+        boolean magical,
+        List<DamageDice> damage,
+        EquipmentAttack equipment,
+        boolean spellAttack) {
+      this(
+          key,
+          label,
+          bonus,
+          criticalOn,
+          ranged,
+          normalRange,
+          longRange,
+          light,
+          offHand,
+          magical,
+          damage,
+          equipment,
+          spellAttack,
+          null);
+    }
+
     AttackOption(
         String key,
         String label,

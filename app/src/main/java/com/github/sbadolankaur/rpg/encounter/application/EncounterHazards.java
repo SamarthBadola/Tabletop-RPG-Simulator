@@ -277,6 +277,12 @@ final class EncounterHazards {
     }
 
     @Override
+    public boolean canSave(UUID creature) {
+      return context.creature(creature).vitals().health().state()
+          != com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State.DEAD;
+    }
+
+    @Override
     public boolean saveSucceeds(UUID creature, String ability, int dc) {
       var save =
           new CombatActions.Check(

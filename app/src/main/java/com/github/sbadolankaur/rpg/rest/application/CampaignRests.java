@@ -115,15 +115,9 @@ public class CampaignRests implements CampaignTimeEffects {
           var prepared = prepare(campaign, actor, clock.gameSeconds(), input);
           if (!confirmWarnings && prepared.preview().requiresConfirmation())
             throw RestInput.invalid("confirmWarnings", "REQUIRED");
-          var result =
-              RestResolver.resolve(
-                  clock.gameSeconds(),
-                  prepared.request(),
-                  prepared.party(),
-                  prepared.rules(),
-                  random);
-          party.save(prepared.party(), result.participants());
-          var onset = environment.activateAfflictions(campaign, actor, result.end());
+          var timeline = resolveRest(campaign, actor, clock.gameSeconds(), prepared);
+          var result = timeline.result();
+          var onset = timeline.onset();
           var completed =
               prepared.preview().benefit() == Kind.LONG
                   ? prepared.preview().participants().stream()
@@ -173,6 +167,45 @@ public class CampaignRests implements CampaignTimeEffects {
                   "interruptionOutcome", prepared.preview().interruptionOutcome());
           return change(result, report, prepared.reads(), expiry.npcIds(), equipmentEvents);
         });
+  }
+
+  private record RestTimeline(Resolution result, List<Event> onset) {}
+
+  private RestTimeline resolveRest(UUID campaign, UUID actor, long start, Prepared prepared) {
+    long end = prepared.preview().end();
+    var deadlines = afflictionDeadlines(campaign, start, end);
+    if (deadlines.isEmpty()) {
+      var result =
+          RestResolver.resolve(
+              start, prepared.request(), prepared.party(), prepared.rules(), random);
+      party.save(prepared.party(), result.participants());
+      return new RestTimeline(result, List.of());
+    }
+    deadlines.add(end);
+    var clockEvents = new ArrayList<>(clockHeader(start, end, prepared.rules()));
+    var onset = new ArrayList<Event>();
+    var states = prepared.party();
+    long now = start;
+    for (long deadline : deadlines) {
+      var pulse = RestResolver.advance(now, deadline - now, states, prepared.rules(), random);
+      pulse.events().stream()
+          .filter(event -> !event.type().equals("ClockAdvanced"))
+          .forEach(clockEvents::add);
+      party.save(states, pulse.participants());
+      onset.addAll(environment.activateAfflictions(campaign, actor, deadline));
+      states = participants(campaign, actor);
+      now = deadline;
+    }
+    var rest =
+        RestResolver.finish(
+            start,
+            prepared.request(),
+            prepared.preview(),
+            new Resolution(end, states, clockEvents),
+            prepared.rules(),
+            random);
+    party.save(states, rest.participants());
+    return new RestTimeline(rest, onset);
   }
 
   public record DiseaseChoice(UUID id, String name, int dc) {}
@@ -283,12 +316,67 @@ public class CampaignRests implements CampaignTimeEffects {
         java.util.Collections.unmodifiableMap(studies));
   }
 
+  private java.util.NavigableSet<Long> afflictionDeadlines(UUID campaign, long start, long end) {
+    return afflictions.activatingInCampaign(campaign, end).stream()
+        .map(
+            row ->
+                row.instance().state()
+                        == com.github.sbadolankaur.rpg.engine.affliction.Affliction.State.SUPPRESSED
+                    ? row.instance().timing().suppressedUntil()
+                    : row.instance().timing().activationAt())
+        .map(at -> Math.max(start, at))
+        .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+  }
+
   @Override
   public Change advance(UUID campaign, UUID actor, long start, long seconds) {
     var effective = settings.effective(campaign, actor);
     var rules = restRules(effective);
-    var characters =
-        party.clockParticipants(campaign, actor, campaigns.contentFor(campaign, actor));
+    var content = campaigns.contentFor(campaign, actor);
+    long end = Math.addExact(start, seconds);
+    var deadlines = afflictionDeadlines(campaign, start, end);
+    deadlines.add(end);
+    var timed = new ArrayList<RestResolver.Event>();
+    var sent = new ArrayList<Event>();
+    var npcIds = new java.util.HashSet<UUID>();
+    long cursor = start;
+    timed.addAll(clockHeader(start, end, rules));
+    for (long deadline : deadlines) {
+      var pulse = advancePulse(campaign, actor, cursor, deadline - cursor, rules, content);
+      pulse.result().events().stream()
+          .filter(event -> !event.type().equals("ClockAdvanced"))
+          .forEach(timed::add);
+      npcIds.addAll(pulse.npcIds());
+      sent.addAll(pulse.events());
+      cursor = deadline;
+    }
+    var report =
+        Map.of(
+            "gameTimeSeconds",
+            end,
+            "effectsEnded",
+            timed.stream().filter(event -> event.type().equals("EffectExpired")).toList(),
+            "timeOfDaySeconds",
+            GameClock.timeOfDay(end, rules.startTimeOfDay()));
+    return change(
+        new Resolution(end, List.of(), timed),
+        report,
+        readValues(effective, List.of("startTimeOfDay", "dawnTime")),
+        npcIds,
+        sent);
+  }
+
+  private List<RestResolver.Event> clockHeader(long start, long end, Settings rules) {
+    return RestResolver.advance(start, end - start, List.of(), rules, random).events().stream()
+        .filter(event -> event.type().equals("ClockAdvanced"))
+        .toList();
+  }
+
+  private record ClockPulse(Resolution result, Set<UUID> npcIds, List<Event> events) {}
+
+  private ClockPulse advancePulse(
+      UUID campaign, UUID actor, long start, long seconds, Settings rules, ContentSet content) {
+    var characters = party.clockParticipants(campaign, actor, content);
     var combat =
         encounters.list(campaign).stream()
             .filter(table -> table.phase() == Phase.ACTIVE || table.phase() == Phase.INITIATIVE)
@@ -310,35 +398,21 @@ public class CampaignRests implements CampaignTimeEffects {
       var next = result.participants().get(characters.size() + i);
       npcChanged |= saveNpcClockEffects(old, next);
     }
+    var recharge = party.rechargeItems(content, characters, result.events(), random);
     var onset = environment.activateAfflictions(campaign, actor, result.end());
+    var breath = combat == null ? List.<Event>of()
+        : environment.advanceBreath(campaign, actor, combat.id(), result.end());
     var expiry = expireCampaign(campaign, result);
     result = expiry.result();
     var npcIds = new java.util.HashSet<>(expiry.npcIds());
     npcs.stream().map(Entry::id).forEach(npcIds::add);
     if (combat != null && !npcChanged)
       npcChanged = npcs.stream().anyMatch(entry -> expiry.npcIds().contains(entry.id()));
-    if (npcChanged) encounters.update(combat, Math.incrementExact(combat.version()));
-    var ended =
-        result.events().stream().filter(event -> event.type().equals("EffectExpired")).toList();
-    var report =
-        Map.of(
-            "gameTimeSeconds",
-            result.end(),
-            "effectsEnded",
-            ended,
-            "timeOfDaySeconds",
-            GameClock.timeOfDay(result.end(), rules.startTimeOfDay()));
-    var otherEvents =
-        new ArrayList<>(
-            party.rechargeItems(
-                campaigns.contentFor(campaign, actor), characters, result.events(), random));
-    otherEvents.addAll(onset);
-    return change(
-        result,
-        report,
-        readValues(effective, List.of("startTimeOfDay", "dawnTime")),
-        npcIds,
-        otherEvents);
+    if (npcChanged || !breath.isEmpty()) encounters.update(combat, Math.incrementExact(combat.version()));
+    var events = new ArrayList<>(recharge);
+    events.addAll(onset);
+    events.addAll(breath);
+    return new ClockPulse(result, npcIds, events);
   }
 
   private static Participant npcTimers(Entry npc) {
@@ -474,7 +548,7 @@ public class CampaignRests implements CampaignTimeEffects {
         java.util.stream.IntStream.range(0, events.size())
                 .filter(index -> events.get(index).type().equals("ClockAdvanced"))
                 .findFirst()
-                .orElseThrow()
+                .orElse(-1)
             + 1;
     int end = clock;
     while (end < events.size()

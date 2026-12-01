@@ -16,7 +16,8 @@
     },
     {
       "type": "condition",
-      "condition": "srd-5.1:unconscious"
+      "condition": "srd-5.1:unconscious",
+      "endsOn": "damage"
     }
   ],
   "duration": {

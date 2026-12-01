@@ -146,7 +146,11 @@ final class SpellFocus {
           creature.vitals().effects().stream()
               .anyMatch(
                   effect -> HASTED.equals(effect.key()) && marker.source().equals(effect.source()));
+      boolean heldAffliction =
+          creature.vitals().effects().stream()
+              .anyMatch(effect -> SpellAfflictions.heldBy(effect, marker.source()));
       CombatEffects.removeAfflictionEffects(context, creature, marker.source());
+      if (heldAffliction) SpellAfflictions.reconcile(context, target);
       if (hasHaste && context.table.phase() == EncounterState.Phase.ACTIVE) {
         int next =
             creature.entry().tactics().lastTurn() < context.table.round()

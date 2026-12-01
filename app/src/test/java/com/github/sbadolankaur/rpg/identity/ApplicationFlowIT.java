@@ -1066,7 +1066,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.10.0"))
+                    .param("targetVersion", "0.11.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1076,20 +1076,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.10.0")
+                .param("targetVersion", "0.11.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.10.0")
+                .param("targetVersion", "0.11.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.10.0")
+                .param("targetVersion", "0.11.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -2291,6 +2291,161 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void calmEmotionsSuppressesMadnessAndResumesItAtTheOriginalDeadline() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 3, "calm-emotions");
+    forceCombatDice(19, 8, 2);
+    submitBout(bout, "/start");
+    UUID id = shortTermFear(bout, 420);
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:frightened");
+    castCalmEmotions(bout);
+    assertThat(afflictionRow(id))
+        .containsEntry("state", "SUPPRESSED")
+        .containsEntry("activation_applied", true);
+    mockMvc
+        .perform(
+            get("/campaigns/" + bout.campaign() + "/characters/" + bout.left())
+                .with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("affliction-suppressed:"))));
+    assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:frightened");
+    advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+    assertThat(afflictionRow(id)).containsEntry("state", "ACTIVE");
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:frightened");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT ends_at_clock FROM affliction WHERE id = ?", Long.class, id))
+        .isEqualTo(420L);
+    advanceEnvironmentClock(bout, 6, ClockUnit.MINUTES);
+    assertThat(afflictionRow(id))
+        .containsEntry("state", "ENDED")
+        .containsEntry("ended_at_clock", 420L);
+  }
+
+  @Test
+  void calmEmotionsNeverRestoresAnAfflictionThatEndsDuringSuppression() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "bard", 3, "calm-emotions");
+    forceCombatDice(19, 8, 2);
+    submitBout(bout, "/start");
+    UUID id = shortTermFear(bout, 30);
+    castCalmEmotions(bout);
+    assertThat(afflictionRow(id)).containsEntry("state", "SUPPRESSED");
+    advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+    assertThat(afflictionRow(id))
+        .containsEntry("state", "ENDED")
+        .containsEntry("ended_at_clock", 30L);
+    assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:frightened");
+  }
+
+  @Test
+  void aSourceDependentMagicalCureRequiresTheDmsConfirmation() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8);
+    submitBout(bout, "/start");
+    UUID id = shortTermFear(bout, 420);
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("Confirm Remove Curse cure")))
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("Confirm Dispel Evil and Good cure")));
+    assertThat(afflictionRow(id)).containsEntry("state", "ACTIVE");
+    mockMvc
+        .perform(afflictionChange(bout, id, "CURE_REMOVE_CURSE").with(user("combat-one")))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(afflictionChange(bout, id, "CURE_REMOVE_CURSE"))
+        .andExpect(status().isSeeOther());
+    assertThat(afflictionRow(id)).containsEntry("state", "ENDED");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT payload->>'spellKey' FROM combat_event WHERE encounter_id = ?
+          AND payload->>'afflictionId' = ? AND type = 'AfflictionEnded'
+        """,
+                String.class,
+                bout.id(),
+                id.toString()))
+        .isEqualTo("srd-5.1:remove-curse");
+    assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:frightened");
+  }
+
+  private UUID shortTermFear(CombatFixture bout, int durationSeconds) throws Exception {
+    var response =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/afflictions", bout.id())
+                        .header("HX-Request", "true")
+                        .param("targetId", bout.first().toString())
+                        .param("definitionKey", "srd-5.1:madness-short-flight")
+                        .param("source", "Horror")
+                        .param("durationSeconds", Integer.toString(durationSeconds)))
+                .andExpect(status().isOk())
+                .andReturn());
+    return UUID.fromString(response.path("affliction").path("afflictionId").asString());
+  }
+
+  private void castCalmEmotions(CombatFixture bout) throws Exception {
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/spells", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:calm-emotions")
+                .param("targetIds", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+  }
+
+  @Test
+  void crawlerMucusCanBeResistedAtTheEndOfTheVictimsTurn() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 2, 20);
+    submitBout(bout, "/start");
+    var exposure =
+        result(
+                mockMvc
+                    .perform(poison(bout, "srd-5.1:crawler-mucus"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("poison");
+    UUID id = UUID.fromString(exposure.path("afflictionId").asString());
+    assertThat(combatant(bout, bout.first()).conditions())
+        .contains("srd-5.1:poisoned", "srd-5.1:paralyzed");
+    endFixtureTurn(bout);
+    assertThat(afflictionRow(id)).containsEntry("state", "ENDED");
+    assertThat(combatant(bout, bout.first()).conditions())
+        .doesNotContain("srd-5.1:poisoned", "srd-5.1:paralyzed");
+  }
+
+  @Test
+  void takingDamageWakesAPoisonedCreatureWithoutEndingItsPoison() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 2, 19, 18);
+    submitBout(bout, "/start");
+    mockMvc.perform(poison(bout, "srd-5.1:oil-of-taggit")).andExpect(status().isOk());
+    assertThat(combatant(bout, bout.first()).conditions())
+        .contains("srd-5.1:poisoned", "srd-5.1:unconscious");
+    endFixtureTurn(bout);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/attacks", bout.id())
+                .param("actorId", bout.second().toString())
+                .param("targetId", bout.first().toString())
+                .param("attackKey", "unarmed"))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions())
+        .contains("srd-5.1:poisoned")
+        .doesNotContain("srd-5.1:unconscious");
+  }
+
+  @Test
   void midnightTearsKeepsOneDeadlineAndActivatesOnTheCampaignClock() throws Exception {
     var bout = combatFixture(false);
     forceCombatDice(19, 8, 20, 1, 1, 1, 1, 1, 1, 1, 1, 1);
@@ -2332,8 +2487,30 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void poisonOnsetDuringALongRestPrecedesItsHealing() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 20, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    advanceEnvironmentClock(bout, 15, ClockUnit.HOURS);
+    submitBout(bout, "/start");
+    int before = fighterHp(bout.left());
+    var exposure =
+        result(
+                mockMvc
+                    .perform(poison(bout, "srd-5.1:midnight-tears"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("poison");
+    UUID instance = UUID.fromString(exposure.path("afflictionId").asString());
+    submitBout(bout, "/end");
+    mockMvc.perform(diseaseRest(bout, null)).andExpect(status().isOk());
+    assertThat(afflictionRow(instance)).containsEntry("ended_at_clock", 57_600L);
+    assertThat(fighterHp(bout.left())).isEqualTo(before);
+  }
+
+  @Test
   void midnightTearsAtMidnightWaitsOneDayAndCanBeCuredBeforeItActs() throws Exception {
     var bout = combatFixture(false);
+    stepEightClass(bout, "paladin", 4, "lay-on-hands-pool", 2);
     forceCombatDice(19, 8);
     advanceEnvironmentClock(bout, 16, ClockUnit.HOURS);
     submitBout(bout, "/start");
@@ -2346,7 +2523,7 @@ class ApplicationFlowIT {
             .path("poison");
     UUID instance = UUID.fromString(result.path("afflictionId").asString());
     assertThat(result.path("activationAt").asLong()).isEqualTo(57_600L + 86_400L);
-    mockMvc.perform(afflictionChange(bout, instance, "END")).andExpect(status().isSeeOther());
+    mockMvc.perform(layOnHands(bout, bout.first(), 0, instance)).andExpect(status().isSeeOther());
     submitBout(bout, "/end");
     advanceEnvironmentClock(bout, 24, ClockUnit.HOURS);
     assertThat(afflictionRow(instance))
@@ -3012,6 +3189,74 @@ class ApplicationFlowIT {
     assertThat(safe.path("damageDice").asInt()).isZero();
     assertThat(safe.path("prone").asBoolean()).isFalse();
     assertThat(fighterHp(otherCharacter)).isEqualTo(other);
+  }
+
+  @Test
+  void anEncounterCreatureLightOverrideAffectsOnlySightChecks() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 8, 19, 4, 19, 19);
+    submitBout(bout, "/start");
+    String endpoint = bout.url() + "/light-overrides";
+    mockMvc
+        .perform(
+            combatAction(endpoint, bout.id())
+                .with(user("combat-one"))
+                .param("targetId", bout.first().toString())
+                .param("light", "DIM"))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            combatAction(endpoint, bout.id())
+                .param("targetId", bout.first().toString())
+                .param("light", "DIM"))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).lightOverride())
+        .isEqualTo(com.github.sbadolankaur.rpg.engine.light.LightLevel.DIM);
+    var dim =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, "sight"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .get(0);
+    assertThat(dim.path("lightPenalty").asInt()).isEqualTo(5);
+    assertThat(dim.path("roll").path("terms").get(0).path("dice").size()).isEqualTo(2);
+    var otherwise =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, "hearing"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .get(0);
+    assertThat(otherwise.path("roll").path("terms").get(0).path("dice").size()).isOne();
+    mockMvc
+        .perform(
+            combatAction(endpoint, bout.id())
+                .param("targetId", bout.first().toString())
+                .param("light", "AMBIENT"))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).lightOverride()).isNull();
+    var clear =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, "sight"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .get(0);
+    assertThat(clear.path("lightPenalty").asInt()).isZero();
+  }
+
+  private MockHttpServletRequestBuilder encounterPerception(CombatFixture bout, String sense) {
+    return combatAction(bout.url() + "/ability-checks", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", bout.first().toString())
+        .param("subjectIds", bout.first().toString())
+        .param("ability", "wis")
+        .param("skillKey", "perception")
+        .param("sense", sense);
   }
 
   @Test
@@ -9567,7 +9812,16 @@ class ApplicationFlowIT {
     assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:restrained");
     webStrike(bout, "slashing", 3);
     assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:restrained");
-    // Vulnerable to fire: 2 doubles to 4, and the 2 hit points that remain are gone.
+    // The immersed object resists fire, cancelling its vulnerability.
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/web-strikes", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("amount", "1")
+                .param("damageType", "fire")
+                .param("underwater", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(combatant(bout, bout.first()).conditions()).contains("srd-5.1:restrained");
     webStrike(bout, "fire", 2);
     assertThat(combatant(bout, bout.first()).conditions()).doesNotContain("srd-5.1:restrained");
     assertThat(
@@ -9575,7 +9829,7 @@ class ApplicationFlowIT {
                 "SELECT type FROM combat_event WHERE encounter_id = ? AND type IN ('WebDamaged', 'WebDestroyed') ORDER BY seq",
                 String.class,
                 bout.id()))
-        .containsExactly("WebDamaged", "WebDamaged", "WebDestroyed");
+        .containsExactly("WebDamaged", "WebDamaged", "WebDamaged", "WebDestroyed");
   }
 
   private void webStrike(CombatFixture bout, String type, int amount) throws Exception {
@@ -10904,14 +11158,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.10.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.10.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.11.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -10927,18 +11181,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.10.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
                 String.class))
-        .isEqualTo("0.10.0");
+        .isEqualTo("0.11.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.10.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.10.0",
+            "0.11.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",
