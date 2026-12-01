@@ -10,7 +10,7 @@ Last reconciled: 2026-11-22. This file indexes the approved project baseline; re
 4. [Ruleset Specification v1.4](Tabletop%20RPG%20Simulator%20Ruleset%20Specification.md)
 5. [Decision Log and Progress Tracker v1.35](Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md)
 6. [Content Schema Specification v1.2](Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md)
-7. [UX and API Specification v1.5](Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification%20%28v1.5%29.md)
+7. [UX and API Specification v1.18](Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md)
 8. [Grid and Pathfinder Specification v0.4 (draft)](Tabletop%20RPG%20Simulator%20Grid%20and%20Pathfinder%20Specification%20%28v0.4%29.md)
 9. [Repository governance](REPOSITORY-GOVERNANCE.md)
 
