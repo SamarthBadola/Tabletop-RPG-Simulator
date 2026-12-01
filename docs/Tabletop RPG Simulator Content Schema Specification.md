@@ -4,7 +4,7 @@ Nov 21, 2026 · @Samarth
 
 ## 1. Purpose, scope and status
 
-This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.13. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
+This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.14. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
 
 | This document owns | Where the rest lives |
 | --- | --- |
@@ -322,9 +322,9 @@ One list serves spells, features, items, conditions and hazards, so that the sam
 
 | Group | Names |
 | --- | --- |
-| Spell primitives | `spell_attack`, `save`, `damage`, `heal`, `condition`, `modifier`, `hp_pool`, `temp_hp`, `forced_movement`, `teleport`, `zone`, `remove_condition`, `revive`, `next_hit_rider`, `dispel`, `counter`, `reaction_option`, `start_fall`, `ends_affliction`, `suppress_affliction` remove\_condition and dispel may declare a choice, which the cast form asks for: condition (with the condition keys the effect can end), effect, or condition\_or\_effect (exactly one of the two). A spell without a choice takes neither field (Ruleset E-165). |
+| Spell primitives | `spell_attack`, `save`, `damage`, `heal`, `condition`, `modifier`, `hp_pool`, `temp_hp`, `forced_movement`, `teleport`, `zone`, `remove_condition`, `revive`, `next_hit_rider`, `dispel`, `counter`, `reaction_option`, `start_fall`, `ends_affliction`, `suppress_affliction`, `identify` remove\_condition and dispel may declare a choice, which the cast form asks for: condition (with the condition keys the effect can end), effect, or condition\_or\_effect (exactly one of the two). A spell without a choice takes neither field (Ruleset E-165). identify names no choice: it takes its target from the cast's identifyItemId, one unidentified item, and sets that item's identified flag (Ruleset E-170). |
 | Feature types | `add_damage_dice`, `damage_die_reroll`, off\_hand\_ability\_damage, `grant_action`, `reduce_damage`, `roll_bonus_die`, `roll_penalty_die`, `aura`, `condition_immunity`, `turned`, `grant_advantage`, `grant_resistance`, `proficiency_fraction`, `roll_floor`, `save_outcome`, `rest_option`, `spend_resource` grant\_action takes an optional only list of action kinds (attack\_one\_weapon, dash, disengage, hide, use\_object) that limits what the extra action may be used for. The Haste spell uses it (Ruleset E-164). Without the list the extra action can be any action, as for Action Surge. |
-| Hazard and affliction types | The hazard and affliction records of Part H are built from the types above and from the trigger kinds below. They add no type of their own. |
+| Hazard and affliction types | The hazard and affliction records of Part H are built from the types above and from the trigger kinds below. They add no type of their own. An affliction also has five optional fields, rollModifiers, triggers, flags, conditionChoice and dmToggle, that use only names the registry already has (Hazards, poisons and afflictions, Ruleset E-172 and E-173); a hazard also has an optional attack, a poison the optional onset, repeat and severeFail, and an affliction of kind DISEASE an optional disease section, which use only the same names (Ruleset E-174 and E-175). |
 
 The Ruleset gives the provisional names of items in capitals. They become these entries.
 
@@ -595,8 +595,6 @@ Fields follow the Ruleset (10.2).
 | `effects` | `Effect[]` | Tier 2 | The effect list |
 | `reaction` | object | No | `point`, `cost` (`Cost`), `filter` (a `bool` formula), for a spell offered in a reaction window (10.8) |
 
-A spell effect of type `identify` has no additional data fields. The command names an unidentified inventory item with identifyItemId (E-170).
-
 ### Item
 
 Fields follow the definition half of the Ruleset (11.2).
@@ -609,13 +607,13 @@ Fields follow the definition half of the Ruleset (11.2).
 | `weight` | `Int` | Yes | In hundredths of a pound |
 | `tier` | `0`, `1` or `2` | Yes |  |
 | `rarity` | `Enum<rarity>` | No |  |
+| `activation` | object | No | Stateful item use. `consumeUnit` spends a unit. `heal` is a roll for a tier 1 healing item. `throwOnUse` gives the amount and damageType for a thrown consumable, with optional creatureTypes and extinguishDc. A charge-powered cast gives spellKey, chargeCost, and optional rechargeAtDawn and destroyOnEmpty. `igniteDamage` gives damage added while lit. `stabilizes` marks a use that stabilizes its target. |
 | `requiresAttunement` | bool | No |  |
 | `weaponData` | object | Weapons | `damage` (a `roll` formula), `damageType`, `properties`, `range`, `versatileDamage` |
 | `armorData` | object | Armor | `baseAc`, `dexterity` (`full`, `capped` or `none`), `stealthDisadvantage`, `strengthRequired`, `metal` (optional, defaults to false for Shocking Grasp) |
 | `effects` | `Effect[]` | Tier 2 | Each with `appliesWhen` (`carried`, `equipped` or `attuned`) |
 | `charges` | object | No | `max` (an `int` formula) and `recharge`, as for a resource |
 | `container` | object | No | `capacity` in hundredths of a pound |
-| `activation` | object | No | Stateful item use. `consumeUnit` spends a unit. `heal` is a roll for a tier 1 healing item. `throwOnUse` gives the amount and damageType for a thrown consumable, with optional creatureTypes and extinguishDc. A charge-powered cast gives spellKey, chargeCost, and optional rechargeAtDawn and destroyOnEmpty. `igniteDamage` gives damage added while lit. `stabilizes` marks a use that stabilizes its target. |
 
 An item may also carry `unidentified`, an optional object with a `name` and a `text`. It is what a player sees before the item is identified (section 15).
 
@@ -639,8 +637,8 @@ Fields follow the stat block of the Ruleset (12.2).
 | `challenge` | object | Yes | `cr` (a value from the challenge rating list), `xp`, `proficiencyBonus` |
 | `traits`, `actions`, `bonusActions`, `reactions` | `ActionDef[]` | No |  |
 | `legendaryActions` | object | No | `uses` and `entries` (`ActionDef[]`, each with a `cost`) |
-| `lairActions`, `regionalEffects` | `Text` | No | Printed descriptions. A monster with only lairActions can still have a DM-adjudicated lair turn (E-171). |
-| `lairOptions` | `ActionDef[]` | No | Executable lair options with unique names. Only these options accept `noRepeat` (boolean, default false). They refuse `cost`, `recharge` and `limit` (E-171). |
+| `lairActions`, `regionalEffects` | `Text` | No | Text only in version 1 |
+| `lairOptions` | `ActionDef[]` | No | Executable lair options (Ruleset E-171). Each name is unique in the list. noRepeat (true or false, default false) is allowed only here. cost, recharge and limit are refused by the content build. lairActions stays the printed text. |
 | `forms`, `baseForm` | object list, `Text` | No | A shapechanger's forms, each with `key`, `name` and an optional `ac` and `speeds` that replace the base ones in that form (RS-MON-024, DEC-131). `baseForm` is the form it starts in. An `ActionDef` or trait with `forms` is available only in those forms. |
 
 An `ActionDef` has `name`, `text` (the printed description), an optional `forms` list, and the structured part: `attack` (`kind`, `bonus`, `reach` or `range`, and `hits`, a list of `roll` and `damageType`, and an optional `bloodiedHits` that replaces it at half hit points or fewer), `save` (`Save`), `effects` (`Effect[]`), `recharge` (`on`, `die`, `threshold`), `limit` (`Limit`), `cost` (legendary action points) and, for a multiattack, `attacks` and `replacements`.
@@ -662,28 +660,26 @@ Fields follow Part H (13.7, 13.8).
 |  | `trigger` | hazard trigger kind | Yes |  |
 |  | `detection`, `disabling` | object | No | A `check` (skill or ability) and a `dc` |
 |  | `effects` | `Effect[]` | Yes | May be empty with an attack. |
-|  | `attack` | object | No | E-174. Positive integer count, target random_in_area, and action (ActionDef). The action cannot use recharge, limit, cost, attacks or replacements. |
 |  | `visibility` | `hidden` or `visible` | No | Default `hidden` (section 15) |
 |  | `resets` | bool | No |  |
+|  | attack | object | No | Weapon attacks of the hazard (Ruleset E-174). count (a whole number, 1 or more), target (random\_in\_area, the only value) and action (an ActionDef). The attack, save and effects of the action work as they do for a monster action. recharge, limit, cost, attacks and replacements are refused by the content build. Each of the count attacks picks its own target through the dice engine among the creatures in the area, so one creature can be picked more than once, and the pick and the attack roll are recorded. In version 1 the DM lists the creatures when triggering the hazard (version 1.5: the area supplies them), and with none listed nothing is rolled. effects may be empty when attack is present. |
 | `poison` | `delivery` | `ingested`, `inhaled`, `injury` or `contact` | Yes |  |
 |  | `save`, `effects`, `duration` | `Save`, `Effect[]`, `Duration` | Yes | The duration runs on the game clock |
-|  | `onset` | Delay | No | E-174. The poison is tracked before onset. The save and effects wait until the deadline. |
+|  | onset | Delay | No | A Delay (Ruleset E-174) is an object with kind: after, with dice (a roll formula) and unit (minutes, hours or days), or next\_midnight. The delay is rolled once through the dice engine when the poison instance starts, and its end is stored as a time on the clock. Before then the save and effects do not run, and a cure that names the instance (ends\_affliction) means they never run. Without onset they run at the exposure. Midnight is worked out from the start time of day and the clock, and an exposure at exactly midnight waits for the next one. The same Delay is used by disease.incubation. |
+|  | repeat | object | No | A saving throw repeated after a failed first save (Ruleset E-175). every: kind start\_of\_turn, or kind interval with amount (a whole number) and unit (minutes, hours or days). endsAfterSuccesses (a whole number, 1 or more). onFail (Effect\[\], applied on each failed repeat). The repeat uses the ability and DC of save. The count of passes is kept on the instance, and when it reaches endsAfterSuccesses the instance ends with its effects. With start\_of\_turn the engine rolls it in an encounter and the DM triggers it outside one. With an interval the engine rolls one repeat for each interval the clock passes, in order. The duration must be PERMANENT. A bad value, or another duration kind, fails the content build. |
+|  | severeFail | object | No | Extra effects for a bad failure (Ruleset E-175). margin (a whole number, 1 or more) and effects (Effect\[\]). When the first save fails by margin or more (the DC minus the total is at least margin), the effects apply in addition to those of a failed save. It does not apply to repeated saves. An effect the registry lacks fails the content build. |
 |  | text | Text | No | The description of the poison. In the SRD pack it holds the SRD wording unedited. Absent means no text, and a player sees the name only (section 15). It follows the Text rules of section 6, including the pointer to a file under text/poisons/ |
 | `affliction` | `afflictionKind` | `MADNESS_SHORT`, `MADNESS_LONG`, `MADNESS_INDEFINITE`, `DISEASE` or `POISON` | Yes |  |
-|  | `text`, `effects`, `duration` |  | Yes | A disease or a poison adds `save` for resisting it. A condition stays in effects |
-|  | `rollModifiers` | list | No | Each entry has rollKind (attack, save, check, damage, initiative, death_save), optional ability and mode (DISADVANTAGE in v1). E-172 |
-|  | `triggers` | list | No | Each entry has point (AFTER_DAMAGE_TAKEN in v1), optional when (formula) and endsInstance (DAMAGED in v1). E-172 |
-|  | `flags` | `Text[]` | No | Display-only text with the visibility of the instance. E-172 |
-|  | `conditionChoice` | list | No | Each entry has a condition reference and an integer weight. Weights total 100. The result of one d100 and the selected condition are stored on the instance. E-173 |
-|  | `dmToggle` | Text | No | Label of a fact the DM judges. Its stored state starts OFF and gates only this instance's rollModifiers. E-173 |
-|  | `disease` | object | No | E-174. DISEASE only. Optional incubation (Delay); symptoms with progress (default 0) and effects; perRest with optional save, worse and optional better steps; optional recoverWhen and result. |
+|  | `text`, `effects`, `duration` |  | Yes | A disease or a poison adds `save` for resisting it |
+|  | rollModifiers | list of objects | No | Each entry has rollKind (attack, save, check, initiative or death_save; damage is refused by the content build, Ruleset E-172 as clarified), an optional ability, and mode, which can only be DISADVANTAGE. It is applied as a disadvantage source while the instance is ACTIVE, with the scope of an advantage source. Two abilities need two entries (Ruleset E-172) |
+|  | triggers | list of objects | No | Each entry has point (a trigger point), when (an optional bool formula) and endsInstance (the reason the instance ends with). In version 1 only AFTER\_DAMAGE\_TAKEN and the reason DAMAGED are accepted, and any other value fails the build (Ruleset E-172) |
+|  | flags | list of Text | No | Display text for the DM and the player, such as a compulsion or a delusion. The engine never acts on it (RS-MAD-013). It is not the flag part of a condition (Ruleset E-172) |
+|  | conditionChoice | list of objects | No | Each entry has condition (a condition name the registry already has) and weight (a whole number). The weights add up to 100. When the instance starts, the engine rolls one d100, picks the entry by the running total of the weights, applies that condition while the instance is ACTIVE, and records the roll and choice so a replay does not roll again. A sum other than 100, or an unknown condition, fails the build (Ruleset E-173) |
+|  | dmToggle | Text | No | A label for a condition that only the DM can judge, such as being more than 30 feet from an anchor. The instance gets an on/off state that starts OFF and that only the DM changes, and the rollModifiers of this affliction apply only while it is ON. It gates nothing else (Ruleset E-173) |
+|  | disease | object | No | Only for an affliction of kind DISEASE (Ruleset E-174). incubation (a Delay; without it the symptoms start at once). symptoms: progress (a whole number, default 0) and effects (Effect\[\]), applied when the incubation ends. perRest: save (an optional Save; the long rest of Part C offers it and the DM can trigger it), worse (a step) and better (an optional step). A failed save, or no save, is worse, and a passed save is better. A step has progress (a whole number to add, may be negative, default 0), effects (Effect\[\]) and, in better only, dcDrop (a roll formula). recoverWhen: metric (progress, dc or exhaustion) and atMost (a whole number); after any step, when the value is at most that, the instance ends as cured. result: atProgress (a whole number) with one or more of startAffliction (MADNESS\_SHORT, MADNESS\_LONG or MADNESS\_INDEFINITE, rolled on its table and recording caused\_by), effects (Effect\[\]) and endsDisease (true or false, default false). The instance keeps progress and current\_dc, which starts at the DC of the save, is lowered by dcDrop and never goes below 0. The effects of symptoms, steps and result belong to the instance and end with it. A bad Delay, a recoverWhen metric outside the three, or an effect the registry lacks fails the content build. |
 | `afflictionTable` | `afflictionKind` | as above | Yes |  |
 |  | `die` | `Dice` | Yes | The roll that picks a row, such as a d100 |
 |  | `rows` | list | Yes | Entries of `from`, `to` and `affliction` (`Ref<affliction>`), covering every face of the die once |
-
-`Delay` is either `{kind: "after", dice: Roll, unit: "minutes" | "hours" | "days"}` or `{kind: "next_midnight"}`. Roll once at creation and store an absolute clock deadline. An instance started exactly at midnight waits until the next midnight.
-
-A disease step has an optional signed progress increment (default 0) and an effects list. The better step can also have a dcDrop roll. The initial current DC is the per-rest save DC. It never goes below zero. Recovery checks the selected metric (progress, dc or exhaustion) against atMost after a step. A result at atProgress can start a madness of the named kind, with caused_by set, apply effects and end the disease. Symptoms, step and result effects use the disease instance as their source.
 
 ## 10. Validation
 
@@ -1108,7 +1104,10 @@ These were the points of the draft that rested on something not yet confirmed. E
 | 1.5 | 2026-11-23 | The class kind gains two optional fields, startingEquipment and startingGold, for the starting equipment choices and starting gold that the Ruleset requires (RS-CLS-007). The registry gains the feature effect off\_hand\_ability\_damage for the Two-Weapon Fighting style (Ruleset E-157). No other change. |
 | 1.7 | 2026-11-29 | The class kind gains an optional field playable (default true) for reference-only classes, so that the class lists of the full SRD spell catalog resolve to installed classes while only the five MVP classes are playable (Ruleset E-163, Decision Log DEC-120). The registry effect grant\_action gains an optional only list for the Haste extra action (Ruleset E-164, DEC-121). No other change. |
 | 1.8 | 2026-11-29 | Ruleset E-165 and E-166 applied: remove\_condition and dispel may declare a choice (condition, effect or condition\_or\_effect), and a material component may list itemKeys. T-40 checks that every itemKeys entry is an installed item. No other change. |
+| 1.9 | 2026-11-29 | Effect type identify added (Ruleset E-170): no choice, target from the cast's identifyItemId. No other change. |
+| 1.10 | 2026-11-30 | Optional monster field lairOptions added (Ruleset E-171). lairActions stays text. No other change. |
+| 1.11 | 2026-11-30 | Optional affliction fields rollModifiers, triggers and flags added (Ruleset E-172). The vocabulary registry is unchanged. No other change. |
+| 1.12 | 2026-11-30 | Optional affliction fields conditionChoice and dmToggle added (Ruleset E-173). The vocabulary registry is unchanged. No other change. |
+| 1.13 | 2026-11-30 | Ruleset E-174 applied: optional hazard field attack, optional poison field onset (a Delay) and optional affliction field disease. The vocabulary registry is unchanged. No other change. |
+| 1.14 | 2026-12-01 | Ruleset E-175 applied: optional poison fields repeat and severeFail. Ruleset E-172 clarified: rollKind of rollModifiers no longer lists damage, and the content build refuses it. The vocabulary registry is unchanged. No other change. |
 | 1.6 | 2026-11-24 | The affliction kind gains POISON (Ruleset E-158, 13.8), so a lasting poison from a spell, trap or monster attack is a tracked instance with an id, and a cure such as Lay on Hands can name it. A poison-kind affliction adds save, like a disease. The poison kind of section 13.7 is unchanged. No other change. |
-| 1.11 | 2026-11-30 | E-172 (DEC-129) adds optional rollModifiers, triggers and flags to afflictions. The shared vocabulary registry is unchanged. |
-| 1.12 | 2026-11-30 | E-173 adds optional conditionChoice and dmToggle fields to afflictions. The shared vocabulary and the E-172 modifier and trigger shapes are unchanged. |
-| 1.13 | 2026-11-30 | E-174 specifies shared delays, poison onset, counted hazard attacks and disease progression. |
