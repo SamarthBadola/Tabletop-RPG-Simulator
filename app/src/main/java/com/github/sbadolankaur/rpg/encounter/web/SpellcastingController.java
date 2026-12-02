@@ -149,9 +149,7 @@ class SpellcastingController {
             value ->
                 com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover.valueOf(
                     value.toUpperCase(java.util.Locale.ROOT).replace('-', '_')));
-    for (String field : List.of("targetCell", "directionCell", "cubeCorner")) {
-      if (form.hasIntersection(field)) throw invalid(field, "INCORRECT");
-    }
+    form.refusePoints("targetPoint", "directionPoint", "cubeCorner", "targetCell", "directionCell");
     spells.castOutside(
         campaign,
         actor,

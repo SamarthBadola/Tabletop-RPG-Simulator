@@ -116,22 +116,22 @@
 </div>
 <fieldset th:fragment="spell-area">
     <legend>Area placement</legend>
-    <p class="muted">Use even coordinates for intersections. Each square spans two units.
+    <p class="muted">Use grid intersections. The top-left corner of each square has the same column and row as that square.
         The map selects the targets of an area spell.</p>
     <fieldset>
         <legend>Origin</legend>
-        <label>Column <input type="number" name="targetCell[column]" min="0" step="2"></label>
-        <label>Row <input type="number" name="targetCell[row]" min="0" step="2"></label>
+        <label>Column <input type="number" name="targetPoint[column]" min="0"></label>
+        <label>Row <input type="number" name="targetPoint[row]" min="0"></label>
     </fieldset>
     <fieldset>
         <legend>Direction for a cone or line</legend>
-        <label>Column <input type="number" name="directionCell[column]" min="0" step="2"></label>
-        <label>Row <input type="number" name="directionCell[row]" min="0" step="2"></label>
+        <label>Column <input type="number" name="directionPoint[column]" min="0"></label>
+        <label>Row <input type="number" name="directionPoint[row]" min="0"></label>
     </fieldset>
     <fieldset>
         <legend>Minimum-column, minimum-row corner for a cube</legend>
-        <label>Column <input type="number" name="cubeCorner[column]" min="0" step="2"></label>
-        <label>Row <input type="number" name="cubeCorner[row]" min="0" step="2"></label>
+        <label>Column <input type="number" name="cubeCorner[column]" min="0"></label>
+        <label>Row <input type="number" name="cubeCorner[row]" min="0"></label>
     </fieldset>
 </fieldset>
 </body></html>

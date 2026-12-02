@@ -5885,7 +5885,8 @@ class ApplicationFlowIT {
                         .header("HX-Request", "true")
                         .param("actorId", bout.first().toString())
                         .param("spellKey", "srd-5.1:fireball")
-                        .param("targetCell", "0,0"))
+                        .param("targetPoint[column]", "0")
+                        .param("targetPoint[row]", "0"))
                 .andExpect(status().isOk())
                 .andReturn());
     assertThat(response.path("outcome").asString()).isEqualTo("resolved");
@@ -10479,30 +10480,42 @@ class ApplicationFlowIT {
     mockMvc
         .perform(mappedSpell(bout, "burning-hands"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
         .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
     mockMvc
-        .perform(mappedSpell(bout, "burning-hands").param("directionCell", "4,2"))
+        .perform(
+            mappedSpell(bout, "burning-hands")
+                .param("directionPoint[column]", "2")
+                .param("directionPoint[row]", "1"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
         .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
     mockMvc
-        .perform(mappedSpell(bout, "lightning-bolt").param("directionCell", "9,2"))
+        .perform(
+            mappedSpell(bout, "lightning-bolt")
+                .param("directionPoint[column]", "31")
+                .param("directionPoint[row]", "1"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
         .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
     mockMvc
-        .perform(mappedSpell(bout, "thunderwave").param("directionCell", "10,2"))
+        .perform(
+            mappedSpell(bout, "thunderwave")
+                .param("directionPoint[column]", "5")
+                .param("directionPoint[row]", "1"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors[0].field").value("directionCell"));
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"));
     mockMvc
         .perform(mappedSpell(bout, "thunderwave"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors[0].field").value("cubeCorner"))
         .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
-    for (String corner : List.of("6,2", "4,4")) {
+    for (String corner : List.of("3,1", "2,2")) {
       mockMvc
-          .perform(mappedSpell(bout, "thunderwave").param("cubeCorner", corner))
+          .perform(
+              mappedSpell(bout, "thunderwave")
+                  .param("cubeCorner[column]", corner.substring(0, 1))
+                  .param("cubeCorner[row]", corner.substring(2)))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.errors[0].field").value("cubeCorner"))
           .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
@@ -10513,8 +10526,8 @@ class ApplicationFlowIT {
             mockMvc
                 .perform(
                     mappedSpell(bout, "thunderwave")
-                        .param("cubeCorner[column]", "4")
-                        .param("cubeCorner[row]", "2")
+                        .param("cubeCorner[column]", "2")
+                        .param("cubeCorner[row]", "1")
                         .accept("text/html")
                         .header("HX-Request", "true"))
                 .andExpect(status().isOk())
@@ -10528,8 +10541,8 @@ class ApplicationFlowIT {
     return combatAction(bout.url() + "/spells", bout.id())
         .param("actorId", bout.first().toString())
         .param("spellKey", "srd-5.1:" + key)
-        .param("targetCell[column]", "4")
-        .param("targetCell[row]", "2")
+        .param("targetPoint[column]", "2")
+        .param("targetPoint[row]", "1")
         .accept("application/problem+json");
   }
 

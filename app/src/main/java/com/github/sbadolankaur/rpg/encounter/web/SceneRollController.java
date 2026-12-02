@@ -245,9 +245,7 @@ class SceneRollController {
     UUID actor = CampaignWeb.actor(accounts, principal);
     var form = new Fields(fields);
     if (form.has("actorId")) throw invalid("actorId", "INCORRECT");
-    for (String field : java.util.List.of("targetCell", "directionCell", "cubeCorner")) {
-      if (form.hasIntersection(field)) throw invalid(field, "INCORRECT");
-    }
+    form.refusePoints("targetPoint", "directionPoint", "cubeCorner", "targetCell", "directionCell");
     UUID caster = form.spellChoiceId("casterId");
     if (caster == null) throw invalid("casterId", "REQUIRED");
     return updated(

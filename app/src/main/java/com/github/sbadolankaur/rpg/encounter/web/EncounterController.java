@@ -836,6 +836,7 @@ class EncounterController {
   static CombatSpellcasting.Cast spellCast(Fields form, String trigger, UUID caster) {
     if (form.has("hasteAction"))
       throw new CampaignException(new CampaignException.FieldError("hasteAction", "INCORRECT"));
+    form.refusePoints("targetCell", "directionCell");
     var distances = form.perTarget("targetDistanceFeet", Integer::parseInt);
     var cover =
         form.perTarget(
@@ -846,7 +847,7 @@ class EncounterController {
         form.optional("spellKey"),
         form.integer("slotLevel"),
         form.ids("targetIds"),
-        form.intersection("targetCell"),
+        form.point("targetPoint"),
         distances,
         cover,
         form.optional("conditionKey"),
@@ -858,8 +859,8 @@ class EncounterController {
         form.spellChoiceId("itemId"),
         form.spellChoiceId("identifyItemId"),
         form.optional("creatureKey"),
-        form.intersection("directionCell"),
-        form.intersection("cubeCorner"));
+        form.point("directionPoint"),
+        form.point("cubeCorner"));
   }
 
   @PostMapping("/{id}/readied-spell-triggers")
@@ -1722,16 +1723,19 @@ class EncounterController {
       return values.containsKey(key);
     }
 
-    boolean hasIntersection(String key) {
-      return has(key) || has(key + "[column]") || has(key + "[row]");
+    void refusePoints(String... names) {
+      for (String key : names) {
+        if (has(key) || has(key + "[column]") || has(key + "[row]"))
+          throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      }
     }
 
-    String intersection(String key) {
-      String packed = optional(key);
+    String point(String key) {
+      if (has(key)) throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
       String column = optional(key + "[column]");
       String row = optional(key + "[row]");
-      if (column == null && row == null) return packed;
-      if (packed != null || column == null || row == null)
+      if (column == null && row == null) return null;
+      if (column == null || row == null)
         throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
       return column + "," + row;
     }

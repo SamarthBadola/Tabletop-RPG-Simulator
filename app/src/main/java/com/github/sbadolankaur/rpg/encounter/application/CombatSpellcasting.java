@@ -1259,7 +1259,7 @@ public class CombatSpellcasting {
       String spellKey,
       Integer slotLevel,
       List<UUID> targetIds,
-      String targetCell,
+      String targetPoint,
       Map<UUID, Integer> targetDistanceFeet,
       Map<UUID, Cover> targetCover,
       String conditionKey,
@@ -1279,7 +1279,7 @@ public class CombatSpellcasting {
           String creatureKey,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          String directionCell,
+          String directionPoint,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
           String cubeCorner) {
@@ -1301,7 +1301,7 @@ public class CombatSpellcasting {
           spellKey,
           slotLevel,
           targets,
-          targetCell,
+          targetPoint,
           distances,
           covers,
           conditionKey,
@@ -1313,7 +1313,7 @@ public class CombatSpellcasting {
           itemId,
           identifyItemId,
           creatureKey,
-          directionCell,
+          directionPoint,
           cubeCorner);
     }
   }

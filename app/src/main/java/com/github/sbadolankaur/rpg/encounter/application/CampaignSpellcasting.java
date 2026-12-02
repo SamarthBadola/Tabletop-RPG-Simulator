@@ -490,7 +490,7 @@ public class CampaignSpellcasting {
 
   private void validateOutsideTargets(
       UUID campaign, SpellDefinition spell, OutsideCast cast, long now) {
-    if (cast.targetCell() != null) throw invalid("targetCell", "INCORRECT");
+    if (cast.targetPoint() != null) throw invalid("targetPoint", "INCORRECT");
     if (!cast.targets().containsAll(cast.distances().keySet()))
       throw invalid("targetDistanceFeet", "INCORRECT");
     if (!cast.targets().containsAll(cast.cover().keySet()))
@@ -652,7 +652,7 @@ public class CampaignSpellcasting {
       String conditionKey,
       UUID effectId,
       UUID materialItemId,
-      String targetCell,
+      String targetPoint,
       Map<UUID, Integer> distances,
       Map<UUID, com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover> cover,
       @com.fasterxml.jackson.annotation.JsonInclude(

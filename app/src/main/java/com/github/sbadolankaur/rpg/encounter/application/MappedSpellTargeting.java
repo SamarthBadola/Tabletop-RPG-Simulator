@@ -39,8 +39,8 @@ final class MappedSpellTargeting {
     context.geometry.validateSpellOverrides(
         !request.targetDistanceFeet().isEmpty(), !request.targetCover().isEmpty());
     if (!mapped || !spell.area()) {
-      if (request.targetCell() != null) throw invalid("targetCell", "INCORRECT");
-      if (request.directionCell() != null) throw invalid("directionCell", "INCORRECT");
+      if (request.targetPoint() != null) throw invalid("targetPoint", "INCORRECT");
+      if (request.directionPoint() != null) throw invalid("directionPoint", "INCORRECT");
       if (request.cubeCorner() != null) throw invalid("cubeCorner", "INCORRECT");
     }
     if (!mapped) return request;
@@ -72,25 +72,25 @@ final class MappedSpellTargeting {
   private static Cast area(
       Context context, Creature caster, Cast request, SpellDefinition spell, boolean threatened) {
     if (!request.targetIds().isEmpty()) throw invalid("targetIds", "INCORRECT");
-    if (caster.entry().position() == null) throw invalid("targetCell", "INCORRECT");
+    if (caster.entry().position() == null) throw invalid("targetPoint", "INCORRECT");
     var terrain = context.terrain();
     var choice = spell.section("area");
     String kind = text(choice, "shape");
     int size = number(choice, "size");
-    var origin = intersection(terrain, request.targetCell(), "targetCell");
+    var origin = intersection(terrain, request.targetPoint(), "targetPoint");
     boolean directional = kind.equals("cone") || kind.equals("line");
-    if (!directional && request.directionCell() != null)
-      throw invalid("directionCell", "INCORRECT");
+    if (!directional && request.directionPoint() != null)
+      throw invalid("directionPoint", "INCORRECT");
     if (!kind.equals("cube") && request.cubeCorner() != null)
       throw invalid("cubeCorner", "INCORRECT");
     var direction =
-        directional ? intersection(terrain, request.directionCell(), "directionCell") : null;
-    if (origin.equals(direction)) throw invalid("directionCell", "INCORRECT");
+        directional ? intersection(terrain, request.directionPoint(), "directionPoint") : null;
+    if (origin.equals(direction)) throw invalid("directionPoint", "INCORRECT");
     var corner =
         kind.equals("cube") ? intersection(terrain, request.cubeCorner(), "cubeCorner") : null;
     var casterSpace = MappedEncounters.space(caster, caster.entry().position());
     boolean fromSelf = spell.rangeFeet() == 0;
-    if (fromSelf && !boundary(casterSpace, origin)) throw invalid("targetCell", "INCORRECT");
+    if (fromSelf && !boundary(casterSpace, origin)) throw invalid("targetPoint", "INCORRECT");
     CellCover walls = MappedEncounters.terrainCover(context);
     if (!fromSelf) {
       requireInRange(context, casterSpace, origin, spell.rangeFeet());
@@ -112,7 +112,7 @@ final class MappedSpellTargeting {
                       ? number(choice, "width")
                       : DistanceMetric.FEET_PER_SQUARE);
           case "cube" -> cube(casterSpace, origin, corner, size, fromSelf);
-          default -> throw invalid("targetCell", "INCORRECT");
+          default -> throw invalid("targetPoint", "INCORRECT");
         };
     context.preflight(List.of("areaCoverageRule"));
     var coverage = Coverage.valueOf(context.setting("areaCoverageRule", String.class));
@@ -269,9 +269,9 @@ final class MappedSpellTargeting {
     try {
       int x = Integer.parseInt(parts[0].strip());
       int y = Integer.parseInt(parts[1].strip());
-      if (x < 0 || x > terrain.width() * 2 || y < 0 || y > terrain.height() * 2)
+      if (x < 0 || x > terrain.width() || y < 0 || y > terrain.height())
         throw invalid(field, "INCORRECT");
-      return new Intersection(x, y);
+      return new Intersection(2 * x, 2 * y);
     } catch (IllegalArgumentException malformed) {
       throw invalid(field, "INCORRECT");
     }
