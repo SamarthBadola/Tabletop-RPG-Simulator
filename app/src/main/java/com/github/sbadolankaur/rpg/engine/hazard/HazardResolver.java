@@ -46,8 +46,27 @@ public final class HazardResolver {
       Supplier<UUID> fallIds,
       String cause,
       Consumer<HazardOutcome> apply) {
+    resolve(
+        definition,
+        targets,
+        rolls,
+        fallIds,
+        cause,
+        apply,
+        falls -> falls.forEach(fall -> apply.accept(new HazardOutcome.FallBegan(fall))));
+  }
+
+  /** One start_fall effect can begin several falls before their first reaction window opens. */
+  public static void resolve(
+      HazardDefinition definition,
+      List<UUID> targets,
+      HazardRolls rolls,
+      Supplier<UUID> fallIds,
+      String cause,
+      Consumer<HazardOutcome> apply,
+      Consumer<List<Fall>> beginFalls) {
     var shares = targets.stream().map(target -> new Share(target, false, false)).toList();
-    run(definition.effects(), shares, rolls, fallIds, cause, apply);
+    run(definition.effects(), shares, rolls, fallIds, cause, apply, beginFalls);
   }
 
   private static void run(
@@ -56,11 +75,12 @@ public final class HazardResolver {
       HazardRolls rolls,
       Supplier<UUID> fallIds,
       String cause,
-      Consumer<HazardOutcome> outcomes) {
+      Consumer<HazardOutcome> outcomes,
+      Consumer<List<Fall>> beginFalls) {
     for (var effect : effects) {
       switch (effect) {
         case HazardEffect.Damage damage -> damage(damage, shares, rolls, outcomes);
-        case HazardEffect.StartFall fall -> fall(fall, shares, fallIds, cause, outcomes);
+        case HazardEffect.StartFall fall -> beginFalls.accept(falls(fall, shares, fallIds, cause));
         case HazardEffect.Condition condition ->
             shares.stream()
                 .filter(share -> !share.half())
@@ -84,7 +104,8 @@ public final class HazardResolver {
                   rolls,
                   fallIds,
                   cause,
-                  outcomes);
+                  outcomes,
+                  beginFalls);
             }
           }
         }
@@ -101,7 +122,7 @@ public final class HazardResolver {
               reached.add(new Share(share.creature(), true, false));
             }
           }
-          run(save.effects(), reached, rolls, fallIds, cause, outcomes);
+          run(save.effects(), reached, rolls, fallIds, cause, outcomes, beginFalls);
         }
       }
     }
@@ -122,20 +143,17 @@ public final class HazardResolver {
     }
   }
 
-  private static void fall(
-      HazardEffect.StartFall start,
-      List<Share> shares,
-      Supplier<UUID> fallIds,
-      String cause,
-      Consumer<HazardOutcome> outcomes) {
-    for (var share : shares) {
-      if (share.half()) continue;
-      int feet =
-          FallRules.roundedDistance(
-              DISTANCES, new FallRequest(share.creature(), start.distanceFeet()));
-      outcomes.accept(
-          new HazardOutcome.FallBegan(
-              Fall.pending(fallIds.get(), share.creature(), feet, cause, null)));
-    }
+  private static List<Fall> falls(
+      HazardEffect.StartFall start, List<Share> shares, Supplier<UUID> fallIds, String cause) {
+    return shares.stream()
+        .filter(share -> !share.half())
+        .map(
+            share -> {
+              int feet =
+                  FallRules.roundedDistance(
+                      DISTANCES, new FallRequest(share.creature(), start.distanceFeet()));
+              return Fall.pending(fallIds.get(), share.creature(), feet, cause, null);
+            })
+        .toList();
   }
 }

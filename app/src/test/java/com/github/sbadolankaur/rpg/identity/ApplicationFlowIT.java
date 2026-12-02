@@ -10629,6 +10629,187 @@ class ApplicationFlowIT {
     assertThat(hit.path("rolls").get(0).path("mode").asString()).isEqualTo("ADVANTAGE");
   }
 
+  @Test
+  void mappedFallDescendsAcrossTurnsAndResumesAWindowAfterRestart() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    var opened = beginMappedFall(bout, 1500, 0);
+    assertThat(opened.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_FALL");
+    var falling = decideCombatReaction(bout, opened, bout.first(), null).path("fall");
+    assertThat(falling.path("state").asString()).isEqualTo("DESCENDING");
+    assertThat(falling.path("remainingFeet").asInt()).isEqualTo(1000);
+    UUID fall = UUID.fromString(falling.path("fallId").asString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT cell_column FROM fall_event WHERE id = ?", Integer.class, fall))
+        .isEqualTo(5);
+
+    var atTurnEnd = endFixtureTurnForReaction(bout, bout.first());
+    assertThat(atTurnEnd.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_FALL");
+    UUID window = UUID.fromString(atTurnEnd.path("reactionWindowId").asString());
+    var envelope =
+        new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+            commands.newActionId(), combatVersion(bout.id()));
+    var pass = new ReactionAnswer(AnswerKind.ANSWER, bout.first(), null, null);
+    try (var restarted = restartWithDice(new EncounterDice())) {
+      var service = restarted.getBean(EncounterCommands.class);
+      var descended = service.answer(bout.campaign(), window, bout.dm(), envelope, pass);
+      assertThat(descended.data().path("fall").path("remainingFeet").asInt()).isEqualTo(500);
+      assertThat(service.answer(bout.campaign(), window, bout.dm(), envelope, pass).data())
+          .isEqualTo(descended.data());
+    }
+
+    endBoutTurn(bout, bout.second());
+    var lastWindow = endFixtureTurnForReaction(bout, bout.first());
+    var landed = decideCombatReaction(bout, lastWindow, bout.first(), null).path("fall");
+    assertThat(landed.path("state").asString()).isEqualTo("LANDED");
+    assertThat(landed.path("remainingFeet").asInt()).isZero();
+    assertThat(landed.path("prone").asBoolean()).isFalse();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'FallResolved'",
+                Long.class,
+                bout.id()))
+        .isOne();
+  }
+
+  @Test
+  void mappedFallCanBeCancelledBeforeTheMoverTakesDamage() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    int hp = fighterHp(bout.left());
+    var cancelled =
+        decideCombatReaction(bout, beginMappedFall(bout, 40, null), bout.first(), "cancel-fall")
+            .path("fall");
+    assertThat(cancelled.path("state").asString()).isEqualTo("CANCELLED");
+    assertThat(fighterHp(bout.left())).isEqualTo(hp);
+    assertThat(tokenPosition(bout.first())).containsExactly(5, 5);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'FallResolved'",
+                Long.class,
+                bout.id()))
+        .isZero();
+  }
+
+  @Test
+  void mappedFallsApplyTheCurrentDescentSettingAtTheNextTurnEnd() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    var initial = decideCombatReaction(bout, beginMappedFall(bout, 800, 0), bout.first(), null);
+    assertThat(initial.path("fall").path("remainingFeet").asInt()).isEqualTo(300);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "fallDescentPerRound",
+        "100");
+    var descent =
+        decideCombatReaction(
+            bout, endFixtureTurnForReaction(bout, bout.first()), bout.first(), null);
+    assertThat(descent.path("fall").path("remainingFeet").asInt()).isEqualTo(200);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "fallDescentPerRound",
+        "0");
+    endBoutTurn(bout, bout.second());
+    var landed =
+        decideCombatReaction(
+            bout, endFixtureTurnForReaction(bout, bout.first()), bout.first(), null);
+    assertThat(landed.path("fall").path("state").asString()).isEqualTo("LANDED");
+    var instant = decideCombatReaction(bout, beginMappedFall(bout, 1500, 0), bout.first(), null);
+    assertThat(instant.path("fall").path("state").asString()).isEqualTo("LANDED");
+  }
+
+  @Test
+  void oneFeatherFallReactionProtectsTwoCreaturesInTheSamePit() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "feather-fall");
+    var scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit"))
+        .andExpect(status().isSeeOther());
+    UUID pit =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = 'srd-5.1:simple-pit'",
+            UUID.class);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    var opened =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/hazard-triggers", bout.id())
+                        .header("HX-Request", "true")
+                        .param("hazardId", pit.toString())
+                        .param("targetIds", bout.first().toString(), bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    var feather = decideCombatReaction(bout, opened, bout.first(), null);
+    assertThat(feather.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_FALL");
+    var first = decideCombatReaction(bout, feather, bout.first(), "srd-5.1:feather-fall/1");
+    assertThat(first.path("reaction").path("prompt").path("followUp").asBoolean()).isTrue();
+    var second = followUpCombatReaction(bout, first, bout.first(), bout.first().toString());
+    var landing = followUpCombatReaction(bout, second, bout.first(), bout.second().toString());
+    var resolved = decideCombatReaction(bout, landing, bout.second(), null);
+    assertThat(resolved.path("hazard").path("fired").asBoolean()).isTrue();
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->>'damageDice')::int FROM combat_event
+        WHERE encounter_id = ? AND type = 'FallResolved' ORDER BY seq
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(0, 0);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM fall_event WHERE encounter_id = ? AND state = 'LANDED'",
+                Long.class,
+                bout.id()))
+        .isEqualTo(2L);
+  }
+
+  private tools.jackson.databind.JsonNode beginMappedFall(
+      CombatFixture bout, int feet, Integer overrideDice) throws Exception {
+    var form =
+        combatAction(bout.url() + "/falls", bout.id())
+            .header("HX-Request", "true")
+            .param("targetId", bout.first().toString())
+            .param("distanceFeet", Integer.toString(feet));
+    if (overrideDice != null) form.param("overrideDice", overrideDice.toString());
+    return result(mockMvc.perform(form).andExpect(status().isOk()).andReturn());
+  }
+
   private UUID blankGrid(CombatFixture bout) throws Exception {
     var created =
         result(

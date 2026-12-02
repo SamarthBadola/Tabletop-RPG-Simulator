@@ -164,9 +164,14 @@ final class SpellReactions {
                 new ConditionInstance.SpellTag(SHIELD, decider, level, null, context.seconds)));
   }
 
-  private record ReactionCast(CombatSpellcasting.Caster caster, UUID instance) {}
+  record ReactionCast(CombatSpellcasting.Caster caster, UUID instance) {}
 
   private static ReactionCast castReaction(Context context, UUID decider, String key, int level) {
+    return castReaction(context, decider, key, level, List.of());
+  }
+
+  static ReactionCast castReaction(
+      Context context, UUID decider, String key, int level, List<UUID> targets) {
     var spell = SpellDefinition.find(context.content, key).orElseThrow();
     var reactor = context.creature(decider);
     var casting = CombatSpellcasting.known(context, reactor, spell);
@@ -178,10 +183,10 @@ final class SpellReactions {
             level,
             casting,
             SpellTurn.CastingTime.REACTION,
-            List.of(),
+            targets,
             SpellMaterials.select(context.content, context.inventory(reactor), spell, null));
     boolean countered =
-        context.reactions().nested(key, () -> onCast(context, decider, spell, level, List.of()));
+        context.reactions().nested(key, () -> onCast(context, decider, spell, level, targets));
     SpellConditions.endOnCast(context, decider);
     return countered ? null : new ReactionCast(casting, instance);
   }
@@ -198,8 +203,7 @@ final class SpellReactions {
         .toList();
   }
 
-  private static List<Offer> reactionSlots(
-      Context context, Creature reactor, String key, int priority) {
+  static List<Offer> reactionSlots(Context context, Creature reactor, String key, int priority) {
     if (!CombatActions.canReact(reactor) || context.alwaysPass(reactor, key)) return List.of();
     var spell = SpellDefinition.find(context.content, key).orElse(null);
     if (spell == null) return List.of();

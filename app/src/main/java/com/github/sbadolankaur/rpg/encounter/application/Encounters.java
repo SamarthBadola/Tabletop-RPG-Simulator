@@ -750,12 +750,13 @@ public class Encounters {
       List<UUID> targetIds,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
-          boolean confirmTrigger) {
+          Boolean confirmTrigger) {
     public HazardInput(UUID hazardId, List<UUID> targetIds) {
       this(hazardId, targetIds, false);
     }
 
     public HazardInput {
+      confirmTrigger = Boolean.TRUE.equals(confirmTrigger);
       if (hazardId == null) throw CombatSpellcasting.invalid("hazardId", "REQUIRED");
       targetIds = List.copyOf(targetIds);
       if (targetIds.size() > 30 || new java.util.HashSet<>(targetIds).size() != targetIds.size()) {
@@ -852,6 +853,7 @@ public class Encounters {
     CombatSpellcasting.expireDelayed(context, combatant);
     CombatEffects.expire(context, combatant, Boundary.END);
     context.dm("TurnEnded", Map.of("combatantId", combatant));
+    EncounterFalls.endTurn(context, combatant);
     LegendaryActions.afterTurnEnd(context, combatant);
     nextTurn(context);
   }

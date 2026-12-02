@@ -74,7 +74,8 @@ final class EncounterHazards {
               request.targetIds().isEmpty() ? instance.id() : request.targetIds().getFirst()),
           context::nextDamageInstance,
           data.key(),
-          outcome -> apply(context, outcome, instance.id(), data.key()));
+          outcome -> apply(context, outcome, instance.id(), data.key()),
+          falls -> EncounterFalls.beginHazardFalls(context, falls));
       if (!attack.isEmpty() && request.targetIds().isEmpty())
         context.dm("HazardAttacksHitNothing", Map.of("hazardId", instance.id()));
       context.hazardFired(instance, firing.instance());
@@ -206,16 +207,8 @@ final class EncounterHazards {
       case HazardOutcome.DamageDealt damage ->
           CombatSpellcasting.environmentalDamage(
               context, damage.creature(), damage.damageType(), damage.amount());
-      case HazardOutcome.FallBegan falling -> {
-        var fall = falling.fall();
-        CombatEnvironment.land(
-            context,
-            fall.creature(),
-            fall.distanceFeet(),
-            fall.distanceFeet(),
-            fall.overrideDice(),
-            fall.cause());
-      }
+      case HazardOutcome.FallBegan falling ->
+          EncounterFalls.beginHazardFalls(context, List.of(falling.fall()));
       case HazardOutcome.SaveRolled save ->
           context.dm(
               "HazardSave",

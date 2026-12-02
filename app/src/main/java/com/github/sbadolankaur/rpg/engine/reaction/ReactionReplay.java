@@ -175,7 +175,8 @@ public final class ReactionReplay {
     ON_CAST,
     AFTER_DAMAGE_TAKEN,
     ON_READIED_TRIGGER,
-    ON_TURN_END
+    ON_TURN_END,
+    ON_FALL
   }
 
   public enum Step {

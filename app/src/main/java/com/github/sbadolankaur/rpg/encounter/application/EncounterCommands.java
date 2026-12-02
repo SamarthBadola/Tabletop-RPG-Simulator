@@ -25,6 +25,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.FallStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
@@ -86,6 +87,7 @@ public class EncounterCommands {
   private final MeterRegistry metrics;
   private final AfflictionStore afflictions;
   private final HazardStore hazards;
+  private final FallStore falls;
   private final BattleMapStore maps;
   private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
 
@@ -105,6 +107,7 @@ public class EncounterCommands {
       MeterRegistry metrics,
       AfflictionStore afflictions,
       HazardStore hazards,
+      FallStore falls,
       BattleMapStore maps,
       com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes) {
     this.campaigns = campaigns;
@@ -122,6 +125,7 @@ public class EncounterCommands {
     this.metrics = metrics;
     this.afflictions = afflictions;
     this.hazards = hazards;
+    this.falls = falls;
     this.maps = maps;
     this.scenes = scenes;
   }
@@ -1203,6 +1207,7 @@ public class EncounterCommands {
     final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private final Map<UUID, Creature> profiles = new HashMap<>();
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
+    private Map<UUID, FallStore.Event> pendingFalls;
     private final Map<UUID, Map<UUID, Affliction>> pendingAfflictions = new HashMap<>();
     private final Map<UUID, Map<Integer, Integer>> pendingSlots = new HashMap<>();
     private final Map<UUID, SpellPayment> baseSpellPayments = new LinkedHashMap<>();
@@ -1283,6 +1288,7 @@ public class EncounterCommands {
       writes.forEach(Runnable::run);
       writes.clear();
       pendingVitals.clear();
+      pendingFalls = null;
       pendingAfflictions.clear();
       pendingSlots.clear();
       baseSpellPayments.clear();
@@ -1344,6 +1350,29 @@ public class EncounterCommands {
       return monster == null
           ? "humanoid"
           : String.valueOf(content.find("monster", monster).orElseThrow().fields().get("type"));
+    }
+
+    private Map<UUID, FallStore.Event> fallsInEncounter() {
+      if (pendingFalls == null) {
+        pendingFalls = new LinkedHashMap<>();
+        for (var event : falls.active(table.id())) pendingFalls.put(event.fall().creature(), event);
+      }
+      return pendingFalls;
+    }
+
+    FallStore.Event activeFall(UUID creature) {
+      var event = fallsInEncounter().get(creature);
+      return event == null || event.fall().state().isFinal() ? null : event;
+    }
+
+    void stageFall(FallStore.Event event) {
+      disableUndo();
+      fallsInEncounter().put(event.fall().creature(), event);
+    }
+
+    void saveFall(FallStore.Event event) {
+      stageFall(event);
+      write(() -> falls.save(table.id(), event));
     }
 
     HazardInstance activeHazard(UUID id) {

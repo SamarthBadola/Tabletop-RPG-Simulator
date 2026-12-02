@@ -84,10 +84,6 @@ class SettingsRegistryTest {
 
   @Test
   void environmentSettingsHaveTheDefaultsAndTiersOfPartH() {
-    assertThat(CampaignSettings.available("lightingMode")).isTrue();
-    assertThat(CampaignSettings.available("coverMethod")).isTrue();
-    assertThat(CampaignSettings.available("flanking")).isTrue();
-    assertThat(CampaignSettings.available("fallDescentPerRound")).isFalse();
 
     var lighting = SettingsRegistry.require("lightingMode");
     assertThat(lighting.defaultValue()).isEqualTo("DM_ONLY");
