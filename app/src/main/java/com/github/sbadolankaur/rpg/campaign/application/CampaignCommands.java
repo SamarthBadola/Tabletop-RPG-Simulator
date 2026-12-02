@@ -97,10 +97,10 @@ public class CampaignCommands {
                 || kind == Kind.TIMED_SPELL_CAST
                 || kind == Kind.SCENE_SPELL
                 || kind == Kind.SCENE_ENVIRONMENT
+                || kind == Kind.SCENE_ACTIVATE
                 || kind == Kind.MAP_SQUARES)
             && reactions.campaignHasWindow(campaign)
-        || (kind == Kind.SCENE_ACTIVATE || kind == Kind.SESSION_END)
-            && reactions.campaignHasSceneWindow(campaign)) {
+        || kind == Kind.SESSION_END && reactions.campaignHasSceneWindow(campaign)) {
       throw new CampaignException(CampaignException.Code.REACTION_PENDING);
     }
     if (clock.version() != envelope.expectedVersion()) {

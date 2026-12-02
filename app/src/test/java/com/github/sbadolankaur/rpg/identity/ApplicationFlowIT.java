@@ -5543,6 +5543,11 @@ class ApplicationFlowIT {
 
   private org.springframework.context.ConfigurableApplicationContext restartWithDice(
       EncounterDice dice) {
+    return restartWithDice(dice, false);
+  }
+
+  private org.springframework.context.ConfigurableApplicationContext restartWithDice(
+      EncounterDice dice, boolean mappedHazardsEnabled) {
     return new SpringApplicationBuilder(RpgApplication.class)
         .initializers(
             context -> {
@@ -5555,6 +5560,7 @@ class ApplicationFlowIT {
         .run(
             "--server.port=0",
             "--app.jdbc-sessions=false",
+            "--app.mapped-hazards.enabled=" + mappedHazardsEnabled,
             "--app.instance-key=" + INSTANCE_KEY,
             "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
             "--spring.datasource.username=" + POSTGRES.getUsername(),
@@ -10945,6 +10951,84 @@ class ApplicationFlowIT {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors[0].field").value("mapId"))
         .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+  }
+
+  @Test
+  void mappedStepTriggersItsPitOnceAfterAColdReplayWithAutomationDisabled() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .param("triggerCells[column]", "1", "2")
+                .param("triggerCells[row]", "0", "0"))
+        .andExpect(status().isSeeOther());
+    UUID hazard =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "5,5");
+    forceCombatDice(19, 12, 4);
+    submitBout(bout, "/start");
+
+    var envelope =
+        new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+            commands.newActionId(), combatVersion(bout.id()));
+    var request =
+        new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+            bout.first(), new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(3, 0));
+    int hpBefore = fighterHp(bout.left());
+    UUID window;
+    try (var running = restartWithDice(new EncounterDice(), true)) {
+      var movement =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var pending = movement.move(bout.campaign(), bout.id(), bout.dm(), envelope, request);
+      assertThat(pending.data().path("reaction").path("prompt").path("point").asString())
+          .isEqualTo("ON_FALL");
+      window = UUID.fromString(pending.data().path("reactionWindowId").asString());
+      assertThat(tokenPosition(bout.first())).containsExactly(0, 0);
+    }
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .param("triggerCells[column]", "1")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
+    mockMvc
+        .perform(
+            action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
+    // The feature decision is part of the recorded action, even if a restarted server defaults off.
+    var answer =
+        new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+            commands.newActionId(), combatVersion(bout.id()));
+    var pass = new ReactionAnswer(AnswerKind.ANSWER, bout.first(), null, null);
+    var landed = combatCommands.answer(bout.campaign(), window, bout.dm(), answer, pass);
+    assertThat(landed.data().path("outcome").asString()).isEqualTo("interrupted");
+    assertThat(landed.data().path("movement").path("costScaled").asInt()).isEqualTo(100);
+    assertThat(tokenPosition(bout.first())).containsExactly(1, 0);
+    assertThat(fighterHp(bout.left())).isEqualTo(hpBefore - 4);
+    assertThat(combatCommands.answer(bout.campaign(), window, bout.dm(), answer, pass).data())
+        .isEqualTo(landed.data());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM hazard_trigger_log WHERE hazard_instance_id = ?",
+                Long.class,
+                hazard))
+        .isOne();
   }
 
   private UUID blankGrid(CombatFixture bout) throws Exception {

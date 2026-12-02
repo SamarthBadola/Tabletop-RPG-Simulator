@@ -89,6 +89,7 @@ public class EncounterCommands {
   private final HazardStore hazards;
   private final FallStore falls;
   private final BattleMapStore maps;
+  private final boolean mappedHazardsEnabled;
   private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
 
   EncounterCommands(
@@ -109,7 +110,9 @@ public class EncounterCommands {
       HazardStore hazards,
       FallStore falls,
       BattleMapStore maps,
-      com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes) {
+      com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes,
+      @org.springframework.beans.factory.annotation.Value("${app.mapped-hazards.enabled:false}")
+          boolean mappedHazardsEnabled) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -127,6 +130,7 @@ public class EncounterCommands {
     this.hazards = hazards;
     this.falls = falls;
     this.maps = maps;
+    this.mappedHazardsEnabled = mappedHazardsEnabled;
     this.scenes = scenes;
   }
 
@@ -678,7 +682,8 @@ public class EncounterCommands {
               request instanceof CombatAfflictions.Start affliction ? affliction : null,
               request instanceof HazardInteractions.Check hazardCheck ? hazardCheck : null,
               request instanceof CombatPoisons.Exposure poison ? poison : null,
-              request instanceof MappedEncounters.Move move ? move : null);
+              request instanceof MappedEncounters.Move move ? move : null,
+              mappedHazardsEnabled ? Boolean.TRUE : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -862,6 +867,7 @@ public class EncounterCommands {
       Window window,
       String option) {
     context.restoreSpellPaymentsForReplay(saved.spellPayments());
+    context.automaticHazards = Boolean.TRUE.equals(saved.automaticHazards());
     Table table = context.table;
     long secondsBefore = context.seconds;
     var continuation =
@@ -938,7 +944,8 @@ public class EncounterCommands {
             saved.affliction(),
             saved.hazardCheck(),
             saved.poison(),
-            saved.mappedMove());
+            saved.mappedMove(),
+            saved.automaticHazards());
     var next =
         new Window(
             id,
@@ -1051,7 +1058,8 @@ public class EncounterCommands {
       CombatAfflictions.Start affliction,
       HazardInteractions.Check hazardCheck,
       CombatPoisons.Exposure poison,
-      MappedEncounters.Move mappedMove) {
+      MappedEncounters.Move mappedMove,
+      Boolean automaticHazards) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -1208,6 +1216,10 @@ public class EncounterCommands {
     private final Map<UUID, Creature> profiles = new HashMap<>();
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
     private Map<UUID, FallStore.Event> pendingFalls;
+    private final Map<UUID, HazardInstance> pendingHazards = new HashMap<>();
+    private Map<UUID, HazardStore.MapPlacement> mappedHazards;
+    boolean automaticHazards;
+
     private final Map<UUID, Map<UUID, Affliction>> pendingAfflictions = new HashMap<>();
     private final Map<UUID, Map<Integer, Integer>> pendingSlots = new HashMap<>();
     private final Map<UUID, SpellPayment> baseSpellPayments = new LinkedHashMap<>();
@@ -1375,7 +1387,19 @@ public class EncounterCommands {
       write(() -> falls.save(table.id(), event));
     }
 
+    Map<UUID, HazardStore.MapPlacement> mappedHazards() {
+      if (!automaticHazards || table.mapId() == null) return Map.of();
+      if (mappedHazards == null) {
+        var scene = scenes.currentScene(table.campaign(), false).orElse(null);
+        mappedHazards =
+            scene == null ? Map.of() : hazards.placementsForScene(table.campaign(), scene.id());
+      }
+      return mappedHazards;
+    }
+
     HazardInstance activeHazard(UUID id) {
+      var changed = pendingHazards.get(id);
+      if (changed != null) return changed;
       var hazard =
           scene
               ? hazards.find(table.campaign(), table.id(), id)
@@ -1385,15 +1409,18 @@ public class EncounterCommands {
 
     void changeHazard(HazardInstance before, HazardInstance after) {
       disableUndo();
+      pendingHazards.put(after.id(), after);
       write(() -> hazards.update(before, after));
     }
 
-    boolean hazardTriggered(UUID id) {
-      return hazards.triggered(id, rootActionId);
+    boolean hazardTriggered(UUID id, UUID event) {
+      return hazards.triggered(id, event);
     }
 
-    void hazardFired(HazardInstance before, HazardInstance after) {
-      write(() -> hazards.fire(before, after, rootActionId));
+    void hazardFired(HazardInstance before, HazardInstance after, UUID event) {
+      disableUndo();
+      pendingHazards.put(after.id(), after);
+      write(() -> hazards.fire(before, after, event));
     }
 
     List<AfflictionStore.Active> expiringAfflictions() {

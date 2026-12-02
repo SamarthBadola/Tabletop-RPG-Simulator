@@ -163,7 +163,8 @@ public class SceneHazards implements SceneHazardVisibility {
         placement,
         clock -> {
           requireScene(campaign, scene);
-          if (reactions.forScene(campaign, scene).isPresent())
+          if (reactions.forScene(campaign, scene).isPresent()
+              || placement.mapId() != null && reactions.campaignHasWindow(campaign))
             throw new CampaignException(Code.REACTION_PENDING);
           if (key == null) throw CombatSpellcasting.invalid("hazardKey", "REQUIRED");
           var definition =

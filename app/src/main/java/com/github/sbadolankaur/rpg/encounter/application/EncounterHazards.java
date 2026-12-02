@@ -28,6 +28,10 @@ final class EncounterHazards {
   private EncounterHazards() {}
 
   static void trigger(Context context, Encounters.HazardInput request) {
+    trigger(context, request, context.rootActionId);
+  }
+
+  static void trigger(Context context, Encounters.HazardInput request, UUID triggerEvent) {
     if (context.table.phase() != Phase.ACTIVE) throw new CampaignException(Code.NOT_YOUR_TURN);
     request.targetIds().forEach(id -> CombatActions.target(context, id));
     var instance = context.activeHazard(request.hazardId());
@@ -52,7 +56,8 @@ final class EncounterHazards {
             Boolean.TRUE.equals(fields.get("resets")),
             Boolean.TRUE.equals(fields.get("requiresDmConfirmation")),
             effects);
-    var firing = instance.trigger(definition, context.hazardTriggered(request.hazardId()));
+    var firing =
+        instance.trigger(definition, context.hazardTriggered(request.hazardId(), triggerEvent));
     var result =
         Map.of(
             "hazardId",
@@ -78,7 +83,7 @@ final class EncounterHazards {
           falls -> EncounterFalls.beginHazardFalls(context, falls));
       if (!attack.isEmpty() && request.targetIds().isEmpty())
         context.dm("HazardAttacksHitNothing", Map.of("hazardId", instance.id()));
-      context.hazardFired(instance, firing.instance());
+      context.hazardFired(instance, firing.instance(), triggerEvent);
       context.dm("HazardTriggered", result);
     }
     context.result("hazard", result);

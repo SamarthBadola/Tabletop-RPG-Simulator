@@ -251,6 +251,14 @@ public class MappedEncounters {
       context.update(current.entry().position(next));
       completed.add(next);
       spent += cost;
+      if (MappedHazards.entered(context, request.actorId(), previous, next)) {
+        var after = context.creature(request.actorId());
+        if (!canMove(context, after, 0)
+            || after.speed() != currentSpeed
+            || after.conditions().contains(CombatConditions.PRONE)
+                != current.conditions().contains(CombatConditions.PRONE)
+            || context.activeFall(request.actorId()) != null) break;
+      }
     }
     boolean interrupted = completed.size() != result.path().size();
     var movement =
