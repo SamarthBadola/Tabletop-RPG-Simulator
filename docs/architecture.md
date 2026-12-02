@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: Architecture (v5.19)
+# Tabletop RPG Simulator: Architecture (v5.20)
 
 Oct 16, 2026 · @Samarth
 
-How the system is built and why. Current version **5.19**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
+How the system is built and why. Current version **5.20**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
 
 ## 0. What changed in v5
 
@@ -775,7 +775,7 @@ erDiagram
 - **Assets:** images live on the data volume under their content hash; the table stores metadata only.
 - **Encounter roster:** the DM's chosen set of monsters for an encounter, drawn from enabled packs and custom monsters.
 
-  Maps: a map is a record owned by the campaign, not by a scene. It holds a name, a state (draft or ready), the image as an asset of kind MAP, the square size and offset in pixels, the width and height in squares, and the per-square flags. Each obstacle or difficult square records whether it was detected or confirmed by the DM, and only confirmed squares count in play. A version rises with every save of the squares, and derived values (cost maps, eligible squares) are keyed on it. An encounter holds a map assignment, and a map in use cannot be deleted (MAP\_IN\_USE).
+  Maps: a map is a record owned by the campaign, not by a scene. It holds a name, a state (draft or ready), the image as an asset of kind MAP (optional: a blank map has none), the square size and offset in pixels, the width and height in squares, and the per-square flags. Each obstacle or difficult square records whether it was detected or confirmed by the DM, and only confirmed squares count in play. A version rises with every save of the squares, and derived values (cost maps, eligible squares) are keyed on it. An encounter holds a map assignment, and a map in use cannot be deleted (MAP\_IN\_USE).
 
   Placement: a roster group is the set of creatures one request adds for one monster. It holds its placement choice (by hand, anywhere eligible, or inside an area), the area, the start area for the player characters and the preview layout. Preview positions bind nothing until the encounter starts.
 
@@ -793,7 +793,7 @@ erDiagram
 
 A **square grid with 5 ft cells and 8 neighbors** is the default (the SRD describes space in feet and implies eight creatures around another). Each cell has attributes: `blocksMove`, `blocksSight`, `difficult`, and a cover level. Creature footprints follow size (Medium 1x1, Large 2x2, and so on; Tiny occupies a whole cell in version 1).
 
-Saved maps. A map is a grid plus a background image. Rules, movement and pathfinding read only the grid. Obstacle detection is a server-side step, written in Java, that only suggests squares: a suggested square blocks nothing until the DM saves. It runs inside the request that asks for it, with no job queue or background task, under the deadline of that request, and at most three detections run at once. It does not depend on the pathfinder, so NFR-REL-001 still holds. The method and its accuracy target are in the Grid and Pathfinder Specification.
+Saved maps. A map is a grid plus an optional background image, so a DM can start from a blank grid. Rules, movement and pathfinding read only the grid. Obstacle detection is a server-side step, written in Java, that only suggests squares: a suggested square blocks nothing until the DM saves. It runs inside the request that asks for it, with no job queue or background task, under the deadline of that request, and at most three detections run at once. It does not depend on the pathfinder, so NFR-REL-001 still holds. The method and its accuracy target are in the Grid and Pathfinder Specification.
 
 ### 7.2 Distance metric (a setting)
 
@@ -1397,7 +1397,7 @@ Stays out of the 8 weeks unless time remains: the rest of v1.5 (journal, checkpo
 
 ## 19. Version and revision history
 
-Current version: **5.19**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
+Current version: **5.20**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -1425,3 +1425,4 @@ Current version: **5.19**. Earlier versions were circulated as the file `archite
 | 5.17 | 2026-11-22 | Ruleset Specification decisions E-154 and E-155 applied by reference. The duration kinds bullet had six kinds and left out several; it now lists the thirteen of E-155. The modifier row says that a modifier value is an exact ratio (E-154). No other change. |
 | 5.18 | 2026-11-22 | Password hashing is Argon2id only (DEC-112); the words BCrypt or Argon2 are removed. The security bullet gives the Spring Security encoder, the explicit parameters, the stored encoded string and the 10 to 128 character rule, and states that there is no BCrypt path. No other section changed. |
 | 5.19 | 2026-11-24 | Four error codes added for the Step 8 inputs of Ruleset E-158 (DEC-114): FEATURE\_INPUT\_INVALID, FEATURE\_NOT\_AVAILABLE and FEATURE\_USES\_EXHAUSTED (422, caller), and MANUAL\_MOVE\_NOT\_ALLOWED (409, caller). No other section changed. |
+| 5.20 | 2026-12-01 | The image of a map is optional (DEC-144): the map record and the saved-maps paragraph now say a blank grid is a map. No other section changed. |
