@@ -7,11 +7,14 @@ import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.application.SceneHazards;
 import com.github.sbadolankaur.rpg.encounter.application.SceneRolls;
 import com.github.sbadolankaur.rpg.encounter.web.EncounterController.Fields;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.vision.SightPerception;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -127,7 +130,35 @@ class SceneRollController {
         actor,
         request,
         model,
-        hazards.place(campaign, scene, actor, form.envelope(), form.optional("hazardKey")));
+        hazards.place(
+            campaign,
+            scene,
+            actor,
+            form.envelope(),
+            form.optional("hazardKey"),
+            form.spellChoiceId("mapId"),
+            hazardCells(fields, "triggerCells"),
+            hazardCells(fields, "areaCells")));
+  }
+
+  private static List<Cell> hazardCells(MultiValueMap<String, String> fields, String name) {
+    if (fields.containsKey(name)) throw invalid(name, "INCORRECT");
+    var columns = fields.getOrDefault(name + "[column]", List.of());
+    var rows = fields.getOrDefault(name + "[row]", List.of());
+    if (columns.size() != rows.size()) throw invalid(name, "INCORRECT");
+    if (columns.size() > SceneHazards.MAX_PLACEMENT_CELLS) throw invalid(name, "OUT_OF_RANGE");
+    var cells = new ArrayList<Cell>();
+    for (int i = 0; i < columns.size(); i++) {
+      String column = columns.get(i).strip();
+      String row = rows.get(i).strip();
+      if (column.isEmpty() && row.isEmpty()) continue;
+      try {
+        cells.add(new Cell(Integer.parseInt(column), Integer.parseInt(row)));
+      } catch (NumberFormatException malformed) {
+        throw invalid(name, "INCORRECT");
+      }
+    }
+    return List.copyOf(cells);
   }
 
   @PostMapping("/hazard-checks")

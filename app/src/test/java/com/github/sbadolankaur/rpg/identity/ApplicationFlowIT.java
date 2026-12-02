@@ -10823,6 +10823,130 @@ class ApplicationFlowIT {
     return result(mockMvc.perform(form).andExpect(status().isOk()).andReturn());
   }
 
+  @Test
+  void mappedHazardSquaresArePrivateAndDoNotFireInMilestoneA() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    String route = scene + "/hazards";
+    var placed =
+        action(route, "combat-dm", bout.campaign(), bout.dm())
+            .param("hazardKey", "srd-5.1:simple-pit")
+            .param("mapId", map.toString())
+            .param("triggerCells[column]", "1", "2")
+            .param("triggerCells[row]", "0", "0");
+    mockMvc.perform(placed).andExpect(status().isSeeOther());
+    mockMvc.perform(placed).andExpect(status().isSeeOther());
+    UUID hazard =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT jsonb_array_length(trigger_cells) FROM hazard_instance WHERE id = ?",
+                Integer.class,
+                hazard))
+        .isEqualTo(2);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT trigger_cells = area_cells FROM hazard_instance WHERE id = ?",
+                Boolean.class,
+                hazard))
+        .isTrue();
+    mockMvc
+        .perform(get(scene).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("data-hazard-map")));
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign()).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString(hazard.toString()))))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("data-hazard-map"))));
+    UUID player =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM app_user WHERE username = 'combat-one'", UUID.class);
+    assertThat(play.workspace(bout.campaign(), player).hazards()).isEmpty();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM campaign_event WHERE campaign_id = ? AND type = 'HazardPlaced'
+          AND audience <> 'DM'
+        """,
+                Long.class,
+                bout.campaign()))
+        .isZero();
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "5,5");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    mockMvc.perform(mappedMove(bout, "3,0")).andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM hazard_trigger_log WHERE hazard_instance_id = ?",
+                Long.class,
+                hazard))
+        .isZero();
+  }
+
+  @Test
+  void mappedHazardPlacementValidatesTheMapAndTriggerSquares() throws Exception {
+    var bout = combatFixture(false);
+    String route = createSpellScene(bout) + "/hazards";
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("triggerCells[column]", "0")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("triggerCells"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("triggerCells"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .param("triggerCells[column]", "30")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("triggerCells"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", UUID.randomUUID().toString())
+                .param("triggerCells[column]", "0")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("mapId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+  }
+
   private UUID blankGrid(CombatFixture bout) throws Exception {
     var created =
         result(

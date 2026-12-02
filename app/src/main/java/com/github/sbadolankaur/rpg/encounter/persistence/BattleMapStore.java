@@ -52,6 +52,17 @@ public class BattleMapStore {
         .list();
   }
 
+  public Optional<Grid> find(UUID campaign, UUID id) {
+    return jdbc.sql(
+            """
+        SELECT id, name, columns, rows, square_size_px, background_asset_id, version
+        FROM battle_map WHERE campaign_id = ? AND id = ?
+        """)
+        .params(campaign, id)
+        .query(Grid.class)
+        .optional();
+  }
+
   public Optional<Grid> ready(UUID campaign, UUID id) {
     return jdbc.sql(
             """

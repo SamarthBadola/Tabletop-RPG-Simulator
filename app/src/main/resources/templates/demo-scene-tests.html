@@ -52,6 +52,16 @@
                     <label><input type="checkbox" name="confirmTrigger" value="true"> Trigger conditions confirmed</label>
                 <button class="btn btn--tonal btn--sm" type="submit">Trigger hazard</button>
                 </form>
+                <div th:if="${hazard.placement != null}" th:attr="data-hazard-map=${hazard.placement.mapId}">
+                    <span th:text="${hazard.placement.mapName}"></span>
+                    <span th:if="${hazard.state.name() == 'HIDDEN'}"> · DM only</span>
+                    <div>Trigger squares
+                        <span th:each="cell : ${hazard.placement.triggerCells}" th:text="| (${cell.column}, ${cell.row})|"></span>
+                    </div>
+                    <div>Affected squares
+                        <span th:each="cell : ${hazard.placement.areaCells}" th:text="| (${cell.column}, ${cell.row})|"></span>
+                    </div>
+                </div>
             </li>
         </ul>
         <form class="cmd" th:if="${reaction == null and !hazards.choices.isEmpty()}"
@@ -60,6 +70,36 @@
             <label>Hazard <select name="hazardKey" required>
                 <option th:each="choice : ${hazards.choices}" th:value="${choice.key}" th:text="${choice.name}"></option>
             </select></label>
+            <fieldset th:if="${!hazards.maps.isEmpty()}">
+                <legend>Map placement</legend>
+                <label>Map
+                    <select name="mapId">
+                        <option value="">Manual triggering</option>
+                        <option th:each="grid : ${hazards.maps}" th:value="${grid.id}" th:text="${grid.name}"></option>
+                    </select>
+                </label>
+                <p class="muted">Square coordinates start at zero. Leave both fields blank for an unused row.</p>
+                <fieldset data-hazard-cells>
+                    <legend>Trigger squares</legend>
+                    <div data-hazard-cell-rows>
+                        <div th:each="unused : ${#numbers.sequence(1, 2)}">
+                            <label>Column <input type="number" min="0" name="triggerCells[column]"></label>
+                            <label>Row <input type="number" min="0" name="triggerCells[row]"></label>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn--tonal btn--sm" data-add-hazard-cell>Add square</button>
+                </fieldset>
+                <fieldset data-hazard-cells>
+                    <legend>Affected squares</legend>
+                    <div data-hazard-cell-rows>
+                        <div th:each="unused : ${#numbers.sequence(1, 2)}">
+                            <label>Column <input type="number" min="0" name="areaCells[column]"></label>
+                            <label>Row <input type="number" min="0" name="areaCells[row]"></label>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn--tonal btn--sm" data-add-hazard-cell>Add square</button>
+                </fieldset>
+            </fieldset>
             <button class="btn btn--tonal btn--sm" type="submit">Place hazard</button>
         </form>
     </section>

@@ -83,6 +83,16 @@
   function refresh() {
     document.querySelectorAll("#map").forEach(draw);
   }
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-add-hazard-cell]");
+    if (!button) return;
+    const rows = button.closest("[data-hazard-cells]").querySelector("[data-hazard-cell-rows]");
+    if (rows.children.length >= 1000) return;
+    const row = rows.firstElementChild.cloneNode(true);
+    row.querySelectorAll("input").forEach(input => { input.value = ""; });
+    rows.append(row);
+    row.querySelector("input").focus();
+  });
   document.addEventListener("DOMContentLoaded", refresh);
   document.addEventListener("htmx:afterSwap", event => {
     refresh();
