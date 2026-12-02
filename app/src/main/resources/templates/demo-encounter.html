@@ -230,7 +230,9 @@
         </details>
         <details class="action" th:unless="${castOptions.isEmpty()}">
             <summary>Cast a spell</summary>
-            <form class="cmd" th:action="@{${commandPath + '/spells'}}" method="post">
+            <form class="cmd" th:action="@{${commandPath + '/spells'}}" method="post"
+                  th:attr="hx-post=${fight.table.mapId != null ? commandPath + '/spells' : null}"
+                  hx-target="#encounter" hx-swap="outerHTML">
             <th:block th:replace="~{fragments/encounter :: turn-command}"></th:block>
             <fieldset>
                 <legend>Cast a spell</legend>
@@ -241,6 +243,9 @@
                     </select>
                 </label>
                 <label>Slot level <input type="number" name="slotLevel" min="0" max="9"></label>
+                <th:block th:if="${fight.table.mapId != null}">
+                    <fieldset th:replace="~{fragments/battle-map :: spell-area}"></fieldset>
+                </th:block>
                 <fieldset>
                     <legend>Targets</legend>
                     <div th:each="creature : ${fight.combatants}">
@@ -251,10 +256,10 @@
                             <input type="checkbox" name="sculptedTargetIds" th:value="${creature.id}">
                             Protect with Sculpt Spells
                         </label>
-                        <label>Distance (feet)
+                        <label th:if="${fight.table.mapId == null}">Distance (feet)
                             <input type="number" min="0" th:name="|targetDistanceFeet[${creature.id}]|">
                         </label>
-                        <label>Cover
+                        <label th:if="${fight.table.mapId == null}">Cover
                             <select th:name="|targetCover[${creature.id}]|">
                                 <option value="">None</option>
                                 <option value="half">Half</option>
@@ -264,7 +269,7 @@
                         </label>
                     </div>
                 </fieldset>
-                <label><input type="checkbox" name="nearbyHostile" value="true">
+                <label th:if="${fight.table.mapId == null}"><input type="checkbox" name="nearbyHostile" value="true">
                     A hostile creature who can see the caster is within 5 feet and can act
                 </label>
                 <label>Ailment for Lesser Restoration

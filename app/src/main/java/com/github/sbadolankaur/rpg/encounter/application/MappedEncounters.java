@@ -313,8 +313,46 @@ public class MappedEncounters {
         .intValueExact();
   }
 
-  static Cover cover(Context context, Creature source, Creature target) {
+  static boolean inRange(Context context, Creature source, Creature target, int feet) {
+    return context.geometry == EncounterGeometry.UNMAPPED
+        || source.entry().position() != null
+            && target.entry().position() != null
+            && distance(context, source, target) <= feet;
+  }
+
+  static boolean canSee(Context context, Creature viewer, Creature target) {
+    if (!CombatConditions.canSee(
+        viewer.conditions(),
+        target.conditions(),
+        target.entry().tactics().hiddenFrom(viewer.entry().id()))) return false;
+    return context.geometry == EncounterGeometry.UNMAPPED
+        || viewer.entry().position() != null
+            && target.entry().position() != null
+            && visible(
+                context,
+                space(viewer, viewer.entry().position()),
+                space(target, target.entry().position()));
+  }
+
+  static boolean threatened(Context context, Creature target) {
+    return context.entries.values().stream()
+        .filter(Encounters::present)
+        .filter(entry -> !entry.id().equals(target.entry().id()) && entry.position() != null)
+        .map(entry -> context.creature(entry.id()))
+        .anyMatch(
+            other ->
+                !other.incapacitated()
+                    && hostile(context, target, other)
+                    && inRange(context, other, target, DistanceMetric.FEET_PER_SQUARE)
+                    && canSee(context, other, target));
+  }
+
+  static CoverCalculator.CellCover terrainCover(Context context) {
     var terrain = context.terrain();
+    return (x, y) -> wall(terrain, x, y) ? Cover.TOTAL : Cover.NONE;
+  }
+
+  static Cover cover(Context context, Creature source, Creature target) {
     var occupants =
         context.entries.values().stream()
             .filter(
@@ -328,7 +366,7 @@ public class MappedEncounters {
     return CoverCalculator.between(
         space(source, source.entry().position()),
         space(target, target.entry().position()),
-        (x, y) -> wall(terrain, x, y) ? Cover.TOTAL : Cover.NONE,
+        terrainCover(context),
         occupants,
         centers(context));
   }
@@ -348,7 +386,7 @@ public class MappedEncounters {
     return "CENTERS".equals(context.setting("coverMethod", String.class));
   }
 
-  private static DistanceMetric metric(Context context) {
+  static DistanceMetric metric(Context context) {
     return DistanceMetric.valueOf(context.setting("distanceMetric", String.class));
   }
 
@@ -408,7 +446,7 @@ public class MappedEncounters {
         && !MonsterTraits.effects(context, creature.entry(), "swarm").isEmpty();
   }
 
-  private static List<GridSpace> occupants(Context context, UUID except) {
+  static List<GridSpace> occupants(Context context, UUID except) {
     return context.entries.values().stream()
         .filter(entry -> entry.present() && entry.position() != null && !entry.id().equals(except))
         .map(entry -> space(context.creature(entry.id()), entry.position()))
@@ -419,7 +457,7 @@ public class MappedEncounters {
     return CreatureSize.valueOf(creature.size().toUpperCase(Locale.ROOT));
   }
 
-  private static GridSpace space(Creature creature, Cell position) {
+  static GridSpace space(Creature creature, Cell position) {
     return new GridSpace(position, GridSpace.spanOf(size(creature)));
   }
 

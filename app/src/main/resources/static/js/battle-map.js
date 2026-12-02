@@ -19,6 +19,9 @@
     reach.forEach((row, y) => [...row].forEach((cell, x) => {
       if (cell === "1") fillCell(x, y, "#9bcac1");
     }));
+    board.querySelectorAll("[data-spell-area]").forEach(square => {
+      fillCell(square.dataset.column, square.dataset.row, "#e4ab7b");
+    });
     board.querySelectorAll("[data-terrain]").forEach(square => {
       fillCell(square.dataset.column, square.dataset.row,
         square.dataset.terrain === "OBSTACLE" ? "#344843" : "#cec192");

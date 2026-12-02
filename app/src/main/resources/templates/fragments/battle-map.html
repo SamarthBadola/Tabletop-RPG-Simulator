@@ -36,6 +36,10 @@
             <canvas class="battle-map__canvas" aria-label="Battle grid. Use the coordinate fields below to select a square."></canvas>
             <span hidden th:each="mark : ${selectedMap.markings}"
                   th:attr="data-terrain=${mark.terrain},data-column=${mark.cell.column},data-row=${mark.cell.row}"></span>
+            <th:block th:if="${result != null}">
+                <span hidden data-spell-area th:each="cell : ${result.path('areaCells')}"
+                      th:attr="data-column=${cell.path('column').asInt()},data-row=${cell.path('row').asInt()}"></span>
+            </th:block>
             <span hidden th:each="token, index : ${mapTokens}"
                   th:attr="data-token=${index.count},data-column=${token.position.column},data-row=${token.position.row},data-span=${token.span}"></span>
         </div>
@@ -110,4 +114,24 @@
     <span hidden th:each="cell : ${movePreview.path}"
           th:attr="data-path-cell=${true},data-column=${cell.column},data-row=${cell.row}"></span>
 </div>
+<fieldset th:fragment="spell-area">
+    <legend>Area placement</legend>
+    <p class="muted">Use even coordinates for intersections. Each square spans two units.
+        The map selects the targets of an area spell.</p>
+    <fieldset>
+        <legend>Origin</legend>
+        <label>Column <input type="number" name="targetCell[column]" min="0" step="2"></label>
+        <label>Row <input type="number" name="targetCell[row]" min="0" step="2"></label>
+    </fieldset>
+    <fieldset>
+        <legend>Direction for a cone or line</legend>
+        <label>Column <input type="number" name="directionCell[column]" min="0" step="2"></label>
+        <label>Row <input type="number" name="directionCell[row]" min="0" step="2"></label>
+    </fieldset>
+    <fieldset>
+        <legend>Minimum-column, minimum-row corner for a cube</legend>
+        <label>Column <input type="number" name="cubeCorner[column]" min="0" step="2"></label>
+        <label>Row <input type="number" name="cubeCorner[row]" min="0" step="2"></label>
+    </fieldset>
+</fieldset>
 </body></html>

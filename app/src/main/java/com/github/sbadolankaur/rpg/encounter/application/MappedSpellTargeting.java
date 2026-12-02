@@ -1,0 +1,278 @@
+package com.github.sbadolankaur.rpg.encounter.application;
+
+import static com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.invalid;
+import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.number;
+import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text;
+
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
+import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
+import com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.Cast;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
+import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State;
+import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
+import com.github.sbadolankaur.rpg.engine.grid.AreaShape;
+import com.github.sbadolankaur.rpg.engine.grid.AreaShape.Coverage;
+import com.github.sbadolankaur.rpg.engine.grid.AreaShape.Intersection;
+import com.github.sbadolankaur.rpg.engine.grid.AreaShape.Square;
+import com.github.sbadolankaur.rpg.engine.grid.CostGrid;
+import com.github.sbadolankaur.rpg.engine.grid.DistanceMetric;
+import com.github.sbadolankaur.rpg.engine.grid.GridSpace;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.CellCover;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice.Point;
+import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+
+final class MappedSpellTargeting {
+  private MappedSpellTargeting() {}
+
+  static Cast resolve(Context context, Cast request, SpellDefinition spell) {
+    boolean mapped = context.geometry == EncounterGeometry.MAPPED;
+    context.geometry.validateSpellOverrides(
+        !request.targetDistanceFeet().isEmpty(), !request.targetCover().isEmpty());
+    if (!mapped || !spell.area()) {
+      if (request.targetCell() != null) throw invalid("targetCell", "INCORRECT");
+      if (request.directionCell() != null) throw invalid("directionCell", "INCORRECT");
+      if (request.cubeCorner() != null) throw invalid("cubeCorner", "INCORRECT");
+    }
+    if (!mapped) return request;
+    if (request.nearbyHostile()) throw invalid("nearbyHostile", "INCORRECT");
+    var caster = context.creature(request.actor());
+    boolean threatened = MappedEncounters.threatened(context, caster);
+    return spell.area()
+        ? area(context, caster, request, spell, threatened)
+        : direct(context, caster, request, spell, threatened);
+  }
+
+  private static Cast direct(
+      Context context, Creature caster, Cast request, SpellDefinition spell, boolean threatened) {
+    var distances = new TreeMap<UUID, Integer>();
+    var covers = new TreeMap<UUID, Cover>();
+    for (UUID id : request.targetIds()) {
+      if (id.equals(caster.entry().id())) continue;
+      var target = context.creature(id);
+      int range = MappedEncounters.distance(context, caster, target);
+      if (range > spell.rangeFeet()) throw new CampaignException(Code.TARGET_OUT_OF_RANGE);
+      Cover cover = MappedEncounters.cover(context, caster, target);
+      if (cover == Cover.TOTAL) throw new CampaignException(Code.CAST_NO_CLEAR_PATH);
+      distances.put(id, range);
+      if (cover != Cover.NONE) covers.put(id, cover);
+    }
+    return request.geometry(request.targetIds(), distances, covers, threatened);
+  }
+
+  private static Cast area(
+      Context context, Creature caster, Cast request, SpellDefinition spell, boolean threatened) {
+    if (!request.targetIds().isEmpty()) throw invalid("targetIds", "INCORRECT");
+    if (caster.entry().position() == null) throw invalid("targetCell", "INCORRECT");
+    var terrain = context.terrain();
+    var choice = spell.section("area");
+    String kind = text(choice, "shape");
+    int size = number(choice, "size");
+    var origin = intersection(terrain, request.targetCell(), "targetCell");
+    boolean directional = kind.equals("cone") || kind.equals("line");
+    if (!directional && request.directionCell() != null)
+      throw invalid("directionCell", "INCORRECT");
+    if (!kind.equals("cube") && request.cubeCorner() != null)
+      throw invalid("cubeCorner", "INCORRECT");
+    var direction =
+        directional ? intersection(terrain, request.directionCell(), "directionCell") : null;
+    if (origin.equals(direction)) throw invalid("directionCell", "INCORRECT");
+    var corner =
+        kind.equals("cube") ? intersection(terrain, request.cubeCorner(), "cubeCorner") : null;
+    var casterSpace = MappedEncounters.space(caster, caster.entry().position());
+    boolean fromSelf = spell.rangeFeet() == 0;
+    if (fromSelf && !boundary(casterSpace, origin)) throw invalid("targetCell", "INCORRECT");
+    CellCover walls = MappedEncounters.terrainCover(context);
+    if (!fromSelf) {
+      requireInRange(context, casterSpace, origin, spell.rangeFeet());
+      var near = nearSide(casterSpace, origin, walls);
+      direction = translate(direction, origin, near);
+      corner = translate(corner, origin, near);
+      origin = near;
+    }
+    var shape =
+        switch (kind) {
+          case "sphere", "cylinder" -> new AreaShape.Sphere(origin, size);
+          case "cone" -> new AreaShape.Cone(origin, direction, size);
+          case "line" ->
+              new AreaShape.Line(
+                  origin,
+                  direction,
+                  size,
+                  choice.containsKey("width")
+                      ? number(choice, "width")
+                      : DistanceMetric.FEET_PER_SQUARE);
+          case "cube" -> cube(casterSpace, origin, corner, size, fromSelf);
+          default -> throw invalid("targetCell", "INCORRECT");
+        };
+    context.preflight(List.of("areaCoverageRule"));
+    var coverage = Coverage.valueOf(context.setting("areaCoverageRule", String.class));
+    var cells = affectedCells(terrain, shape, coverage, walls);
+    var originPoint = point(origin);
+    var eligible =
+        context.entries.values().stream()
+            .filter(Encounters::present)
+            .filter(entry -> entry.position() != null)
+            .filter(entry -> !fromSelf || !entry.id().equals(caster.entry().id()))
+            .sorted(Encounters.ORDER)
+            .map(entry -> context.creature(entry.id()))
+            .filter(target -> target.vitals().health().state() != State.DEAD)
+            .filter(
+                target ->
+                    MappedEncounters.space(target, target.entry().position()).cells().stream()
+                        .anyMatch(cells::contains))
+            .toList();
+    var covers = new TreeMap<UUID, Cover>();
+    for (var target : eligible) {
+      var position = MappedEncounters.space(target, target.entry().position());
+      var cover =
+          CoverCalculator.fromOrigin(
+              originPoint,
+              position,
+              walls,
+              MappedEncounters.occupants(context, target.entry().id()));
+      if (cover != Cover.NONE) covers.put(target.entry().id(), cover);
+    }
+    context.result("areaCells", cells);
+    return request.geometry(
+        eligible.stream().map(target -> target.entry().id()).toList(),
+        Map.of(),
+        covers,
+        threatened);
+  }
+
+  private static LinkedHashSet<Cell> affectedCells(
+      CostGrid terrain, AreaShape shape, Coverage coverage, CellCover walls) {
+    var result = new LinkedHashSet<Cell>();
+    Point origin = point(shape.origin());
+    for (int row = 0; row < terrain.height(); row++) {
+      for (int column = 0; column < terrain.width(); column++) {
+        if (!shape.contains(new Square(column, row), coverage)) continue;
+        var cell = new Cell(column, row);
+        if (terrain.multiplier(cell) != 0 && CoverCalculator.lineOfEffect(origin, cell, walls))
+          result.add(cell);
+      }
+    }
+    return result;
+  }
+
+  private static AreaShape.Cube cube(
+      GridSpace caster, Intersection origin, Intersection corner, int side, boolean fromSelf) {
+    try {
+      var cube = new AreaShape.Cube(origin, corner, side);
+      if (fromSelf && !sharedEdge(caster, corner, side)) throw invalid("cubeCorner", "INCORRECT");
+      return cube;
+    } catch (IllegalArgumentException malformed) {
+      throw invalid("cubeCorner", "INCORRECT");
+    }
+  }
+
+  private static boolean sharedEdge(GridSpace caster, Intersection corner, int side) {
+    int left = 2 * caster.anchor().column();
+    int top = 2 * caster.anchor().row();
+    int right = 2 * (caster.lastColumn() + 1);
+    int bottom = 2 * (caster.lastRow() + 1);
+    int x = corner.x();
+    int y = corner.y();
+    long endX = x + 2L * side / DistanceMetric.FEET_PER_SQUARE;
+    long endY = y + 2L * side / DistanceMetric.FEET_PER_SQUARE;
+    return (x == right || endX == left) && y <= top && endY >= bottom
+        || (y == bottom || endY == top) && x <= left && endX >= right;
+  }
+
+  private static boolean boundary(GridSpace caster, Intersection origin) {
+    int left = 2 * caster.anchor().column();
+    int top = 2 * caster.anchor().row();
+    int right = 2 * (caster.lastColumn() + 1);
+    int bottom = 2 * (caster.lastRow() + 1);
+    int x = origin.x();
+    int y = origin.y();
+    return left <= x
+        && x <= right
+        && top <= y
+        && y <= bottom
+        && (x == left || x == right || y == top || y == bottom);
+  }
+
+  private static void requireInRange(
+      Context context, GridSpace caster, Intersection origin, int feet) {
+    var metric = MappedEncounters.metric(context);
+    int units =
+        caster.cells().stream()
+            .mapToInt(
+                cell ->
+                    metric.distance(
+                        Math.abs(2 * cell.column() + 1 - origin.x()),
+                        Math.abs(2 * cell.row() + 1 - origin.y())))
+            .min()
+            .orElseThrow();
+    if (units > 2L * feet * DistanceMetric.COST_PER_FOOT)
+      throw new CampaignException(Code.TARGET_OUT_OF_RANGE);
+  }
+
+  /** An obstructed point falls on the nearest clear intersection towards the caster. */
+  private static Intersection nearSide(GridSpace caster, Intersection chosen, CellCover cover) {
+    Point wanted = point(chosen);
+    var corners = Lattice.corners(caster);
+    Lattice.Cells blockers =
+        (x, y) -> !caster.contains(new Cell(x, y)) && cover.cover(x, y) == Cover.TOTAL;
+    if (corners.stream().anyMatch(corner -> !Lattice.blocked(corner, wanted, blockers)))
+      return chosen;
+    Point start =
+        corners.stream()
+            .min(
+                Comparator.comparingInt(
+                    corner -> square(corner.x() - wanted.x()) + square(corner.y() - wanted.y())))
+            .orElseThrow();
+    int dx = (start.x() - wanted.x()) / 2;
+    int dy = (start.y() - wanted.y()) / 2;
+    int steps = Math.max(Math.abs(dx), Math.abs(dy));
+    for (int step = 1; step < steps; step++) {
+      var candidate =
+          new Point(
+              wanted.x() + 2 * Math.floorDiv(dx * step + steps / 2, steps),
+              wanted.y() + 2 * Math.floorDiv(dy * step + steps / 2, steps));
+      if (!Lattice.blocked(start, candidate, blockers))
+        return new Intersection(candidate.x(), candidate.y());
+    }
+    return new Intersection(start.x(), start.y());
+  }
+
+  private static int square(int number) {
+    return number * number;
+  }
+
+  private static Intersection translate(Intersection end, Intersection from, Intersection to) {
+    return end == null
+        ? null
+        : new Intersection(end.x() + to.x() - from.x(), end.y() + to.y() - from.y());
+  }
+
+  private static Point point(Intersection intersection) {
+    return new Point(intersection.x(), intersection.y());
+  }
+
+  private static Intersection intersection(CostGrid terrain, String raw, String field) {
+    if (raw == null) throw invalid(field, "REQUIRED");
+    String[] parts = raw.split(",", -1);
+    if (parts.length != 2) throw invalid(field, "INCORRECT");
+    try {
+      int x = Integer.parseInt(parts[0].strip());
+      int y = Integer.parseInt(parts[1].strip());
+      if (x < 0 || x > terrain.width() * 2 || y < 0 || y > terrain.height() * 2)
+        throw invalid(field, "INCORRECT");
+      return new Intersection(x, y);
+    } catch (IllegalArgumentException malformed) {
+      throw invalid(field, "INCORRECT");
+    }
+  }
+}

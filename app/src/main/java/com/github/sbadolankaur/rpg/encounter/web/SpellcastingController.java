@@ -149,6 +149,9 @@ class SpellcastingController {
             value ->
                 com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover.valueOf(
                     value.toUpperCase(java.util.Locale.ROOT).replace('-', '_')));
+    for (String field : List.of("targetCell", "directionCell", "cubeCorner")) {
+      if (form.hasIntersection(field)) throw invalid(field, "INCORRECT");
+    }
     spells.castOutside(
         campaign,
         actor,
@@ -163,7 +166,7 @@ class SpellcastingController {
             form.optional("conditionKey"),
             form.spellChoiceId("effectId"),
             form.spellChoiceId("materialItemId"),
-            form.optional("targetCell"),
+            null,
             form.perTarget("targetDistanceFeet", Integer::parseInt),
             cover,
             form.spellChoiceId("identifyItemId")));

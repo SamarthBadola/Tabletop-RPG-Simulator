@@ -24,8 +24,6 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Answe
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.ReactionAnswer;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterDice;
 import com.github.sbadolankaur.rpg.encounter.application.SpellDamageFixture;
-import com.github.sbadolankaur.rpg.engine.grid.AreaShape;
-import com.github.sbadolankaur.rpg.engine.grid.AreaShape.Square;
 import com.github.sbadolankaur.rpg.identity.web.RegistrationForm;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.security.SecureRandom;
@@ -5871,15 +5869,12 @@ class ApplicationFlowIT {
             UUID.class,
             bout.id());
 
-    // Step 14 supplies this projection to the form. Step 10 uses the DM's selected targets.
-    var area = new AreaShape.Sphere(new AreaShape.Intersection(0, 0), 20);
-    var positions = List.of(new Square(0, 0), new Square(2, 0), new Square(4, 0));
-    var selected =
-        java.util.stream.IntStream.range(0, positions.size())
-            .filter(i -> area.contains(positions.get(i), AreaShape.Coverage.HALF_ALL))
-            .mapToObj(goblins::get)
-            .toList();
-    assertThat(selected).containsExactly(goblins.get(0), goblins.get(1));
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "7,0");
+    placeBattleToken(bout, bout.second(), "8,4");
+    placeBattleToken(bout, goblins.get(0), "0,2");
+    placeBattleToken(bout, goblins.get(1), "2,0");
+    placeBattleToken(bout, goblins.get(2), "4,0");
     forceCombatDice(20, 8, 17, 13, 11, 6, 5, 4, 4, 3, 2, 2, 1, 9, 15);
     submitBout(bout, "/start");
     var response =
@@ -5890,11 +5885,7 @@ class ApplicationFlowIT {
                         .header("HX-Request", "true")
                         .param("actorId", bout.first().toString())
                         .param("spellKey", "srd-5.1:fireball")
-                        .param(
-                            "targetIds",
-                            selected.reversed().stream()
-                                .map(UUID::toString)
-                                .toArray(String[]::new)))
+                        .param("targetCell", "0,0"))
                 .andExpect(status().isOk())
                 .andReturn());
     assertThat(response.path("outcome").asString()).isEqualTo("resolved");
@@ -10430,6 +10421,116 @@ class ApplicationFlowIT {
                 .param("distanceFeet", "5")
                 .accept("application/problem+json"))
         .andExpect(jsonPath("$.code").value("TARGET_OUT_OF_RANGE"));
+  }
+
+  @Test
+  void mappedDirectSpellsUseGridRangeAndRejectDmDistance() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "shocking-grasp");
+    UUID adjacent = addLairMonster(bout, "srd-5.1:wolf");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    placeBattleToken(bout, adjacent, "1,1");
+    forceCombatDice(19, 12, 2, 1);
+    submitBout(bout, "/start");
+
+    String route = bout.url() + "/spells";
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:shocking-grasp")
+                .param("targetIds", bout.second().toString())
+                .param("targetDistanceFeet[" + bout.second() + "]", "5")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("targetDistanceFeet"));
+
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:shocking-grasp")
+                .param("targetIds", bout.second().toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("TARGET_OUT_OF_RANGE"));
+
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:shocking-grasp")
+                .param("targetIds", adjacent.toString())
+                .header("HX-Request", "true"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void mappedSpellPlacementChecksIntersectionsAndTheCastersFullEdge() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "burning-hands", "lightning-bolt", "thunderwave");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "3,1");
+    forceCombatDice(19, 12, 4, 4, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(mappedSpell(bout, "burning-hands"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(mappedSpell(bout, "burning-hands").param("directionCell", "4,2"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(mappedSpell(bout, "lightning-bolt").param("directionCell", "9,2"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(mappedSpell(bout, "thunderwave").param("directionCell", "10,2"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionCell"));
+    mockMvc
+        .perform(mappedSpell(bout, "thunderwave"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("cubeCorner"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    for (String corner : List.of("6,2", "4,4")) {
+      mockMvc
+          .perform(mappedSpell(bout, "thunderwave").param("cubeCorner", corner))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("cubeCorner"))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
+    assertThat(spentSpellSlots(bout.left(), 1)).isZero();
+    var response =
+        result(
+            mockMvc
+                .perform(
+                    mappedSpell(bout, "thunderwave")
+                        .param("cubeCorner[column]", "4")
+                        .param("cubeCorner[row]", "2")
+                        .accept("text/html")
+                        .header("HX-Request", "true"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(response.path("areaCells")).hasSize(9);
+    assertThat(response.path("spellSaves")).hasSize(1);
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+  }
+
+  private MockHttpServletRequestBuilder mappedSpell(CombatFixture bout, String key) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .param("actorId", bout.first().toString())
+        .param("spellKey", "srd-5.1:" + key)
+        .param("targetCell[column]", "4")
+        .param("targetCell[row]", "2")
+        .accept("application/problem+json");
   }
 
   private UUID blankGrid(CombatFixture bout) throws Exception {

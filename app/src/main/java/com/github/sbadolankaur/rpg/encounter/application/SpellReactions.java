@@ -2,7 +2,6 @@ package com.github.sbadolankaur.rpg.encounter.application;
 
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
-import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
@@ -193,12 +192,8 @@ final class SpellReactions {
         .filter(Encounters::present)
         .filter(entry -> !entry.id().equals(caster) && entry.initiative() != null)
         .map(entry -> context.creature(entry.id()))
-        .filter(
-            reactor ->
-                CombatConditions.canSee(
-                    reactor.conditions(),
-                    source.conditions(),
-                    source.entry().tactics().hiddenFrom(reactor.entry().id())))
+        .filter(reactor -> MappedEncounters.inRange(context, reactor, source, 60))
+        .filter(reactor -> MappedEncounters.canSee(context, reactor, source))
         .flatMap(reactor -> reactionSlots(context, reactor, COUNTERSPELL, 0).stream())
         .toList();
   }

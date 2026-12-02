@@ -846,7 +846,7 @@ class EncounterController {
         form.optional("spellKey"),
         form.integer("slotLevel"),
         form.ids("targetIds"),
-        form.optional("targetCell"),
+        form.intersection("targetCell"),
         distances,
         cover,
         form.optional("conditionKey"),
@@ -857,7 +857,9 @@ class EncounterController {
         form.spellChoiceId("materialItemId"),
         form.spellChoiceId("itemId"),
         form.spellChoiceId("identifyItemId"),
-        form.optional("creatureKey"));
+        form.optional("creatureKey"),
+        form.intersection("directionCell"),
+        form.intersection("cubeCorner"));
   }
 
   @PostMapping("/{id}/readied-spell-triggers")
@@ -1718,6 +1720,20 @@ class EncounterController {
 
     boolean has(String key) {
       return values.containsKey(key);
+    }
+
+    boolean hasIntersection(String key) {
+      return has(key) || has(key + "[column]") || has(key + "[row]");
+    }
+
+    String intersection(String key) {
+      String packed = optional(key);
+      String column = optional(key + "[column]");
+      String row = optional(key + "[row]");
+      if (column == null && row == null) return packed;
+      if (packed != null || column == null || row == null)
+        throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      return column + "," + row;
     }
 
     UUID uuid(String key) {

@@ -83,8 +83,9 @@ public class CombatSpellcasting {
                         && spell.dueRound() == context.table.round())
             .findFirst()
             .orElseThrow(() -> invalid("spellInstance", "INCORRECT"));
-    var cast = delayed.cast();
-    var spell = SpellDefinition.find(context.content, cast.spellKey()).orElseThrow();
+    var original = delayed.cast();
+    var spell = SpellDefinition.find(context.content, original.spellKey()).orElseThrow();
+    var cast = MappedSpellTargeting.resolve(context, original, spell);
     var casting = known(context, caster, spell);
     if (casting == null) throw invalid("spellInstance", "INCORRECT");
     var budget = context.table.budget();
@@ -171,8 +172,9 @@ public class CombatSpellcasting {
             .findFirst()
             .orElseThrow(() -> invalid("spellInstance", "INCORRECT"));
     if (!CombatActions.canReact(reactor)) throw new CampaignException(Code.REACTION_NOT_AVAILABLE);
-    var cast = held.cast();
-    var spell = SpellDefinition.find(context.content, cast.spellKey()).orElseThrow();
+    var original = held.cast();
+    var spell = SpellDefinition.find(context.content, original.spellKey()).orElseThrow();
+    var cast = MappedSpellTargeting.resolve(context, original, spell);
     var casting = known(context, reactor, spell);
     if (casting == null) throw invalid("spellInstance", "INCORRECT");
     var picked = targets(context, cast, spell, held.slot());
@@ -303,11 +305,12 @@ public class CombatSpellcasting {
     else SpellConditions.shake(context, request.actor(), request.wakeTarget());
   }
 
-  static void resolve(Context context, Cast request) {
-    Creature caster = context.canAct(request.actor());
+  static void resolve(Context context, Cast original) {
+    Creature caster = context.canAct(original.actor());
     SpellDefinition spell =
-        SpellDefinition.find(context.content, request.spellKey())
+        SpellDefinition.find(context.content, original.spellKey())
             .orElseThrow(() -> invalid("spellKey", "INCORRECT"));
+    Cast request = MappedSpellTargeting.resolve(context, original, spell);
     boolean longSceneCast = context.scene && CampaignSpellcasting.longCasting(spell);
     var time =
         switch (spell.castingKind()) {
@@ -436,7 +439,7 @@ public class CombatSpellcasting {
       var tactics = current.tactics();
       int due = context.table.round() + 1;
       var delayed = new ArrayList<>(tactics.pendingSpells());
-      delayed.add(new PendingSpell(instance, request, slot, due));
+      delayed.add(new PendingSpell(instance, original, slot, due));
       context.update(current.tactics(tactics.pendingSpells(delayed)));
       context.dm(
           "SpellDelayed",
@@ -458,7 +461,7 @@ public class CombatSpellcasting {
         var current = context.creature(request.actor()).entry();
         int due = context.table.round() + 1;
         var pending = new ArrayList<>(current.tactics().pendingSpells());
-        pending.add(new PendingSpell(instance, request, slot, due));
+        pending.add(new PendingSpell(instance, original, slot, due));
         context.update(current.tactics(current.tactics().pendingSpells(pending)));
         SpellFocus.hold(context, request.actor(), spell, slot, due);
         SpellConditions.endOnCast(context, request.actor());
@@ -658,23 +661,19 @@ public class CombatSpellcasting {
         && count != SpellScaling.scorchingRays(slot)) throw invalid("targetIds", "OUT_OF_RANGE");
     if (spell.key().equals(SpellFocus.HASTE) && count != 1)
       throw invalid("targetIds", "OUT_OF_RANGE");
-    if (request.targetCell() != null) throw invalid("targetCell", "INCORRECT");
-    if (context.geometry == EncounterGeometry.MAPPED && request.nearbyHostile())
-      throw invalid("nearbyHostile", "INCORRECT");
-    context.geometry.validateSpellOverrides(
-        !request.targetDistanceFeet().isEmpty(), !request.targetCover().isEmpty());
     if (!request.targetIds().containsAll(request.targetDistanceFeet().keySet()))
       throw invalid("targetDistanceFeet", "INCORRECT");
     if (!request.targetIds().containsAll(request.targetCover().keySet()))
       throw invalid("targetCover", "INCORRECT");
     if (!spell.area() && request.targetCover().containsValue(Cover.TOTAL))
       throw new CampaignException(Code.CAST_NO_CLEAR_PATH);
-    if (request.targetDistanceFeet().values().stream()
-        .anyMatch(
-            value ->
-                value < 0
-                    || value > 1000
-                    || (spell.rangeFeet() != 0 || !spell.area()) && value > spell.rangeFeet()))
+    if (context.geometry == EncounterGeometry.UNMAPPED
+        && request.targetDistanceFeet().values().stream()
+            .anyMatch(
+                value ->
+                    value < 0
+                        || value > 1000
+                        || (spell.rangeFeet() != 0 || !spell.area()) && value > spell.rangeFeet()))
       throw invalid("targetDistanceFeet", "OUT_OF_RANGE");
     if (!spell.area()
         && spell.rangeFeet() == 0
@@ -711,10 +710,7 @@ public class CombatSpellcasting {
         || targeting.get("excludeTypes") instanceof List<?> excluded && excluded.contains(type))
       throw new CampaignException(Code.INVALID_TARGET);
     if (Boolean.TRUE.equals(targeting.get("requiresSight"))
-        && !CombatConditions.canSee(
-            caster.conditions(),
-            target.conditions(),
-            target.entry().tactics().hiddenFrom(caster.entry().id())))
+        && !MappedEncounters.canSee(context, caster, target))
       throw new CampaignException(Code.INVALID_TARGET);
     if (Boolean.TRUE.equals(targeting.get("requiresHearing"))
         && target.conditions().contains("srd-5.1:deafened"))
@@ -1021,11 +1017,7 @@ public class CombatSpellcasting {
     context.dm(
         "SpellAttackCover", Map.of("casterId", cast.actor(), "targetId", target, "cover", cover));
     int distance = cast.targetDistanceFeet().getOrDefault(target, spell.rangeFeet() == 5 ? 5 : 10);
-    boolean defenderSees =
-        CombatConditions.canSee(
-            defender.conditions(),
-            attacker.conditions(),
-            attacker.entry().tactics().hiddenFrom(target));
+    boolean defenderSees = MappedEncounters.canSee(context, defender, attacker);
     boolean rangedThreat =
         "ranged".equals(text(spell.section("range"), "kind"))
             && (cast.nearbyHostile() || distance <= 5 && defenderSees && !defender.incapacitated());
@@ -1034,10 +1026,7 @@ public class CombatSpellcasting {
             attacker.conditions(),
             defender.conditions(),
             distance,
-            CombatConditions.canSee(
-                attacker.conditions(),
-                defender.conditions(),
-                defender.entry().tactics().hiddenFrom(cast.actor())),
+            MappedEncounters.canSee(context, attacker, defender),
             defenderSees,
             rangedThreat,
             defender.entry().tactics().dodging()
@@ -1065,10 +1054,7 @@ public class CombatSpellcasting {
       advantages.add("Metal armor");
     if (defender.conditions().contains(SpellConditions.BLURRED)) penalties.add("Blur");
     if (defender.conditions().contains(SpellConditions.ILLUMINATED)
-        && CombatConditions.canSee(
-            attacker.conditions(),
-            defender.conditions(),
-            defender.entry().tactics().hiddenFrom(cast.actor()))) advantages.add("Faerie Fire");
+        && MappedEncounters.canSee(context, attacker, defender)) advantages.add("Faerie Fire");
     sources = new com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources(advantages, penalties);
     var attack =
         CombatRolls.attack(
@@ -1284,13 +1270,45 @@ public class CombatSpellcasting {
           UUID identifyItemId,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          String creatureKey) {
+          String creatureKey,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String directionCell,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String cubeCorner) {
     public Cast {
       targetIds = List.copyOf(targetIds);
       sculptedTargetIds =
           sculptedTargetIds == null ? List.of() : sculptedTargetIds.stream().sorted().toList();
       targetDistanceFeet = java.util.Collections.unmodifiableMap(new TreeMap<>(targetDistanceFeet));
       targetCover = java.util.Collections.unmodifiableMap(new TreeMap<>(targetCover));
+    }
+
+    Cast geometry(
+        List<UUID> targets,
+        Map<UUID, Integer> distances,
+        Map<UUID, Cover> covers,
+        boolean threatened) {
+      return new Cast(
+          actor,
+          spellKey,
+          slotLevel,
+          targets,
+          targetCell,
+          distances,
+          covers,
+          conditionKey,
+          effectId,
+          sculptedTargetIds,
+          threatened,
+          readiedTrigger,
+          materialItemId,
+          itemId,
+          identifyItemId,
+          creatureKey,
+          directionCell,
+          cubeCorner);
     }
   }
 
