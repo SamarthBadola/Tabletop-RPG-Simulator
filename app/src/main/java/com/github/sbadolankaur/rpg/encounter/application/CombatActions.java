@@ -169,15 +169,15 @@ public class CombatActions {
       spend(context, TurnBudget::refreshInteraction);
 
     boolean seeTarget =
-        CombatConditions.canSee(
-            attacker.conditions(),
-            target.conditions(),
-            target.entry().tactics().hiddenFrom(request.actor()) || request.targetObscured());
+        !request.targetObscured() && MappedEncounters.canSee(context, attacker, target);
     boolean seenByTarget =
-        CombatConditions.canSee(
-            target.conditions(),
-            attacker.conditions(),
-            attacker.entry().tactics().hiddenFrom(request.target()) || request.attackerObscured());
+        !request.attackerObscured() && MappedEncounters.canSee(context, target, attacker);
+    boolean threatened =
+        weapon.ranged()
+            && (context.geometry == EncounterGeometry.MAPPED
+                ? MappedEncounters.threatened(context, attacker)
+                : request.nearbyHostile()
+                    || request.distance() <= 5 && seenByTarget && !target.incapacitated());
     var helper =
         context.entries.values().stream()
             .filter(Encounters::present)
@@ -194,9 +194,7 @@ public class CombatActions {
             request.distance(),
             seeTarget,
             seenByTarget,
-            weapon.ranged()
-                && (request.nearbyHostile()
-                    || request.distance() <= 5 && seenByTarget && !target.incapacitated()),
+            threatened,
             target.entry().tactics().dodging() && target.speed() > 0 && !target.incapacitated(),
             helper != null,
             request.fearSourceVisible() && attacker.conditions().contains("srd-5.1:frightened"),
@@ -208,6 +206,8 @@ public class CombatActions {
         CombatEffects.rollSources(
             context, attacker, "attack", "holder", request.distance(), seeTarget);
     var advantages = new ArrayList<>(sources.advantages());
+    if (!weapon.ranged() && seeTarget && MappedEncounters.flanks(context, attacker, target))
+      advantages.add("Flanking");
     advantages.addAll(opponentSources.advantages());
     advantages.addAll(ownSources.advantages());
     var penalties = new ArrayList<>(sources.disadvantages());
@@ -408,7 +408,16 @@ public class CombatActions {
       var sneak =
           consumable == null
               ? RogueFeatures.sneakAttack(
-                  context, currentAttacker, weapon, mode, request.enemyNearTarget())
+                  context,
+                  currentAttacker,
+                  weapon,
+                  mode,
+                  context.geometry == EncounterGeometry.MAPPED
+                      ? Boolean.valueOf(
+                          currentAttacker.features().contains(RogueFeatures.SNEAK_ATTACK)
+                              && MappedEncounters.allyNearTarget(
+                                  context, currentAttacker, context.creature(request.target())))
+                      : request.enemyNearTarget())
               : null;
       boolean halve = RogueFeatures.uncannyDodge(context, target, seenByTarget);
       var defender = context.creature(request.target());

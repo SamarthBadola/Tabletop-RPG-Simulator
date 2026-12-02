@@ -74,10 +74,7 @@ public class CampaignSettings {
   }
 
   static boolean available(String key) {
-    return switch (key) {
-      case "coverMethod", "flanking", "fallDescentPerRound" -> false;
-      default -> true;
-    };
+    return !"fallDescentPerRound".equals(key);
   }
 
   public Reply mode(UUID campaign, UUID actor, Envelope envelope, String mode) {

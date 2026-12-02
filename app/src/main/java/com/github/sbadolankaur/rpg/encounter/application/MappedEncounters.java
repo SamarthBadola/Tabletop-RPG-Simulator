@@ -18,6 +18,7 @@ import com.github.sbadolankaur.rpg.engine.grid.GridSpace;
 import com.github.sbadolankaur.rpg.engine.grid.JavaPathfinder;
 import com.github.sbadolankaur.rpg.engine.grid.MovementCostMap;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.LineOfSight;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -345,6 +346,64 @@ public class MappedEncounters {
                     && hostile(context, target, other)
                     && inRange(context, other, target, DistanceMetric.FEET_PER_SQUARE)
                     && canSee(context, other, target));
+  }
+
+  static boolean allyNearTarget(Context context, Creature attacker, Creature target) {
+    return allies(context, attacker, target)
+        .anyMatch(ally -> inRange(context, ally, target, DistanceMetric.FEET_PER_SQUARE));
+  }
+
+  static boolean flanks(Context context, Creature attacker, Creature target) {
+    if (context.geometry != EncounterGeometry.MAPPED
+        || attacker.incapacitated()
+        || !canSee(context, attacker, target)
+        || !"ADVANTAGE".equals(context.setting("flanking", String.class))) return false;
+    var attackerSpace = space(attacker, attacker.entry().position());
+    var targetSpace = space(target, target.entry().position());
+    return allies(context, attacker, target)
+        .filter(ally -> canSee(context, ally, target))
+        .filter(
+            ally -> {
+              int distance = distance(context, ally, target);
+              return ally.attacks().stream()
+                  .anyMatch(
+                      attack ->
+                          !attack.ranged() && !attack.offHand() && attack.longRange() >= distance);
+            })
+        .anyMatch(
+            ally ->
+                onOppositeSides(attackerSpace, space(ally, ally.entry().position()), targetSpace));
+  }
+
+  private static java.util.stream.Stream<Creature> allies(
+      Context context, Creature attacker, Creature target) {
+    if (context.geometry != EncounterGeometry.MAPPED
+        || target.entry().position() == null
+        || !hostile(context, attacker, target)) return java.util.stream.Stream.empty();
+    return context.entries.values().stream()
+        .filter(Encounters::present)
+        .filter(
+            entry ->
+                entry.position() != null
+                    && !entry.id().equals(attacker.entry().id())
+                    && !entry.id().equals(target.entry().id()))
+        .map(entry -> context.creature(entry.id()))
+        .filter(ally -> !ally.incapacitated() && !hostile(context, attacker, ally));
+  }
+
+  private static boolean onOppositeSides(GridSpace attacker, GridSpace ally, GridSpace target) {
+    return attacker.cells().stream()
+        .filter(cell -> !target.contains(cell))
+        .map(cell -> Lattice.center(new GridSpace(cell, 1)))
+        .anyMatch(
+            start ->
+                ally.cells().stream()
+                    .filter(cell -> !target.contains(cell))
+                    .map(cell -> Lattice.center(new GridSpace(cell, 1)))
+                    .anyMatch(
+                        end ->
+                            Lattice.crossesInterior(
+                                start, end, (x, y) -> target.contains(new Cell(x, y)))));
   }
 
   static CoverCalculator.CellCover terrainCover(Context context) {

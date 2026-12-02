@@ -177,14 +177,15 @@ final class MappedSpellTargeting {
   }
 
   private static boolean sharedEdge(GridSpace caster, Intersection corner, int side) {
-    int left = 2 * caster.anchor().column();
-    int top = 2 * caster.anchor().row();
-    int right = 2 * (caster.lastColumn() + 1);
-    int bottom = 2 * (caster.lastRow() + 1);
-    int x = corner.x();
-    int y = corner.y();
-    long endX = x + 2L * side / DistanceMetric.FEET_PER_SQUARE;
-    long endY = y + 2L * side / DistanceMetric.FEET_PER_SQUARE;
+    int scale = DistanceMetric.FEET_PER_SQUARE;
+    int left = 2 * scale * caster.anchor().column();
+    int top = 2 * scale * caster.anchor().row();
+    int right = 2 * scale * (caster.lastColumn() + 1);
+    int bottom = 2 * scale * (caster.lastRow() + 1);
+    int x = scale * corner.x();
+    int y = scale * corner.y();
+    long endX = x + 2L * side;
+    long endY = y + 2L * side;
     return (x == right || endX == left) && y <= top && endY >= bottom
         || (y == bottom || endY == top) && x <= left && endX >= right;
   }

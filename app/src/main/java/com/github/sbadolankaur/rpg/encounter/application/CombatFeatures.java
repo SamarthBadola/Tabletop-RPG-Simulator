@@ -96,6 +96,9 @@ public final class CombatFeatures {
         || !context.entries.containsKey(id)
         || !Encounters.present(context.entries.get(id))) throw invalidInput("targetId");
     var target = context.creature(id);
+    if (!id.equals(form.actorId())
+        && !MappedEncounters.inRange(context, context.creature(form.actorId()), target, 5))
+      throw invalidInput("targetId");
     String type = context.creatureType(target);
     if ("undead".equals(type)
         || "construct".equals(type)

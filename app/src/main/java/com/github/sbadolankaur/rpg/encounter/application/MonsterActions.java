@@ -118,8 +118,13 @@ public final class MonsterActions {
               health.current() * 2 <= health.maximum());
       var hitTargets = new ArrayList<UUID>();
       for (UUID target : targets) {
-        RollMode mode = traitMode(context, source, allyNear, target);
-        var extra = extraDamage(context, source, target, allyNear, base);
+        Boolean adjacent =
+            context.geometry == EncounterGeometry.MAPPED
+                ? Boolean.valueOf(
+                    MappedEncounters.allyNearTarget(context, source, context.creature(target)))
+                : allyNear;
+        RollMode mode = traitMode(context, source, adjacent, target);
+        var extra = extraDamage(context, source, target, adjacent, base);
         var option =
             extra == null
                 ? base

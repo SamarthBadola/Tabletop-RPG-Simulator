@@ -10533,6 +10533,102 @@ class ApplicationFlowIT {
         .accept("application/problem+json");
   }
 
+  @Test
+  void mappedLayOnHandsRequiresTouchBeforeSpendingThePool() throws Exception {
+    var bout = combatFixture(false);
+    stepEightClass(bout, "paladin", 4, "lay-on-hands-pool", 0);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    mockMvc
+        .perform(layOnHands(bout, bout.second(), 1).accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("FEATURE_INPUT_INVALID"))
+        .andExpect(jsonPath("$.details.field").value("targetId"));
+    assertThat(layOnHandsUsed(bout)).isZero();
+    mockMvc.perform(layOnHands(bout, bout.first(), 1)).andExpect(status().isSeeOther());
+    assertThat(layOnHandsUsed(bout)).isOne();
+  }
+
+  @Test
+  void mappedSneakAttackFindsAnAllyNextToTheTarget() throws Exception {
+    var bout = combatFixture(false);
+    stepEightClass(bout, "rogue", 3, null, 0);
+    equipDaggers(bout.left(), false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "2,2");
+    placeBattleToken(bout, wolf, "2,1");
+    forceCombatDice(18, 12, 6, 19, 2, 1, 3);
+    submitBout(bout, "/start");
+
+    mockMvc
+        .perform(
+            combatStrike(
+                    bout.url(),
+                    commands.newActionId(),
+                    combatVersion(bout.id()),
+                    bout.first(),
+                    wolf,
+                    "srd-5.1:dagger")
+                .param("enemyNearTarget", "false")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("enemyNearTarget"));
+    var hit =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        wolf,
+                        "srd-5.1:dagger"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(hit.path("damage").path("piercing").asInt()).isEqualTo(8);
+    assertThat(sneakAttackDice()).containsExactly(4);
+  }
+
+  @Test
+  void mappedFlankingUsesAnAllyAcrossTheTargetsSpace() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "flanking",
+        "ADVANTAGE");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "3,1");
+    placeBattleToken(bout, wolf, "2,1");
+    forceCombatDice(18, 12, 6, 19, 19);
+    submitBout(bout, "/start");
+
+    var hit =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        wolf,
+                        "unarmed"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(hit.path("rolls").get(0).path("mode").asString()).isEqualTo("ADVANTAGE");
+  }
+
   private UUID blankGrid(CombatFixture bout) throws Exception {
     var created =
         result(

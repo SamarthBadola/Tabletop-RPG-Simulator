@@ -197,7 +197,7 @@
             <label>Distance (feet) <input type="number" name="distanceFeet" min="0" value="5" required></label>
             <label>Cover <select name="cover"><option th:each="cover : ${covers}" th:text="${cover}"></option></select></label>
             <label><input type="checkbox" name="knockOut" value="true">Knock out if reduced to zero by melee</label>
-            <label><input type="checkbox" name="nearbyHostile" value="true">Another visible hostile is within 5 feet</label>
+            <label th:if="${fight.table.mapId == null}"><input type="checkbox" name="nearbyHostile" value="true">Another visible hostile is within 5 feet</label>
             <label><input type="checkbox" name="attackerObscured" value="true">Attacker is obscured</label>
             <label><input type="checkbox" name="targetObscured" value="true">Target is obscured</label>
             <label><input type="checkbox" name="fearSourceVisible" value="true">Attacker can see the source of fear</label>

@@ -1020,7 +1020,11 @@ public class CombatSpellcasting {
     boolean defenderSees = MappedEncounters.canSee(context, defender, attacker);
     boolean rangedThreat =
         "ranged".equals(text(spell.section("range"), "kind"))
-            && (cast.nearbyHostile() || distance <= 5 && defenderSees && !defender.incapacitated());
+            && (cast.nearbyHostile()
+                || context.geometry == EncounterGeometry.UNMAPPED
+                    && distance <= 5
+                    && defenderSees
+                    && !defender.incapacitated());
     var sources =
         CombatConditions.attack(
             attacker.conditions(),
@@ -1036,6 +1040,8 @@ public class CombatSpellcasting {
             false,
             RollMode.NORMAL);
     var advantages = new ArrayList<>(sources.advantages());
+    if ("touch".equals(text(spell.section("range"), "kind"))
+        && MappedEncounters.flanks(context, attacker, defender)) advantages.add("Flanking");
     var penalties = new ArrayList<>(sources.disadvantages());
     var ability =
         SpellDefinition.profile(context.content, caster.classKey())
