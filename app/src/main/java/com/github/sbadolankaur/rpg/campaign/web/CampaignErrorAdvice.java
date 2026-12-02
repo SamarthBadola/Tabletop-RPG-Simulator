@@ -73,6 +73,8 @@ class CampaignErrorAdvice {
               NOT_YOUR_TURN,
               NO_ACTIONS_LEFT,
               TARGET_OUT_OF_RANGE,
+              INVALID_PATH,
+              PLACEMENT_INVALID,
               CAST_TIME_TOO_LONG,
               CAST_ARMOR_NOT_PROFICIENT,
               CAST_NO_CLEAR_PATH,
@@ -94,6 +96,8 @@ class CampaignErrorAdvice {
     String detail =
         switch (failure.code()) {
           case NOT_FOUND -> "This page could not be found.";
+          case INVALID_PATH -> "Choose a square the creature can move to.";
+          case PLACEMENT_INVALID -> "Choose an unoccupied space that fits the creature.";
           case FORBIDDEN -> "You do not have permission to perform this action.";
           case CSRF_INVALID -> "Reload the page before submitting the form.";
           case VALIDATION_FAILED -> "Check the form and send it again.";

@@ -9,6 +9,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters.Recap;
 import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -24,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 public class EncounterStore {
   private static final String TABLE_COLUMNS =
-      "id,campaign_id,name,state,round,acting_id,budget::text,version,in_lair";
+      "id,campaign_id,name,state,round,acting_id,budget::text,version,in_lair,map_id";
   private static final String EVENT_COLUMNS =
       """
       id,seq,game_time_seconds,round,type,audience,payload::text,
@@ -188,20 +189,20 @@ public class EncounterStore {
         .single();
   }
 
-  public void create(UUID campaign, UUID id, String name, boolean inLair) {
+  public void create(UUID campaign, UUID id, String name, boolean inLair, UUID mapId) {
     jdbc.sql(
             """
-        INSERT INTO encounter (id,campaign_id,name,state,round,budget,version,in_lair)
-        VALUES (?,?,?,'SETUP',0,CAST(? AS jsonb),0,?)
+        INSERT INTO encounter (id,campaign_id,name,state,round,budget,version,in_lair,map_id)
+        VALUES (?,?,?,'SETUP',0,CAST(? AS jsonb),0,?,?)
         """)
-        .params(id, campaign, name, json.writeValueAsString(TurnBudget.start()), inLair)
+        .params(id, campaign, name, json.writeValueAsString(TurnBudget.start()), inLair, mapId)
         .update();
   }
 
   public void update(Table table, long version) {
     jdbc.sql(
             """
-        UPDATE encounter SET state=?, round=?, acting_id=?, budget=CAST(? AS jsonb), version=?
+        UPDATE encounter SET state=?, round=?, acting_id=?, budget=CAST(? AS jsonb), version=?, map_id=?
         WHERE id=?
         """)
         .params(
@@ -210,6 +211,7 @@ public class EncounterStore {
             table.acting(),
             json.writeValueAsString(table.budget()),
             version,
+            table.mapId(),
             table.id())
         .update();
   }
@@ -219,7 +221,7 @@ public class EncounterStore {
             """
         SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text,
                form, legendary_points, controller_user_id, created, regen_suppressed, dying_by_trait, in_sunlight,
-               resources_spent::text, breath_state, breath_started_at_clock, breath_rounds_left, suffocating, underwater, light_override
+               resources_spent::text, breath_state, breath_started_at_clock, breath_rounds_left, suffocating, underwater, light_override, cell_column, cell_row
         FROM combatant WHERE encounter_id = ? ORDER BY ordinal
         """)
         .param(encounter)
@@ -257,7 +259,8 @@ public class EncounterStore {
                   row.getString(22) == null
                       ? null
                       : com.github.sbadolankaur.rpg.engine.light.LightLevel.valueOf(
-                          row.getString(22)));
+                          row.getString(22)),
+                  row.getObject(23) == null ? null : new Cell(row.getInt(23), row.getInt(24)));
             })
         .list();
   }
@@ -295,7 +298,7 @@ public class EncounterStore {
             """
         UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb),
             form=?, legendary_points=?, controller_user_id=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb),
-            breath_state=?, breath_started_at_clock=?, breath_rounds_left=?, suffocating=?, underwater=?, light_override=?
+            breath_state=?, breath_started_at_clock=?, breath_rounds_left=?, suffocating=?, underwater=?, light_override=?, cell_column=?, cell_row=?
         WHERE id=?
         """)
         .params(
@@ -316,6 +319,8 @@ public class EncounterStore {
             entry.breath().suffocating(),
             entry.underwater(),
             entry.lightOverride() == null ? null : entry.lightOverride().name(),
+            entry.position() == null ? null : entry.position().column(),
+            entry.position() == null ? null : entry.position().row(),
             entry.id())
         .update();
   }
@@ -577,7 +582,8 @@ public class EncounterStore {
         row.getObject(6, UUID.class),
         json.readValue(row.getString(7), TurnBudget.class),
         row.getLong(8),
-        row.getBoolean(9));
+        row.getBoolean(9),
+        row.getObject(10, UUID.class));
   }
 
   private Event event(ResultSet row, int index) throws SQLException {

@@ -1,0 +1,127 @@
+package com.github.sbadolankaur.rpg.encounter.application;
+
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Grid;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Mark;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
+import com.github.sbadolankaur.rpg.engine.grid.CostGrid;
+import com.github.sbadolankaur.rpg.platform.ServerIds;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class BattleMaps {
+  public static final int BLANK_SQUARE_SIZE_PX = 32;
+  private static final Comparator<Cell> ROW_ORDER =
+      Comparator.comparingInt(Cell::row).thenComparingInt(Cell::column);
+  private final Campaigns campaigns;
+  private final CampaignCommands commands;
+  private final BattleMapStore maps;
+
+  BattleMaps(Campaigns campaigns, CampaignCommands commands, BattleMapStore maps) {
+    this.campaigns = campaigns;
+    this.commands = commands;
+    this.maps = maps;
+  }
+
+  public record BlankGrid(String name, Integer columns, Integer rows) {
+    public BlankGrid {
+      if (name == null || name.isBlank()) throw invalid("name", "REQUIRED");
+      name = name.strip();
+      if (name.codePointCount(0, name.length()) > 80) throw invalid("name", "OUT_OF_RANGE");
+      dimension("columns", columns);
+      dimension("rows", rows);
+    }
+
+    private static void dimension(String field, Integer size) {
+      if (size == null) throw invalid(field, "REQUIRED");
+      if (size < 1 || size > CostGrid.MAX_SIDE) throw invalid(field, "OUT_OF_RANGE");
+    }
+  }
+
+  public record Squares(List<Cell> erase, List<Cell> obstacle, List<Cell> difficult) {
+    public Squares {
+      if (erase.size() + obstacle.size() + difficult.size() > CostGrid.MAX_SIDE * CostGrid.MAX_SIDE)
+        throw invalid("squares", "OUT_OF_RANGE");
+      erase = ordered(erase);
+      obstacle = ordered(obstacle);
+      difficult = ordered(difficult);
+    }
+
+    private static List<Cell> ordered(List<Cell> cells) {
+      return cells.stream().distinct().sorted(ROW_ORDER).toList();
+    }
+  }
+
+  public record View(Grid grid, List<Mark> markings) {}
+
+  public Reply create(UUID campaign, UUID actor, Envelope envelope, BlankGrid grid) {
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        CampaignCommands.Kind.MAP_CREATE,
+        grid,
+        clock -> {
+          UUID id = ServerIds.at(Instant.now());
+          maps.create(campaign, id, grid.name(), grid.columns(), grid.rows(), BLANK_SQUARE_SIZE_PX);
+          return CampaignCommands.Change.unchanged(
+              clock,
+              Map.of(
+                  "mapId", id, "state", "ready", "columns", grid.columns(), "rows", grid.rows()));
+        });
+  }
+
+  public Reply squares(UUID campaign, UUID actor, Envelope envelope, UUID map, Squares squares) {
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        CampaignCommands.Kind.MAP_SQUARES,
+        Map.of("mapId", map, "squares", squares),
+        clock -> {
+          var grid = require(campaign, map);
+          check(grid, "erase", squares.erase());
+          check(grid, "obstacle", squares.obstacle());
+          check(grid, "difficult", squares.difficult());
+          maps.mark(map, squares.erase(), squares.obstacle(), squares.difficult());
+          return CampaignCommands.Change.unchanged(clock, Map.of("mapId", map));
+        });
+  }
+
+  @Transactional(readOnly = true)
+  public List<Grid> list(UUID campaign, UUID actor) {
+    campaigns.requireDm(campaign, actor);
+    return maps.list(campaign);
+  }
+
+  @Transactional(readOnly = true)
+  public View view(UUID campaign, UUID actor, UUID id) {
+    campaigns.requireDm(campaign, actor);
+    var grid = require(campaign, id);
+    return new View(grid, maps.markings(id));
+  }
+
+  Grid require(UUID campaign, UUID id) {
+    return maps.ready(campaign, id)
+        .orElseThrow(() -> new CampaignException(CampaignException.Code.NOT_FOUND));
+  }
+
+  private static void check(Grid grid, String field, List<Cell> cells) {
+    if (cells.stream().anyMatch(cell -> !grid.contains(cell))) throw invalid(field, "OUT_OF_RANGE");
+  }
+
+  private static CampaignException invalid(String field, String code) {
+    return new CampaignException(new CampaignException.FieldError(field, code));
+  }
+}

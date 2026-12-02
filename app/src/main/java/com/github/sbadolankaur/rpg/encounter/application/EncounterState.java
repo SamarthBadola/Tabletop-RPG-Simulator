@@ -6,6 +6,7 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.light.LightLevel;
 import com.github.sbadolankaur.rpg.engine.spell.SpellTurn;
 import java.util.HashSet;
@@ -33,7 +34,8 @@ public final class EncounterState {
       UUID acting,
       TurnBudget budget,
       long version,
-      boolean inLair) {
+      boolean inLair,
+      UUID mapId) {
     public Table(
         UUID id,
         UUID campaign,
@@ -46,12 +48,29 @@ public final class EncounterState {
       this(id, campaign, name, phase, round, acting, budget, version, false);
     }
 
+    public Table(
+        UUID id,
+        UUID campaign,
+        String name,
+        Phase phase,
+        int round,
+        UUID acting,
+        TurnBudget budget,
+        long version,
+        boolean inLair) {
+      this(id, campaign, name, phase, round, acting, budget, version, inLair, null);
+    }
+
+    public Table map(UUID id) {
+      return new Table(this.id, campaign, name, phase, round, acting, budget, version, inLair, id);
+    }
+
     public boolean lairTurn() {
       return phase == Phase.ACTIVE && acting == null && inLair;
     }
 
     public Table position(Phase phase, int round, UUID acting, TurnBudget budget) {
-      return new Table(id, campaign, name, phase, round, acting, budget, version, inLair);
+      return new Table(id, campaign, name, phase, round, acting, budget, version, inLair, mapId);
     }
   }
 
@@ -67,7 +86,8 @@ public final class EncounterState {
       MonsterState state,
       Breath breath,
       boolean underwater,
-      LightLevel lightOverride) {
+      LightLevel lightOverride,
+      Cell position) {
     private static final int REMOVED = Integer.MAX_VALUE;
 
     public Entry {
@@ -109,6 +129,7 @@ public final class EncounterState {
           state,
           Breath.NORMAL,
           false,
+          null,
           null);
     }
 
@@ -125,7 +146,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          next);
+          next,
+          position);
     }
 
     public Entry breath(Breath next) {
@@ -141,7 +163,8 @@ public final class EncounterState {
           state,
           next,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry underwater(boolean next) {
@@ -157,7 +180,25 @@ public final class EncounterState {
           state,
           breath,
           next,
-          lightOverride);
+          lightOverride,
+          position);
+    }
+
+    public Entry position(Cell next) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          underwater,
+          lightOverride,
+          next);
     }
 
     public boolean present() {
@@ -181,7 +222,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry tactics(Tactics next) {
@@ -197,7 +239,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry vitals(Vitals next) {
@@ -213,7 +256,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry state(MonsterState next) {
@@ -229,7 +273,8 @@ public final class EncounterState {
           next,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
   }
 

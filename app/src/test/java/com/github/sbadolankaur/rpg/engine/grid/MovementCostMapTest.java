@@ -52,10 +52,32 @@ class MovementCostMapTest {
   void distanceUsesTheClosestSquaresOfEachFootprintAndTheSelectedMetric() {
     var large = new GridSpace(new Cell(0, 0), 2);
     var distant = new GridSpace(new Cell(3, 3), 1);
-    assertThat(large.distance(distant, DistanceMetric.EQUAL_COST)).isEqualTo(200);
-    assertThat(large.distance(distant, DistanceMetric.TRUE_DIAGONAL)).isEqualTo(282);
-    assertThat(large.distance(distant, DistanceMetric.ALTERNATING)).isEqualTo(300);
-    assertThat(large.distance(new GridSpace(new Cell(1, 1), 1), DistanceMetric.TRUE_DIAGONAL))
-        .isZero();
+    assertThat(large.distanceFt(distant, DistanceMetric.EQUAL_COST)).isEqualByComparingTo("10");
+    assertThat(large.distanceFt(distant, DistanceMetric.TRUE_DIAGONAL))
+        .isEqualByComparingTo("14.10");
+    assertThat(large.distanceFt(distant, DistanceMetric.ALTERNATING)).isEqualByComparingTo("15");
+    assertThat(large.distanceFt(new GridSpace(new Cell(1, 1), 1), DistanceMetric.TRUE_DIAGONAL))
+        .isEqualByComparingTo("0");
+  }
+
+  @Test
+  void touchingFootprintsAreFiveFeetApartUnderEveryMetric() {
+    var attacker = new GridSpace(new Cell(0, 0), 1);
+    var diagonal = new GridSpace(new Cell(1, 1), 1);
+    for (var metric : DistanceMetric.values()) {
+      assertThat(attacker.distanceFt(new GridSpace(new Cell(1, 0), 1), metric))
+          .isEqualByComparingTo("5");
+      assertThat(attacker.distanceFt(diagonal, metric)).isEqualByComparingTo("5");
+      assertThat(
+              new GridSpace(new Cell(0, 0), 2).distanceFt(new GridSpace(new Cell(2, 2), 1), metric))
+          .isEqualByComparingTo("5");
+    }
+    var metric = DistanceMetric.TRUE_DIAGONAL;
+    assertThat(attacker.distanceFt(new GridSpace(new Cell(2, 0), 1), metric))
+        .isEqualByComparingTo("10");
+    assertThat(attacker.distanceFt(new GridSpace(new Cell(2, 1), 1), metric))
+        .isGreaterThan(java.math.BigDecimal.TEN);
+    assertThat(attacker.distanceFt(new GridSpace(new Cell(2, 2), 1), metric))
+        .isGreaterThan(java.math.BigDecimal.TEN);
   }
 }

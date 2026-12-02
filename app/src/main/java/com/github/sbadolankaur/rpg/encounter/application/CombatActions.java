@@ -39,6 +39,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import org.springframework.stereotype.Service;
@@ -90,6 +91,25 @@ public class CombatActions {
   }
 
   private static boolean resolveAttack(
+      Context context,
+      Attack request,
+      Creature attacker,
+      CombatRoster.AttackOption weapon,
+      boolean opportunity,
+      com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item consumable) {
+    if (context.geometry == EncounterGeometry.MAPPED) {
+      var defender = target(context, request.target());
+      int distance = MappedEncounters.distance(context, attacker, defender);
+      Cover cover =
+          request.cover() == Cover.NONE
+              ? MappedEncounters.cover(context, attacker, defender)
+              : request.cover();
+      request = request.geometry(distance, cover);
+    }
+    return resolveAttackAtDistance(context, request, attacker, weapon, opportunity, consumable);
+  }
+
+  private static boolean resolveAttackAtDistance(
       Context context,
       Attack request,
       Creature attacker,
@@ -692,33 +712,12 @@ public class CombatActions {
     }
 
     if (!disengaged && !move.leavesReachOf().isEmpty()) {
-      var settings = new ArrayList<String>();
-      if (move.leavesReachOf().stream()
-          .map(context::creature)
-          .flatMap(creature -> opportunityWeapons(creature, mover).stream())
-          .anyMatch(CombatActions::hasDamageDice)) settings.add("criticalDiceMode");
-      if (move.leavesReachOf().stream()
-          .map(context::creature)
-          .anyMatch(
-              reactor ->
-                  reactor.vitals().inspiration() != null
-                      && !opportunityWeapons(reactor, mover).isEmpty()))
-        settings.add("rollDecisionInfo");
-      if (move.leavesReachOf().stream()
-          .map(context::creature)
-          .anyMatch(
-              reactor ->
-                  !opportunityWeapons(reactor, mover).isEmpty()
-                      && !DivineSmite.available(context, reactor).isEmpty()))
-        settings.add(DivineSmite.SETTING);
-      context.preflight(settings);
-      context
-          .reactions()
-          .window(
-              Point.ON_MOVE_STEP,
-              () -> opportunityOffers(context, move, cost),
-              null,
-              (decider, key) -> opportunityAttack(context, move.actorId(), decider, key));
+      offerOpportunityWindow(
+          context,
+          move.actorId(),
+          move.leavesReachOf(),
+          reactor -> opportunityWeapons(reactor, mover),
+          () -> mayFinishMove(context, context.creature(move.actorId()), cost));
     }
 
     var after = context.creature(move.actorId());
@@ -745,28 +744,72 @@ public class CombatActions {
         && cost <= context.table.budget().movementRemaining(mover.speed());
   }
 
-  private static List<Offer> opportunityOffers(Context context, ManualMove move, int cost) {
-    var mover = context.creature(move.actorId());
-    if (!mayFinishMove(context, mover, cost)) return List.of();
-    return move.leavesReachOf().stream()
+  static void mappedOpportunityWindow(
+      Context context, UUID moverId, Map<UUID, Set<String>> choices, int cost) {
+    if (choices.isEmpty()) return;
+    offerOpportunityWindow(
+        context,
+        moverId,
+        List.copyOf(choices.keySet()),
+        reactor ->
+            opportunityWeapons(reactor, context.creature(moverId)).stream()
+                .filter(weapon -> choices.get(reactor.entry().id()).contains(weapon.key()))
+                .toList(),
+        () -> MappedEncounters.canMove(context, context.creature(moverId), cost));
+  }
+
+  private static void offerOpportunityWindow(
+      Context context,
+      UUID moverId,
+      List<UUID> reactors,
+      java.util.function.Function<Creature, List<CombatRoster.AttackOption>> weapons,
+      java.util.function.BooleanSupplier canMove) {
+    var settings = new ArrayList<String>();
+    if (reactors.stream()
         .map(context::creature)
-        .flatMap(
+        .flatMap(creature -> weapons.apply(creature).stream())
+        .anyMatch(CombatActions::hasDamageDice)) settings.add("criticalDiceMode");
+    if (reactors.stream()
+        .map(context::creature)
+        .anyMatch(
+            reactor -> reactor.vitals().inspiration() != null && !weapons.apply(reactor).isEmpty()))
+      settings.add("rollDecisionInfo");
+    if (reactors.stream()
+        .map(context::creature)
+        .anyMatch(
             reactor ->
-                opportunityWeapons(reactor, mover).stream()
-                    .map(
-                        weapon ->
-                            new Offer(
-                                Step.DEFENDING_RESULT,
-                                reactor.entry().id(),
-                                reactor.entry().initiative(),
-                                0,
-                                new Option(
-                                    "opportunity:" + weapon.key(),
-                                    "Opportunity attack: " + weapon.label(),
-                                    true,
-                                    null,
-                                    0))))
-        .toList();
+                !weapons.apply(reactor).isEmpty()
+                    && !DivineSmite.available(context, reactor).isEmpty()))
+      settings.add(DivineSmite.SETTING);
+    context.preflight(settings);
+    context
+        .reactions()
+        .window(
+            Point.ON_MOVE_STEP,
+            () -> {
+              if (!canMove.getAsBoolean()) return List.of();
+              return reactors.stream()
+                  .map(context::creature)
+                  .flatMap(
+                      reactor ->
+                          weapons.apply(reactor).stream()
+                              .map(
+                                  weapon ->
+                                      new Offer(
+                                          Step.DEFENDING_RESULT,
+                                          reactor.entry().id(),
+                                          reactor.entry().initiative(),
+                                          0,
+                                          new Option(
+                                              "opportunity:" + weapon.key(),
+                                              "Opportunity attack: " + weapon.label(),
+                                              true,
+                                              null,
+                                              0))))
+                  .toList();
+            },
+            null,
+            (reactor, key) -> opportunityAttack(context, moverId, reactor, key));
   }
 
   private static String opportunityRestriction(Creature reactor, Creature mover) {
@@ -783,8 +826,7 @@ public class CombatActions {
     return null;
   }
 
-  private static List<CombatRoster.AttackOption> opportunityWeapons(
-      Creature reactor, Creature mover) {
+  static List<CombatRoster.AttackOption> opportunityWeapons(Creature reactor, Creature mover) {
     if (opportunityRestriction(reactor, mover) != null) return List.of();
     var weapons =
         reactor.attacks().stream()
@@ -1761,6 +1803,26 @@ public class CombatActions {
       @JsonInclude(JsonInclude.Include.NON_NULL) Integer smiteSlotLevel,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean enemyNearTarget,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction) {
+    Attack geometry(int distance, Cover cover) {
+      return new Attack(
+          actor,
+          target,
+          key,
+          distance,
+          cover,
+          mode,
+          knockOut,
+          attackerObscured,
+          targetObscured,
+          nearbyHostile,
+          fearSourceVisible,
+          targetAbsent,
+          protectingAllyIds,
+          smiteSlotLevel,
+          enemyNearTarget,
+          hasteAction);
+    }
+
     public Attack {
       if (smiteSlotLevel != null && (smiteSlotLevel < 1 || smiteSlotLevel > 9)) throw invalid();
       protectingAllyIds =

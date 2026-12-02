@@ -14,6 +14,7 @@
         </div>
         <span class="tag" th:text="${#strings.capitalize(#strings.toLowerCase(fight.table.phase.name()))}">Active</span>
     </div>
+    <div th:if="${fight.table.mapId != null or fight.table.phase.name() == 'SETUP'}" th:insert="~{fragments/battle-map :: map}"></div>
     <section id="clock" class="row t-body-medium muted" th:fragment="clock">
         <h2 class="t-label-large">Game clock</h2>
         <p class="num" th:text="|${gameSeconds} s|">0 s</p>
@@ -304,7 +305,7 @@
         </details>
         <details class="action" >
             <summary>Move</summary>
-            <form class="cmd" th:action="@{${commandPath + '/manual-moves'}}" method="post">
+            <form class="cmd" th:if="${fight.table.mapId == null}" th:action="@{${commandPath + '/manual-moves'}}" method="post">
             <th:block th:replace="~{fragments/encounter :: turn-command}"></th:block>
             <label>Distance (feet) <input type="number" name="distanceFeet" min="1" max="1000" required></label>
             <label>Hostile creatures whose reach the move leaves

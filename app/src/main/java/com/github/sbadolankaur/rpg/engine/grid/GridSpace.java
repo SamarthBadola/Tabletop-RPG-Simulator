@@ -2,6 +2,7 @@ package com.github.sbadolankaur.rpg.engine.grid;
 
 import com.github.sbadolankaur.rpg.engine.equipment.CreatureSize;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -46,11 +47,13 @@ public record GridSpace(Cell anchor, int span) {
     return List.copyOf(cells);
   }
 
-  /** Distance between the closest occupied cells, in the selected metric's movement units. */
-  public int distance(GridSpace other, DistanceMetric metric) {
+  /** E-176 counts touching footprints as five feet under every movement metric. */
+  public BigDecimal distanceFt(GridSpace other, DistanceMetric metric) {
     int columns = gap(anchor.column(), lastColumn(), other.anchor.column(), other.lastColumn());
     int rows = gap(anchor.row(), lastRow(), other.anchor.row(), other.lastRow());
-    return metric.distance(columns, rows);
+    if (Math.max(columns, rows) == 1) return BigDecimal.valueOf(DistanceMetric.FEET_PER_SQUARE);
+    return BigDecimal.valueOf(
+        (long) metric.distance(columns, rows) * DistanceMetric.FEET_PER_SQUARE, 2);
   }
 
   private static int gap(int start, int end, int otherStart, int otherEnd) {

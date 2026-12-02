@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.github.sbadolankaur.rpg.RpgApplication;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.ClockUnit;
@@ -10262,6 +10263,227 @@ class ApplicationFlowIT {
                 .param("spellKey", "srd-5.1:bless")
                 .param("targetIds", bout.first().toString()))
         .andExpect(status().is4xxClientError());
+  }
+
+  @Test
+  void dmCreatesBlankMapAndMovesAroundAMarkedWall() throws Exception {
+    var bout = combatFixture(false);
+    String maps = "/campaigns/" + bout.campaign() + "/maps";
+    mockMvc
+        .perform(
+            action(maps + "/blank-grids", "combat-dm", bout.campaign(), bout.dm())
+                .param("name", "Oversize")
+                .param("columns", "201")
+                .param("rows", "20")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+    UUID grid = blankGrid(bout);
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT columns, rows, square_size_px, background_asset_id FROM battle_map WHERE id = ?",
+                grid))
+        .containsEntry("columns", 30L)
+        .containsEntry("rows", 20L)
+        .containsEntry("square_size_px", 32L)
+        .containsEntry("background_asset_id", null);
+    mockMvc
+        .perform(
+            action(maps + "/" + grid + "/squares", "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("obstacle", "1,0"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+    assignBattleMap(bout, grid);
+    placeBattleToken(bout, bout.first(), "0,0");
+    mockMvc
+        .perform(
+            post(bout.url() + "/placement/tokens")
+                .with(user("combat-two"))
+                .with(csrf())
+                .param("actionId", commands.newActionId().toString())
+                .param("expectedVersion", String.valueOf(combatVersion(bout.id())))
+                .param("combatantId", bout.second().toString())
+                .param("cell", "8,8"))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placement/tokens", bout.id())
+                .param("combatantId", bout.second().toString())
+                .param("cell", "1,0")
+                .accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("PLACEMENT_INVALID"));
+    placeBattleToken(bout, bout.second(), "9,9");
+    mockMvc
+        .perform(
+            combatAction(
+                bout.url() + "/placement/tokens/" + bout.second() + "/removals", bout.id()))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT cell_column FROM combatant WHERE id = ?", Long.class, bout.second()))
+        .isNull();
+    placeBattleToken(bout, bout.second(), "8,8");
+
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/manual-moves", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("distanceFeet", "5")
+                .accept("application/problem+json"))
+        .andExpect(jsonPath("$.code").value("MANUAL_MOVE_NOT_ALLOWED"));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/moves/previews", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("destination", "3,0"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: move-preview"));
+    mockMvc
+        .perform(
+            get(bout.url() + "/reach")
+                .with(user("combat-dm"))
+                .param("combatant", bout.first().toString()))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+
+    var move = mappedMove(bout, "3,0");
+    var resolved = result(mockMvc.perform(move).andExpect(status().isOk()).andReturn());
+    assertThat(resolved.path("movement").path("costScaled").asInt()).isEqualTo(400);
+    for (var cell : resolved.path("movement").path("path")) {
+      assertThat(cell.path("column").asInt() == 1 && cell.path("row").asInt() == 0).isFalse();
+    }
+    assertThat(tokenPosition(bout.first())).containsExactly(3, 0);
+    assertThat(tokenPosition(bout.second())).containsExactly(8, 8);
+    mockMvc.perform(move).andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'MovementResolved'",
+                Long.class,
+                bout.id()))
+        .isOne();
+  }
+
+  @Test
+  void mappedOpportunityAttacksDistinguishTouchingFromLeavingReach() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    jdbcTemplate.update(
+        """
+        INSERT INTO campaign_setting
+          (campaign_id, key, value, source, decided_by, decided_at, decided_game_time)
+        VALUES (?, 'distanceMetric', '"TRUE_DIAGONAL"'::jsonb, 'WIZARD', ?, CURRENT_TIMESTAMP, 0)
+        ON CONFLICT (campaign_id, key) DO UPDATE SET value = EXCLUDED.value
+        """,
+        bout.campaign(),
+        bout.dm());
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12, 2, 1, 1);
+    submitBout(bout, "/start");
+
+    var touching =
+        result(mockMvc.perform(mappedMove(bout, "1,1")).andExpect(status().isOk()).andReturn());
+    assertThat(touching.path("outcome").asString()).isEqualTo("moved");
+    assertThat(tokenPosition(bout.first())).containsExactly(1, 1);
+    mockMvc
+        .perform(
+            combatStrike(
+                    bout.url(),
+                    commands.newActionId(),
+                    combatVersion(bout.id()),
+                    bout.first(),
+                    wolf,
+                    "unarmed")
+                .param("distanceFeet", "99"))
+        .andExpect(status().isOk());
+
+    var leaving =
+        result(mockMvc.perform(mappedMove(bout, "2,1")).andExpect(status().isOk()).andReturn());
+    assertThat(leaving.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_MOVE_STEP");
+    assertThat(leaving.path("reaction").path("prompt").path("decider").asString())
+        .isEqualTo(wolf.toString());
+    assertThat(tokenPosition(bout.first())).containsExactly(1, 1);
+    String opportunity =
+        leaving.path("reaction").path("prompt").path("options").get(0).path("key").asString();
+    assertThat(opportunity).startsWith("opportunity:");
+    var resumed = decideCombatReaction(bout, leaving, wolf, opportunity);
+    assertThat(resumed.path("movement").path("costScaled").asInt()).isEqualTo(100);
+    assertThat(tokenPosition(bout.first())).containsExactly(2, 1);
+    mockMvc
+        .perform(
+            combatStrike(
+                    bout.url(),
+                    commands.newActionId(),
+                    combatVersion(bout.id()),
+                    bout.first(),
+                    wolf,
+                    "unarmed")
+                .param("distanceFeet", "5")
+                .accept("application/problem+json"))
+        .andExpect(jsonPath("$.code").value("TARGET_OUT_OF_RANGE"));
+  }
+
+  private UUID blankGrid(CombatFixture bout) throws Exception {
+    var created =
+        result(
+            mockMvc
+                .perform(
+                    action(
+                            "/campaigns/" + bout.campaign() + "/maps/blank-grids",
+                            "combat-dm",
+                            bout.campaign(),
+                            bout.dm())
+                        .param("encounterId", bout.id().toString())
+                        .param("name", "Test grid")
+                        .param("columns", "30")
+                        .param("rows", "20"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("fragments/battle-map :: map"))
+                .andReturn());
+    assertThat(created.path("state").asString()).isEqualTo("ready");
+    return UUID.fromString(created.path("mapId").asString());
+  }
+
+  private void assignBattleMap(CombatFixture bout, UUID map) throws Exception {
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/map-assignments", bout.id()).param("mapId", map.toString()))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+  }
+
+  private void placeBattleToken(CombatFixture bout, UUID combatant, String square)
+      throws Exception {
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placement/tokens", bout.id())
+                .param("combatantId", combatant.toString())
+                .param("cell", square))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+  }
+
+  private MockHttpServletRequestBuilder mappedMove(CombatFixture bout, String destination) {
+    return combatAction(bout.url() + "/moves", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", bout.first().toString())
+        .param("destination", destination);
+  }
+
+  private List<Integer> tokenPosition(UUID combatant) {
+    return jdbcTemplate.queryForObject(
+        "SELECT cell_column, cell_row FROM combatant WHERE id = ?",
+        (row, index) -> List.of(row.getInt(1), row.getInt(2)),
+        combatant);
   }
 
   private void submitBout(CombatFixture bout, String route) throws Exception {

@@ -7,7 +7,8 @@ public enum DistanceMetric {
   ALTERNATING(100);
 
   public static final int COST_PER_SQUARE = 100;
-  public static final int COST_PER_FOOT = 20;
+  public static final int FEET_PER_SQUARE = 5;
+  public static final int COST_PER_FOOT = COST_PER_SQUARE / FEET_PER_SQUARE;
   private final int firstDiagonalCost;
 
   DistanceMetric(int firstDiagonalCost) {

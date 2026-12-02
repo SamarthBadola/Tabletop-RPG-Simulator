@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section id="map" class="card battle-map" th:fragment="map"
+         th:with="setup=${fight != null and fight.table.phase.name() == 'SETUP'},
+                  assigned=${fight != null and selectedMap != null and fight.table.mapId == selectedMap.grid.id}"
+         th:attr="data-setup-version=${setup ? fight.table.version : null},data-map-action=${setup ? actionId : null}">
+    <h2>Battle map</h2>
+    <div th:if="${setup}" class="battle-map__controls">
+        <form class="field-group" method="post" th:action="@{${mapsPath + '/blank-grids'}(encounterId=${fight.table.id})}"
+              th:attr="hx-post=@{${mapsPath + '/blank-grids'}(encounterId=${fight.table.id})}" hx-target="#map" hx-swap="outerHTML">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+            <label>Map name <input name="name" required maxlength="80"></label>
+            <label>Columns <input type="number" name="columns" min="1" max="200" value="30" required></label>
+            <label>Rows <input type="number" name="rows" min="1" max="200" value="20" required></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Create blank map</button>
+        </form>
+        <form class="field-group" method="post" th:action="@{${commandPath + '/map-assignments'}}"
+              th:attr="hx-post=@{${commandPath + '/map-assignments'}}" hx-target="#map" hx-swap="outerHTML">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+            <label>Encounter map <select name="mapId">
+                <option value="">No map</option>
+                <option th:each="grid : ${battleMaps}" th:value="${grid.id}" th:text="${grid.name}"
+                        th:selected="${selectedMap != null and selectedMap.grid.id == grid.id}"></option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Assign map</button>
+        </form>
+    </div>
+    <div th:if="${selectedMap != null}" th:with="grid=${selectedMap.grid}"
+         th:attr="data-map-id=${grid.id}">
+        <h3 th:text="|${grid.name} · ${grid.columns} × ${grid.rows}|">Map dimensions</h3>
+        <div class="battle-map__board" data-battle-map
+             th:attr="data-columns=${grid.columns},data-rows=${grid.rows},data-size=${grid.squareSizePx},data-reach=${mapReach == null ? '' : #strings.listJoin(mapReach.stop, ',')}">
+            <canvas class="battle-map__canvas" aria-label="Battle grid. Use the coordinate fields below to select a square."></canvas>
+            <span hidden th:each="mark : ${selectedMap.markings}"
+                  th:attr="data-terrain=${mark.terrain},data-column=${mark.cell.column},data-row=${mark.cell.row}"></span>
+            <span hidden th:each="token, index : ${mapTokens}"
+                  th:attr="data-token=${index.count},data-column=${token.position.column},data-row=${token.position.row},data-span=${token.span}"></span>
+        </div>
+        <p class="t-body-small muted">Coordinates start at 0. Enter the column first, then the row.</p>
+        <ol class="battle-map__tokens" th:if="${mapTokens != null and !mapTokens.isEmpty()}">
+            <li th:each="token : ${mapTokens}">
+                <span th:text="|${token.name} (${token.position.column}, ${token.position.row})|">Token</span>
+                <form th:if="${setup and assigned}" method="post"
+                      th:action="@{${commandPath + '/placement/tokens/' + token.combatantId + '/removals'}}"
+                      th:attr="hx-post=@{${commandPath + '/placement/tokens/' + token.combatantId + '/removals'}}"
+                      hx-target="#map" hx-swap="outerHTML">
+                    <input type="hidden" name="actionId" th:value="${actionId}">
+                    <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+                    <button type="submit" class="btn btn--tonal btn--sm"
+                            th:text="|Remove ${token.name}|">Remove token</button>
+                </form>
+            </li>
+        </ol>
+        <div th:if="${setup}" class="battle-map__controls">
+            <form class="field-group" method="post" th:action="@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}"
+                  th:attr="hx-post=@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}" hx-target="#map" hx-swap="outerHTML">
+                <input type="hidden" name="actionId" th:value="${actionId}">
+                <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+                <label>Wall <input name="obstacle" placeholder="column,row"></label>
+                <label>Difficult terrain <input name="difficult" placeholder="column,row"></label>
+                <label>Clear square <input name="erase" placeholder="column,row"></label>
+                <button class="btn btn--tonal btn--sm" type="submit">Save terrain</button>
+            </form>
+            <form th:if="${assigned and !fight.combatants.isEmpty()}" class="field-group" method="post"
+                  th:action="@{${commandPath + '/placement/tokens'}}"
+                  th:attr="hx-post=@{${commandPath + '/placement/tokens'}}" hx-target="#map" hx-swap="outerHTML">
+                <input type="hidden" name="actionId" th:value="${actionId}">
+                <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+                <label>Creature <select name="combatantId" required>
+                    <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+                </select></label>
+                <label>Square <input name="cell" placeholder="column,row" required data-map-input></label>
+                <button class="btn btn--tonal btn--sm" type="submit">Place token</button>
+            </form>
+        </div>
+        <div th:if="${assigned and acting != null and reaction == null and fight.table.phase.name() == 'ACTIVE'}"
+             class="battle-map__controls">
+            <button class="btn btn--tonal btn--sm" type="button"
+                    th:attr="hx-get=@{${commandPath + '/reach'}(combatant=${acting.id})}"
+                    hx-target="#map" hx-swap="outerHTML">Show reachable squares</button>
+            <form class="field-group" method="post" th:action="@{${commandPath + '/moves'}}"
+                  th:attr="hx-post=@{${commandPath + '/moves'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <input type="hidden" name="actionId" th:value="${actionId}">
+                <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <label>Destination <input name="destination" placeholder="column,row" required data-map-input></label>
+                <div class="btn-row">
+                    <button class="btn btn--tonal btn--sm" type="button"
+                            th:attr="hx-post=@{${commandPath + '/moves/previews'}}"
+                            hx-include="closest form" hx-target="#move-preview" hx-swap="outerHTML">Preview move</button>
+                    <button class="btn btn--sm" type="submit">Move</button>
+                </div>
+            </form>
+            <div id="move-preview" aria-live="polite"></div>
+        </div>
+    </div>
+</section>
+<div id="move-preview" th:fragment="move-preview" aria-live="polite">
+    <p th:text="|${movePreview.costFeet} ft of movement|">Movement cost</p>
+    <p th:unless="${movePreview.withinMovement}">Beyond the creature's remaining movement.</p>
+    <p th:if="${movePreview.difficultTerrain}">Crosses difficult terrain.</p>
+    <p th:unless="${movePreview.opportunityAttackers.isEmpty()}">
+        Opportunity attacks
+        <span th:each="token, status : ${movePreview.opportunityAttackers}"
+              th:text="${token.name + (status.last ? '' : ', ')}"></span>
+    </p>
+    <span hidden th:each="cell : ${movePreview.path}"
+          th:attr="data-path-cell=${true},data-column=${cell.column},data-row=${cell.row}"></span>
+</div>
+</body></html>

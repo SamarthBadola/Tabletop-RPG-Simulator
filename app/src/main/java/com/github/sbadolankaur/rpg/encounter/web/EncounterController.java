@@ -9,6 +9,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.AmmunitionRecoveries;
+import com.github.sbadolankaur.rpg.encounter.application.BattleMaps;
 import com.github.sbadolankaur.rpg.encounter.application.CampaignSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatAfflictions;
@@ -20,6 +21,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.application.HazardInteractions;
+import com.github.sbadolankaur.rpg.encounter.application.MappedEncounters;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
@@ -57,6 +59,8 @@ class EncounterController {
   private final CampaignSpellcasting spellbook;
   private final CombatOverrides overrides;
   private final AccountDirectory accounts;
+  private final BattleMaps maps;
+  private final MappedEncounters mapped;
 
   EncounterController(
       Campaigns campaigns,
@@ -69,7 +73,9 @@ class EncounterController {
       CombatSpellcasting spells,
       CampaignSpellcasting spellbook,
       CombatOverrides overrides,
-      AccountDirectory accounts) {
+      AccountDirectory accounts,
+      BattleMaps maps,
+      MappedEncounters mapped) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -81,6 +87,8 @@ class EncounterController {
     this.spellbook = spellbook;
     this.overrides = overrides;
     this.accounts = accounts;
+    this.maps = maps;
+    this.mapped = mapped;
   }
 
   @GetMapping
@@ -100,10 +108,14 @@ class EncounterController {
       HttpServletRequest request) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
-    if (form.optional("mapId") != null) throw invalid();
     var result =
         commands.create(
-            campaign, actor, form.envelope(), form.optional("name"), form.flag("inLair"));
+            campaign,
+            actor,
+            form.envelope(),
+            form.optional("name"),
+            form.flag("inLair"),
+            form.spellChoiceId("mapId"));
     return CampaignWeb.go(
         request, path(campaign, UUID.fromString(result.data().path("encounterId").asString())));
   }
@@ -127,6 +139,122 @@ class EncounterController {
       Model model) {
     populate(campaign, id, dm(campaign, principal), model, before, limit);
     return CampaignWeb.htmx(request) ? "demo-encounter :: " + region : "demo-encounter";
+  }
+
+  @PostMapping("/{id}/map-assignments")
+  String assignMap(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var reply =
+        mapped.assign(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new MappedEncounters.Assignment(form.spellChoiceId("mapId")));
+    return mapFragment(campaign, id, actor, model, reply);
+  }
+
+  @PostMapping("/{id}/placement/tokens")
+  String placeToken(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var reply =
+        mapped.place(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new MappedEncounters.Placement(
+                form.spellChoiceId("combatantId"), BattleMapController.cell(form, "cell")));
+    return mapFragment(campaign, id, actor, model, reply);
+  }
+
+  @PostMapping("/{id}/placement/tokens/{combatantId}/removals")
+  String removeToken(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @PathVariable UUID combatantId,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var reply =
+        mapped.place(
+            campaign,
+            id,
+            actor,
+            new Fields(fields).envelope(),
+            new MappedEncounters.Placement(combatantId, null));
+    return mapFragment(campaign, id, actor, model, reply);
+  }
+
+  @PostMapping("/{id}/moves")
+  Object mappedMove(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var move =
+        new MappedEncounters.Move(
+            form.spellChoiceId("actorId"), BattleMapController.cell(form, "destination"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        mapped.move(campaign, id, actor, form.envelope(), move),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/moves/previews")
+  String mapPreview(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var move =
+        new MappedEncounters.Move(
+            form.spellChoiceId("actorId"), BattleMapController.cell(form, "destination"));
+    model.addAttribute("movePreview", commands.mapPreview(campaign, id, actor, move));
+    return "fragments/battle-map :: move-preview";
+  }
+
+  @GetMapping("/{id}/reach")
+  String reach(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam UUID combatant,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    populate(campaign, id, actor, model, Long.MAX_VALUE, 50);
+    model.addAttribute("mapReach", commands.mapReach(campaign, id, actor, combatant));
+    return "fragments/battle-map :: map";
+  }
+
+  private String mapFragment(UUID campaign, UUID encounter, UUID actor, Model model, Reply reply) {
+    populate(campaign, encounter, actor, model, Long.MAX_VALUE, 50);
+    model.addAttribute("result", reply.data());
+    return "fragments/battle-map :: map";
   }
 
   @PostMapping("/{id}/combatants")
@@ -1480,7 +1608,7 @@ class EncounterController {
     return CampaignWeb.region(request, "demo-encounter :: " + fragment, path(campaign, id));
   }
 
-  private void populate(UUID campaign, UUID id, UUID actor, Model model, long before, int limit) {
+  void populate(UUID campaign, UUID id, UUID actor, Model model, long before, int limit) {
     var view = encounters.view(campaign, id, actor, before, limit);
     var reaction = commands.reaction(campaign, id, actor);
     model.addAttribute("reaction", reaction);
@@ -1495,6 +1623,15 @@ class EncounterController {
               .orElse("Creature"));
     }
     model.addAttribute("fight", view);
+    model.addAttribute("mapsPath", "/campaigns/" + campaign + "/maps");
+    if (view.table().phase() == EncounterState.Phase.SETUP)
+      model.addAttribute("battleMaps", maps.list(campaign, actor));
+    if (view.table().mapId() != null) {
+      var map = mapped.view(campaign, id, actor);
+      model.addAttribute("selectedMap", map.map());
+      model.addAttribute("mapTokens", map.tokens());
+    }
+
     var acting =
         view.combatants().stream()
             .filter(row -> row.id().equals(view.table().acting()))

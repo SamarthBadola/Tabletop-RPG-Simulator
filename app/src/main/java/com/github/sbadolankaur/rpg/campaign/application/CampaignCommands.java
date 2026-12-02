@@ -96,7 +96,8 @@ public class CampaignCommands {
                 || kind == Kind.RITUAL_CAST
                 || kind == Kind.TIMED_SPELL_CAST
                 || kind == Kind.SCENE_SPELL
-                || kind == Kind.SCENE_ENVIRONMENT)
+                || kind == Kind.SCENE_ENVIRONMENT
+                || kind == Kind.MAP_SQUARES)
             && reactions.campaignHasWindow(campaign)
         || (kind == Kind.SCENE_ACTIVATE || kind == Kind.SESSION_END)
             && reactions.campaignHasSceneWindow(campaign)) {
@@ -165,6 +166,8 @@ public class CampaignCommands {
     RITUAL_CAST,
     TIMED_SPELL_CAST,
     INVITE_REVOKE,
+    MAP_CREATE,
+    MAP_SQUARES,
     SCENE_CREATE,
     SCENE_EDIT,
     SCENE_HAZARD_PLACE,

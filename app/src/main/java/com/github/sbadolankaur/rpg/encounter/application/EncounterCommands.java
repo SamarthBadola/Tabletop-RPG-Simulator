@@ -23,6 +23,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
@@ -85,6 +86,7 @@ public class EncounterCommands {
   private final MeterRegistry metrics;
   private final AfflictionStore afflictions;
   private final HazardStore hazards;
+  private final BattleMapStore maps;
   private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
 
   EncounterCommands(
@@ -103,6 +105,7 @@ public class EncounterCommands {
       MeterRegistry metrics,
       AfflictionStore afflictions,
       HazardStore hazards,
+      BattleMapStore maps,
       com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
@@ -119,6 +122,7 @@ public class EncounterCommands {
     this.metrics = metrics;
     this.afflictions = afflictions;
     this.hazards = hazards;
+    this.maps = maps;
     this.scenes = scenes;
   }
 
@@ -551,6 +555,11 @@ public class EncounterCommands {
   }
 
   public Reply create(UUID campaign, UUID actor, Envelope envelope, String name, boolean inLair) {
+    return create(campaign, actor, envelope, name, inLair, null);
+  }
+
+  public Reply create(
+      UUID campaign, UUID actor, Envelope envelope, String name, boolean inLair, UUID mapId) {
     campaigns.requireDm(campaign, actor);
     String title = name == null ? "" : name.strip();
     if (title.isEmpty() || title.codePointCount(0, title.length()) > 80) throw invalid();
@@ -559,10 +568,14 @@ public class EncounterCommands {
         actor,
         envelope,
         CampaignCommands.Kind.ENCOUNTER_CREATE,
-        inLair ? Map.of("name", title, "inLair", true) : title,
+        mapId != null
+            ? Map.of("name", title, "inLair", inLair, "mapId", mapId)
+            : inLair ? Map.of("name", title, "inLair", true) : title,
         clock -> {
           UUID id = ServerIds.at(Instant.now());
-          store.create(campaign, id, title, inLair);
+          if (mapId != null && maps.ready(campaign, mapId).isEmpty())
+            throw CombatSpellcasting.invalid("mapId", "UNKNOWN_VALUE");
+          store.create(campaign, id, title, inLair, mapId);
           return CampaignCommands.Change.unchanged(clock, Map.of("encounterId", id));
         });
   }
@@ -615,6 +628,7 @@ public class EncounterCommands {
             && CombatFeatures.TURN_THE_UNHOLY.equals(use.featureKey());
     if (request instanceof Attack
         || request instanceof ManualMove
+        || request instanceof MappedEncounters.Move
         || request instanceof Check
         || request instanceof CombatSpellcasting.Cast
         || request instanceof CombatSpellcasting.Concentration
@@ -659,7 +673,8 @@ public class EncounterCommands {
               request instanceof Encounters.HazardInput hazard ? hazard : null,
               request instanceof CombatAfflictions.Start affliction ? affliction : null,
               request instanceof HazardInteractions.Check hazardCheck ? hazardCheck : null,
-              request instanceof CombatPoisons.Exposure poison ? poison : null);
+              request instanceof CombatPoisons.Exposure poison ? poison : null,
+              request instanceof MappedEncounters.Move move ? move : null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -918,7 +933,8 @@ public class EncounterCommands {
             saved.hazard(),
             saved.affliction(),
             saved.hazardCheck(),
-            saved.poison());
+            saved.poison(),
+            saved.mappedMove());
     var next =
         new Window(
             id,
@@ -1030,7 +1046,8 @@ public class EncounterCommands {
       Encounters.HazardInput hazard,
       CombatAfflictions.Start affliction,
       HazardInteractions.Check hazardCheck,
-      CombatPoisons.Exposure poison) {
+      CombatPoisons.Exposure poison,
+      MappedEncounters.Move mappedMove) {
     String name() {
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
@@ -1039,7 +1056,7 @@ public class EncounterCommands {
       if (completeDelayed != null) return "spell-completions";
       if (triggerReadied != null) return "readied-spell-triggers";
       if (action != null) return "attack";
-      if (move != null) return "move";
+      if (move != null || mappedMove != null) return "move";
       if (lair != null) return "lair-actions";
       if (monsterAction != null) return "monster-actions";
       if (fall != null) return "falls";
@@ -1062,6 +1079,7 @@ public class EncounterCommands {
       else if (triggerReadied != null) CombatSpellcasting.triggerReadied(context, triggerReadied);
       else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
+      else if (mappedMove != null) MappedEncounters.resolveMove(context, mappedMove);
       else if (lair != null) MonsterLairs.execute(context, lair);
       else if (monsterAction != null) MonsterActions.run(context, monsterAction);
       else if (fall != null) CombatEnvironment.fall(context, fall, "dm");
@@ -1101,6 +1119,32 @@ public class EncounterCommands {
 
   private static String safeLog(String text) {
     return text == null ? "" : text.replace('\r', ' ').replace('\n', ' ');
+  }
+
+  @Transactional(readOnly = true)
+  public MappedEncounters.Preview mapPreview(
+      UUID campaign, UUID encounter, UUID actor, MappedEncounters.Move move) {
+    return MappedEncounters.preview(mapContext(campaign, encounter, actor), move);
+  }
+
+  @Transactional(readOnly = true)
+  public com.github.sbadolankaur.rpg.engine.grid.JavaPathfinder.ReachResult mapReach(
+      UUID campaign, UUID encounter, UUID actor, UUID combatant) {
+    return MappedEncounters.reach(mapContext(campaign, encounter, actor), combatant);
+  }
+
+  Context mapContext(UUID campaign, UUID encounter, UUID actor) {
+    campaigns.requireDm(campaign, actor);
+    var table = require(campaign, encounter, false);
+    var clock = clocks.clock(campaign, false);
+    return new Context(
+        table,
+        actor,
+        clock.gameSeconds(),
+        clock.version(),
+        settings.effective(campaign, actor),
+        roster.content(campaign, actor),
+        store.entries(encounter));
   }
 
   long gameSeconds(UUID campaign) {
@@ -1147,8 +1191,15 @@ public class EncounterCommands {
     private final UUID actor;
     private final SettingsView effective;
     final ContentSet content;
-    // Step 14 will resolve the geometry from the encounter's map.
-    final EncounterGeometry geometry = EncounterGeometry.UNMAPPED;
+    final EncounterGeometry geometry;
+    private com.github.sbadolankaur.rpg.engine.grid.CostGrid terrain;
+
+    com.github.sbadolankaur.rpg.engine.grid.CostGrid terrain() {
+      if (terrain == null)
+        terrain = maps.terrain(maps.ready(table.campaign(), table.mapId()).orElseThrow());
+      return terrain;
+    }
+
     final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private final Map<UUID, Creature> profiles = new HashMap<>();
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
@@ -1187,6 +1238,7 @@ public class EncounterCommands {
         ContentSet content,
         List<Entry> entries) {
       this.table = table;
+      this.geometry = table.mapId() == null ? EncounterGeometry.UNMAPPED : EncounterGeometry.MAPPED;
       this.actor = actor;
       this.seconds = seconds;
       this.clockVersion = clockVersion;
