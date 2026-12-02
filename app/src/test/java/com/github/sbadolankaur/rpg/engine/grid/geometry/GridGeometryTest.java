@@ -7,6 +7,7 @@ import com.github.sbadolankaur.rpg.engine.dice.SeededRandom;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.grid.GridSpace;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice.Point;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -97,7 +98,7 @@ class GridGeometryTest {
   void latticeWalkMatchesAnIndependentSmallMapReference() {
     var random = new SeededRandom(83);
     for (int sample = 0; sample < 2000; sample++) {
-      var walls = new java.util.HashSet<Cell>();
+      var walls = new HashSet<Cell>();
       for (int row = 0; row < 4; row++)
         for (int column = 0; column < 4; column++)
           if (random.nextInt(3) == 0) walls.add(new Cell(column, row));
@@ -106,6 +107,45 @@ class GridGeometryTest {
       assertThat(blocked(first, second, walls))
           .as("lattice line %s to %s through %s", first, second, walls)
           .isEqualTo(reference(first, second, walls));
+    }
+  }
+
+  @Test
+  void footprintSightMatchesAnIndependentReferenceInBothDirections() {
+    var random = new SeededRandom(83);
+    for (int sample = 0; sample < 600; sample++) {
+      var viewer =
+          new GridSpace(new Cell(random.nextInt(5), random.nextInt(5)), 1 + random.nextInt(3));
+      var target =
+          new GridSpace(new Cell(random.nextInt(5), random.nextInt(5)), 1 + random.nextInt(3));
+      var blockers = new HashSet<Cell>();
+      for (int row = 0; row < 7; row++)
+        for (int column = 0; column < 7; column++)
+          if (random.nextInt(4) == 0) blockers.add(new Cell(column, row));
+      // The two footprints may contain blockers in the input but must be ignored.
+      blockers.add(viewer.anchor());
+      blockers.add(target.anchor());
+      var relevant = new HashSet<>(blockers);
+      relevant.removeIf(cell -> viewer.contains(cell) || target.contains(cell));
+      Lattice.Cells onMap = (column, row) -> blockers.contains(new Cell(column, row));
+      var targetCorners = Lattice.corners(target);
+      for (boolean centers : List.of(true, false)) {
+        boolean expected =
+            centers
+                ? !reference(Lattice.center(viewer), Lattice.center(target), relevant)
+                : Lattice.corners(viewer).stream()
+                    .anyMatch(
+                        from ->
+                            targetCorners.stream().anyMatch(to -> !reference(from, to, relevant)));
+        assertThat(LineOfSight.exists(viewer, target, onMap, centers))
+            .as("sample %d, centers %s, sight from %s to %s", sample, centers, viewer, target)
+            .isEqualTo(expected);
+        assertThat(LineOfSight.exists(target, viewer, onMap, centers))
+            .as(
+                "sample %d, centers %s, reverse sight from %s to %s",
+                sample, centers, target, viewer)
+            .isEqualTo(expected);
+      }
     }
   }
 
