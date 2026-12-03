@@ -4,7 +4,7 @@ Nov 21, 2026 · @Samarth
 
 ## 1. Purpose, scope and status
 
-This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.14. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
+This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.15. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
 
 | This document owns | Where the rest lives |
 | --- | --- |
@@ -587,6 +587,7 @@ Fields follow the Ruleset (10.2).
 | `ritual` | bool | No |  |
 | `range` | object | Yes | `kind` (`self`, `touch`, `ranged`, `sight`, `unlimited`) and `feet` |
 | `area` | `Area` | No |  |
+| zoneAnchor | enum | No | ITEM_REQUIRED for a spell that needs an item (Light), POINT_OR_ITEM for one that can use a point or an item (Daylight and Darkness). A spell with no declaration refuses zoneItemId (DEC-149). |
 | `components` | object | Yes | `verbal`, `somatic`, `material` (`text`, `cost` in copper pieces, `consumed`; optional itemKeys, a list of item keys that satisfy a priced component, Ruleset E-166) |
 | `duration` | `Duration` | Yes | With a `concentration` flag |
 | `classes` | `Ref<class>[]` | Yes | The classes that can cast it |
@@ -1110,4 +1111,5 @@ These were the points of the draft that rested on something not yet confirmed. E
 | 1.12 | 2026-11-30 | Optional affliction fields conditionChoice and dmToggle added (Ruleset E-173). The vocabulary registry is unchanged. No other change. |
 | 1.13 | 2026-11-30 | Ruleset E-174 applied: optional hazard field attack, optional poison field onset (a Delay) and optional affliction field disease. The vocabulary registry is unchanged. No other change. |
 | 1.14 | 2026-12-01 | Ruleset E-175 applied: optional poison fields repeat and severeFail. Ruleset E-172 clarified: rollKind of rollModifiers no longer lists damage, and the content build refuses it. The vocabulary registry is unchanged. No other change. |
+| 1.15 | 2026-12-03 | DEC-149 applied: optional spell property zoneAnchor declares the permitted item targeting for Light, Daylight and Darkness. |
 | 1.6 | 2026-11-24 | The affliction kind gains POISON (Ruleset E-158, 13.8), so a lasting poison from a spell, trap or monster attack is a tracked instance with an id, and a cure such as Lay on Hands can name it. A poison-kind affliction adds save, like a disease. The poison kind of section 13.7 is unchanged. No other change. |

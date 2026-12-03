@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.21)
+# Tabletop RPG Simulator: UX and API Specification (v1.22)
 
 Nov 21, 2026 · @Samarth
 
-**Status:** **version 1.21.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4).
+**Status:** **version 1.22.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4).
 
 This document specifies what the people at the table see and do (the screens and how they behave) and what the browser may ask of the server (the routes, their checks and their failures). It also holds the threat model of the web layer. It does not restate rules, content or engine contracts. It names them by id and says how a screen or a route reaches them.
 
@@ -1102,6 +1102,12 @@ Placing a hazard on a map (DEC-147). The DM-only scene hazard form, which takes 
 
 Each list accepts up to 1,000 squares. The form repeats the column and row fields in matching order, such as `triggerCells[column]` and `triggerCells[row]` for the trigger squares. The 1.5 deployment enables automatic mapped step hazards with `APP_MAPPED_HAZARDS_ENABLED=true`.
 
+**Moving traps (DEC-148).** The same scene hazard placement form takes originCell and directionCell (cell, zero-based column and row). Both require mapId and must be inside it. They are required for a hazard whose data has an action that moves it and INCORRECT for every other hazard. originCell is the starting square. directionCell must be different from originCell and on the same row, column or diagonal. It gives the direction. The move distance and completion come from the trap's data. The moving trap gets an initiative-only TRAP entry. Each refusal is VALIDATION_FAILED with INCORRECT on the field.
+
+**Spells anchored to items (DEC-149).** Encounter and scene spells accept zoneItemId (UUID) for one of the caster's inventory stacks. A mapped encounter also accepts a grounded item on that encounter's map. Light requires zoneItemId. On a map, Daylight and Darkness require exactly one of targetPoint and zoneItemId. If both are present, zoneItemId is INCORRECT. If both are absent, targetPoint is REQUIRED. Without a map, both are optional for Daylight and Darkness. directionPoint and cubeCorner are INCORRECT with zoneItemId. A missing required item is REQUIRED. A stack the caster does not own, an unknown item, a grounded item outside the encounter's map, and a field sent for an unrelated spell or the ritual command are INCORRECT. These are VALIDATION_FAILED field errors. A carried stack need not be held. The item's ID is the effect's anchor when it moves, drops or is picked up. Before automatic light sources exist, the cast records a DM note.
+
+For mapped item interactions, object-uses accepts groundAction (DROP or PICK_UP) with itemId. Drop places the stack in the acting creature's square. Pick up takes a reachable grounded stack. Both preserve its UUID and use the normal object interaction budget.
+
 In a scene, hazard-triggers, hazard-checks, poison-exposures, afflictions and affliction-changes use the campaign envelope (Key K) and character ids for creatures. These commands remain DM only. The scene affliction-changes command also accepts REPEAT_POISON for an active poison with a start-of-turn repeat (E-175).
 
 The DM can include diseaseSaveIds (multi-valued affliction ids) in a completed long-rest preview and submission. Only participating creatures with an offered save may be selected. The current DC is shown to the DM. A disease with a rest step and no save progresses automatically (E-174).
@@ -1615,3 +1621,4 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.19 | 2026-12-01 | Decision Log DEC-144 applied: API-MAP-007, API-ENC-015, API-PLC-004 and API-PLC-005 move from B to A for the DM, and API-MAP-009 (a blank map with no image) is added. squareSizeFeet is removed from the map-settings form and the #map fragment, because a square is always 5 feet. A note after the map routes explains the maps of milestone A. No other change. |
 | 1.20 | 2026-12-02 | Decision Log DEC-146 applied: a new field type, point (a grid intersection), and the spells command fields targetPoint, directionPoint and cubeCorner for area spells on a map. targetPoint replaces targetCell, which was typed as a cell (a square), in the spells, ritual and scene text. No new error code. No other change. |
 | 1.21 | 2026-12-02 | Decision Log DEC-147 applied: the DM-only scene hazard form that takes hazardKey also takes the optional mapId, triggerCells and areaCells, which place a hazard on a map. No new error code. No other change. |
+| 1.22 | 2026-12-03 | DEC-148 and DEC-149 applied: coordinates for moving traps and zoneItemId for item-anchored spells. The mapped item interactions preserve the stack UUID. |
