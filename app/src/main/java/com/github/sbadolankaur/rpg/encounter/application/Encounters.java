@@ -452,76 +452,66 @@ public class Encounters {
         "remove-combatant",
         combatant,
         false,
-        context -> {
-          var entry = context.creature(combatant).entry();
-          if (context.table.phase() == Phase.FINISHED || !present(entry))
-            throw EncounterCommands.invalid();
-          if (context.table.phase() == Phase.ACTIVE
-              && campaigns.requireDm(cp, actor).sessionState()
-                  != com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState
-                      .ACTIVE) throw new CampaignException(Code.SESSION_NOT_ACTIVE);
-          if (context.table.phase() == Phase.SETUP) context.remove(combatant);
-          else {
-            CombatEffects.leaveEncounter(context, context.creature(combatant));
-            var leaving = context.creature(combatant).entry();
-            context.update(leaving.removed());
-          }
-          context.dm("CombatantRemoved", Map.of("combatantId", combatant));
-          if (combatant.equals(context.table.acting())) nextTurn(context);
-        });
+        context -> resolveRemove(context, combatant));
+  }
+
+  static void resolveRemove(Context context, UUID combatant) {
+    var entry = context.creature(combatant).entry();
+    if (context.table.phase() == Phase.FINISHED || !present(entry))
+      throw EncounterCommands.invalid();
+    if (context.table.phase() == Phase.ACTIVE) context.requireActiveSession();
+    if (context.table.phase() == Phase.SETUP) context.remove(combatant);
+    else {
+      CombatEffects.leaveEncounter(context, context.creature(combatant));
+      var leaving = context.creature(combatant).entry();
+      context.update(leaving.removed());
+    }
+    context.dm("CombatantRemoved", Map.of("combatantId", combatant));
+    if (combatant.equals(context.table.acting())) nextTurn(context);
   }
 
   public Reply start(UUID cp, UUID id, UUID actor, Envelope envelope, Set<UUID> surprised) {
     var chosen = surprised.stream().sorted().toList();
     return commands.run(
-        cp,
-        id,
-        actor,
-        envelope,
-        "start",
-        chosen,
-        true,
-        context -> {
-          if (context.table.phase() != Phase.SETUP)
-            throw new CampaignException(Code.ENCOUNTER_STARTED);
-          if (store.hasRunning(cp, id)) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
-          context.joinQueuedCreatures();
-          if (context.entries.size() < 2 || !context.entries.keySet().containsAll(chosen))
-            throw EncounterCommands.invalid();
-          if (context.entries.values().stream()
-              .filter(row -> row.monster() != null)
-              .collect(Collectors.groupingBy(Entry::monster, Collectors.counting()))
-              .values()
-              .stream()
-              .anyMatch(count -> count > 1)) context.preflight(List.of("groupInitiative"));
-          boolean grouped =
-              context.entries.values().stream()
-                      .filter(e -> e.monster() != null)
-                      .collect(Collectors.groupingBy(Entry::monster, Collectors.counting()))
-                      .values()
-                      .stream()
-                      .anyMatch(count -> count > 1)
-                  && context.setting("groupInitiative", Boolean.class);
-          Map<String, Integer> groupRolls = new HashMap<>();
-          for (var entry : List.copyOf(context.entries.values())) {
-            var creature = context.creature(entry.id());
-            int rolled =
-                grouped && entry.monster() != null
-                    ? groupRolls.computeIfAbsent(
-                        entry.monster(),
-                        key ->
-                            initiative(context, entry.id(), creature.initiative(), RollMode.NORMAL))
-                    : initiative(context, entry.id(), creature.initiative(), RollMode.NORMAL);
-            var tactics =
-                entry
-                    .tactics()
-                    .surprise(entry.tactics().surprised() || surprised.contains(entry.id()));
-            context.update(entry.initiative(rolled, null).tactics(tactics));
-          }
-          context.dm("InitiativeRolled", Map.of("combatants", context.entries.size()));
-          context.table = context.table.position(Phase.INITIATIVE, 1, null, TurnBudget.start());
-          if (ties(context.entries.values()).isEmpty()) nextTurn(context);
-        });
+        cp, id, actor, envelope, "start", chosen, true, context -> resolveStart(context, chosen));
+  }
+
+  static void resolveStart(Context context, List<UUID> chosen) {
+    if (context.table.phase() != Phase.SETUP) throw new CampaignException(Code.ENCOUNTER_STARTED);
+    context.requireNoOtherRunningEncounter();
+    context.joinQueuedCreatures();
+    if (context.entries.size() < 2 || !context.entries.keySet().containsAll(chosen))
+      throw EncounterCommands.invalid();
+    if (context.entries.values().stream()
+        .filter(row -> row.monster() != null)
+        .collect(Collectors.groupingBy(Entry::monster, Collectors.counting()))
+        .values()
+        .stream()
+        .anyMatch(count -> count > 1)) context.preflight(List.of("groupInitiative"));
+    boolean grouped =
+        context.entries.values().stream()
+                .filter(e -> e.monster() != null)
+                .collect(Collectors.groupingBy(Entry::monster, Collectors.counting()))
+                .values()
+                .stream()
+                .anyMatch(count -> count > 1)
+            && context.setting("groupInitiative", Boolean.class);
+    Map<String, Integer> groupRolls = new HashMap<>();
+    for (var entry : List.copyOf(context.entries.values())) {
+      var creature = context.creature(entry.id());
+      int rolled =
+          grouped && entry.monster() != null
+              ? groupRolls.computeIfAbsent(
+                  entry.monster(),
+                  key -> initiative(context, entry.id(), creature.initiative(), RollMode.NORMAL))
+              : initiative(context, entry.id(), creature.initiative(), RollMode.NORMAL);
+      var tactics =
+          entry.tactics().surprise(entry.tactics().surprised() || chosen.contains(entry.id()));
+      context.update(entry.initiative(rolled, null).tactics(tactics));
+    }
+    context.dm("InitiativeRolled", Map.of("combatants", context.entries.size()));
+    context.table = context.table.position(Phase.INITIATIVE, 1, null, TurnBudget.start());
+    if (ties(context.entries.values()).isEmpty()) nextTurn(context);
   }
 
   static int initiative(Context context, UUID id, int modifier, RollMode mode) {
@@ -559,40 +549,41 @@ public class Encounters {
         "initiative-ties",
         form,
         true,
-        context -> {
-          var tied = ties(context.entries.values());
-          if (tied.isEmpty() || form.rollOff() == !form.order().isEmpty())
-            throw EncounterCommands.invalid();
-          var expected = tied.stream().map(Entry::id).toList();
-          List<UUID> order;
-          if (form.rollOff()) {
-            var rolled = new HashMap<UUID, Integer>();
-            for (UUID combatant : expected) {
-              var roll = CombatRolls.d20("Roll-off", 0, RollMode.NORMAL, context.random());
-              context.dice("Initiative tie-break", combatant, roll);
-              rolled.put(combatant, roll.total());
-            }
-            order =
-                expected.stream()
-                    .sorted(
-                        Comparator.<UUID>comparingInt(rolled::get)
-                            .reversed()
-                            .thenComparing(UUID::compareTo))
-                    .toList();
-          } else {
-            if (form.order().size() != expected.size()
-                || !new HashSet<>(form.order()).containsAll(expected))
-              throw EncounterCommands.invalid();
-            order = form.order();
-          }
-          for (int i = 0; i < order.size(); i++) {
-            var entry = context.entries.get(order.get(i));
-            context.update(entry.initiative(entry.initiative(), i));
-          }
-          context.dm("InitiativeTiesResolved", Map.of("order", order));
-          if (context.table.phase() == Phase.INITIATIVE && ties(context.entries.values()).isEmpty())
-            nextTurn(context);
-        });
+        context -> resolveTies(context, form));
+  }
+
+  static void resolveTies(Context context, Tie form) {
+    var tied = ties(context.entries.values());
+    if (tied.isEmpty() || form.rollOff() == !form.order().isEmpty())
+      throw EncounterCommands.invalid();
+    var expected = tied.stream().map(Entry::id).toList();
+    List<UUID> order;
+    if (form.rollOff()) {
+      var rolled = new HashMap<UUID, Integer>();
+      for (UUID combatant : expected) {
+        var roll = CombatRolls.d20("Roll-off", 0, RollMode.NORMAL, context.random());
+        context.dice("Initiative tie-break", combatant, roll);
+        rolled.put(combatant, roll.total());
+      }
+      order =
+          expected.stream()
+              .sorted(
+                  Comparator.<UUID>comparingInt(rolled::get)
+                      .reversed()
+                      .thenComparing(UUID::compareTo))
+              .toList();
+    } else {
+      if (form.order().size() != expected.size()
+          || !new HashSet<>(form.order()).containsAll(expected)) throw EncounterCommands.invalid();
+      order = form.order();
+    }
+    for (int i = 0; i < order.size(); i++) {
+      var entry = context.entries.get(order.get(i));
+      context.update(entry.initiative(entry.initiative(), i));
+    }
+    context.dm("InitiativeTiesResolved", Map.of("order", order));
+    if (context.table.phase() == Phase.INITIATIVE && ties(context.entries.values()).isEmpty())
+      nextTurn(context);
   }
 
   public Reply lairAction(
@@ -970,6 +961,7 @@ public class Encounters {
     ThrownItems.atTurnStart(context, next.id());
     SpellConditions.startTurn(context, next.id());
     MonsterTraits.startOfTurn(context, next.id());
+    MappedHazards.startTurn(context, next.id());
     var creature = context.creature(next.id());
     if (creature.vitals().health().state() == State.DYING
         && !creature.entry().state().dyingByTrait()) {

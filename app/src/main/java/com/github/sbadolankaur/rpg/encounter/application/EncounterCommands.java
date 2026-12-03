@@ -612,7 +612,7 @@ public class EncounterCommands {
       return new Reply(saved.version(), saved.result(), true);
     }
     if (reactions.forEncounter(campaign, encounter).isPresent()
-        || ("start".equals(command) && reactions.campaignHasSceneWindow(campaign)))
+        || ("start".equals(command) && reactions.campaignHasWindow(campaign)))
       throw new CampaignException(Code.REACTION_PENDING);
     if (table.version() != envelope.expectedVersion())
       throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
@@ -629,6 +629,10 @@ public class EncounterCommands {
             settings.effective(campaign, actor),
             roster.content(campaign, actor),
             store.entries(encounter));
+    var transition =
+        mappedHazardsEnabled && table.mapId() != null
+            ? TurnTransition.forCommand(command, request)
+            : null;
     boolean endTurn = "end-turn".equals(command);
     boolean deathSave = "death-saves".equals(command);
     boolean turnUnholy =
@@ -651,6 +655,7 @@ public class EncounterCommands {
         || request instanceof HazardInteractions.Check
         || request instanceof Encounters.HazardInput
         || request instanceof CombatAfflictions.Start
+        || transition != null
         || endTurn
         || deathSave
         || turnUnholy) {
@@ -683,7 +688,8 @@ public class EncounterCommands {
               request instanceof HazardInteractions.Check hazardCheck ? hazardCheck : null,
               request instanceof CombatPoisons.Exposure poison ? poison : null,
               request instanceof MappedEncounters.Move move ? move : null,
-              mappedHazardsEnabled ? Boolean.TRUE : null);
+              mappedHazardsEnabled ? Boolean.TRUE : null,
+              transition);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -945,7 +951,8 @@ public class EncounterCommands {
             saved.hazardCheck(),
             saved.poison(),
             saved.mappedMove(),
-            saved.automaticHazards());
+            saved.automaticHazards(),
+            saved.transition());
     var next =
         new Window(
             id,
@@ -1059,8 +1066,10 @@ public class EncounterCommands {
       HazardInteractions.Check hazardCheck,
       CombatPoisons.Exposure poison,
       MappedEncounters.Move mappedMove,
-      Boolean automaticHazards) {
+      Boolean automaticHazards,
+      TurnTransition transition) {
     String name() {
+      if (transition != null) return transition.command();
       if (cast != null) return "spell";
       if (concentration != null) return "concentration";
       if (support != null) return "spell-support";
@@ -1082,7 +1091,8 @@ public class EncounterCommands {
     }
 
     void resolve(Context context) {
-      if (cast != null) CombatSpellcasting.resolve(context, cast);
+      if (transition != null) transition.resolve(context);
+      else if (cast != null) CombatSpellcasting.resolve(context, cast);
       else if (concentration != null) SpellFocus.resolve(context, concentration);
       else if (support != null) CombatSpellcasting.support(context, support);
       else if (applyRoll != null) CombatSpellcasting.applyRoll(context, applyRoll);
@@ -1103,6 +1113,29 @@ public class EncounterCommands {
       else if (feature != null) CombatFeatures.use(context, feature);
       else if (endTurn != null || lairEnd) Encounters.resolveEndTurn(context, endTurn);
       else Encounters.resolveExplicitDeathSave(context, deathSave);
+    }
+  }
+
+  private record TurnTransition(
+      String command, List<UUID> surprised, Encounters.Tie ties, UUID removed) {
+    static TurnTransition forCommand(String command, Object request) {
+      return switch (command) {
+        case "start" ->
+            new TurnTransition(
+                command, ((List<?>) request).stream().map(UUID.class::cast).toList(), null, null);
+        case "initiative-ties" -> new TurnTransition(command, null, (Encounters.Tie) request, null);
+        case "remove-combatant" -> new TurnTransition(command, null, null, (UUID) request);
+        default -> null;
+      };
+    }
+
+    void resolve(Context context) {
+      switch (command) {
+        case "start" -> Encounters.resolveStart(context, surprised);
+        case "initiative-ties" -> Encounters.resolveTies(context, ties);
+        case "remove-combatant" -> Encounters.resolveRemove(context, removed);
+        default -> throw new IllegalStateException("Unknown recorded turn transition " + command);
+      }
     }
   }
 
@@ -1646,6 +1679,16 @@ public class EncounterCommands {
       dm("CreatureQueued", Map.of("monsterKey", monster, "count", count, "spellKey", spell));
     }
 
+    void requireActiveSession() {
+      if (campaigns.requireDm(table.campaign(), actor).sessionState()
+          != CampaignView.SessionState.ACTIVE) throw new CampaignException(Code.SESSION_NOT_ACTIVE);
+    }
+
+    void requireNoOtherRunningEncounter() {
+      if (store.hasRunning(table.campaign(), table.id()))
+        throw new CampaignException(Code.ENCOUNTER_ACTIVE);
+    }
+
     /** Creatures that spells made outside an encounter join when the encounter starts. */
     void joinQueuedCreatures() {
       UUID campaign = table.campaign();
@@ -1657,7 +1700,8 @@ public class EncounterCommands {
             creature.monster(),
             creature.count(),
             creature.controller(),
-            new MonsterSpawns.Tie(creature.vanishes(), null, creature.controlUntil()));
+            new MonsterSpawns.Tie(creature.vanishes(), null, creature.controlUntil()),
+            creature.id());
       write(() -> store.clearQueuedCreatures(campaign));
     }
 

@@ -119,10 +119,10 @@ class ApplicationFlowIT {
     jdbcTemplate.update(
         """
         DELETE FROM campaign_pack WHERE pack_id IN (
-            SELECT id FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0'))
+            SELECT id FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0','99.14.0'))
         """);
     jdbcTemplate.update(
-        "DELETE FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0')");
+        "DELETE FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0','99.14.0')");
   }
 
   @BeforeEach
@@ -11029,6 +11029,124 @@ class ApplicationFlowIT {
                 Long.class,
                 hazard))
         .isOne();
+  }
+
+  @Test
+  void turnStartHazardsPauseEncounterStartAndTurnAdvanceAndReplayOnce() throws Exception {
+    var bout = combatFixture(false);
+    pinScenarioPack(bout, BundledPacksFixture.turnStartHazard());
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    for (String cell : List.of("0", "5")) {
+      mockMvc
+          .perform(
+              action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                  .param("hazardKey", "srd-5.1:turn-start-pit")
+                  .param("mapId", map.toString())
+                  .param("areaCells[column]", cell)
+                  .param("areaCells[row]", cell))
+          .andExpect(status().isSeeOther());
+    }
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "5,5");
+    jdbcTemplate.update(
+        """
+        INSERT INTO queued_creature
+          (id, campaign_id, monster_key, creature_count, vanishes, control_until, spell_key, created_at)
+        VALUES (?, ?, 'srd-5.1:skeleton', 1, false, 0, 'srd-5.1:animate-dead', now())
+        """,
+        ServerIds.at(Instant.now()),
+        bout.campaign());
+    var initiative = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(initiative.nextInt(20)).thenReturn(18, 11, 4);
+    int leftHp = fighterHp(bout.left());
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    int rightHp = fighterHp(right);
+    UUID firstWindow;
+    try (var running = restartWithDice(initiative, true)) {
+      var pending =
+          running
+              .getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class)
+              .start(
+                  bout.campaign(),
+                  bout.id(),
+                  bout.dm(),
+                  testEncounterEnvelope(bout),
+                  java.util.Set.of());
+      assertThat(pending.data().path("reaction").path("prompt").path("point").asString())
+          .isEqualTo("ON_FALL");
+      firstWindow = UUID.fromString(pending.data().path("reactionWindowId").asString());
+      assertThat(actingCombatant(bout)).isNull();
+    }
+    forceCombatDice(4, 3);
+    var firstEnvelope = testEncounterEnvelope(bout);
+    var firstPass = new ReactionAnswer(AnswerKind.ANSWER, bout.first(), null, null);
+    var first =
+        combatCommands.answer(bout.campaign(), firstWindow, bout.dm(), firstEnvelope, firstPass);
+    assertThat(
+            combatCommands
+                .answer(bout.campaign(), firstWindow, bout.dm(), firstEnvelope, firstPass)
+                .data())
+        .isEqualTo(first.data());
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    assertThat(fighterHp(bout.left())).isEqualTo(leftHp - 4);
+    assertThat(fighterHp(right)).isEqualTo(rightHp);
+    UUID summoned =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND created", UUID.class, bout.id());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'combatantId' FROM combat_event WHERE encounter_id = ? AND type = 'DiceRolled' AND payload->>'purpose' = 'Initiative'",
+                String.class,
+                bout.id()))
+        .containsExactlyInAnyOrder(
+            bout.first().toString(), bout.second().toString(), summoned.toString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM queued_creature WHERE campaign_id = ?",
+                Long.class,
+                bout.campaign()))
+        .isZero();
+
+    UUID nextWindow;
+    try (var running = restartWithDice(new EncounterDice(), true)) {
+      var pending =
+          running
+              .getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class)
+              .endTurn(
+                  bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), bout.first());
+      assertThat(pending.data().path("reaction").path("prompt").path("point").asString())
+          .isEqualTo("ON_FALL");
+      nextWindow = UUID.fromString(pending.data().path("reactionWindowId").asString());
+      assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    }
+    combatCommands.answer(
+        bout.campaign(),
+        nextWindow,
+        bout.dm(),
+        testEncounterEnvelope(bout),
+        new ReactionAnswer(AnswerKind.ANSWER, bout.second(), null, null));
+    assertThat(actingCombatant(bout)).isEqualTo(bout.second());
+    assertThat(fighterHp(right)).isEqualTo(rightHp - 3);
+    assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM hazard_trigger_log", Long.class))
+        .isEqualTo(2L);
+  }
+
+  private com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope
+      testEncounterEnvelope(CombatFixture bout) {
+    return new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+        commands.newActionId(), combatVersion(bout.id()));
+  }
+
+  private UUID actingCombatant(CombatFixture bout) {
+    return jdbcTemplate.queryForObject(
+        "SELECT acting_id FROM encounter WHERE id = ?", UUID.class, bout.id());
   }
 
   private UUID blankGrid(CombatFixture bout) throws Exception {

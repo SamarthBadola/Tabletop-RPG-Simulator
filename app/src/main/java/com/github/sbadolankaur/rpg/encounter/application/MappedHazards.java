@@ -35,6 +35,20 @@ final class MappedHazards {
     return fired;
   }
 
+  static void startTurn(Context context, UUID active) {
+    if (!context.automaticHazards || context.table.mapId() == null) return;
+    var creature = context.creature(active);
+    var position = creature.entry().position();
+    if (position == null || creature.vitals().health().state() == State.DEAD) return;
+    var occupied = Set.copyOf(MappedEncounters.space(creature, position).cells());
+    UUID event = context.nextDamageInstance();
+    for (var placed : ordered(context)) {
+      if (placed.getValue().areaCells().stream().anyMatch(occupied::contains)
+          && trigger(context, placed.getKey()) == TriggerKind.START_TURN_IN_AREA)
+        fire(context, placed, event);
+    }
+  }
+
   private static List<Map.Entry<UUID, MapPlacement>> ordered(Context context) {
     return context.mappedHazards().entrySet().stream()
         .filter(entry -> entry.getValue().mapId().equals(context.table.mapId()))

@@ -108,6 +108,11 @@ final class MonsterSpawns {
   }
 
   static List<UUID> spawn(Context context, String key, int count, UUID controller, Tie tie) {
+    return spawn(context, key, count, controller, tie, null);
+  }
+
+  static List<UUID> spawn(
+      Context context, String key, int count, UUID controller, Tie tie, UUID queuedId) {
     var fields =
         context
             .content
@@ -120,7 +125,7 @@ final class MonsterSpawns {
     Integer shared = null;
     var added = new ArrayList<UUID>();
     for (int i = 0; i < count; i++) {
-      UUID id = ServerIds.at(Instant.now());
+      UUID id = queuedId == null ? ServerIds.at(Instant.now()) : ServerIds.child(queuedId, i);
       var starting =
           MonsterSpawner.hitPoints(
               number(hp, "average"), text(hp, "dice"), method, context.random());
