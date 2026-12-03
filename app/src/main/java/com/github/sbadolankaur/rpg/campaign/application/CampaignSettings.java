@@ -26,13 +26,20 @@ public class CampaignSettings {
   private final CampaignCommands commands;
   private final SettingsStore store;
   private final JsonMapper json;
+  private final boolean mappedLightingEnabled;
 
   public CampaignSettings(
-      Campaigns campaigns, CampaignCommands commands, SettingsStore store, JsonMapper json) {
+      Campaigns campaigns,
+      CampaignCommands commands,
+      SettingsStore store,
+      JsonMapper json,
+      @org.springframework.beans.factory.annotation.Value("${app.mapped-lighting.enabled:false}")
+          boolean mappedLightingEnabled) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.store = store;
     this.json = json;
+    this.mappedLightingEnabled = mappedLightingEnabled;
   }
 
   @Transactional(readOnly = true)
@@ -40,7 +47,10 @@ public class CampaignSettings {
     campaigns.requireDm(campaign, actor);
     var decisions = store.decisions(campaign);
     var rows =
-        SettingsRegistry.all().stream().map(definition -> row(definition, decisions)).toList();
+        SettingsRegistry.all().stream()
+            .map(this::availableOptions)
+            .map(definition -> row(definition, decisions))
+            .toList();
     var setup = store.setup(campaign);
     return new Panel(setup.step(), setup.mode(), rows);
   }
@@ -133,6 +143,10 @@ public class CampaignSettings {
       Integer setupStep) {
     Object prior = snapshot(campaign).value(definition.key());
     Object next = reset ? definition.defaultValue() : definition.parse(value);
+    if (!mappedLightingEnabled
+        && "lightingMode".equals(definition.key())
+        && "AUTOMATIC".equals(next))
+      throw new CampaignException(CampaignException.Code.SETTING_INVALID);
     var now = OffsetDateTime.now(ZoneOffset.UTC);
     if (reset) {
       store.reset(campaign, definition.key());
@@ -224,6 +238,19 @@ public class CampaignSettings {
         decision.decidedBy(),
         decision.decidedAt(),
         decision.source());
+  }
+
+  private Definition availableOptions(Definition definition) {
+    if (mappedLightingEnabled || !"lightingMode".equals(definition.key())) return definition;
+    return new Definition(
+        definition.key(),
+        definition.label(),
+        definition.type(),
+        definition.tier(),
+        definition.defaultValue(),
+        definition.explanation(),
+        Map.of("DM_ONLY", definition.options().get("DM_ONLY")),
+        definition.parser());
   }
 
   private record Input(String key, String value) {}

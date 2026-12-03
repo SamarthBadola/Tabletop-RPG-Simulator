@@ -98,6 +98,8 @@ public class CampaignCommands {
             || kind == Kind.SCENE_SPELL
             || kind == Kind.SCENE_ENVIRONMENT
             || kind == Kind.SCENE_ACTIVATE
+            || kind == Kind.SCENE_EDIT
+            || kind == Kind.SCENE_LIGHT_OVERRIDE
             || kind == Kind.MAP_SQUARES
             || kind == Kind.SESSION_END)
         && reactions.campaignHasWindow(campaign)) {

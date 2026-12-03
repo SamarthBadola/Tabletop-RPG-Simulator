@@ -5548,6 +5548,11 @@ class ApplicationFlowIT {
 
   private org.springframework.context.ConfigurableApplicationContext restartWithDice(
       EncounterDice dice, boolean mappedHazardsEnabled) {
+    return restartWithDice(dice, mappedHazardsEnabled, false);
+  }
+
+  private org.springframework.context.ConfigurableApplicationContext restartWithDice(
+      EncounterDice dice, boolean mappedHazardsEnabled, boolean mappedLightingEnabled) {
     return new SpringApplicationBuilder(RpgApplication.class)
         .initializers(
             context -> {
@@ -5561,6 +5566,7 @@ class ApplicationFlowIT {
             "--server.port=0",
             "--app.jdbc-sessions=false",
             "--app.mapped-hazards.enabled=" + mappedHazardsEnabled,
+            "--app.mapped-lighting.enabled=" + mappedLightingEnabled,
             "--app.instance-key=" + INSTANCE_KEY,
             "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
             "--spring.datasource.username=" + POSTGRES.getUsername(),
@@ -10428,6 +10434,109 @@ class ApplicationFlowIT {
                 .param("distanceFeet", "5")
                 .accept("application/problem+json"))
         .andExpect(jsonPath("$.code").value("TARGET_OUT_OF_RANGE"));
+  }
+
+  @Test
+  void automaticMappedSightUsesTheMoversLightAndTheReactorsSenses() throws Exception {
+    var bout = combatFixture(false);
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Unlit corridor",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.DARK));
+    String scenePath =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(scenePath + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, goblin, "0,1");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12, 4, 1);
+    submitBout(bout, "/start");
+    assertThatThrownBy(
+            () ->
+                settings.decide(
+                    bout.campaign(),
+                    bout.dm(),
+                    combatCampaignEnvelope(bout.campaign(), bout.dm()),
+                    "lightingMode",
+                    "AUTOMATIC"))
+        .isInstanceOf(com.github.sbadolankaur.rpg.campaign.application.CampaignException.class);
+
+    var move =
+        new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+            bout.first(), new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(2, 0));
+    UUID window;
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var runningCommands = running.getBean(EncounterCommands.class);
+      assertThat(
+              runningCommands
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), move)
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(goblin);
+
+      for (String light : List.of("BRIGHT", "")) {
+        mockMvc
+            .perform(
+                action(scenePath + "/light-overrides", "combat-dm", bout.campaign(), bout.dm())
+                    .param("characterId", bout.left().toString())
+                    .param("light", light))
+            .andExpect(status().isSeeOther());
+        var attackers =
+            runningCommands
+                .mapPreview(bout.campaign(), bout.id(), bout.dm(), move)
+                .opportunityAttackers();
+        if (light.isEmpty())
+          assertThat(attackers)
+              .extracting(
+                  com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token
+                      ::combatantId)
+              .containsExactly(goblin);
+        else
+          assertThat(attackers)
+              .extracting(
+                  com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token
+                      ::combatantId)
+              .containsExactlyInAnyOrder(goblin, wolf);
+      }
+
+      var pending =
+          running
+              .getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class)
+              .move(bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), move);
+      assertThat(pending.data().path("reaction").path("prompt").path("decider").asString())
+          .isEqualTo(goblin.toString());
+      window = UUID.fromString(pending.data().path("reactionWindowId").asString());
+    }
+    var passed =
+        combatCommands.answer(
+            bout.campaign(),
+            window,
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            new ReactionAnswer(AnswerKind.ANSWER, goblin, null, null));
+    assertThat(passed.data().path("outcome").asString()).isEqualTo("moved");
+    assertThat(tokenPosition(bout.first())).containsExactly(2, 0);
   }
 
   @Test

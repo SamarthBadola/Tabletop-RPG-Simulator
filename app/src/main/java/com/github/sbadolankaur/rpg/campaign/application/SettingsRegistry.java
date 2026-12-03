@@ -504,7 +504,9 @@ public final class SettingsRegistry {
             "DM_ONLY",
             Tier.STRUCTURAL,
             "DM_ONLY",
-            "The DM sets the scene light and any override. Automatic light arrives with the map."));
+            "The DM sets the scene light and any override.",
+            "AUTOMATIC",
+            "The grid and the creatures’ senses determine sight."));
     add(
         all,
         choice(

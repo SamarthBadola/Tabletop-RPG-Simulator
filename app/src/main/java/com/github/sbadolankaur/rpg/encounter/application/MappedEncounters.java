@@ -297,11 +297,11 @@ public class MappedEncounters {
       var reactor = context.creature(entry.id());
       if (!hostile(context, reactor, mover)) continue;
       var threat = space(reactor, entry.position());
-      if (!visible(context, threat, before)) continue;
+      if (!canSee(context, reactor, mover, before)) continue;
       var inside = threat.distanceFt(before, metric);
       var outside = threat.distanceFt(after, metric);
       var weapons =
-          CombatActions.opportunityWeapons(reactor, mover).stream()
+          CombatActions.opportunityWeapons(reactor, mover, true).stream()
               .filter(
                   weapon ->
                       inside.compareTo(BigDecimal.valueOf(weapon.longRange())) <= 0
@@ -330,17 +330,21 @@ public class MappedEncounters {
   }
 
   static boolean canSee(Context context, Creature viewer, Creature target) {
-    if (!CombatConditions.canSee(
-        viewer.conditions(),
-        target.conditions(),
-        target.entry().tactics().hiddenFrom(viewer.entry().id()))) return false;
-    return context.geometry == EncounterGeometry.UNMAPPED
-        || viewer.entry().position() != null
-            && target.entry().position() != null
-            && visible(
-                context,
-                space(viewer, viewer.entry().position()),
-                space(target, target.entry().position()));
+    var position = target.entry().position();
+    return canSee(context, viewer, target, position == null ? null : space(target, position));
+  }
+
+  private static boolean canSee(
+      Context context, Creature viewer, Creature target, GridSpace targetSpace) {
+    boolean hidden = target.entry().tactics().hiddenFrom(viewer.entry().id());
+    if (context.geometry == EncounterGeometry.UNMAPPED)
+      return CombatConditions.canSee(viewer.conditions(), target.conditions(), hidden);
+    if (viewer.entry().position() == null || targetSpace == null || hidden) return false;
+    if (context.automaticSight())
+      return context.sight().state(viewer, target, targetSpace)
+          != com.github.sbadolankaur.rpg.engine.vision.SightState.NOT_SEEN;
+    return CombatConditions.canSee(viewer.conditions(), target.conditions(), false)
+        && visible(context, space(viewer, viewer.entry().position()), targetSpace);
   }
 
   static boolean threatened(Context context, Creature target) {
@@ -443,13 +447,12 @@ public class MappedEncounters {
     return LineOfSight.exists(source, target, (x, y) -> wall(terrain, x, y), centers(context));
   }
 
-  private static boolean wall(
-      com.github.sbadolankaur.rpg.engine.grid.CostGrid terrain, int x, int y) {
+  static boolean wall(com.github.sbadolankaur.rpg.engine.grid.CostGrid terrain, int x, int y) {
     var cell = new Cell(x, y);
     return terrain.contains(cell) && terrain.multiplier(cell) == 0;
   }
 
-  private static boolean centers(Context context) {
+  static boolean centers(Context context) {
     return "CENTERS".equals(context.setting("coverMethod", String.class));
   }
 

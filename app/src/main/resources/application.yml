@@ -29,6 +29,9 @@ app:
   mapped-hazards:
     # Version 1.5 enables automatic triggers for placed hazards.
     enabled: ${APP_MAPPED_HAZARDS_ENABLED:false}
+  mapped-lighting:
+    # Version 1.5 offers automatic sight on maps.
+    enabled: ${APP_MAPPED_LIGHTING_ENABLED:false}
   instance-key: ${APP_INSTANCE_KEY}
   asset-dir: ${APP_ASSET_DIR:/data/assets}
 

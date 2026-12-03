@@ -189,8 +189,8 @@ public class CombatActions {
             .orElse(null);
     var sources =
         CombatConditions.attack(
-            attacker.conditions(),
-            target.conditions(),
+            MappedSight.attackConditions(context, attacker),
+            MappedSight.attackConditions(context, target),
             request.distance(),
             seeTarget,
             seenByTarget,
@@ -711,8 +711,10 @@ public class CombatActions {
     for (UUID id : move.leavesReachOf()) {
       var reactor = context.creature(id);
       String reason =
-          disengaged ? "The mover used Disengage." : opportunityRestriction(reactor, mover);
-      if (reason == null && opportunityWeapons(reactor, mover).isEmpty())
+          disengaged
+              ? "The mover used Disengage."
+              : opportunityRestriction(reactor, mover, seesMover(context, reactor, mover));
+      if (reason == null && opportunityWeapons(context, reactor, mover).isEmpty())
         reason = "No eligible melee attack is available.";
       if (reason != null)
         context.dm(
@@ -725,7 +727,7 @@ public class CombatActions {
           context,
           move.actorId(),
           move.leavesReachOf(),
-          reactor -> opportunityWeapons(reactor, mover),
+          reactor -> opportunityWeapons(context, reactor, mover),
           () -> mayFinishMove(context, context.creature(move.actorId()), cost));
     }
 
@@ -761,7 +763,7 @@ public class CombatActions {
         moverId,
         List.copyOf(choices.keySet()),
         reactor ->
-            opportunityWeapons(reactor, context.creature(moverId)).stream()
+            opportunityWeapons(context, reactor, context.creature(moverId)).stream()
                 .filter(weapon -> choices.get(reactor.entry().id()).contains(weapon.key()))
                 .toList(),
         () -> MappedEncounters.canMove(context, context.creature(moverId), cost));
@@ -821,22 +823,34 @@ public class CombatActions {
             (reactor, key) -> opportunityAttack(context, moverId, reactor, key));
   }
 
-  private static String opportunityRestriction(Creature reactor, Creature mover) {
+  private static String opportunityRestriction(
+      Creature reactor, Creature mover, boolean seesMover) {
     if (!Encounters.present(reactor.entry())) return "The creature is not in the encounter.";
     if (!reactor.entry().tactics().reactionAvailable()) return "Reaction already used this round.";
     if (!canReact(reactor)) return "The creature cannot react.";
     if (sourced(reactor, "srd-5.1:charmed", mover.entry().id()))
       return "The creature cannot attack the mover while charmed by it.";
-    if (!CombatConditions.canSee(
-        reactor.conditions(),
-        mover.conditions(),
-        mover.entry().tactics().hiddenFrom(reactor.entry().id())))
-      return "The creature cannot see the mover.";
+    if (!seesMover) return "The creature cannot see the mover.";
     return null;
   }
 
-  static List<CombatRoster.AttackOption> opportunityWeapons(Creature reactor, Creature mover) {
-    if (opportunityRestriction(reactor, mover) != null) return List.of();
+  private static boolean seesMover(Context context, Creature reactor, Creature mover) {
+    return context.automaticSight()
+        ? MappedEncounters.canSee(context, reactor, mover)
+        : CombatConditions.canSee(
+            reactor.conditions(),
+            mover.conditions(),
+            mover.entry().tactics().hiddenFrom(reactor.entry().id()));
+  }
+
+  private static List<CombatRoster.AttackOption> opportunityWeapons(
+      Context context, Creature reactor, Creature mover) {
+    return opportunityWeapons(reactor, mover, seesMover(context, reactor, mover));
+  }
+
+  static List<CombatRoster.AttackOption> opportunityWeapons(
+      Creature reactor, Creature mover, boolean seesMover) {
+    if (opportunityRestriction(reactor, mover, seesMover) != null) return List.of();
     var weapons =
         reactor.attacks().stream()
             .filter(weapon -> !weapon.ranged() && !weapon.offHand())
@@ -866,7 +880,7 @@ public class CombatActions {
       Context context, UUID mover, UUID reactorId, String option) {
     var reactor = context.creature(reactorId);
     var weapon =
-        opportunityWeapons(reactor, context.creature(mover)).stream()
+        opportunityWeapons(context, reactor, context.creature(mover)).stream()
             .filter(attack -> option.equals("opportunity:" + attack.key()))
             .findFirst()
             .orElseThrow();
@@ -925,12 +939,7 @@ public class CombatActions {
                     .filter(
                         creature ->
                             creature.shield() && creature.features().contains("srd-5.1:protection"))
-                    .filter(
-                        creature ->
-                            CombatConditions.canSee(
-                                creature.conditions(),
-                                target.conditions(),
-                                target.entry().tactics().hiddenFrom(creature.entry().id())))
+                    .filter(creature -> MappedEncounters.canSee(context, creature, target))
                     .map(
                         creature ->
                             new Offer(
@@ -1514,7 +1523,8 @@ public class CombatActions {
                 || form.searchTarget() != null)) {
           var sight =
               com.github.sbadolankaur.rpg.engine.vision.SightPerception.of(
-                  context.obscurement(form.searchTarget() == null ? subject : form.searchTarget()),
+                  context.sightObscurement(
+                      subject, form.searchTarget() == null ? subject : form.searchTarget()),
                   form.ability() == Ability.WIS && "perception".equals(form.skill()),
                   form.lightModifier() == null
                       ? com.github.sbadolankaur.rpg.engine.vision.SightPerception.DmModifier.NONE

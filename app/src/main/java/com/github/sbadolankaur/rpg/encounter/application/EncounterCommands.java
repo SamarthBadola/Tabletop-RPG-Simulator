@@ -90,6 +90,7 @@ public class EncounterCommands {
   private final FallStore falls;
   private final BattleMapStore maps;
   private final boolean mappedHazardsEnabled;
+  private final boolean mappedLightingEnabled;
   private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
 
   EncounterCommands(
@@ -112,7 +113,9 @@ public class EncounterCommands {
       BattleMapStore maps,
       com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes,
       @org.springframework.beans.factory.annotation.Value("${app.mapped-hazards.enabled:false}")
-          boolean mappedHazardsEnabled) {
+          boolean mappedHazardsEnabled,
+      @org.springframework.beans.factory.annotation.Value("${app.mapped-lighting.enabled:false}")
+          boolean mappedLightingEnabled) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -131,6 +134,7 @@ public class EncounterCommands {
     this.falls = falls;
     this.maps = maps;
     this.mappedHazardsEnabled = mappedHazardsEnabled;
+    this.mappedLightingEnabled = mappedLightingEnabled;
     this.scenes = scenes;
   }
 
@@ -689,6 +693,7 @@ public class EncounterCommands {
               request instanceof CombatPoisons.Exposure poison ? poison : null,
               request instanceof MappedEncounters.Move move ? move : null,
               mappedHazardsEnabled ? Boolean.TRUE : null,
+              mappedLightingEnabled ? Boolean.TRUE : null,
               transition);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
@@ -874,6 +879,7 @@ public class EncounterCommands {
       String option) {
     context.restoreSpellPaymentsForReplay(saved.spellPayments());
     context.automaticHazards = Boolean.TRUE.equals(saved.automaticHazards());
+    context.mappedLighting = Boolean.TRUE.equals(saved.automaticLighting());
     Table table = context.table;
     long secondsBefore = context.seconds;
     var continuation =
@@ -952,6 +958,7 @@ public class EncounterCommands {
             saved.poison(),
             saved.mappedMove(),
             saved.automaticHazards(),
+            saved.automaticLighting(),
             saved.transition());
     var next =
         new Window(
@@ -1067,6 +1074,7 @@ public class EncounterCommands {
       CombatPoisons.Exposure poison,
       MappedEncounters.Move mappedMove,
       Boolean automaticHazards,
+      Boolean automaticLighting,
       TurnTransition transition) {
     String name() {
       if (transition != null) return transition.command();
@@ -1252,6 +1260,26 @@ public class EncounterCommands {
     private final Map<UUID, HazardInstance> pendingHazards = new HashMap<>();
     private Map<UUID, HazardStore.MapPlacement> mappedHazards;
     boolean automaticHazards;
+    private boolean mappedLighting = mappedLightingEnabled;
+    private MappedSight sight;
+
+    boolean automaticSight() {
+      return geometry == EncounterGeometry.MAPPED
+          && mappedLighting
+          && "AUTOMATIC".equals(setting("lightingMode", String.class));
+    }
+
+    MappedSight sight() {
+      if (sight == null) {
+        var active = scenes.currentScene(table.campaign(), false).orElse(null);
+        sight =
+            new MappedSight(
+                this,
+                active == null ? null : active.lighting(),
+                active == null ? Map.of() : scenes.lightOverrides(active.id()));
+      }
+      return sight;
+    }
 
     private final Map<UUID, Map<UUID, Affliction>> pendingAfflictions = new HashMap<>();
     private final Map<UUID, Map<Integer, Integer>> pendingSlots = new HashMap<>();
@@ -1364,6 +1392,13 @@ public class EncounterCommands {
           entry.character() == null ? entry.npcVitals() : pendingVitals.getOrDefault(id, base);
       return profile.withState(
           entry, vitals, pendingResources.getOrDefault(id, profile.resources()));
+    }
+
+    com.github.sbadolankaur.rpg.engine.vision.Obscurement sightObscurement(
+        UUID viewer, UUID target) {
+      return automaticSight()
+          ? sight().obscurement(creature(viewer), creature(target))
+          : obscurement(target);
     }
 
     com.github.sbadolankaur.rpg.engine.vision.Obscurement obscurement(UUID combatant) {

@@ -740,11 +740,7 @@ public class CombatSpellcasting {
     if (selected.size() > 1 + slot) throw invalid("sculptedTargetIds", "OUT_OF_RANGE");
     for (var targetId : selected) {
       var target = context.creature(targetId);
-      if (targetId.equals(cast.actor())
-          || !CombatConditions.canSee(
-              caster.conditions(),
-              target.conditions(),
-              target.entry().tactics().hiddenFrom(cast.actor())))
+      if (targetId.equals(cast.actor()) || !MappedEncounters.canSee(context, caster, target))
         throw invalid("sculptedTargetIds", "INCORRECT");
     }
   }
@@ -1027,8 +1023,8 @@ public class CombatSpellcasting {
                     && !defender.incapacitated());
     var sources =
         CombatConditions.attack(
-            attacker.conditions(),
-            defender.conditions(),
+            MappedSight.attackConditions(context, attacker),
+            MappedSight.attackConditions(context, defender),
             distance,
             MappedEncounters.canSee(context, attacker, defender),
             defenderSees,
