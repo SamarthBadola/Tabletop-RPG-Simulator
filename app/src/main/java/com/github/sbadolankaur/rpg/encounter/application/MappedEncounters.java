@@ -62,7 +62,9 @@ public class MappedEncounters {
 
   public record Token(UUID combatantId, String name, Cell position, int span) {}
 
-  public record MapView(BattleMaps.View map, List<Token> tokens) {}
+  public record GroundToken(UUID itemId, String name, Cell position) {}
+
+  public record MapView(BattleMaps.View map, List<Token> tokens, List<GroundToken> groundItems) {}
 
   public record Preview(
       List<Cell> path,
@@ -163,6 +165,18 @@ public class MappedEncounters {
         context.entries.values().stream()
             .filter(entry -> entry.present() && entry.position() != null)
             .map(entry -> token(context.creature(entry.id())))
+            .toList(),
+        context.mappedGroundItems().stream()
+            .map(
+                ground ->
+                    new GroundToken(
+                        ground.item().id(),
+                        context
+                            .content
+                            .find("item", ground.item().key())
+                            .map(definition -> definition.name())
+                            .orElse(ground.item().key()),
+                        ground.position()))
             .toList());
   }
 

@@ -18,6 +18,7 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver;
@@ -66,8 +67,20 @@ class CombatRoster {
     characterStore.saveInventoryItem(creature.entry().character(), item);
   }
 
-  void groundItem(UUID encounter, UUID id, CharacterStore.Item item) {
-    characterStore.groundItem(encounter, id, item);
+  void groundItem(UUID encounter, UUID id, CharacterStore.Item item, Cell square) {
+    characterStore.groundItem(encounter, id, item, square);
+  }
+
+  List<CharacterStore.GroundItem> mappedGroundItems(UUID encounter) {
+    return characterStore.mappedGroundItems(encounter);
+  }
+
+  boolean dropOnMap(Creature creature, UUID item, UUID encounter, Cell square) {
+    return characterStore.dropOnMap(creature.entry().character(), item, encounter, square);
+  }
+
+  boolean pickUpFromMap(UUID encounter, UUID item, Creature creature) {
+    return characterStore.pickUpFromMap(encounter, item, creature.entry().character());
   }
 
   void groundCorrosion(UUID encounter, UUID item, int corrosion) {

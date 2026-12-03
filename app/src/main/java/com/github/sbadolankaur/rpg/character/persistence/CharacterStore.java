@@ -3,6 +3,7 @@ package com.github.sbadolankaur.rpg.character.persistence;
 import com.github.sbadolankaur.rpg.engine.character.AbilityGeneration;
 import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -401,22 +402,73 @@ public class CharacterStore {
             WHERE player_character_id = ? ORDER BY item_key, id
             """)
         .param(id)
-        .query(
-            (row, index) ->
-                new Item(
-                    row.getObject(1, UUID.class),
-                    row.getString(2),
-                    row.getInt(3),
-                    row.getString(4),
-                    row.getBoolean(5),
-                    row.getBoolean(6),
-                    row.getInt(7),
-                    row.getObject(8) == null ? null : Integer.valueOf(row.getInt(8)),
-                    row.getObject(9, UUID.class),
-                    row.getBoolean(10),
-                    row.getObject(11, UUID.class),
-                    row.getString(12)))
+        .query((row, index) -> readItem(row))
         .list();
+  }
+
+  private static Item readItem(ResultSet row) throws SQLException {
+    return new Item(
+        row.getObject(1, UUID.class),
+        row.getString(2),
+        row.getInt(3),
+        row.getString(4),
+        row.getBoolean(5),
+        row.getBoolean(6),
+        row.getInt(7),
+        row.getObject(8) == null ? null : Integer.valueOf(row.getInt(8)),
+        row.getObject(9, UUID.class),
+        row.getBoolean(10),
+        row.getObject(11, UUID.class),
+        row.getString(12));
+  }
+
+  public record GroundItem(Item item, Cell position) {}
+
+  public List<GroundItem> mappedGroundItems(UUID encounter) {
+    return jdbc.sql(
+            """
+            SELECT id, item_key, quantity, equipment_slot, identified, silvered, corrosion,
+                   charges, attuned_to, lit, container_id, slot_override_note, ground_x, ground_y
+            FROM inventory_item
+            WHERE ground_encounter_id = ? AND ground_x IS NOT NULL AND ground_y IS NOT NULL
+            ORDER BY item_key, id
+            """)
+        .param(encounter)
+        .query(
+            (row, index) -> new GroundItem(readItem(row), new Cell(row.getInt(13), row.getInt(14))))
+        .list();
+  }
+
+  public boolean dropOnMap(UUID character, UUID item, UUID encounter, Cell square) {
+    int moved =
+        jdbc.sql(
+                """
+            UPDATE inventory_item
+            SET player_character_id = NULL, ground_encounter_id = ?, ground_x = ?, ground_y = ?,
+                equipment_slot = NULL, slot_override_note = NULL, lit = false, container_id = NULL
+            WHERE id = ? AND player_character_id = ?
+            """)
+            .params(encounter, square.column(), square.row(), item, character)
+            .update();
+    if (moved == 0) return false;
+    jdbc.sql(
+            "UPDATE inventory_item SET container_id = NULL WHERE container_id = ? AND player_character_id = ?")
+        .params(item, character)
+        .update();
+    return true;
+  }
+
+  public boolean pickUpFromMap(UUID encounter, UUID item, UUID character) {
+    return jdbc.sql(
+                """
+            UPDATE inventory_item
+            SET player_character_id = ?, ground_encounter_id = NULL, ground_x = NULL, ground_y = NULL
+            WHERE id = ? AND ground_encounter_id = ?
+              AND ground_x IS NOT NULL AND ground_y IS NOT NULL
+            """)
+            .params(character, item, encounter)
+            .update()
+        == 1;
   }
 
   public void inventoryQuantity(UUID character, Item entry, int quantity) {
@@ -468,12 +520,12 @@ public class CharacterStore {
         .update();
   }
 
-  public void groundItem(UUID encounter, UUID id, Item item) {
+  public void groundItem(UUID encounter, UUID id, Item item, Cell square) {
     jdbc.sql(
             """
             INSERT INTO inventory_item (
-              id, ground_encounter_id, item_key, quantity, identified, silvered, corrosion, charges, attuned_to)
-            VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)
+              id, ground_encounter_id, item_key, quantity, identified, silvered, corrosion, charges, attuned_to, ground_x, ground_y)
+            VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             id,
@@ -483,7 +535,9 @@ public class CharacterStore {
             item.silvered(),
             item.corrosion(),
             item.charges(),
-            item.attunedTo())
+            item.attunedTo(),
+            square == null ? null : square.column(),
+            square == null ? null : square.row())
         .update();
   }
 

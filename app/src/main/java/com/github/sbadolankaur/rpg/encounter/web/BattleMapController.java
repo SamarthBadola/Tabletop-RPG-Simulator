@@ -90,7 +90,10 @@ class BattleMapController {
     if (encounter != null)
       encounters.populate(campaign, encounter, actor, model, Long.MAX_VALUE, 50);
     if (model.getAttribute("selectedMap") instanceof BattleMaps.View selected
-        && !selected.grid().id().equals(mapId)) model.addAttribute("mapTokens", List.of());
+        && !selected.grid().id().equals(mapId)) {
+      model.addAttribute("mapTokens", List.of());
+      model.addAttribute("mapGroundItems", List.of());
+    }
     model.addAttribute("selectedMap", maps.view(campaign, actor, mapId));
     model.addAttribute("campaignId", campaign);
     model.addAttribute("mapsPath", "/campaigns/" + campaign + "/maps");

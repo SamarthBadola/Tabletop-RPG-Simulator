@@ -10540,6 +10540,55 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void mappedDropAndPickupRetainTheStackIdForItemAnchors() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "7,7");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    UUID item =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM inventory_item WHERE player_character_id = ? AND item_key = 'srd-5.1:longsword'",
+            UUID.class,
+            bout.left());
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", item.toString())
+                .param("groundAction", "DROP"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT ground_encounter_id, ground_x, ground_y, player_character_id FROM inventory_item WHERE id = ?",
+                item))
+        .containsEntry("ground_encounter_id", bout.id())
+        .containsEntry("ground_x", 1L)
+        .containsEntry("ground_y", 1L)
+        .containsEntry("player_character_id", null);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", item.toString())
+                .param("groundAction", "PICK_UP")
+                .param("usesAction", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT ground_encounter_id, ground_x, ground_y, player_character_id FROM inventory_item WHERE id = ?",
+                item))
+        .containsEntry("player_character_id", bout.left())
+        .containsEntry("ground_encounter_id", null)
+        .containsEntry("ground_x", null)
+        .containsEntry("ground_y", null);
+  }
+
+  @Test
   void mappedDirectSpellsUseGridRangeAndRejectDmDistance() throws Exception {
     var bout = combatFixture(false);
     makeCaster(bout.left(), "wizard", 5, "shocking-grasp");

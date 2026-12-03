@@ -1998,7 +1998,25 @@ public class EncounterCommands {
       return baseline == null ? roster.inventory(creature) : baseline;
     }
 
-    UUID groundItem(Creature creature, Item item) {
+    List<com.github.sbadolankaur.rpg.character.persistence.CharacterStore.GroundItem>
+        mappedGroundItems() {
+      return table.mapId() == null ? List.of() : roster.mappedGroundItems(table.id());
+    }
+
+    void moveItemOnMap(Creature creature, UUID item, CombatActions.GroundAction action) {
+      disableUndo();
+      boolean moved =
+          switch (action) {
+            case DROP -> roster.dropOnMap(creature, item, table.id(), creature.entry().position());
+            case PICK_UP -> roster.pickUpFromMap(table.id(), item, creature);
+          };
+      if (!moved) throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
+    }
+
+    UUID groundItem(
+        Creature creature,
+        Item item,
+        com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell square) {
       UUID encounter = table.id();
       UUID id =
           item.quantity() == 1
@@ -2008,7 +2026,7 @@ public class EncounterCommands {
                       .getBytes(java.nio.charset.StandardCharsets.UTF_8));
       consumeMaterial(creature, item);
       groundedItems.add(id);
-      write(() -> roster.groundItem(encounter, id, item));
+      write(() -> roster.groundItem(encounter, id, item, square));
       return id;
     }
 

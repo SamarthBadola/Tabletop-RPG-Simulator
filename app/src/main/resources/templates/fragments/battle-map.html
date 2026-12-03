@@ -98,6 +98,31 @@
                     <button class="btn btn--sm" type="submit">Move</button>
                 </div>
             </form>
+            <form th:if="${equipmentOptions != null and !equipmentOptions.isEmpty()}"
+                  class="field-group" method="post" th:action="@{${commandPath + '/object-uses'}}"
+                  th:attr="hx-post=@{${commandPath + '/object-uses'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <input type="hidden" name="groundAction" value="DROP">
+                <label>Carried item <select name="itemId">
+                    <option th:each="item : ${equipmentOptions}" th:value="${item.id}" th:text="${item.label}"></option>
+                </select></label>
+                <label><input type="checkbox" name="usesAction"> Use an action</label>
+                <button class="btn btn--tonal btn--sm" type="submit">Drop item</button>
+            </form>
+            <form th:if="${mapGroundItems != null and !mapGroundItems.isEmpty()}"
+                  class="field-group" method="post" th:action="@{${commandPath + '/object-uses'}}"
+                  th:attr="hx-post=@{${commandPath + '/object-uses'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <input type="hidden" name="groundAction" value="PICK_UP">
+                <label>Grounded item <select name="itemId">
+                    <option th:each="item : ${mapGroundItems}" th:value="${item.itemId}"
+                            th:text="|${item.name} (${item.position.column}, ${item.position.row})|"></option>
+                </select></label>
+                <label><input type="checkbox" name="usesAction"> Use an action</label>
+                <button class="btn btn--tonal btn--sm" type="submit">Pick up item</button>
+            </form>
             <div id="move-preview" aria-live="polite"></div>
         </div>
     </div>

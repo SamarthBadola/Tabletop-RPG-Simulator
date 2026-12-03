@@ -1293,7 +1293,8 @@ class EncounterController {
                 form.uuid("targetId"),
                 form.optional("equipmentSlot"),
                 form.optionalFlag("extinguish"),
-                form.integer("distanceFeet")));
+                form.integer("distanceFeet"),
+                form.choice("groundAction", CombatActions.GroundAction.class, null)));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 
@@ -1633,6 +1634,7 @@ class EncounterController {
       var map = mapped.view(campaign, id, actor);
       model.addAttribute("selectedMap", map.map());
       model.addAttribute("mapTokens", map.tokens());
+      model.addAttribute("mapGroundItems", map.groundItems());
     }
 
     var acting =

@@ -268,7 +268,7 @@ public class CombatActions {
     com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item thrownItem = null;
     if (equipment.thrown()) {
       var item = attackItem(context, attacker, equipment.item());
-      UUID groundId = context.groundItem(attacker, item);
+      UUID groundId = context.groundItem(attacker, item, target.entry().position());
       thrownGround = groundId;
       thrownItem = item;
       context.dm(
@@ -1197,6 +1197,10 @@ public class CombatActions {
         context -> {
           var acting = context.canAct(form.actor());
           if (form.note() == null || form.note().length() > 200) throw invalid();
+          if (form.groundAction() != null) {
+            groundInteraction(context, acting, form);
+            return;
+          }
           if (form.distanceFeet() != null
               && (form.equipmentSlot() != null || Boolean.TRUE.equals(form.extinguish())))
             throw CombatSpellcasting.invalid("distanceFeet", "INCORRECT");
@@ -1237,23 +1241,62 @@ public class CombatActions {
           }
           if (form.distanceFeet() != null)
             throw CombatSpellcasting.invalid("distanceFeet", "INCORRECT");
-          if (Boolean.TRUE.equals(form.hasteAction())) {
-            if (use.requiresAction()) throw invalidHasteAction();
-          }
-          if (Boolean.TRUE.equals(form.hasteAction())) {
-            if (Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
-            spendHasteAction(context, acting, "use_object", false);
-          } else if (Boolean.TRUE.equals(form.bonusAction())) {
-            if (use.requiresAction()) throw invalid();
-            spendRogueAction(context, acting, true, "srd-5.1:fast-hands");
-          } else if (use.requiresAction()) {
-            spend(context, TurnBudget::action);
-          } else {
-            useObjectBudget(context, form.usesAction());
-          }
+          useObjectBudget(context, acting, form, use.requiresAction());
           if (!ItemUses.resolve(context, acting, use))
             context.dm("ObjectUsed", Map.of("combatantId", form.actor(), "note", form.note()));
         });
+  }
+
+  private static void groundInteraction(Context context, Creature actor, ObjectUse form) {
+    if (context.table.mapId() == null
+        || actor.entry().position() == null
+        || actor.entry().character() == null
+        || form.itemKey() != null
+        || form.targetId() != null
+        || form.equipmentSlot() != null
+        || Boolean.TRUE.equals(form.extinguish())
+        || form.distanceFeet() != null)
+      throw CombatSpellcasting.invalid("groundAction", "INCORRECT");
+    if (form.itemId() == null) throw CombatSpellcasting.invalid("itemId", "REQUIRED");
+    if (form.groundAction() == GroundAction.DROP) {
+      if (context.inventory(actor).stream().noneMatch(item -> form.itemId().equals(item.id())))
+        throw CombatSpellcasting.invalid("itemId", "INCORRECT");
+    } else {
+      var ground =
+          context.mappedGroundItems().stream()
+              .filter(item -> item.item().id().equals(form.itemId()))
+              .findFirst()
+              .orElseThrow(() -> CombatSpellcasting.invalid("itemId", "INCORRECT"));
+      var position = MappedEncounters.space(actor, actor.entry().position());
+      var itemSpace = new com.github.sbadolankaur.rpg.engine.grid.GridSpace(ground.position(), 1);
+      if (position
+              .distanceFt(itemSpace, MappedEncounters.metric(context))
+              .compareTo(
+                  java.math.BigDecimal.valueOf(
+                      com.github.sbadolankaur.rpg.engine.grid.DistanceMetric.FEET_PER_SQUARE))
+          > 0) throw new CampaignException(Code.TARGET_OUT_OF_RANGE);
+      context.requireCarryCapacity(actor, ground.item());
+    }
+    useObjectBudget(context, actor, form, false);
+    context.moveItemOnMap(actor, form.itemId(), form.groundAction());
+    context.dm(
+        form.groundAction() == GroundAction.DROP ? "ItemDropped" : "ItemPickedUp",
+        Map.of("combatantId", actor.entry().id(), "itemId", form.itemId()));
+  }
+
+  private static void useObjectBudget(
+      Context context, Creature actor, ObjectUse form, boolean requiresAction) {
+    if (Boolean.TRUE.equals(form.hasteAction())) {
+      if (requiresAction || Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
+      spendHasteAction(context, actor, "use_object", false);
+    } else if (Boolean.TRUE.equals(form.bonusAction())) {
+      if (requiresAction) throw invalid();
+      spendRogueAction(context, actor, true, "srd-5.1:fast-hands");
+    } else if (requiresAction) {
+      spend(context, TurnBudget::action);
+    } else {
+      useObjectBudget(context, form.usesAction());
+    }
   }
 
   private static void useObjectBudget(Context context, boolean usesAction) {
@@ -1955,6 +1998,11 @@ public class CombatActions {
 
   public record Ready(UUID actor, String trigger, String action) {}
 
+  public enum GroundAction {
+    DROP,
+    PICK_UP
+  }
+
   public record ObjectUse(
       UUID actor,
       String note,
@@ -1966,5 +2014,6 @@ public class CombatActions {
       @JsonInclude(JsonInclude.Include.NON_NULL) UUID targetId,
       @JsonInclude(JsonInclude.Include.NON_NULL) String equipmentSlot,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean extinguish,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Integer distanceFeet) {}
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer distanceFeet,
+      @JsonInclude(JsonInclude.Include.NON_NULL) GroundAction groundAction) {}
 }
