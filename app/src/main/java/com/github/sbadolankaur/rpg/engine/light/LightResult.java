@@ -16,17 +16,19 @@ public record LightResult(LightLevel level, boolean sunlit) {
 
   public static final LightResult DARK = new LightResult(LightLevel.DARKNESS, false);
 
+  LightResult best(LightResult other) {
+    int comparison = level.compareTo(other.level);
+    return comparison > 0 || comparison == 0 && sunlit ? this : other;
+  }
+
   /**
    * The best level of several inputs that reach the same place (RS-ENV-005). The result is sunlight
    * when an input at the winning level is sunlight, so a torch in a dark room is not sunlight and
    * the same room in daylight stays bright sunlight.
    */
   public static LightResult bestOf(Collection<LightResult> inputs) {
-    if (inputs.isEmpty()) return DARK;
-    var best = LightLevel.DARKNESS;
-    for (var input : inputs) best = best.best(input.level());
-    boolean sunlit = false;
-    for (var input : inputs) sunlit |= input.level() == best && input.sunlit();
-    return new LightResult(best, sunlit);
+    var best = DARK;
+    for (var input : inputs) best = best.best(input);
+    return best;
   }
 }
