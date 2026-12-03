@@ -768,7 +768,11 @@ public class CombatSpellcasting {
       Object effectText = spell.definition().fields().get("text");
       if (effectText != null) {
         context.result("manualEffectText", effectText);
-        context.dm("SpellManualEffect", Map.of("spellKey", spell.key(), "text", effectText));
+        var event = new java.util.LinkedHashMap<String, Object>();
+        event.put("spellKey", spell.key());
+        event.put("text", effectText);
+        if (request.zoneItemId() != null) event.put("zoneItemId", request.zoneItemId());
+        context.dm("SpellManualEffect", event);
       }
       return;
     }
@@ -1278,7 +1282,10 @@ public class CombatSpellcasting {
           String directionPoint,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          String cubeCorner) {
+          String cubeCorner,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID zoneItemId) {
     public Cast {
       targetIds = List.copyOf(targetIds);
       sculptedTargetIds =
@@ -1310,7 +1317,8 @@ public class CombatSpellcasting {
           identifyItemId,
           creatureKey,
           directionPoint,
-          cubeCorner);
+          cubeCorner,
+          zoneItemId);
     }
   }
 

@@ -1065,7 +1065,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.11.0"))
+                    .param("targetVersion", "0.12.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1075,20 +1075,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.11.0")
+                .param("targetVersion", "0.12.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.11.0")
+                .param("targetVersion", "0.12.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.11.0")
+                .param("targetVersion", "0.12.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -10589,6 +10589,147 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void zoneAnchorFieldsAreValidatedBeforeSpendingTheCast() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "light", "darkness", "magic-missile");
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "2,1");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    UUID carried = itemsLongsword(bout.left());
+    UUID other =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    UUID borrowed = itemsLongsword(other);
+    mockMvc
+        .perform(zoneCast(bout, "light").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "light")
+                .param("zoneItemId", borrowed.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(zoneCast(bout, "daylight").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("targetPoint"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "daylight")
+                .param("zoneItemId", carried.toString())
+                .param("targetPoint[column]", "1")
+                .param("targetPoint[row]", "1")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "darkness")
+                .param("zoneItemId", carried.toString())
+                .param("directionPoint[column]", "2")
+                .param("directionPoint[row]", "1")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "magic-missile")
+                .param("zoneItemId", carried.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/"
+                        + bout.campaign()
+                        + "/characters/"
+                        + bout.left()
+                        + "/ritual-casts",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("spellKey", "srd-5.1:identify")
+                .param("zoneItemId", carried.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"zoneItemId\"")));
+    mockMvc
+        .perform(zoneCast(bout, "light").param("zoneItemId", carried.toString()))
+        .andExpect(status().isSeeOther());
+    endBoutTurn(bout, bout.first());
+    endBoutTurn(bout, bout.second());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", carried.toString())
+                .param("groundAction", "DROP"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(zoneCast(bout, "darkness").param("zoneItemId", carried.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(spentSpellSlots(bout.left(), 2)).isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT payload->>'zoneItemId' FROM combat_event WHERE encounter_id = ? AND type = 'SpellManualEffect' AND payload->>'spellKey' = 'srd-5.1:darkness'",
+                String.class,
+                bout.id()))
+        .isEqualTo(carried.toString());
+  }
+
+  @Test
+  void sceneSpellAcceptsItsCastersInventoryAnchor() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 1, "light");
+    UUID carried = itemsLongsword(bout.left());
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(get(scene).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"zoneItemId\"")));
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:light")
+                .param("zoneItemId", carried.toString()))
+        .andExpect(status().isSeeOther());
+  }
+
+  private MockHttpServletRequestBuilder zoneCast(CombatFixture bout, String key) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .param("actorId", bout.first().toString())
+        .param("spellKey", "srd-5.1:" + key);
+  }
+
+  private UUID itemsLongsword(UUID character) {
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM inventory_item WHERE player_character_id = ? AND item_key = 'srd-5.1:longsword'",
+        UUID.class,
+        character);
+  }
+
+  @Test
   void mappedDirectSpellsUseGridRangeAndRejectDmDistance() throws Exception {
     var bout = combatFixture(false);
     makeCaster(bout.left(), "wizard", 5, "shocking-grasp");
@@ -11068,6 +11209,21 @@ class ApplicationFlowIT {
     var bout = combatFixture(false);
     String route = createSpellScene(bout) + "/hazards";
     UUID map = blankGrid(bout);
+    for (String field : List.of("originCell", "directionCell")) {
+      mockMvc
+          .perform(
+              action(route, "combat-dm", bout.campaign(), bout.dm())
+                  .param("hazardKey", "srd-5.1:simple-pit")
+                  .param("mapId", map.toString())
+                  .param("triggerCells[column]", "1")
+                  .param("triggerCells[row]", "1")
+                  .param(field + "[column]", "1")
+                  .param(field + "[row]", "1")
+                  .accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value(field))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
     mockMvc
         .perform(
             action(route, "combat-dm", bout.campaign(), bout.dm())
@@ -12657,14 +12813,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.12.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.11.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.12.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -12680,18 +12836,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.12.0'",
                 String.class))
-        .isEqualTo("0.11.0");
+        .isEqualTo("0.12.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.12.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.11.0",
+            "0.12.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

@@ -38,6 +38,8 @@ final class MappedSpellTargeting {
     boolean mapped = context.geometry == EncounterGeometry.MAPPED;
     context.geometry.validateSpellOverrides(
         !request.targetDistanceFeet().isEmpty(), !request.targetCover().isEmpty());
+    SpellZoneTargets.validate(context, request, spell);
+    if (request.zoneItemId() != null) return request;
     if (!mapped || !spell.area()) {
       if (request.targetPoint() != null) throw invalid("targetPoint", "INCORRECT");
       if (request.directionPoint() != null) throw invalid("directionPoint", "INCORRECT");
@@ -117,6 +119,10 @@ final class MappedSpellTargeting {
     context.preflight(List.of("areaCoverageRule"));
     var coverage = Coverage.valueOf(context.setting("areaCoverageRule", String.class));
     var cells = affectedCells(terrain, shape, coverage, walls);
+    if (spell.zoneAnchor() == SpellDefinition.ZoneAnchor.POINT_OR_ITEM) {
+      context.result("areaCells", cells);
+      return request.geometry(List.of(), Map.of(), Map.of(), threatened);
+    }
     var originPoint = point(origin);
     var eligible =
         context.entries.values().stream()

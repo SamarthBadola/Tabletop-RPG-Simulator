@@ -181,6 +181,12 @@
                         <option th:each="effect : ${target.effects}" th:value="${effect.id}" th:text="${effect.name}"></option>
                     </optgroup>
                 </select></label>
+                <label th:if="${!caster.spells.?[objectAnchor].isEmpty()}">Light or darkness anchor
+                    <select name="zoneItemId">
+                        <option value="">No item</option>
+                        <option th:each="item : ${caster.equipment}" th:value="${item.id}" th:text="${item.label}"></option>
+                    </select>
+                </label>
                 <label th:if="${caster.spells.?[key == 'srd-5.1:identify'].size() > 0}">Item for Identify
                     <select name="identifyItemId">
                         <option value="">Choose an item</option>

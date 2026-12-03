@@ -14,6 +14,11 @@
     "kind": "ranged",
     "feet": 60
   },
+  "zoneAnchor": "POINT_OR_ITEM",
+  "area": {
+    "shape": "sphere",
+    "size": 60
+  },
   "components": {
     "verbal": true,
     "somatic": true

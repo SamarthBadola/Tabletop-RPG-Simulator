@@ -860,7 +860,8 @@ class EncounterController {
         form.spellChoiceId("identifyItemId"),
         form.optional("creatureKey"),
         form.point("directionPoint"),
-        form.point("cubeCorner"));
+        form.point("cubeCorner"),
+        form.spellChoiceId("zoneItemId"));
   }
 
   @PostMapping("/{id}/readied-spell-triggers")

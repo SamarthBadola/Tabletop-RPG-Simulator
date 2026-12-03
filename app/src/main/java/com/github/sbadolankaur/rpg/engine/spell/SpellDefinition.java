@@ -77,6 +77,17 @@ public record SpellDefinition(Definition definition) {
         number(targeting, "max") + Math.max(0, slot - level()) * number(targeting, "extraPerSlot"));
   }
 
+  public enum ZoneAnchor {
+    NONE,
+    ITEM_REQUIRED,
+    POINT_OR_ITEM
+  }
+
+  public ZoneAnchor zoneAnchor() {
+    String anchor = text(definition.fields(), "zoneAnchor");
+    return anchor.isEmpty() ? ZoneAnchor.NONE : ZoneAnchor.valueOf(anchor);
+  }
+
   public boolean area() {
     return !section("area").isEmpty();
   }

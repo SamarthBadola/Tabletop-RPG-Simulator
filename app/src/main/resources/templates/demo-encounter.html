@@ -246,6 +246,18 @@
                 <th:block th:if="${fight.table.mapId != null}">
                     <fieldset th:replace="~{fragments/battle-map :: spell-area}"></fieldset>
                 </th:block>
+                <label th:if="${!castOptions.?[objectAnchor].isEmpty()}">Light or darkness anchor
+                    <select name="zoneItemId">
+                        <option value="">No item</option>
+                        <optgroup label="Carried">
+                            <option th:each="item : ${equipmentOptions}" th:value="${item.id}" th:text="${item.label}"></option>
+                        </optgroup>
+                        <optgroup label="Grounded" th:if="${mapGroundItems != null and !mapGroundItems.isEmpty()}">
+                            <option th:each="item : ${mapGroundItems}" th:value="${item.itemId}"
+                                    th:text="|${item.name} (${item.position.column}, ${item.position.row})|"></option>
+                        </optgroup>
+                    </select>
+                </label>
                 <fieldset>
                     <legend>Targets</legend>
                     <div th:each="creature : ${fight.combatants}">

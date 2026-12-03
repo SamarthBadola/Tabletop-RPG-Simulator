@@ -124,6 +124,8 @@ class SceneRollController {
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     var form = new Fields(fields);
+    // The current hazard vocabulary defines no action that moves a placed instance.
+    form.refusePoints("originCell", "directionCell");
     return updated(
         campaign,
         scene,

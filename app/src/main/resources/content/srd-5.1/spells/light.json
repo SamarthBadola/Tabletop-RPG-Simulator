@@ -13,6 +13,7 @@
   "range": {
     "kind": "touch"
   },
+  "zoneAnchor": "ITEM_REQUIRED",
   "components": {
     "verbal": true,
     "material": {

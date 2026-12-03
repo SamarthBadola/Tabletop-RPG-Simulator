@@ -92,9 +92,7 @@ public class CampaignSpellcasting {
             .map(
                 spell ->
                     new Option(
-                        spell.key(),
-                        spell.name(),
-                        spell.level(),
+                        spell,
                         selections.stream()
                             .anyMatch(
                                 selection ->
@@ -111,7 +109,7 @@ public class CampaignSpellcasting {
                                 caster ->
                                     caster.profile().ritual()
                                         && onRitualList(caster, spell, selections)))
-            .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+            .map(spell -> new Option(spell, false))
             .toList();
     var known =
         selections.stream()
@@ -121,7 +119,7 @@ public class CampaignSpellcasting {
     var longCasts =
         definitions.stream()
             .filter(spell -> longCasting(spell) && known.contains(spell.key()))
-            .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+            .map(spell -> new Option(spell, false))
             .toList();
     var targets =
         characters.list(campaign, actor, true).stream()
@@ -239,7 +237,7 @@ public class CampaignSpellcasting {
         .sorted(
             java.util.Comparator.comparingInt(SpellDefinition::level)
                 .thenComparing(SpellDefinition::name))
-        .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+        .map(spell -> new Option(spell, false))
         .toList();
   }
 
@@ -636,7 +634,16 @@ public class CampaignSpellcasting {
       List<Target> materials,
       List<Target> unidentified) {}
 
-  public record Option(String key, String name, int level, boolean selected) {}
+  public record Option(String key, String name, int level, boolean selected, boolean objectAnchor) {
+    Option(SpellDefinition spell, boolean selected) {
+      this(
+          spell.key(),
+          spell.name(),
+          spell.level(),
+          selected,
+          spell.zoneAnchor() != SpellDefinition.ZoneAnchor.NONE);
+    }
+  }
 
   private record Caster(ClassLevel level, ClassProfile profile, SlotPool slots) {}
 
