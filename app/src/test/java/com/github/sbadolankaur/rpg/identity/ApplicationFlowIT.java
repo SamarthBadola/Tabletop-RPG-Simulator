@@ -11011,6 +11011,17 @@ class ApplicationFlowIT {
                 .accept("application/problem+json"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
+    UUID session = play.workspace(bout.campaign(), bout.dm()).session().id();
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/sessions/" + session + "/end",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
     // The feature decision is part of the recorded action, even if a restarted server defaults off.
     var answer =
         new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(

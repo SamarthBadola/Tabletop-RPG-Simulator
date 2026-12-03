@@ -91,16 +91,16 @@ public class CampaignCommands {
       return new Reply(clock.version(), json.readTree(action.result()), true);
     }
     if ((kind == Kind.CLOCK_ADVANCE
-                || kind == Kind.REST
-                || kind == Kind.PREPARE_SPELLS
-                || kind == Kind.RITUAL_CAST
-                || kind == Kind.TIMED_SPELL_CAST
-                || kind == Kind.SCENE_SPELL
-                || kind == Kind.SCENE_ENVIRONMENT
-                || kind == Kind.SCENE_ACTIVATE
-                || kind == Kind.MAP_SQUARES)
-            && reactions.campaignHasWindow(campaign)
-        || kind == Kind.SESSION_END && reactions.campaignHasSceneWindow(campaign)) {
+            || kind == Kind.REST
+            || kind == Kind.PREPARE_SPELLS
+            || kind == Kind.RITUAL_CAST
+            || kind == Kind.TIMED_SPELL_CAST
+            || kind == Kind.SCENE_SPELL
+            || kind == Kind.SCENE_ENVIRONMENT
+            || kind == Kind.SCENE_ACTIVATE
+            || kind == Kind.MAP_SQUARES
+            || kind == Kind.SESSION_END)
+        && reactions.campaignHasWindow(campaign)) {
       throw new CampaignException(CampaignException.Code.REACTION_PENDING);
     }
     if (clock.version() != envelope.expectedVersion()) {
