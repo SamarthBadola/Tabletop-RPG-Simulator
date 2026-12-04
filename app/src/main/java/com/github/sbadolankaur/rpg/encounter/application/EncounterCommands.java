@@ -1294,7 +1294,7 @@ public class EncounterCommands {
 
     List<SpellLightStore.Effect> spellLights() {
       if (activeSpellLights == null || spellLightSeconds != seconds) {
-        if (activeSpellLights == null) {
+        if (activeSpellLights == null || seconds < spellLightSeconds) {
           activeSpellLights = new ArrayList<>(spellLight.active(table.campaign(), seconds));
         } else {
           activeSpellLights.removeIf(effect -> effect.endsAt() <= seconds);
@@ -1321,15 +1321,6 @@ public class EncounterCommands {
     private void lightingChanged() {
       sight = null;
       write(() -> scenes.bumpActiveLightVersion(table.campaign()));
-    }
-
-    void expireSpellLights() {
-      if (!observesSpellLight()) return;
-      write(
-          () -> {
-            if (spellLight.expire(table.campaign(), seconds))
-              scenes.bumpActiveLightVersion(table.campaign());
-          });
     }
 
     private void itemLightMoved(Item item) {

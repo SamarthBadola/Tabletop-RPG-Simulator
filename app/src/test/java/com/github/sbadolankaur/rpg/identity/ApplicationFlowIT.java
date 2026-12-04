@@ -11364,6 +11364,17 @@ class ApplicationFlowIT {
           .extracting(
               com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
           .containsExactly(bandit);
+
+      long version = activeLightVersion(bout);
+      advanceEnvironmentClock(bout, 60, ClockUnit.MINUTES);
+      assertThat(activeLightVersion(bout)).isEqualTo(version + 1);
+      assertThat(
+              combat
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 13, 0))
+                  .opportunityAttackers())
+          .isEmpty();
+      advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+      assertThat(activeLightVersion(bout)).isEqualTo(version + 1);
     }
   }
 

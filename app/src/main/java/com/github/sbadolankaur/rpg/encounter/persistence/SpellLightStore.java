@@ -92,11 +92,4 @@ public class SpellLightStore {
             .update()
         == 1;
   }
-
-  public boolean expire(UUID campaign, long seconds) {
-    return jdbc.sql("DELETE FROM spell_light WHERE campaign_id = ? AND ends_at <= ?")
-            .params(campaign, seconds)
-            .update()
-        > 0;
-  }
 }
