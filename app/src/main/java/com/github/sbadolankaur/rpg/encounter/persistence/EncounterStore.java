@@ -221,7 +221,7 @@ public class EncounterStore {
             """
         SELECT id, character_id, monster_key, ordinal, initiative::integer, tie_order::integer, tactics::text, npc_vitals::text,
                form, legendary_points, controller_user_id, created, regen_suppressed, dying_by_trait, in_sunlight,
-               resources_spent::text, breath_state, breath_started_at_clock, breath_rounds_left, suffocating, underwater, light_override, cell_column, cell_row
+               resources_spent::text, breath_state, breath_started_at_clock, breath_rounds_left, suffocating, underwater, light_override, cell_column, cell_row, sunlight_override
         FROM combatant WHERE encounter_id = ? ORDER BY ordinal
         """)
         .param(encounter)
@@ -249,7 +249,8 @@ public class EncounterStore {
                       json.readValue(
                           row.getString(16),
                           new tools.jackson.core.type.TypeReference<
-                              java.util.Map<String, Integer>>() {})),
+                              java.util.Map<String, Integer>>() {}),
+                      row.getObject("sunlight_override", Boolean.class)),
                   new Breath(
                       Breath.State.valueOf(row.getString(17)),
                       row.getObject(18, Long.class),
@@ -269,8 +270,8 @@ public class EncounterStore {
     jdbc.sql(
             """
         INSERT INTO combatant (id,encounter_id,character_id,monster_key,ordinal,initiative,tie_order,tactics,npc_vitals,
-            form,legendary_points,controller_user_id,created,regen_suppressed,dying_by_trait,in_sunlight,resources_spent)
-        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,?,?,?,CAST(? AS jsonb))
+            form,legendary_points,controller_user_id,created,regen_suppressed,dying_by_trait,in_sunlight,resources_spent,sunlight_override)
+        VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,?,?,?,CAST(? AS jsonb),?)
         """)
         .params(
             entry.id(),
@@ -289,7 +290,8 @@ public class EncounterStore {
             entry.state().regenSuppressed(),
             entry.state().dyingByTrait(),
             entry.state().inSunlight(),
-            json.writeValueAsString(entry.state().spent()))
+            json.writeValueAsString(entry.state().spent()),
+            entry.state().sunlightOverride())
         .update();
   }
 
@@ -298,7 +300,7 @@ public class EncounterStore {
             """
         UPDATE combatant SET initiative=?, tie_order=?, tactics=CAST(? AS jsonb), npc_vitals=CAST(? AS jsonb),
             form=?, legendary_points=?, controller_user_id=?, regen_suppressed=?, dying_by_trait=?, in_sunlight=?, resources_spent=CAST(? AS jsonb),
-            breath_state=?, breath_started_at_clock=?, breath_rounds_left=?, suffocating=?, underwater=?, light_override=?, cell_column=?, cell_row=?
+            breath_state=?, breath_started_at_clock=?, breath_rounds_left=?, suffocating=?, underwater=?, light_override=?, cell_column=?, cell_row=?, sunlight_override=?
         WHERE id=?
         """)
         .params(
@@ -321,6 +323,7 @@ public class EncounterStore {
             entry.lightOverride() == null ? null : entry.lightOverride().name(),
             entry.position() == null ? null : entry.position().column(),
             entry.position() == null ? null : entry.position().row(),
+            entry.state().sunlightOverride(),
             entry.id())
         .update();
   }

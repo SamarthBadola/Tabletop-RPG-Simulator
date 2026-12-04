@@ -291,9 +291,12 @@ public final class EncounterState {
       boolean regenSuppressed,
       boolean dyingByTrait,
       boolean inSunlight,
-      Map<String, Integer> spent) {
+      Map<String, Integer> spent,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Boolean sunlightOverride) {
     public static final MonsterState NONE =
-        new MonsterState(null, 0, null, false, false, false, false, Map.of());
+        new MonsterState(null, 0, null, false, false, false, false, Map.of(), null);
 
     public MonsterState {
       if (legendaryPoints < 0) throw new IllegalArgumentException("Negative legendary points");
@@ -309,32 +312,86 @@ public final class EncounterState {
           regenSuppressed,
           dyingByTrait,
           inSunlight,
-          spent);
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState created(boolean next, UUID by) {
       return new MonsterState(
-          form, legendaryPoints, by, next, regenSuppressed, dyingByTrait, inSunlight, spent);
+          form,
+          legendaryPoints,
+          by,
+          next,
+          regenSuppressed,
+          dyingByTrait,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState legendaryPoints(int next) {
       return new MonsterState(
-          form, next, controller, created, regenSuppressed, dyingByTrait, inSunlight, spent);
+          form,
+          next,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState regenSuppressed(boolean next) {
       return new MonsterState(
-          form, legendaryPoints, controller, created, next, dyingByTrait, inSunlight, spent);
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          next,
+          dyingByTrait,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState dyingByTrait(boolean next) {
       return new MonsterState(
-          form, legendaryPoints, controller, created, regenSuppressed, next, inSunlight, spent);
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          next,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState inSunlight(boolean next) {
       return new MonsterState(
-          form, legendaryPoints, controller, created, regenSuppressed, dyingByTrait, next, spent);
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          next,
+          spent,
+          next);
+    }
+
+    public MonsterState sunlightFromMap() {
+      return new MonsterState(
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          false,
+          spent,
+          null);
     }
 
     public MonsterState spent(String key, int uses) {
@@ -349,7 +406,8 @@ public final class EncounterState {
           regenSuppressed,
           dyingByTrait,
           inSunlight,
-          next);
+          next,
+          sunlightOverride);
     }
 
     public int spent(String key) {

@@ -9933,6 +9933,109 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aMappedWightUsesSunlightAndTheDmCanOverrideItUntilCleared() throws Exception {
+    var bout = combatFixture(false);
+    UUID wight = addLairMonster(bout, "srd-5.1:wight");
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Sunny yard",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.BRIGHT),
+            true);
+    String path =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(path + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wight, "1,0");
+    placeBattleToken(bout, bout.first(), "2,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(2, 1, 18);
+    submitBout(bout, "/start");
+
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(1, 2);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var http = lightingMockMvc(running);
+      var fighting =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      http.perform(monsterAction(bout, wight, "Longsword", bout.first()))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice, org.mockito.Mockito.times(2)).nextInt(20);
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/ability-checks", bout.id())
+                  .param("actorId", wight.toString())
+                  .param("subjectIds", wight.toString())
+                  .param("ability", "wisdom")
+                  .param("skillKey", "perception")
+                  .param("sense", "sight"))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice, org.mockito.Mockito.times(2)).nextInt(20);
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/ability-checks", bout.id())
+                  .param("actorId", wight.toString())
+                  .param("subjectIds", wight.toString())
+                  .param("ability", "wisdom")
+                  .param("skillKey", "perception")
+                  .param("sense", "hearing"))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice).nextInt(20);
+      for (int i = 0; i < 3; i++) {
+        fighting.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/sunlight-settings", bout.id())
+                  .param("combatantId", wight.toString())
+                  .param("inSunlight", "false"))
+          .andExpect(status().isSeeOther());
+      http.perform(monsterAction(bout, wight, "Longsword", bout.first()))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice).nextInt(20);
+      for (int i = 0; i < 3; i++) {
+        fighting.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/sunlight-settings", bout.id())
+                  .param("combatantId", wight.toString())
+                  .param("useMapLight", "true"))
+          .andExpect(status().isSeeOther());
+      http.perform(monsterAction(bout, wight, "Longsword", bout.first()))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice, org.mockito.Mockito.times(2)).nextInt(20);
+    }
+  }
+
+  @Test
   void aWightInSunlightAttacksWithDisadvantageOnceTheDmSetsTheFlag() throws Exception {
     var bout = combatFixture(false);
     UUID wight = addLairMonster(bout, "srd-5.1:wight");

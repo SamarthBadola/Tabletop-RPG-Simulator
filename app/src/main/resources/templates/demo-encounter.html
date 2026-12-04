@@ -177,6 +177,8 @@
             <input type="hidden" name="combatantId" th:value="${acting.id}">
             <label><input type="checkbox" name="inSunlight" value="true" th:checked="${acting.inSunlight}">In sunlight</label>
             <button class="btn btn--tonal btn--sm" type="submit">Set sunlight</button>
+            <button th:if="${mapItemLighting == true}" class="btn btn--tonal btn--sm"
+                    type="submit" name="useMapLight" value="true">Use map light</button>
         </form>
         </details>
         <details class="action" th:unless="${acting.forms.isEmpty()}">

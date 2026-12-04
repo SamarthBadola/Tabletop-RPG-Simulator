@@ -90,10 +90,26 @@ final class MappedSight {
         feet,
         false,
         invisible,
-        lighting.lightAt(scene, new LightSpot(override(target), false, targetSpace.anchor())),
+        lightAt(target, targetSpace),
         flags.contains(ZoneFlag.MAGICAL_DARKNESS),
         obscured,
         null);
+  }
+
+  private LightResult lightAt(Creature creature, GridSpace space) {
+    return lighting.lightAt(scene, new LightSpot(override(creature), false, space.anchor()));
+  }
+
+  static boolean sunlightSensitivity(Context context, Creature creature) {
+    var entry = creature.entry();
+    if (entry.monster() == null
+        || MonsterTraits.effects(context, entry, "sunlight_sensitivity").isEmpty()) return false;
+    var state = entry.state();
+    if (state.sunlightOverride() != null) return state.sunlightOverride();
+    return state.inSunlight()
+        || context.automaticSight()
+            && placed(creature)
+            && context.sight().lightAt(creature, space(creature)).sunlit();
   }
 
   private LightResult override(Creature creature) {

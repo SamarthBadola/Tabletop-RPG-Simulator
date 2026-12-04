@@ -775,9 +775,16 @@ public class Encounters {
 
   public record FormChange(UUID actorId, String form) {}
 
-  public record Sunlight(UUID combatantId, boolean inSunlight) {}
+  public record Sunlight(
+      UUID combatantId,
+      boolean inSunlight,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Boolean useMapLight) {}
 
-  /** Lighting is a DM-set flag in version 1 (E-132); a creature with sensitivity reads it. */
+  /**
+   * A DM can override derived sunlight, or provide the flag independently of the map (RS-ENV-007).
+   */
   public Reply sunlight(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, Sunlight setting) {
     return commands.run(
@@ -792,9 +799,17 @@ public class Encounters {
           var entry = context.entries.get(setting.combatantId());
           if (entry == null || entry.monster() == null || !present(entry))
             throw EncounterCommands.invalid();
-          context.update(entry.state(entry.state().inSunlight(setting.inSunlight())));
-          context.dm(
-              "SunlightSet", Map.of("combatantId", entry.id(), "inSunlight", setting.inSunlight()));
+          if (Boolean.TRUE.equals(setting.useMapLight())) {
+            if (!context.mappedLightSourcesEnabled())
+              throw CombatSpellcasting.invalid("useMapLight", "INCORRECT");
+            context.update(entry.state(entry.state().sunlightFromMap()));
+            context.dm("SunlightSet", Map.of("combatantId", entry.id(), "useMapLight", true));
+          } else {
+            context.update(entry.state(entry.state().inSunlight(setting.inSunlight())));
+            context.dm(
+                "SunlightSet",
+                Map.of("combatantId", entry.id(), "inSunlight", setting.inSunlight()));
+          }
         });
   }
 

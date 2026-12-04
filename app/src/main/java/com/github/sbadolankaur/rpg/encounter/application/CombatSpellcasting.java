@@ -1060,6 +1060,7 @@ public class CombatSpellcasting {
             cast.actor(),
             com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind.ATTACK,
             ability));
+    if (MappedSight.sunlightSensitivity(context, attacker)) penalties.add("Sunlight Sensitivity");
     if (attacker.conditions().contains(SpellConditions.MOCKED)) penalties.add("Vicious Mockery");
     if (SpellConditions.chilledUndeadAttacksCaster(attacker, defender))
       penalties.add("Chill Touch");

@@ -405,7 +405,10 @@ class EncounterController {
             id,
             actor,
             form.envelope(),
-            new Encounters.Sunlight(form.uuid("combatantId"), form.flag("inSunlight"))),
+            new Encounters.Sunlight(
+                form.uuid("combatantId"),
+                form.flag("inSunlight"),
+                form.optionalFlag("useMapLight"))),
         "workspace");
   }
 

@@ -215,6 +215,7 @@ public class CombatActions {
     penalties.addAll(ownSources.disadvantages());
     penalties.addAll(
         CombatAfflictions.penalties(context, request.actor(), RollKind.ATTACK, weapon.ability()));
+    if (MappedSight.sunlightSensitivity(context, attacker)) penalties.add("Sunlight Sensitivity");
     if (SpellConditions.chilledUndeadAttacksCaster(attacker, target)) penalties.add("Chill Touch");
     if (underwater == Effect.DISADVANTAGE) penalties.add(UnderwaterCombat.SOURCE_LABEL);
     if (weapon.ranged() && request.distance() > weapon.normalRange()) penalties.add("Long range");
@@ -1585,6 +1586,19 @@ public class CombatActions {
             penalties.add("Light");
             sources = new AdvantageSources(sources.advantages(), penalties);
           }
+        }
+        if (!form.save()
+            && form.ability() == Ability.WIS
+            && "perception".equals(form.skill())
+            && ("sight".equals(form.sense())
+                || form.sense() == null
+                    && (form.requiresSight()
+                        || form.searchTarget() != null
+                        || form.lightModifier() != null))
+            && MappedSight.sunlightSensitivity(context, creature)) {
+          var penalties = new ArrayList<>(sources.disadvantages());
+          penalties.add("Sunlight Sensitivity");
+          sources = new AdvantageSources(sources.advantages(), penalties);
         }
         if (context.escapeDisadvantage != null && !form.save()) {
           var penalties = new ArrayList<>(sources.disadvantages());

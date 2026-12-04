@@ -512,11 +512,7 @@ public final class MonsterActions {
             || !MonsterTraits.effects(context, source.entry(), "grapple_advantage").isEmpty()
                 && CombatActions.sourced(
                     context.creature(target), "srd-5.1:grappled", source.entry().id());
-    boolean disadvantage =
-        source.entry().state().inSunlight()
-            && !MonsterTraits.effects(context, source.entry(), "sunlight_sensitivity").isEmpty();
-    if (advantage == disadvantage) return RollMode.NORMAL;
-    return advantage ? RollMode.ADVANTAGE : RollMode.DISADVANTAGE;
+    return advantage ? RollMode.ADVANTAGE : RollMode.NORMAL;
   }
 
   /** Martial Advantage once a turn, and Surprise Attack in the first round (RS-MON-020, 021). */
