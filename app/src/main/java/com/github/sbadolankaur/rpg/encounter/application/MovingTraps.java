@@ -116,6 +116,15 @@ final class MovingTraps {
             .filter(item -> item.id().equals(id))
             .findFirst()
             .orElseThrow(() -> CombatSpellcasting.invalid("hazardId", "INCORRECT"));
+    finish(context, trap);
+  }
+
+  static void stopIfRunning(Context context, UUID id) {
+    var trap = context.traps().get(id);
+    if (trap != null && !trap.progress().finished()) finish(context, trap);
+  }
+
+  private static void finish(Context context, Trap trap) {
     var motion = trap.progress();
     context.saveTrap(trap.update(motion.moved(motion.position(), motion.lastTurn(), true)));
     context.dm("TrapEnded", Map.of("hazardId", trap.id(), "position", motion.position()));

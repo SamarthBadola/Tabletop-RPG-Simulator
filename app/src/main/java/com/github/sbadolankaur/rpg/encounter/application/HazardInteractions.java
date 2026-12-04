@@ -78,7 +78,10 @@ public final class HazardInteractions {
       if (!after.equals(before)) outcome = HazardChecks.Outcome.SUCCESS;
     } else if (request.operation() == Operation.RESET) {
       after = before.reset(false);
-      if (!after.equals(before)) outcome = HazardChecks.Outcome.SUCCESS;
+      if (!after.equals(before)) {
+        if (fields.containsKey("move")) MovingTraps.stopIfRunning(context, before.id());
+        outcome = HazardChecks.Outcome.SUCCESS;
+      }
     } else {
       boolean disabling =
           request.operation() == Operation.DISARM || request.operation() == Operation.DISPEL_MAGIC;

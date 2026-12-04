@@ -12209,6 +12209,68 @@ class ApplicationFlowIT {
         .isEqualTo(28);
   }
 
+  @Test
+  void rollingSphereStepAutomaticallyTriggersOnceAndResetClearsTheMovingEntry() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(spherePlacement(bout, scene, map, "10", "10", "11", "10"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "0,5");
+    forceCombatDice(19, 15);
+    submitBout(bout, "/start");
+
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(4);
+    try (var running = restartWithDice(dice, true)) {
+      var moved =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var reply =
+          moved.move(
+              bout.campaign(),
+              bout.id(),
+              bout.dm(),
+              new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+                  commands.newActionId(), combatVersion(bout.id())),
+              new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+                  bout.first(), new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(1, 1)));
+      assertThat(reply.data().path("movement").path("destination").path("column").asInt())
+          .isEqualTo(1);
+    }
+    assertThat(rollingSpherePosition(trap)).isEqualTo(10);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM hazard_trigger_log WHERE hazard_instance_id = ?",
+                Long.class,
+                trap))
+        .isEqualTo(1L);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-checks", bout.id())
+                .param("hazardId", trap.toString())
+                .param("operation", "RESET"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT state FROM hazard_instance WHERE id = ?", String.class, trap))
+        .isEqualTo("DETECTED");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (trap_progress->>'finished')::boolean FROM hazard_instance WHERE id = ?",
+                Boolean.class,
+                trap))
+        .isTrue();
+  }
+
   private int rollingSpherePosition(UUID trap) {
     return jdbcTemplate.queryForObject(
         "SELECT (trap_progress #>> '{position,column}')::int FROM hazard_instance WHERE id = ?",
