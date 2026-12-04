@@ -38,10 +38,8 @@ final class MappedSight {
     this.overrides = overrides;
     metric = MappedEncounters.metric(context);
     centers = MappedEncounters.centers(context);
-    var terrain = context.terrain();
     lighting =
-        SpellLighting.model(
-            context, metric, (column, row) -> MappedEncounters.wall(terrain, column, row), centers);
+        SpellLighting.model(context, metric, context.mapSquareTraits()::blocksSight, centers);
   }
 
   SightState state(Creature viewer, Creature target, GridSpace targetSpace) {

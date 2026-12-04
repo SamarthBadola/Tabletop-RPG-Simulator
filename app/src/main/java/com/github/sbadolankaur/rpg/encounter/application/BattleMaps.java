@@ -5,9 +5,11 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelop
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Grid;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Mark;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Structure;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.grid.CostGrid;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
@@ -27,11 +29,14 @@ public class BattleMaps {
   private final Campaigns campaigns;
   private final CampaignCommands commands;
   private final BattleMapStore maps;
+  private final PlayStore scenes;
 
-  BattleMaps(Campaigns campaigns, CampaignCommands commands, BattleMapStore maps) {
+  BattleMaps(
+      Campaigns campaigns, CampaignCommands commands, BattleMapStore maps, PlayStore scenes) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.maps = maps;
+    this.scenes = scenes;
   }
 
   public record BlankGrid(String name, Integer columns, Integer rows) {
@@ -49,10 +54,21 @@ public class BattleMaps {
     }
   }
 
-  public record Squares(List<Cell> erase, List<Cell> obstacle, List<Cell> difficult) {
+  public record Squares(
+      List<Cell> erase,
+      List<Cell> obstacle,
+      List<Cell> difficult,
+      Cell structureCell,
+      Structure structure,
+      Boolean hidden) {
     public Squares {
-      if (erase.size() + obstacle.size() + difficult.size() > CostGrid.MAX_SIDE * CostGrid.MAX_SIDE)
-        throw invalid("squares", "OUT_OF_RANGE");
+      int structureCount = structureCell == null ? 0 : 1;
+      if (erase.size() + obstacle.size() + difficult.size() + structureCount
+          > CostGrid.MAX_SIDE * CostGrid.MAX_SIDE) throw invalid("squares", "OUT_OF_RANGE");
+      if (structureCell == null && structure != null) throw invalid("structureCell", "REQUIRED");
+      if (structureCell != null && structure == null) throw invalid("structure", "REQUIRED");
+      if (hidden != null && (structure == null || !structure.door()))
+        throw invalid("hidden", "INCORRECT");
       erase = ordered(erase);
       obstacle = ordered(obstacle);
       difficult = ordered(difficult);
@@ -94,7 +110,13 @@ public class BattleMaps {
           check(grid, "erase", squares.erase());
           check(grid, "obstacle", squares.obstacle());
           check(grid, "difficult", squares.difficult());
+          if (squares.structureCell() != null && !grid.contains(squares.structureCell()))
+            throw invalid("structureCell", "OUT_OF_RANGE");
           maps.mark(map, squares.erase(), squares.obstacle(), squares.difficult());
+          if (squares.structure() != null)
+            maps.structure(map, squares.structureCell(), squares.structure(), squares.hidden());
+          maps.bumpVersion(map);
+          scenes.bumpActiveLightVersion(campaign);
           return CampaignCommands.Change.unchanged(clock, Map.of("mapId", map));
         });
   }

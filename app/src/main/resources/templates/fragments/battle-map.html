@@ -35,7 +35,7 @@
              th:attr="data-columns=${grid.columns},data-rows=${grid.rows},data-size=${grid.squareSizePx},data-reach=${mapReach == null ? '' : #strings.listJoin(mapReach.stop, ',')}">
             <canvas class="battle-map__canvas" aria-label="Battle grid. Use the coordinate fields below to select a square."></canvas>
             <span hidden th:each="mark : ${selectedMap.markings}"
-                  th:attr="data-terrain=${mark.terrain},data-column=${mark.cell.column},data-row=${mark.cell.row}"></span>
+                  th:attr="data-terrain=${mark.terrain},data-structure=${mark.structure},data-hidden=${mark.hidden},data-column=${mark.cell.column},data-row=${mark.cell.row}"></span>
             <th:block th:if="${result != null}">
                 <span hidden data-spell-area th:each="cell : ${result.path('areaCells')}"
                       th:attr="data-column=${cell.path('column').asInt()},data-row=${cell.path('row').asInt()}"></span>
@@ -44,6 +44,10 @@
                   th:attr="data-token=${index.count},data-column=${token.position.column},data-row=${token.position.row},data-span=${token.span}"></span>
         </div>
         <p class="t-body-small muted">Coordinates start at 0. Enter the column first, then the row.</p>
+        <ul class="battle-map__tokens" th:if="${selectedMap.markings.?[structure != null].size() > 0}">
+            <li th:each="mark : ${selectedMap.markings.?[structure != null]}"
+                th:text="|${#strings.capitalize(#strings.toLowerCase(#strings.replace(mark.structure.name(), '_', ' ')))} (${mark.cell.column}, ${mark.cell.row})${mark.hidden ? ' · Secret' : ''}|">Structure</li>
+        </ul>
         <ol class="battle-map__tokens" th:if="${mapTokens != null and !mapTokens.isEmpty()}">
             <li th:each="token : ${mapTokens}">
                 <span th:text="|${token.name} (${token.position.column}, ${token.position.row})|">Token</span>
@@ -80,6 +84,26 @@
                 <button class="btn btn--tonal btn--sm" type="submit">Place token</button>
             </form>
         </div>
+        <form th:if="${assigned and reaction == null and (setup or fight.table.phase.name() == 'ACTIVE')}"
+              class="field-group" method="post" th:action="@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}"
+              th:attr="hx-post=@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}" hx-target="#map" hx-swap="outerHTML">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+            <label>Structure square <input name="structureCell" placeholder="column,row" required></label>
+            <label>Structure <select name="structure">
+                <option value="DOOR_CLOSED">Closed door</option>
+                <option value="DOOR_OPEN">Open door</option>
+                <option value="PORTCULLIS">Portcullis</option>
+                <option value="ARROW_SLIT">Arrow slit</option>
+                <option value="LOW_WALL">Low wall</option>
+            </select></label>
+            <label>Door visibility <select name="hidden">
+                <option value="">Keep visibility</option>
+                <option value="true">Secret</option>
+                <option value="false">Revealed</option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Save structure</button>
+        </form>
         <div th:if="${assigned and acting != null and reaction == null and fight.table.phase.name() == 'ACTIVE'}"
              class="battle-map__controls">
             <button class="btn btn--tonal btn--sm" type="button"

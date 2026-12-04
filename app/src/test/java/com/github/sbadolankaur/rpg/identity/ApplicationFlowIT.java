@@ -10270,6 +10270,127 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void doorsAndPortcullisesHaveIndependentSightCoverAndMovement() throws Exception {
+    var bout = combatFixture(false);
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Gate house",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.BRIGHT));
+    String sceneId = scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(
+            action(
+                "/campaigns/" + bout.campaign() + "/scenes/" + sceneId + "/activations",
+                "combat-dm",
+                bout.campaign(),
+                bout.dm()))
+        .andExpect(status().isSeeOther());
+
+    UUID grid = blankGrid(bout);
+    assignBattleMap(bout, grid);
+    String squares = "/campaigns/" + bout.campaign() + "/maps/" + grid + "/squares";
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "1,0")
+                .param("structure", "PORTCULLIS"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("data-structure=\"PORTCULLIS\"")));
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT terrain, blocks_sight, cover FROM map_cell WHERE map_id = ? AND cell_column = 1",
+                grid))
+        .containsEntry("terrain", "OBSTACLE")
+        .containsEntry("blocks_sight", false)
+        .containsEntry("cover", "THREE_QUARTERS");
+
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_CLOSED")
+                .param("hidden", "true"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("data-hidden=\"true\"")));
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign()).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("DOOR_CLOSED"))));
+    mockMvc
+        .perform(
+            post(squares)
+                .with(user("combat-one"))
+                .with(csrf())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_OPEN"))
+        .andExpect(status().isForbidden());
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT terrain, blocks_sight, cover, hidden FROM map_cell WHERE map_id = ? AND cell_column = 2",
+                grid))
+        .containsEntry("terrain", "OBSTACLE")
+        .containsEntry("blocks_sight", true)
+        .containsEntry("cover", "TOTAL")
+        .containsEntry("hidden", true);
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_OPEN"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("data-hidden=\"true\"")));
+    long mapVersion =
+        jdbcTemplate.queryForObject(
+            "SELECT version FROM battle_map WHERE id = ?", Long.class, grid);
+    long lightVersion =
+        jdbcTemplate.queryForObject(
+            "SELECT light_version FROM scene WHERE id = ?", Long.class, UUID.fromString(sceneId));
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_OPEN")
+                .param("hidden", "false"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-structure=\"DOOR_OPEN\"")));
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT terrain, blocks_sight, cover, hidden FROM map_cell WHERE map_id = ? AND cell_column = 2",
+                grid))
+        .containsEntry("terrain", "CLEAR")
+        .containsEntry("blocks_sight", false)
+        .containsEntry("cover", "NONE")
+        .containsEntry("hidden", false);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT version FROM battle_map WHERE id = ?", Long.class, grid))
+        .isEqualTo(mapVersion + 1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT light_version FROM scene WHERE id = ?",
+                Long.class,
+                UUID.fromString(sceneId)))
+        .isEqualTo(lightVersion + 1);
+  }
+
+  @Test
   void dmCreatesBlankMapAndMovesAroundAMarkedWall() throws Exception {
     var bout = combatFixture(false);
     String maps = "/campaigns/" + bout.campaign() + "/maps";

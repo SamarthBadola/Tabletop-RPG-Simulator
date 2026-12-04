@@ -5,6 +5,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.BattleMaps;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Structure;
 import com.github.sbadolankaur.rpg.encounter.web.EncounterController.Fields;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
@@ -76,7 +77,12 @@ class BattleMapController {
             form.envelope(),
             mapId,
             new BattleMaps.Squares(
-                cells(values, "erase"), cells(values, "obstacle"), cells(values, "difficult")));
+                cells(values, "erase"),
+                cells(values, "obstacle"),
+                cells(values, "difficult"),
+                optionalCell(form, "structureCell"),
+                structure(form),
+                hidden(form)));
     return fragment(campaign, actor, mapId, form.spellChoiceId("encounterId"), model, reply);
   }
 
@@ -116,6 +122,32 @@ class BattleMapController {
     String row = form.optional(field + "[row]");
     if (column == null && row == null) throw invalid(field, "REQUIRED");
     return parseCell(column + "," + row, field);
+  }
+
+  private static Cell optionalCell(Fields form, String field) {
+    if (form.optional(field) == null
+        && form.optional(field + "[column]") == null
+        && form.optional(field + "[row]") == null) return null;
+    return cell(form, field);
+  }
+
+  private static Structure structure(Fields form) {
+    String value = form.optional("structure");
+    if (value == null) return null;
+    try {
+      return Structure.valueOf(value);
+    } catch (IllegalArgumentException malformed) {
+      throw invalid("structure", "INCORRECT");
+    }
+  }
+
+  private static Boolean hidden(Fields form) {
+    return switch (form.optional("hidden")) {
+      case null -> null;
+      case "true" -> true;
+      case "false" -> false;
+      default -> throw invalid("hidden", "INCORRECT");
+    };
   }
 
   private static List<Cell> cells(MultiValueMap<String, String> values, String field) {

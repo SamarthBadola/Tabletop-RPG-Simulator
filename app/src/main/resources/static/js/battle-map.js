@@ -24,7 +24,8 @@
     });
     board.querySelectorAll("[data-terrain]").forEach(square => {
       fillCell(square.dataset.column, square.dataset.row,
-        square.dataset.terrain === "OBSTACLE" ? "#344843" : "#cec192");
+        square.dataset.structure === "DOOR_OPEN" ? "#afcfbf" : square.dataset.structure === "DOOR_CLOSED" ? "#765a46" :
+          square.dataset.terrain === "OBSTACLE" ? "#344843" : "#cec192");
     });
     context.strokeStyle = "#667d77";
     context.beginPath();

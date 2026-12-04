@@ -1254,12 +1254,17 @@ public class EncounterCommands {
     private final SettingsView effective;
     final ContentSet content;
     final EncounterGeometry geometry;
-    private com.github.sbadolankaur.rpg.engine.grid.CostGrid terrain;
+    private BattleMapStore.SquareTraits mapSquareTraits;
+
+    BattleMapStore.SquareTraits mapSquareTraits() {
+      if (mapSquareTraits == null)
+        mapSquareTraits =
+            maps.squareTraits(maps.ready(table.campaign(), table.mapId()).orElseThrow());
+      return mapSquareTraits;
+    }
 
     com.github.sbadolankaur.rpg.engine.grid.CostGrid terrain() {
-      if (terrain == null)
-        terrain = maps.terrain(maps.ready(table.campaign(), table.mapId()).orElseThrow());
-      return terrain;
+      return mapSquareTraits().movement();
     }
 
     final Map<UUID, Entry> entries = new LinkedHashMap<>();

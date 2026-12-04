@@ -433,8 +433,7 @@ public class MappedEncounters {
   }
 
   static CoverCalculator.CellCover terrainCover(Context context) {
-    var terrain = context.terrain();
-    return (x, y) -> wall(terrain, x, y) ? Cover.TOTAL : Cover.NONE;
+    return context.mapSquareTraits()::cover;
   }
 
   static Cover cover(Context context, Creature source, Creature target) {
@@ -457,13 +456,8 @@ public class MappedEncounters {
   }
 
   private static boolean visible(Context context, GridSpace source, GridSpace target) {
-    var terrain = context.terrain();
-    return LineOfSight.exists(source, target, (x, y) -> wall(terrain, x, y), centers(context));
-  }
-
-  static boolean wall(com.github.sbadolankaur.rpg.engine.grid.CostGrid terrain, int x, int y) {
-    var cell = new Cell(x, y);
-    return terrain.contains(cell) && terrain.multiplier(cell) == 0;
+    return LineOfSight.exists(
+        source, target, context.mapSquareTraits()::blocksSight, centers(context));
   }
 
   static boolean centers(Context context) {

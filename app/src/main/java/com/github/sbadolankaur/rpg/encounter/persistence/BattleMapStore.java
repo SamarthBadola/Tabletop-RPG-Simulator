@@ -1,9 +1,12 @@
 package com.github.sbadolankaur.rpg.encounter.persistence;
 
+import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.grid.CostGrid;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,10 +39,51 @@ public class BattleMapStore {
 
   public enum Terrain {
     OBSTACLE,
-    DIFFICULT
+    DIFFICULT,
+    CLEAR
   }
 
-  public record Mark(Cell cell, Terrain terrain) {}
+  public enum Structure {
+    PORTCULLIS(Terrain.OBSTACLE, false, Cover.THREE_QUARTERS),
+    ARROW_SLIT(Terrain.OBSTACLE, false, Cover.THREE_QUARTERS),
+    LOW_WALL(Terrain.DIFFICULT, false, Cover.HALF),
+    DOOR_CLOSED(Terrain.OBSTACLE, true, Cover.TOTAL),
+    DOOR_OPEN(Terrain.CLEAR, false, Cover.NONE);
+
+    private final Terrain terrain;
+    private final boolean blocksSight;
+    private final Cover cover;
+
+    Structure(Terrain terrain, boolean blocksSight, Cover cover) {
+      this.terrain = terrain;
+      this.blocksSight = blocksSight;
+      this.cover = cover;
+    }
+
+    public boolean door() {
+      return this == DOOR_CLOSED || this == DOOR_OPEN;
+    }
+  }
+
+  public record Mark(
+      Cell cell,
+      Terrain terrain,
+      boolean blocksSight,
+      Cover cover,
+      Structure structure,
+      boolean hidden) {}
+
+  public record SquareTraits(CostGrid movement, Map<Cell, Mark> markings) {
+    public boolean blocksSight(int column, int row) {
+      var mark = markings.get(new Cell(column, row));
+      return mark != null && mark.blocksSight();
+    }
+
+    public Cover cover(int column, int row) {
+      var mark = markings.get(new Cell(column, row));
+      return mark == null ? Cover.NONE : mark.cover();
+    }
+  }
 
   public List<Grid> list(UUID campaign) {
     return jdbc.sql(
@@ -87,26 +131,43 @@ public class BattleMapStore {
   public List<Mark> markings(UUID id) {
     return jdbc.sql(
             """
-        SELECT cell_column, cell_row, terrain FROM map_cell
-        WHERE map_id = ? AND confirmed ORDER BY cell_row, cell_column
+        SELECT cell_column, cell_row, terrain, structure, hidden,
+               coalesce(blocks_sight, terrain = 'OBSTACLE') AS blocks_sight,
+               coalesce(cover, CASE WHEN terrain = 'OBSTACLE' THEN 'TOTAL' ELSE 'NONE' END) AS cover
+        FROM map_cell WHERE map_id = ? AND confirmed ORDER BY cell_row, cell_column
         """)
         .param(id)
         .query(
-            (row, index) ->
-                new Mark(new Cell(row.getInt(1), row.getInt(2)), Terrain.valueOf(row.getString(3))))
+            (row, index) -> {
+              String structure = row.getString("structure");
+              return new Mark(
+                  new Cell(row.getInt(1), row.getInt(2)),
+                  Terrain.valueOf(row.getString("terrain")),
+                  row.getBoolean("blocks_sight"),
+                  Cover.valueOf(row.getString("cover")),
+                  structure == null ? null : Structure.valueOf(structure),
+                  row.getBoolean("hidden"));
+            })
         .list();
   }
 
-  public CostGrid terrain(Grid grid) {
-    return terrain(grid, markings(grid.id()));
+  public SquareTraits squareTraits(Grid grid) {
+    var marks = markings(grid.id());
+    var index = new HashMap<Cell, Mark>();
+    for (var mark : marks) index.put(mark.cell(), mark);
+    return new SquareTraits(terrain(grid, marks), Map.copyOf(index));
   }
 
-  public static CostGrid terrain(Grid grid, List<Mark> marks) {
+  private static CostGrid terrain(Grid grid, List<Mark> marks) {
     var data = new char[grid.rows()][grid.columns()];
     for (char[] row : data) java.util.Arrays.fill(row, '1');
     for (var mark : marks) {
       data[mark.cell().row()][mark.cell().column()] =
-          mark.terrain() == Terrain.OBSTACLE ? '0' : '2';
+          switch (mark.terrain()) {
+            case OBSTACLE -> '0';
+            case DIFFICULT -> '2';
+            case CLEAR -> '1';
+          };
     }
     var rows = new ArrayList<String>(data.length);
     for (char[] row : data) rows.add(new String(row));
@@ -125,6 +186,34 @@ public class BattleMapStore {
           .update();
     set(id, obstacles, Terrain.OBSTACLE);
     set(id, difficult, Terrain.DIFFICULT);
+  }
+
+  public void structure(UUID id, Cell cell, Structure structure, Boolean hidden) {
+    jdbc.sql(
+            """
+          INSERT INTO map_cell
+              (map_id, cell_column, cell_row, terrain, confirmed, structure, blocks_sight, cover, hidden)
+          VALUES (?, ?, ?, ?, true, ?, ?, ?, coalesce(?::boolean, false))
+          ON CONFLICT (map_id, cell_row, cell_column) DO UPDATE SET
+              terrain = EXCLUDED.terrain, confirmed = true, structure = EXCLUDED.structure,
+              blocks_sight = EXCLUDED.blocks_sight, cover = EXCLUDED.cover,
+              hidden = EXCLUDED.structure IN ('DOOR_OPEN', 'DOOR_CLOSED')
+                  AND coalesce(?::boolean, map_cell.hidden)
+          """)
+        .params(
+            id,
+            cell.column(),
+            cell.row(),
+            structure.terrain.name(),
+            structure.name(),
+            structure.blocksSight,
+            structure.cover.name(),
+            hidden,
+            hidden)
+        .update();
+  }
+
+  public void bumpVersion(UUID id) {
     jdbc.sql("UPDATE battle_map SET version = version + 1 WHERE id = ?").param(id).update();
     jdbc.sql("UPDATE encounter SET version = version + 1 WHERE map_id = ? AND state <> 'FINISHED'")
         .param(id)
@@ -139,7 +228,8 @@ public class BattleMapStore {
           SELECT ?, square."column", square."row", ?, true
           FROM jsonb_to_recordset(?::jsonb) AS square("column" integer, "row" integer)
           ON CONFLICT (map_id, cell_row, cell_column)
-          DO UPDATE SET terrain = EXCLUDED.terrain, confirmed = true
+          DO UPDATE SET terrain = EXCLUDED.terrain, confirmed = true, structure = NULL,
+                        blocks_sight = NULL, cover = NULL, hidden = false
           """)
         .params(id, terrain.name(), json.writeValueAsString(cells))
         .update();

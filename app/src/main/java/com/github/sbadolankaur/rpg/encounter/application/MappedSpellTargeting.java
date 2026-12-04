@@ -165,8 +165,8 @@ final class MappedSpellTargeting {
       for (int column = 0; column < terrain.width(); column++) {
         if (!shape.contains(new Square(column, row), coverage)) continue;
         var cell = new Cell(column, row);
-        if (terrain.multiplier(cell) != 0 && CoverCalculator.lineOfEffect(origin, cell, walls))
-          result.add(cell);
+        if (walls.cover(column, row) != Cover.TOTAL
+            && CoverCalculator.lineOfEffect(origin, cell, walls)) result.add(cell);
       }
     }
     return result;

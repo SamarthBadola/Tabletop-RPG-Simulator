@@ -9,7 +9,6 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Conte
 import com.github.sbadolankaur.rpg.encounter.persistence.SpellLightStore.Effect;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.grid.AreaShape;
-import com.github.sbadolankaur.rpg.engine.grid.CostGrid;
 import com.github.sbadolankaur.rpg.engine.grid.DistanceMetric;
 import com.github.sbadolankaur.rpg.engine.grid.GridSpace;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice;
@@ -103,8 +102,7 @@ final class SpellLighting {
     for (var zone : locations(context)) {
       if (zone.effect().darkFeet() == 0) emitters.add(zone.emitter());
       else
-        for (var cell : darkness(context.terrain(), zone))
-          flags.put(cell, Set.of(ZoneFlag.MAGICAL_DARKNESS));
+        for (var cell : darkness(context, zone)) flags.put(cell, Set.of(ZoneFlag.MAGICAL_DARKNESS));
     }
     return new SourcesAndZonesLight(
         metric, wall, centers, AreaShape.Coverage.HALF_ALL, emitters, flags);
@@ -126,12 +124,11 @@ final class SpellLighting {
         boolean endsDark = dispels(light.effect(), dark.effect());
         boolean endsLight = dispels(dark.effect(), light.effect());
         if ((!endsDark && !endsLight) || !couldOverlap(dark, light)) continue;
-        if (area == null) area = darkness(context.terrain(), dark);
-        var terrain = context.terrain();
+        if (area == null) area = darkness(context, dark);
         var bright =
             new SourcesAndZonesLight(
                 MappedEncounters.metric(context),
-                (x, y) -> MappedEncounters.wall(terrain, x, y),
+                context.mapSquareTraits()::blocksSight,
                 MappedEncounters.centers(context),
                 AreaShape.Coverage.HALF_ALL,
                 List.of(light.emitter()),
@@ -206,20 +203,20 @@ final class SpellLighting {
     return result;
   }
 
-  private static Set<Cell> darkness(CostGrid terrain, Location zone) {
+  private static Set<Cell> darkness(Context context, Location zone) {
     var origin = zone.origin();
     var reached = new HashSet<Cell>();
     var queue = new ArrayDeque<Cell>();
     for (int y = (origin.y() - 1) >> 1; y <= origin.y() >> 1; y++) {
       for (int x = (origin.x() - 1) >> 1; x <= origin.x() >> 1; x++) {
-        addCell(terrain, zone, new Cell(x, y), reached, queue);
+        addCell(context, zone, new Cell(x, y), reached, queue);
       }
     }
     while (!queue.isEmpty()) {
       var cell = queue.removeFirst();
       for (var neighbor : NEIGHBORS)
         addCell(
-            terrain,
+            context,
             zone,
             new Cell(cell.column() + neighbor.column(), cell.row() + neighbor.row()),
             reached,
@@ -229,9 +226,9 @@ final class SpellLighting {
   }
 
   private static void addCell(
-      CostGrid terrain, Location zone, Cell cell, Set<Cell> reached, ArrayDeque<Cell> queue) {
-    if (terrain.contains(cell)
-        && terrain.multiplier(cell) != 0
+      Context context, Location zone, Cell cell, Set<Cell> reached, ArrayDeque<Cell> queue) {
+    if (context.terrain().contains(cell)
+        && !context.mapSquareTraits().blocksSight(cell.column(), cell.row())
         && inside(
             zone.origin(), 2 * cell.column() + 1, 2 * cell.row() + 1, zone.effect().darkFeet())
         && reached.add(cell)) queue.addLast(cell);
