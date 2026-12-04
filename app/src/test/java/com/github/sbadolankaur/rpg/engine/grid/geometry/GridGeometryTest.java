@@ -56,6 +56,9 @@ class GridGeometryTest {
         .isEqualTo(Cover.HALF);
     assertThat(CoverCalculator.between(attacker, target, pillar, List.of(), true))
         .isEqualTo(Cover.TOTAL);
+    assertThat(CoverCalculator.assess(attacker, target, pillar, List.of(), false))
+        .isEqualTo(
+            new CoverCalculator.Assessment(Cover.HALF, CoverCalculator.Source.SOLID_TERRAIN));
   }
 
   @Test
@@ -74,6 +77,9 @@ class GridGeometryTest {
                 standingBetween,
                 false))
         .isEqualTo(Cover.THREE_QUARTERS);
+    assertThat(
+            CoverCalculator.assess(attacker, target, (x, y) -> Cover.NONE, standingBetween, false))
+        .isEqualTo(new CoverCalculator.Assessment(Cover.HALF, CoverCalculator.Source.CREATURE));
     assertThat(
             CoverCalculator.between(
                 attacker, target, (x, y) -> Cover.NONE, List.of(space(0, 1)), false))

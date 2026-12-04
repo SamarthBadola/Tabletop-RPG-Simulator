@@ -806,6 +806,7 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
+    Cover cover = form.choice("cover", Cover.class, null);
     var result =
         combat.attack(
             campaign,
@@ -817,7 +818,7 @@ class EncounterController {
                 form.uuid("targetId"),
                 form.optional("attackKey"),
                 form.number("distanceFeet", 5),
-                form.choice("cover", Cover.class, Cover.NONE),
+                cover == null ? Cover.NONE : cover,
                 form.choice("rollMode", RollMode.class, RollMode.NORMAL),
                 form.flag("knockOut"),
                 form.flag("attackerObscured"),
@@ -828,7 +829,8 @@ class EncounterController {
                 form.ids("protectingAllyIds"),
                 form.integer("smiteSlotLevel"),
                 form.optionalFlag("enemyNearTarget"),
-                form.hasteAction()));
+                form.hasteAction(),
+                cover == Cover.NONE ? Boolean.TRUE : null));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 

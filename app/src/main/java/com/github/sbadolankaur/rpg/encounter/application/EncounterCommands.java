@@ -2560,7 +2560,19 @@ public class EncounterCommands {
     }
 
     void dice(String purpose, UUID creature, RollResult roll) {
+      dice(purpose, creature, roll, null);
+    }
+
+    void dice(
+        String purpose,
+        UUID creature,
+        RollResult roll,
+        com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Assessment cover) {
       var data = json.<tools.jackson.databind.node.ObjectNode>valueToTree(roll);
+      if (cover != null) {
+        data.put("cover", cover.degree().name());
+        data.put("coverSource", cover.source().name());
+      }
       for (int i = 0; i < roll.terms().size(); i++) {
         var term = roll.terms().get(i);
         if (term.criticalNotApplied()) {

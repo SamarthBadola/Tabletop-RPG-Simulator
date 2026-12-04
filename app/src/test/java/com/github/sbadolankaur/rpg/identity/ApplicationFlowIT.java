@@ -10718,6 +10718,91 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void mappedAttackReportsComputedCoverAndHonorsOverridesInBothDirections() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    String squares = "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares";
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "1,0")
+                .param("structure", "LOW_WALL"))
+        .andExpect(status().isOk());
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:shortbow', 1, 'BOTH_HANDS')",
+        UUID.randomUUID(),
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:arrows', 3, NULL)",
+        UUID.randomUUID(),
+        bout.left());
+    forceCombatDice(19, 12, 1, 1, 1);
+    submitBout(bout, "/start");
+
+    var automatic =
+        result(mockMvc.perform(mappedBowAttack(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(automatic.path("cover").asString()).isEqualTo("HALF");
+    assertThat(automatic.path("coverSource").asString()).isEqualTo("PARTIAL_TERRAIN");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var lower =
+        result(
+            mockMvc
+                .perform(mappedBowAttack(bout).param("cover", "NONE"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(lower.path("cover").asString()).isEqualTo("NONE");
+    assertThat(lower.path("coverSource").asString()).isEqualTo("DM_OVERRIDE");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var raise =
+        result(
+            mockMvc
+                .perform(mappedBowAttack(bout).param("cover", "THREE_QUARTERS"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(raise.path("cover").asString()).isEqualTo("THREE_QUARTERS");
+    assertThat(raise.path("coverSource").asString()).isEqualTo("DM_OVERRIDE");
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload #>> '{roll,coverSource}' FROM combat_event
+        WHERE encounter_id = ? AND type = 'DiceRolled' AND payload ->> 'purpose' = 'Attack'
+        ORDER BY round
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("PARTIAL_TERRAIN", "DM_OVERRIDE", "DM_OVERRIDE");
+    assertThat(
+            encounters
+                .visibleEvents(
+                    bout.campaign(),
+                    bout.id(),
+                    jdbcTemplate.queryForObject(
+                        "SELECT id FROM app_user WHERE username = 'combat-two'", UUID.class))
+                .stream()
+                .map(Object::toString))
+        .anyMatch(event -> event.contains("Half cover from terrain"))
+        .anyMatch(event -> event.contains("DM ruled no cover"));
+  }
+
+  private MockHttpServletRequestBuilder mappedBowAttack(CombatFixture bout) {
+    return combatStrike(
+        bout.url(),
+        commands.newActionId(),
+        combatVersion(bout.id()),
+        bout.first(),
+        bout.second(),
+        "srd-5.1:shortbow");
+  }
+
+  @Test
   void automaticMappedSightUsesTheMoversLightAndTheReactorsSenses() throws Exception {
     var bout = combatFixture(false);
     var scene =

@@ -22,6 +22,8 @@ import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.dice.CriticalDiceMode;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Assessment;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Source;
 import com.github.sbadolankaur.rpg.engine.hazard.UnderwaterCombat;
 import com.github.sbadolankaur.rpg.engine.hazard.UnderwaterCombat.Effect;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
@@ -97,16 +99,18 @@ public class CombatActions {
       CombatRoster.AttackOption weapon,
       boolean opportunity,
       com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item consumable) {
+    var cover =
+        new Assessment(
+            request.cover(), request.coverOverridden() ? Source.DM_OVERRIDE : Source.NONE);
     if (context.geometry == EncounterGeometry.MAPPED) {
       var defender = target(context, request.target());
       int distance = MappedEncounters.distance(context, attacker, defender);
-      Cover cover =
-          request.cover() == Cover.NONE
-              ? MappedEncounters.cover(context, attacker, defender)
-              : request.cover();
-      request = request.geometry(distance, cover);
+      if (!request.coverOverridden())
+        cover = MappedEncounters.assessCover(context, attacker, defender);
+      request = request.geometry(distance, cover.degree());
     }
-    return resolveAttackAtDistance(context, request, attacker, weapon, opportunity, consumable);
+    return resolveAttackAtDistance(
+        context, request, attacker, weapon, opportunity, consumable, cover);
   }
 
   private static boolean resolveAttackAtDistance(
@@ -115,7 +119,8 @@ public class CombatActions {
       Creature attacker,
       CombatRoster.AttackOption weapon,
       boolean opportunity,
-      com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item consumable) {
+      com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item consumable,
+      Assessment cover) {
     var target = target(context, request.target());
     context.geometry.validateEnemyNearTarget(
         request.enemyNearTarget(), attacker.features().contains(RogueFeatures.SNEAK_ATTACK));
@@ -305,7 +310,7 @@ public class CombatActions {
     if (automaticMiss) {
       var current = context.creature(request.actor());
       revealAttack(context, current);
-      prepareAttackResult(context, request, false, false);
+      prepareAttackResult(context, request, false, false, cover.source());
       context.result("missReason", "UNDERWATER_RANGE");
       context.dm(
           "UnderwaterRangeMiss",
@@ -316,7 +321,7 @@ public class CombatActions {
               request.distance(),
               "normalRangeFeet",
               weapon.normalRange()));
-      recordAttack(context, request, weapon, false, false);
+      recordAttack(context, request, weapon, false, false, cover);
       return false;
     }
     var attack =
@@ -334,7 +339,7 @@ public class CombatActions {
             attack.target(),
             weapon.criticalOn(),
             CombatConditions.automaticCritical(target.conditions(), request.distance()));
-    context.dice("Attack", request.actor(), attack.roll());
+    context.dice("Attack", request.actor(), attack.roll(), cover);
     SpellConditions.endOnAttackRoll(context, request.actor());
     if (attacker.vitals().inspiration() != null) {
       boolean criticalOnHit =
@@ -378,7 +383,7 @@ public class CombatActions {
         attack.hit()
             && SpellReactions.defendHit(
                 context, request.target(), attack, request.actor(), weapon.criticalOn());
-    prepareAttackResult(context, request, hit, attack.critical());
+    prepareAttackResult(context, request, hit, attack.critical(), cover.source());
     if (hit && equipment.net()) {
       if (!List.of("huge", "gargantuan").contains(target.size())
           && !target.conditions().contains("srd-5.1:formless")) {
@@ -558,7 +563,7 @@ public class CombatActions {
               "itemKey",
               shot.key()));
     }
-    recordAttack(context, request, weapon, hit, attack.critical());
+    recordAttack(context, request, weapon, hit, attack.critical(), cover);
     return hit;
   }
 
@@ -579,10 +584,11 @@ public class CombatActions {
   }
 
   private static void prepareAttackResult(
-      Context context, Attack request, boolean hit, boolean critical) {
+      Context context, Attack request, boolean hit, boolean critical, Source coverSource) {
     context.result("actorId", request.actor());
     context.result("action", "attack");
     context.result("cover", request.cover());
+    context.result("coverSource", coverSource);
     context.result("outcome", hit ? (critical ? "critical-hit" : "hit") : "miss");
     context.result("hit", hit);
   }
@@ -592,11 +598,12 @@ public class CombatActions {
       Attack request,
       CombatRoster.AttackOption weapon,
       boolean hit,
-      boolean critical) {
+      boolean critical,
+      Assessment cover) {
     SpellConditions.endOnCast(context, request.actor());
     showCover(
         context,
-        request.cover(),
+        cover,
         context.creature(request.actor()).owner(),
         context.creature(request.target()).owner());
     context.dm(
@@ -608,6 +615,8 @@ public class CombatActions {
             request.target(),
             "cover",
             request.cover(),
+            "coverSource",
+            cover.source(),
             "weapon",
             weapon.key(),
             "hit",
@@ -617,11 +626,23 @@ public class CombatActions {
   }
 
   static void showCover(Context context, Cover cover, UUID first, UUID second) {
+    showCover(context, new Assessment(cover, Source.NONE), first, second);
+  }
+
+  private static void showCover(Context context, Assessment cover, UUID first, UUID second) {
+    String degree =
+        switch (cover.degree()) {
+          case NONE -> "No cover";
+          case HALF -> "Half cover";
+          case THREE_QUARTERS -> "Three-quarters cover";
+          case TOTAL -> "Total cover";
+        };
     String line =
-        switch (cover) {
-          case HALF -> "Half cover applied to the roll.";
-          case THREE_QUARTERS -> "Three-quarters cover applied to the roll.";
-          default -> null;
+        switch (cover.source()) {
+          case DM_OVERRIDE -> "DM ruled " + degree.toLowerCase(java.util.Locale.ROOT) + ".";
+          case CREATURE -> degree + " from an intervening creature.";
+          case SOLID_TERRAIN, PARTIAL_TERRAIN -> degree + " from terrain.";
+          case NONE -> cover.degree() == Cover.NONE ? null : degree + " applied to the roll.";
         };
     if (line == null) return;
     if (first != null) context.tell("CoverApplied", first, line);
@@ -1884,7 +1905,49 @@ public class CombatActions {
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> protectingAllyIds,
       @JsonInclude(JsonInclude.Include.NON_NULL) Integer smiteSlotLevel,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean enemyNearTarget,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean clearCover) {
+    public Attack(
+        UUID actor,
+        UUID target,
+        String key,
+        int distance,
+        Cover cover,
+        RollMode mode,
+        boolean knockOut,
+        boolean attackerObscured,
+        boolean targetObscured,
+        boolean nearbyHostile,
+        boolean fearSourceVisible,
+        boolean targetAbsent,
+        List<UUID> protectingAllyIds,
+        Integer smiteSlotLevel,
+        Boolean enemyNearTarget,
+        Boolean hasteAction) {
+      this(
+          actor,
+          target,
+          key,
+          distance,
+          cover,
+          mode,
+          knockOut,
+          attackerObscured,
+          targetObscured,
+          nearbyHostile,
+          fearSourceVisible,
+          targetAbsent,
+          protectingAllyIds,
+          smiteSlotLevel,
+          enemyNearTarget,
+          hasteAction,
+          null);
+    }
+
+    boolean coverOverridden() {
+      return cover != Cover.NONE || Boolean.TRUE.equals(clearCover);
+    }
+
     Attack geometry(int distance, Cover cover) {
       return new Attack(
           actor,
@@ -1902,7 +1965,8 @@ public class CombatActions {
           protectingAllyIds,
           smiteSlotLevel,
           enemyNearTarget,
-          hasteAction);
+          hasteAction,
+          clearCover);
     }
 
     public Attack {

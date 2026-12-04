@@ -507,6 +507,10 @@ public class MappedEncounters {
   }
 
   static Cover cover(Context context, Creature source, Creature target) {
+    return assessCover(context, source, target).degree();
+  }
+
+  static CoverCalculator.Assessment assessCover(Context context, Creature source, Creature target) {
     var occupants =
         context.entries.values().stream()
             .filter(
@@ -517,7 +521,7 @@ public class MappedEncounters {
                         && !entry.id().equals(target.entry().id()))
             .map(entry -> space(context.creature(entry.id()), entry.position()))
             .toList();
-    return CoverCalculator.between(
+    return CoverCalculator.assess(
         space(source, source.entry().position()),
         space(target, target.entry().position()),
         terrainCover(context),

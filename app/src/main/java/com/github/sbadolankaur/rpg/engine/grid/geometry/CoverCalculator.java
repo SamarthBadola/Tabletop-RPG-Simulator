@@ -16,7 +16,26 @@ public final class CoverCalculator {
     Cover cover(int column, int row);
   }
 
+  public enum Source {
+    NONE,
+    SOLID_TERRAIN,
+    PARTIAL_TERRAIN,
+    CREATURE,
+    DM_OVERRIDE
+  }
+
+  public record Assessment(Cover degree, Source source) {}
+
   public static Cover between(
+      GridSpace attacker,
+      GridSpace target,
+      CellCover cover,
+      Collection<GridSpace> others,
+      boolean centers) {
+    return assess(attacker, target, cover, others, centers).degree();
+  }
+
+  public static Assessment assess(
       GridSpace attacker,
       GridSpace target,
       CellCover cover,
@@ -29,7 +48,7 @@ public final class CoverCalculator {
 
   public static Cover fromOrigin(
       Point origin, GridSpace target, CellCover cover, Collection<GridSpace> others) {
-    return calculate(List.of(origin), origin, null, target, cover, others, false);
+    return calculate(List.of(origin), origin, null, target, cover, others, false).degree();
   }
 
   public static boolean lineOfEffect(Point origin, Cell target, CellCover cover) {
@@ -39,7 +58,7 @@ public final class CoverCalculator {
         .anyMatch(end -> !Lattice.blocked(origin, end, blockers));
   }
 
-  private static Cover calculate(
+  private static Assessment calculate(
       List<Point> origins,
       Point center,
       GridSpace attacker,
@@ -53,19 +72,22 @@ public final class CoverCalculator {
         centers
             ? (Lattice.blocked(center, end, walls) ? Cover.TOTAL : Cover.NONE)
             : solidCover(origins, target, walls);
-    if (solid == Cover.TOTAL) return solid;
+    if (solid == Cover.TOTAL) return new Assessment(solid, Source.SOLID_TERRAIN);
 
     for (Cover degree : List.of(Cover.THREE_QUARTERS, Cover.HALF)) {
-      if (solid.ordinal() >= degree.ordinal()) return solid;
+      if (solid.ordinal() >= degree.ordinal()) return new Assessment(solid, Source.SOLID_TERRAIN);
       var partial = Lattice.except((x, y) -> cover.cover(x, y) == degree, attacker, target);
-      if (Lattice.crossesInterior(center, end, partial)) return degree;
+      if (Lattice.crossesInterior(center, end, partial))
+        return new Assessment(degree, Source.PARTIAL_TERRAIN);
     }
     var occupied =
         Lattice.except(
             (x, y) -> others.stream().anyMatch(space -> space.contains(new Cell(x, y))),
             attacker,
             target);
-    return Lattice.crossesInterior(center, end, occupied) ? Cover.HALF : solid;
+    return Lattice.crossesInterior(center, end, occupied)
+        ? new Assessment(Cover.HALF, Source.CREATURE)
+        : new Assessment(Cover.NONE, Source.NONE);
   }
 
   private static Cover solidCover(List<Point> starts, GridSpace target, Lattice.Cells walls) {
