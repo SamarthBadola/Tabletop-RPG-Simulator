@@ -525,13 +525,13 @@ public class Encounters {
             id,
             com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources.RollKind.INITIATIVE,
             com.github.sbadolankaur.rpg.engine.kernel.Ability.DEX);
-    if (!penalties.isEmpty())
+    var creature = context.creature(id);
+    if (!penalties.isEmpty() || MappedSight.fearSourceInLine(context, creature, false))
       mode = mode == RollMode.ADVANTAGE ? RollMode.NORMAL : RollMode.DISADVANTAGE;
     var roll = CombatRolls.d20("Initiative modifier", modifier, mode, context.random());
     context.dice("Initiative", id, roll);
     context.recharge(
-        context.creature(id),
-        com.github.sbadolankaur.rpg.engine.rest.RestResolver.Trigger.ROLL_INITIATIVE);
+        creature, com.github.sbadolankaur.rpg.engine.rest.RestResolver.Trigger.ROLL_INITIATIVE);
     return roll.total();
   }
 

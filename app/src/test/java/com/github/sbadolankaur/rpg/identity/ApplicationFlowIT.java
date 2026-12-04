@@ -10803,6 +10803,88 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void mappedFearUsesLineOfSightEvenInDarknessAndStopsWhenADoorBlocksIt() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    jdbcTemplate.update(
+        "UPDATE scene SET ambient_light = 'DARK' WHERE campaign_id = ? AND active",
+        bout.campaign());
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    String squares = "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares";
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("obstacle", "2,0", "2,2"))
+        .andExpect(status().isOk());
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "4,1");
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:shortbow', 1, 'BOTH_HANDS')",
+        UUID.randomUUID(),
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:arrows', 1, NULL)",
+        UUID.randomUUID(),
+        bout.left());
+    forceCombatDice(19, 12, 17, 4, 16, 1, 15);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            conditionCorrection(
+                bout, bout.first(), "srd-5.1:frightened", bout.second(), "add-condition"))
+        .andExpect(status().isSeeOther());
+
+    var open =
+        result(mockMvc.perform(mappedFearCheck(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(open.path("outcomes").get(0).path("roll").path("mode").asString())
+        .isEqualTo("DISADVANTAGE");
+    assertThat(open.path("outcomes").get(0).path("roll").path("naturalD20").asInt()).isEqualTo(4);
+    var attack =
+        result(mockMvc.perform(mappedBowAttack(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(attack.path("rolls").get(0).path("mode").asString()).isEqualTo("DISADVANTAGE");
+    assertThat(attack.path("rolls").get(0).path("naturalD20").asInt()).isOne();
+
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,1")
+                .param("structure", "DOOR_CLOSED"))
+        .andExpect(status().isOk());
+    var blocked =
+        result(
+            mockMvc
+                .perform(mappedFearCheck(bout).param("fearSourceVisible", "true"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(blocked.path("outcomes").get(0).path("roll").path("mode").asString())
+        .isEqualTo("NORMAL");
+    assertThat(blocked.path("outcomes").get(0).path("roll").path("naturalD20").asInt())
+        .isEqualTo(15);
+
+    mockMvc
+        .perform(mappedMove(bout, "1,1").accept("application/problem+json"))
+        .andExpect(jsonPath("$.code").value("INVALID_PATH"));
+    assertThat(tokenPosition(bout.first())).containsExactly(0, 1);
+    mockMvc.perform(mappedMove(bout, "0,6")).andExpect(status().isOk());
+    assertThat(tokenPosition(bout.first())).containsExactly(0, 6);
+  }
+
+  private MockHttpServletRequestBuilder mappedFearCheck(CombatFixture bout) {
+    return combatAction(bout.url() + "/ability-checks", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", bout.first().toString())
+        .param("subjectIds", bout.first().toString())
+        .param("ability", "strength")
+        .param("skillKey", "athletics");
+  }
+
+  @Test
   void automaticMappedSightUsesTheMoversLightAndTheReactorsSenses() throws Exception {
     var bout = combatFixture(false);
     var scene =

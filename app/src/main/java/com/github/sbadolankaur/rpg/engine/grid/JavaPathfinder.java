@@ -35,7 +35,29 @@ public final class JavaPathfinder {
       int parity,
       int budget,
       Set<Cell> noStop,
-      CostGrid cornerTerrain) {
+      CostGrid cornerTerrain,
+      StepRule stepRule) {
+    public Query(
+        CostGrid grid,
+        Cell start,
+        DistanceMetric metric,
+        boolean allowCorners,
+        int parity,
+        int budget,
+        Set<Cell> noStop,
+        CostGrid cornerTerrain) {
+      this(
+          grid,
+          start,
+          metric,
+          allowCorners,
+          parity,
+          budget,
+          noStop,
+          cornerTerrain,
+          (from, to) -> true);
+    }
+
     /** For shared contract requests, the one supplied grid also supplies the wall costs. */
     public Query(
         CostGrid grid,
@@ -53,6 +75,7 @@ public final class JavaPathfinder {
       Objects.requireNonNull(start);
       Objects.requireNonNull(metric);
       Objects.requireNonNull(cornerTerrain);
+      Objects.requireNonNull(stepRule);
       noStop = Set.copyOf(noStop);
       if (!grid.contains(start) || parity < 0 || parity > 1 || budget < 0 || budget > MAX_BUDGET)
         throw new IllegalArgumentException(
@@ -65,6 +88,21 @@ public final class JavaPathfinder {
         throw new IllegalArgumentException("Invalid no-stop cells");
       if (metric != DistanceMetric.ALTERNATING) parity = 0;
     }
+
+    public Query withBudget(int nextBudget) {
+      return new Query(
+          grid, start, metric, allowCorners, parity, nextBudget, noStop, cornerTerrain, stepRule);
+    }
+
+    public Query withStepRule(StepRule rule) {
+      return new Query(
+          grid, start, metric, allowCorners, parity, budget, noStop, cornerTerrain, rule);
+    }
+  }
+
+  @FunctionalInterface
+  public interface StepRule {
+    boolean permits(Cell from, Cell to);
   }
 
   public enum Reason {
@@ -178,7 +216,8 @@ public final class JavaPathfinder {
             || from.column() == to.column()
             || from.row() == to.row()
             || (query.cornerTerrain().multiplier(to.column(), from.row()) > 0
-                && query.cornerTerrain().multiplier(from.column(), to.row()) > 0));
+                && query.cornerTerrain().multiplier(from.column(), to.row()) > 0))
+        && query.stepRule().permits(from, to);
   }
 
   private static PathResult failure(int expansions, Reason reason) {

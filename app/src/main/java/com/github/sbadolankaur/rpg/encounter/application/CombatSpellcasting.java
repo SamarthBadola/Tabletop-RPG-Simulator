@@ -1044,7 +1044,7 @@ public class CombatSpellcasting {
                 && defender.speed() > 0
                 && !defender.incapacitated(),
             false,
-            false,
+            MappedSight.fearSourceInLine(context, attacker, false),
             RollMode.NORMAL);
     var advantages = new ArrayList<>(sources.advantages());
     if ("touch".equals(text(spell.section("range"), "kind"))

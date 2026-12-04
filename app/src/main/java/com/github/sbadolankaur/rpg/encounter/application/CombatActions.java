@@ -202,7 +202,7 @@ public class CombatActions {
             threatened,
             target.entry().tactics().dodging() && target.speed() > 0 && !target.incapacitated(),
             helper != null,
-            request.fearSourceVisible() && attacker.conditions().contains("srd-5.1:frightened"),
+            MappedSight.fearSourceInLine(context, attacker, request.fearSourceVisible()),
             request.mode());
     var opponentSources =
         CombatEffects.rollSources(
@@ -1776,11 +1776,8 @@ public class CombatActions {
       Ability ability,
       String skill,
       boolean fearSourceVisible) {
-    var sources = checkSources(context, creature, skill, ability);
+    var sources = checkSources(context, creature, skill, ability, fearSourceVisible);
     var bonuses = new ArrayList<>(sources.advantages());
-    var penalties = new ArrayList<>(sources.disadvantages());
-    if (fearSourceVisible && creature.conditions().contains("srd-5.1:frightened"))
-      penalties.add("Frightened");
     context.entries.values().stream()
         .filter(Encounters::present)
         .filter(
@@ -1796,16 +1793,27 @@ public class CombatActions {
                   helper.tactics(
                       flags.flags(flags.dodging(), flags.hidden(), null, null, flags.readied())));
             });
-    return new AdvantageSources(bonuses, penalties);
+    return new AdvantageSources(bonuses, sources.disadvantages());
   }
 
   static AdvantageSources checkSources(
       Context context, Creature creature, String skill, Ability ability) {
+    return checkSources(context, creature, skill, ability, false);
+  }
+
+  private static AdvantageSources checkSources(
+      Context context,
+      Creature creature,
+      String skill,
+      Ability ability,
+      boolean fearSourceVisible) {
     var authored = CombatEffects.rollSources(context, creature, "check", "holder", null, null);
     var penalties = new ArrayList<>(authored.disadvantages());
     penalties.addAll(
         CombatAfflictions.penalties(
             context, creature.entry().id(), RollKind.ABILITY_CHECK, ability));
+    if (MappedSight.fearSourceInLine(context, creature, fearSourceVisible))
+      penalties.add("Frightened");
     if (creature.conditions().contains("srd-5.1:poisoned")) penalties.add("Poisoned");
     if (Exhaustion.disadvantagesChecks(creature.vitals().exhaustion())) penalties.add("Exhaustion");
     if ("stealth".equals(skill) && creature.noisyArmor()) penalties.add("Armor");

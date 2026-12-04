@@ -20,6 +20,7 @@ import java.util.UUID;
 final class MappedSight {
   private static final String BLINDED = "srd-5.1:blinded";
   private static final String INVISIBLE = "srd-5.1:invisible";
+  private static final String FRIGHTENED = "srd-5.1:frightened";
   private static final LightScene DEFAULT_LIGHT = new LightScene(LightLevel.BRIGHT, false, 0);
 
   private final LightScene scene;
@@ -91,6 +92,35 @@ final class MappedSight {
 
   private LightResult lightAt(Creature creature, GridSpace space) {
     return grid.lightAt(space, override(creature));
+  }
+
+  static boolean fearSourceInLine(Context context, Creature creature, boolean dmRuling) {
+    if (!creature.conditions().contains(FRIGHTENED)) return false;
+    if (context.geometry != EncounterGeometry.MAPPED || !placed(creature)) return dmRuling;
+
+    var ruleSources = fearSources(creature);
+    boolean unplacedSource = ruleSources.isEmpty();
+    for (UUID source : ruleSources) {
+      var entry = source == null ? null : context.entries.get(source);
+      if (entry == null) unplacedSource = true;
+      else if (Encounters.present(entry)) {
+        if (entry.position() == null) unplacedSource = true;
+        else if (context.sight().lineOfSight(creature, context.creature(source))) return true;
+      }
+    }
+    return unplacedSource && dmRuling;
+  }
+
+  static java.util.List<UUID> fearSources(Creature creature) {
+    return java.util.stream.Stream.concat(
+            creature.vitals().effects().stream()
+                .filter(effect -> FRIGHTENED.equals(effect.key()))
+                .map(effect -> effect.spell() == null ? effect.source() : effect.spell().caster()),
+            creature.entry().tactics().conditions().stream()
+                .filter(condition -> FRIGHTENED.equals(condition.key()))
+                .map(condition -> condition.source()))
+        .distinct()
+        .toList();
   }
 
   static boolean sunlightSensitivity(Context context, Creature creature) {

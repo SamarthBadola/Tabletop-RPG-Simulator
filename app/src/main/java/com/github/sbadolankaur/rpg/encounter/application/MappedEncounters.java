@@ -244,16 +244,7 @@ public class MappedEncounters {
     var result = JavaPathfinder.findPath(available, request.destination());
     boolean within = result.found();
     if (!within) {
-      var wider =
-          new JavaPathfinder.Query(
-              available.grid(),
-              available.start(),
-              available.metric(),
-              available.allowCorners(),
-              available.parity(),
-              JavaPathfinder.MAX_BUDGET,
-              available.noStop(),
-              available.cornerTerrain());
+      var wider = available.withBudget(JavaPathfinder.MAX_BUDGET);
       result = JavaPathfinder.findPath(wider, request.destination());
     }
     if (!result.found()) throw new CampaignException(Code.INVALID_PATH);
@@ -300,12 +291,14 @@ public class MappedEncounters {
       int parity = context.table.budget().diagonalParity();
       int cost = query.metric().stepCost(diagonal, parity) * query.grid().multiplier(next);
       var current = context.creature(request.actorId());
+      if (approachesFear(context, current, previous, next, query.metric())) break;
       if (!context.table.budget().disengaged()) {
         var reactors = exits(context, current, previous, next);
         CombatActions.mappedOpportunityWindow(context, request.actorId(), reactors, cost);
       }
       current = context.creature(request.actorId());
-      if (!canMove(context, current, cost)) break;
+      if (!canMove(context, current, cost)
+          || approachesFear(context, current, previous, next, query.metric())) break;
       int nextParity = query.metric().nextParity(diagonal, parity);
       int currentSpeed = current.speed();
       CombatActions.spend(context, budget -> budget.moveScaled(cost, currentSpeed, nextParity));
@@ -585,12 +578,47 @@ public class MappedEncounters {
             mover.conditions().contains(CombatConditions.PRONE),
             false,
             occupants);
-    return costs.query(
-        position,
-        metric(context),
-        context.setting("diagonalCornerCutting", Boolean.class),
-        context.table.budget().diagonalParity(),
-        Math.min(budget, JavaPathfinder.MAX_BUDGET));
+    var metric = metric(context);
+    var query =
+        costs.query(
+            position,
+            metric,
+            context.setting("diagonalCornerCutting", Boolean.class),
+            context.table.budget().diagonalParity(),
+            Math.min(budget, JavaPathfinder.MAX_BUDGET));
+    var fears = positionedFearSources(context, mover);
+    if (fears.isEmpty()) return query;
+    int span = GridSpace.spanOf(size(mover));
+    return query.withStepRule((from, to) -> !approaches(fears, span, from, to, metric));
+  }
+
+  private static boolean approachesFear(
+      Context context, Creature mover, Cell from, Cell to, DistanceMetric metric) {
+    return approaches(
+        positionedFearSources(context, mover), GridSpace.spanOf(size(mover)), from, to, metric);
+  }
+
+  private static List<GridSpace> positionedFearSources(Context context, Creature mover) {
+    if (!mover.conditions().contains("srd-5.1:frightened")) return List.of();
+    return MappedSight.fearSources(mover).stream()
+        .filter(java.util.Objects::nonNull)
+        .map(context.entries::get)
+        .filter(java.util.Objects::nonNull)
+        .filter(Encounters::present)
+        .filter(entry -> entry.position() != null)
+        .map(entry -> space(context.creature(entry.id()), entry.position()))
+        .toList();
+  }
+
+  private static boolean approaches(
+      List<GridSpace> fears, int span, Cell from, Cell to, DistanceMetric metric) {
+    if (fears.isEmpty()) return false;
+    var previous = new GridSpace(from, span);
+    var next = new GridSpace(to, span);
+    return fears.stream()
+        .anyMatch(
+            source ->
+                next.distanceFt(source, metric).compareTo(previous.distanceFt(source, metric)) < 0);
   }
 
   private static boolean swarm(Context context, Creature creature) {

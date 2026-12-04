@@ -14,6 +14,10 @@
 <label th:fragment="haste-action" th:if="${hasteActionAvailable}">
     <input type="checkbox" name="hasteAction" value="true">Use the Haste action
 </label>
+<label th:fragment="fear-ruling" th:if="${acting != null and acting.conditions.contains('srd-5.1:frightened')}">
+    <input type="checkbox" name="fearSourceVisible" value="true">
+    <span th:text="${fight.table.mapId == null ? 'Source of fear is in line of sight' : 'Unplaced source of fear is in line of sight'}"></span>
+</label>
 <th:block th:fragment="turn-command" th:if="${acting != null}">
     <th:block th:replace="~{fragments/encounter :: command}"></th:block>
     <input type="hidden" name="actorId" th:value="${acting.id}">

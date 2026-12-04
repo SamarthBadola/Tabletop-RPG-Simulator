@@ -89,6 +89,29 @@ class JavaPathfinderTest {
     assertThat(JavaPathfinder.validate(query, path.path()).cost()).isEqualTo(100);
   }
 
+  @Test
+  void aDirectionalStepRuleAppliesToRoutesReachAndValidation() {
+    var start = new Cell(1, 0);
+    var left = new Cell(0, 0);
+    var right = new Cell(2, 0);
+    var query =
+        new Query(
+                new CostGrid(List.of("111")),
+                start,
+                DistanceMetric.EQUAL_COST,
+                false,
+                0,
+                300,
+                Set.of())
+            .withStepRule((from, to) -> to.column() <= from.column())
+            .withBudget(200);
+    assertThat(JavaPathfinder.findPath(query, left).path()).containsExactly(start, left);
+    assertThat(JavaPathfinder.findPath(query, right).found()).isFalse();
+    assertThat(JavaPathfinder.reach(query).costs()).containsExactly(100, 0, -1);
+    assertThatThrownBy(() -> JavaPathfinder.validate(query, List.of(start, right)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   private static void verify(JsonNode fixture) {
     var request = fixture.path("request");
     var expected = fixture.path("expect").path("body");

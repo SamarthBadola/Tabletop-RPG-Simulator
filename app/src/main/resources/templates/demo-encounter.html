@@ -202,7 +202,7 @@
             <label th:if="${fight.table.mapId == null}"><input type="checkbox" name="nearbyHostile" value="true">Another visible hostile is within 5 feet</label>
             <label><input type="checkbox" name="attackerObscured" value="true">Attacker is obscured</label>
             <label><input type="checkbox" name="targetObscured" value="true">Target is obscured</label>
-            <label><input type="checkbox" name="fearSourceVisible" value="true">Attacker can see the source of fear</label>
+            <th:block th:replace="~{fragments/encounter :: fear-ruling}"></th:block>
             <fieldset>
                 <legend>Allies within 5 feet who can see the target</legend>
                 <label th:each="creature : ${fight.combatants}" th:unless="${creature.id == acting.id}">
@@ -601,6 +601,7 @@
                 <option th:each="creature : ${fight.combatants}" th:unless="${creature.id == acting.id}"
                         th:value="${creature.id}" th:text="${creature.name}"></option>
             </select></label>
+            <th:block th:replace="~{fragments/encounter :: fear-ruling}"></th:block>
             <button class="btn btn--tonal btn--sm" type="submit">Search</button>
         </form>
         <details class="action" th:if="${acting.features.contains('srd-5.1:fast-hands')}">
@@ -613,6 +614,7 @@
             <input type="hidden" name="skillKey" value="sleight-of-hand">
             <input type="hidden" name="bonusAction" value="true">
             <label>Difficulty class <input type="number" name="dc" min="1" max="40" required></label>
+            <th:block th:replace="~{fragments/encounter :: fear-ruling}"></th:block>
             <button class="btn btn--tonal btn--sm" type="submit">Sleight of Hand as a bonus action</button>
         </form>
         </details>
