@@ -20,6 +20,7 @@ import com.github.sbadolankaur.rpg.engine.grid.MovementCostMap;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.LineOfSight;
+import com.github.sbadolankaur.rpg.engine.vision.SightState;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -422,6 +423,13 @@ public class MappedEncounters {
       return context.sight().state(viewer, target, targetSpace).canSee();
     return CombatConditions.canSee(viewer.conditions(), target.conditions(), false)
         && visible(context, space(viewer, viewer.entry().position()), targetSpace);
+  }
+
+  static boolean clearlySees(Context context, Creature viewer, Creature target, boolean obscured) {
+    if (obscured) return false;
+    return context.automaticSight()
+        ? context.sight().state(viewer, target) == SightState.SEEN
+        : canSee(context, viewer, target, false);
   }
 
   static boolean threatened(Context context, Creature target) {

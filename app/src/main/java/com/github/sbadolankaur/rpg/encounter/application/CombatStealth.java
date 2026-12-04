@@ -9,6 +9,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Stealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.CheckRules;
+import com.github.sbadolankaur.rpg.engine.vision.SightPerception;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,18 +52,17 @@ final class CombatStealth {
     var noticed = new TreeSet<UUID>();
     for (Creature observer : observers) {
       UUID observerId = observer.entry().id();
-      boolean canSee =
-          MappedEncounters.canSee(context, observer, hider, obscured.contains(observerId));
+      boolean clearlySeen =
+          MappedEncounters.clearlySees(context, observer, hider, obscured.contains(observerId));
+      var light =
+          SightPerception.of(
+              context.sightObscurement(observerId, id), true, SightPerception.DmModifier.NONE);
+      var sources = CombatActions.checkSources(context, observer, "perception", Ability.WIS);
       int passive =
           CheckRules.passive(
               observer.passivePerceptionBonus(),
-              CombatActions.checkSources(
-                      context,
-                      observer,
-                      "perception",
-                      com.github.sbadolankaur.rpg.engine.kernel.Ability.WIS)
-                  .mode());
-      if (canSee || passive > roll.total()) noticed.add(observerId);
+              CombatActions.withLightPenalty(sources, light).mode());
+      if (clearlySeen || passive > roll.total()) noticed.add(observerId);
       else if (passive == roll.total()) ties.add(observerId);
       else hidden.add(observerId);
     }

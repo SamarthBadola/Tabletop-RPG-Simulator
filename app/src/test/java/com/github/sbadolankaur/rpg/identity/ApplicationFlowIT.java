@@ -3446,7 +3446,7 @@ class ApplicationFlowIT {
   @Test
   void anEncounterCreatureLightOverrideAffectsOnlySightChecks() throws Exception {
     var bout = combatFixture(false);
-    forceCombatDice(19, 8, 19, 4, 19, 19);
+    forceCombatDice(19, 8, 19, 4, 19, 4, 19, 19);
     submitBout(bout, "/start");
     String endpoint = bout.url() + "/light-overrides";
     mockMvc
@@ -3474,10 +3474,20 @@ class ApplicationFlowIT {
             .get(0);
     assertThat(dim.path("lightPenalty").asInt()).isEqualTo(5);
     assertThat(dim.path("roll").path("terms").get(0).path("dice").size()).isEqualTo(2);
+    var explicitlySightBased =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, null).param("requiresSight", "true"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .get(0);
+    assertThat(explicitlySightBased.path("lightPenalty").asInt()).isEqualTo(5);
+    assertThat(explicitlySightBased.path("roll").path("mode").asString()).isEqualTo("DISADVANTAGE");
     var otherwise =
         result(
                 mockMvc
-                    .perform(encounterPerception(bout, "hearing"))
+                    .perform(encounterPerception(bout, "hearing").param("requiresSight", "true"))
                     .andExpect(status().isOk())
                     .andReturn())
             .path("outcomes")
@@ -3502,13 +3512,15 @@ class ApplicationFlowIT {
   }
 
   private MockHttpServletRequestBuilder encounterPerception(CombatFixture bout, String sense) {
-    return combatAction(bout.url() + "/ability-checks", bout.id())
-        .header("HX-Request", "true")
-        .param("actorId", bout.first().toString())
-        .param("subjectIds", bout.first().toString())
-        .param("ability", "wis")
-        .param("skillKey", "perception")
-        .param("sense", sense);
+    var request =
+        combatAction(bout.url() + "/ability-checks", bout.id())
+            .header("HX-Request", "true")
+            .param("actorId", bout.first().toString())
+            .param("subjectIds", bout.first().toString())
+            .param("ability", "wis")
+            .param("skillKey", "perception");
+    if (sense != null) request.param("sense", sense);
+    return request;
   }
 
   @Test
@@ -10548,6 +10560,49 @@ class ApplicationFlowIT {
     assertThat(exposed.path("stealth").path("hiddenFrom")).isEmpty();
     assertThat(exposed.path("stealth").path("noticedBy").get(0).asString())
         .isEqualTo(bout.second().toString());
+  }
+
+  @Test
+  void hideInDimLightUsesTheHidersSpaceForObserversPassivePerception() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "3,0");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/light-overrides", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("light", "DIM"))
+        .andExpect(status().isSeeOther());
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(7);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var hide =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.CombatActions.class);
+      var reply =
+          hide.hide(
+              bout.campaign(),
+              bout.id(),
+              bout.dm(),
+              new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+                  commands.newActionId(), combatVersion(bout.id())),
+              new com.github.sbadolankaur.rpg.encounter.application.CombatActions.Hide(
+                  bout.first(), List.of(), List.of(), null, null));
+      var stealth = reply.data().path("stealth");
+      assertThat(stealth.path("total").asInt()).isEqualTo(10);
+      assertThat(stealth.path("hiddenFrom").path(0).asString()).isEqualTo(bout.second().toString());
+      assertThat(stealth.path("noticedBy")).isEmpty();
+    }
   }
 
   @Test

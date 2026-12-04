@@ -36,6 +36,7 @@ import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Offer;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Option;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Step;
+import com.github.sbadolankaur.rpg.engine.vision.SightPerception;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -1588,34 +1589,25 @@ public class CombatActions {
             sources = new AdvantageSources(advantages, sources.disadvantages());
           }
         }
-        if (!form.save()
-            && (form.lightModifier() != null
-                || "sight".equals(form.sense())
-                || form.searchTarget() != null)) {
+        boolean reliesOnSight =
+            "sight".equals(form.sense())
+                || form.sense() == null && (form.requiresSight() || form.searchTarget() != null);
+        boolean perception = form.ability() == Ability.WIS && "perception".equals(form.skill());
+        if (!form.save() && (form.lightModifier() != null || reliesOnSight)) {
           var sight =
-              com.github.sbadolankaur.rpg.engine.vision.SightPerception.of(
+              SightPerception.of(
                   context.sightObscurement(
                       subject, form.searchTarget() == null ? subject : form.searchTarget()),
-                  form.ability() == Ability.WIS && "perception".equals(form.skill()),
+                  perception && reliesOnSight,
                   form.lightModifier() == null
-                      ? com.github.sbadolankaur.rpg.engine.vision.SightPerception.DmModifier.NONE
-                      : com.github.sbadolankaur.rpg.engine.vision.SightPerception.DmModifier
-                          .valueOf(form.lightModifier()));
+                      ? SightPerception.DmModifier.NONE
+                      : SightPerception.DmModifier.valueOf(form.lightModifier()));
           result.put("lightPenalty", sight.passiveReduction());
-          if (sight.disadvantage()) {
-            var penalties = new ArrayList<>(sources.disadvantages());
-            penalties.add("Light");
-            sources = new AdvantageSources(sources.advantages(), penalties);
-          }
+          sources = withLightPenalty(sources, sight);
         }
         if (!form.save()
-            && form.ability() == Ability.WIS
-            && "perception".equals(form.skill())
-            && ("sight".equals(form.sense())
-                || form.sense() == null
-                    && (form.requiresSight()
-                        || form.searchTarget() != null
-                        || form.lightModifier() != null))
+            && perception
+            && (reliesOnSight || form.sense() == null && form.lightModifier() != null)
             && MappedSight.sunlightSensitivity(context, creature)) {
           var penalties = new ArrayList<>(sources.disadvantages());
           penalties.add("Sunlight Sensitivity");
@@ -1794,6 +1786,14 @@ public class CombatActions {
                       flags.flags(flags.dodging(), flags.hidden(), null, null, flags.readied())));
             });
     return new AdvantageSources(bonuses, sources.disadvantages());
+  }
+
+  static AdvantageSources withLightPenalty(
+      AdvantageSources sources, SightPerception.Modifier light) {
+    if (!light.disadvantage()) return sources;
+    var penalties = new ArrayList<>(sources.disadvantages());
+    penalties.add("Light");
+    return new AdvantageSources(sources.advantages(), penalties);
   }
 
   static AdvantageSources checkSources(
