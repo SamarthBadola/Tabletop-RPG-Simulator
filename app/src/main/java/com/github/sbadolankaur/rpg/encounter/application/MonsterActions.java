@@ -186,6 +186,26 @@ public final class MonsterActions {
       }
       targets = hitTargets;
     }
+    resolveSaveAndEffects(
+        context,
+        actor,
+        context.rootActionId,
+        name,
+        source.entry().state().form(),
+        action,
+        targets,
+        variables);
+  }
+
+  static void resolveSaveAndEffects(
+      Context context,
+      UUID actor,
+      UUID effectSource,
+      String name,
+      String sourceForm,
+      Map<?, ?> action,
+      List<UUID> targets,
+      Map<String, Object> variables) {
     var save = object(action.get("save"));
     var successes = new HashMap<UUID, Boolean>();
     if (!save.isEmpty() && !targets.isEmpty()) {
@@ -281,8 +301,7 @@ public final class MonsterActions {
           }
         }
         case "condition" -> {
-          if (effect.get("inForm") instanceof String needed
-              && !needed.equals(source.entry().state().form())) continue;
+          if (effect.get("inForm") instanceof String needed && !needed.equals(sourceForm)) continue;
           boolean sourced =
               Set.of("srd-5.1:grappled", "srd-5.1:charmed", "srd-5.1:frightened")
                   .contains(text(effect, "condition"));
@@ -294,7 +313,7 @@ public final class MonsterActions {
                   withEscape(
                       new ConditionInstance(
                           text(effect, "condition"),
-                          sourced ? actor : context.rootActionId,
+                          sourced ? actor : effectSource,
                           new ConditionInstance.End(
                               DurationKind.UNTIL_DISPELLED, null, null, null)),
                       effect));

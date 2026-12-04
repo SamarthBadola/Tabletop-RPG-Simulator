@@ -1065,7 +1065,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.14.0"))
+                    .param("targetVersion", "0.14.1"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1075,20 +1075,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.14.0")
+                .param("targetVersion", "0.14.1")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.14.0")
+                .param("targetVersion", "0.14.1")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.14.0")
+                .param("targetVersion", "0.14.1")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -12059,6 +12059,207 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void rollingSphereRollsInitiativeAndContactsOnlyNewOverlaps() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(spherePlacement(bout, scene, map, "0", "0", "5", "0"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "3,1");
+    forceCombatDice(19, 15);
+    submitBout(bout, "/start");
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    var playerPage = get("/campaigns/" + bout.campaign()).with(user("combat-one"));
+    var trapMarker = org.hamcrest.Matchers.containsString("data-trap-map");
+    mockMvc
+        .perform(playerPage)
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.not(trapMarker)));
+    UUID targetCharacter =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    int targetHp = fighterHp(targetCharacter);
+    int initiative =
+        jdbcTemplate.queryForObject(
+            "SELECT initiative FROM combatant WHERE id = ?", Integer.class, bout.second());
+    org.mockito.Mockito.reset(combatDice);
+    forceCombatDice(initiative - 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-triggers", bout.id())
+                .param("hazardId", trap.toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc.perform(playerPage).andExpect(status().isOk()).andExpect(content().string(trapMarker));
+    jdbcTemplate.update(
+        "UPDATE scene SET ambient_light = 'DARK' WHERE campaign_id = ? AND active",
+        bout.campaign());
+    mockMvc
+        .perform(playerPage)
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.not(trapMarker)));
+    jdbcTemplate.update(
+        "UPDATE scene SET ambient_light = 'BRIGHT' WHERE campaign_id = ? AND active",
+        bout.campaign());
+
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Resolve initiative tie")))
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("Trap · Init " + initiative)));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/initiative-ties", bout.id())
+                .param("order", bout.second().toString(), trap.toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(actingCombatant(bout)).isEqualTo(bout.second());
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    var progress =
+        new tools.jackson.databind.json.JsonMapper()
+            .readTree(
+                jdbcTemplate.queryForObject(
+                    "SELECT trap_progress::text FROM hazard_instance WHERE id = ?",
+                    String.class,
+                    trap));
+    assertThat(progress.path("position").path("column").asInt()).isEqualTo(12);
+    assertThat(progress.path("finished").asBoolean()).isFalse();
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload ->> 'targetId' FROM combat_event WHERE encounter_id = ? AND type = 'TrapContact'",
+                String.class,
+                bout.id()))
+        .containsExactly(bout.second().toString());
+    assertThat(fighterHp(targetCharacter)).isEqualTo(targetHp - 10);
+    assertThat(conditionEffects(targetCharacter)).contains("srd-5.1:prone");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'DiceRolled' AND payload->>'purpose' = 'TrapInitiative'",
+                Long.class,
+                bout.id()))
+        .isEqualTo(1L);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/trap-ends", bout.id()).param("hazardId", trap.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (trap_progress->>'finished')::boolean FROM hazard_instance WHERE id = ?",
+                Boolean.class,
+                trap))
+        .isTrue();
+  }
+
+  @Test
+  void rollingSphereTriggeredInASceneWaitsAndJoinsTheNextMappedEncounter() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(spherePlacement(bout, scene, map, "0", "0", "5", "0"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+
+    forceCombatDice(20, 19, 15);
+    mockMvc
+        .perform(
+            action(scene + "/hazard-triggers", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardId", trap.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(rollingSpherePosition(trap)).isZero();
+    assertThat(actingCombatant(bout)).isNull();
+
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "0,5");
+    submitBout(bout, "/start");
+    assertThat(rollingSpherePosition(trap)).isEqualTo(12);
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (trap_progress->>'initiative')::int FROM hazard_instance WHERE id = ?",
+                Integer.class,
+                trap))
+        .isEqualTo(28);
+  }
+
+  private int rollingSpherePosition(UUID trap) {
+    return jdbcTemplate.queryForObject(
+        "SELECT (trap_progress #>> '{position,column}')::int FROM hazard_instance WHERE id = ?",
+        Integer.class,
+        trap);
+  }
+
+  @Test
+  void rollingSpherePlacementRequiresAMapAndACompleteStraightTrack() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(
+            spherePlacement(bout, scene, null, "0", "0", "5", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("mapId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            spherePlacement(bout, scene, map, "29", "0", "28", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("originCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            spherePlacement(bout, scene, map, "0", "0", "2", "1")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+  }
+
+  private MockHttpServletRequestBuilder spherePlacement(
+      CombatFixture bout, String scene, UUID map, String x, String y, String aimX, String aimY) {
+    var form =
+        action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+            .param("hazardKey", "srd-5.1:rolling-sphere")
+            .param("originCell[column]", x)
+            .param("originCell[row]", y)
+            .param("directionCell[column]", aimX)
+            .param("directionCell[row]", aimY)
+            .param("triggerCells[column]", "1")
+            .param("triggerCells[row]", "1");
+    if (map != null) form.param("mapId", map.toString());
+    return form;
+  }
+
+  @Test
   void mappedStepTriggersItsPitOnceAfterAColdReplayWithAutomationDisabled() throws Exception {
     var bout = combatFixture(false);
     String scene = createSpellScene(bout);
@@ -13604,14 +13805,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.1'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.14.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.14.1'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -13627,18 +13828,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.1'",
                 String.class))
-        .isEqualTo("0.14.0");
+        .isEqualTo("0.14.1");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.1'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.14.0",
+            "0.14.1",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

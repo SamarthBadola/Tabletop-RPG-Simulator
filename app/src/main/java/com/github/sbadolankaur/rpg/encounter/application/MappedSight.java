@@ -52,6 +52,20 @@ final class MappedSight {
         : Obscurement.NONE;
   }
 
+  boolean canSeeSquare(
+      Creature viewer, com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell cell) {
+    if (!placed(viewer)) return false;
+    var query =
+        grid.query(
+            space(viewer),
+            new GridSpace(cell, 1),
+            viewer.senses(),
+            viewer.conditions().contains(BLINDED),
+            false,
+            null);
+    return SightResolver.stateOf(query) != SightState.NOT_SEEN;
+  }
+
   boolean lineOfSight(Creature viewer, Creature target) {
     return placed(viewer) && placed(target) && lineOfSight(space(viewer), space(target));
   }

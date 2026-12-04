@@ -215,7 +215,11 @@ public class Encounters {
         players,
         monsters,
         events,
-        ties(entries).stream().map(Entry::id).toList(),
+        ties(
+            entries,
+            table.mapId() == null || table.phase() == Phase.SETUP || table.phase() == Phase.FINISHED
+                ? List.of()
+                : MovingTraps.onMap(commands.mapContext(campaign, id, actor))),
         store.latestReversible(id).map(EncounterStore.Event::id).orElse(null),
         CombatStealth.suggestions(entries),
         conditionNames(content),
@@ -511,7 +515,7 @@ public class Encounters {
     }
     context.dm("InitiativeRolled", Map.of("combatants", context.entries.size()));
     context.table = context.table.position(Phase.INITIATIVE, 1, null, TurnBudget.start());
-    if (ties(context.entries.values()).isEmpty()) nextTurn(context);
+    if (ties(context).isEmpty()) nextTurn(context);
   }
 
   static int initiative(Context context, UUID id, int modifier, RollMode mode) {
@@ -553,10 +557,9 @@ public class Encounters {
   }
 
   static void resolveTies(Context context, Tie form) {
-    var tied = ties(context.entries.values());
-    if (tied.isEmpty() || form.rollOff() == !form.order().isEmpty())
+    var expected = ties(context);
+    if (expected.isEmpty() || form.rollOff() == !form.order().isEmpty())
       throw EncounterCommands.invalid();
-    var expected = tied.stream().map(Entry::id).toList();
     List<UUID> order;
     if (form.rollOff()) {
       var rolled = new HashMap<UUID, Integer>();
@@ -579,11 +582,14 @@ public class Encounters {
     }
     for (int i = 0; i < order.size(); i++) {
       var entry = context.entries.get(order.get(i));
-      context.update(entry.initiative(entry.initiative(), i));
+      if (entry != null) context.update(entry.initiative(entry.initiative(), i));
+    }
+    for (int i = 0; i < order.size(); i++) {
+      var trap = context.traps().get(order.get(i));
+      if (trap != null) MovingTraps.setTie(context, trap, i);
     }
     context.dm("InitiativeTiesResolved", Map.of("order", order));
-    if (context.table.phase() == Phase.INITIATIVE && ties(context.entries.values()).isEmpty())
-      nextTurn(context);
+    if (context.table.phase() == Phase.INITIATIVE && ties(context).isEmpty()) nextTurn(context);
   }
 
   public Reply lairAction(
@@ -847,7 +853,7 @@ public class Encounters {
     }
     if (combatant == null) throw new CampaignException(Code.NOT_YOUR_TURN);
     var entry = context.acting(combatant).entry();
-    if (!ties(context.entries.values()).isEmpty()) throw EncounterCommands.invalid();
+    if (!ties(context).isEmpty()) throw EncounterCommands.invalid();
     var current = context.creature(combatant);
     if (entry.tactics().deathSaveDue() && current.vitals().health().state() == State.DYING) {
       resolveDeathSave(context, current);
@@ -862,6 +868,18 @@ public class Encounters {
     EncounterFalls.endTurn(context, combatant);
     LegendaryActions.afterTurnEnd(context, combatant);
     nextTurn(context);
+  }
+
+  public Reply endTrap(UUID campaign, UUID id, UUID actor, Envelope envelope, UUID hazardId) {
+    return commands.run(
+        campaign,
+        id,
+        actor,
+        envelope,
+        "trap-ends",
+        java.util.Collections.singletonMap("hazardId", hazardId),
+        true,
+        context -> MovingTraps.end(context, hazardId));
   }
 
   public Reply deathSave(UUID cp, UUID id, UUID actor, Envelope envelope, UUID combatant) {
@@ -903,6 +921,7 @@ public class Encounters {
       SpellFocus.expireReadied(context, entry.id(), true);
       CombatEffects.leaveEncounter(context, context.creature(entry.id()));
     }
+    MovingTraps.leaveEncounter(context);
     context.table =
         context.table.position(Phase.FINISHED, context.table.round(), null, TurnBudget.start());
     var recap = context.recap();
@@ -922,49 +941,78 @@ public class Encounters {
     return entry.present();
   }
 
-  static List<Entry> ties(Iterable<Entry> roster) {
-    Map<Integer, List<Entry>> groups = new java.util.TreeMap<>(Comparator.reverseOrder());
+  private record InitiativeTie(UUID id, Integer index) {}
+
+  static List<UUID> ties(Context context) {
+    return ties(context.entries.values(), MovingTraps.onMap(context));
+  }
+
+  private static List<UUID> ties(Iterable<Entry> roster, List<HazardStore.Trap> traps) {
+    Map<Integer, List<InitiativeTie>> groups = new java.util.TreeMap<>(Comparator.reverseOrder());
     for (var entry : roster) {
       if (present(entry) && entry.initiative() != null)
-        groups.computeIfAbsent(entry.initiative(), number -> new ArrayList<>()).add(entry);
+        groups
+            .computeIfAbsent(entry.initiative(), number -> new ArrayList<>())
+            .add(new InitiativeTie(entry.id(), entry.tie()));
+    }
+    for (var trap : traps) {
+      var progress = trap.progress();
+      groups
+          .computeIfAbsent(progress.initiative(), number -> new ArrayList<>())
+          .add(new InitiativeTie(trap.id(), progress.tie()));
     }
     return groups.values().stream()
-        .filter(group -> group.size() > 1 && group.stream().anyMatch(entry -> entry.tie() == null))
+        .filter(
+            group -> group.size() > 1 && group.stream().anyMatch(entry -> entry.index() == null))
         .findFirst()
-        .map(List::copyOf)
-        .orElse(List.of());
+        .orElse(List.of())
+        .stream()
+        .map(InitiativeTie::id)
+        .toList();
   }
 
   private static void nextTurn(Context context) {
-    var remaining =
-        context.entries.values().stream()
-            .filter(Encounters::present)
-            .filter(entry -> context.creature(entry.id()).vitals().health().state() != State.DEAD)
-            .sorted(ORDER)
-            .toList();
-    if (remaining.isEmpty()) {
-      finish(context);
-      return;
-    }
     int round = context.table.round();
     long previous = context.seconds;
-    var possible = eligible(remaining, round);
-    if (MonsterLairs.due(context, remaining, possible, round)) {
-      MonsterLairs.start(context, round, previous);
-      return;
-    }
-    if (possible.isEmpty()) {
+    Entry next;
+    while (true) {
+      var remaining =
+          context.entries.values().stream()
+              .filter(Encounters::present)
+              .filter(entry -> context.creature(entry.id()).vitals().health().state() != State.DEAD)
+              .sorted(ORDER)
+              .toList();
+      if (remaining.isEmpty()) {
+        finish(context);
+        return;
+      }
+      var possible = eligible(remaining, round);
+      var trap = MovingTraps.next(context, round);
+      boolean lair = MonsterLairs.due(context, remaining, possible, round);
+      if (trap != null
+          && (!lair || trap.progress().initiative() >= MonsterLairs.INITIATIVE)
+          && (possible.isEmpty() || MovingTraps.before(trap, possible.getFirst()))) {
+        if (round != context.table.round()) {
+          context.table = context.table.position(Phase.INITIATIVE, round, null, TurnBudget.start());
+          context.sweepRoundClock(previous);
+          previous = context.seconds;
+        }
+        MovingTraps.turn(context, trap, round);
+        continue;
+      }
+      if (lair) {
+        MonsterLairs.start(context, round, previous);
+        return;
+      }
+      if (!possible.isEmpty()) {
+        next = possible.getFirst();
+        break;
+      }
       round++;
       long seconds = context.setting("roundAdvanceSeconds", Long.class);
       context.seconds = Math.addExact(context.seconds, seconds);
       context.dm("RoundEnded", Map.of("advanceSeconds", seconds));
-      possible = eligible(remaining, round);
-      if (MonsterLairs.due(context, remaining, possible, round)) {
-        MonsterLairs.start(context, round, previous);
-        return;
-      }
     }
-    Entry next = possible.getFirst();
     context.update(next.tactics(next.tactics().start(round)));
     context.table = context.table.position(Phase.ACTIVE, round, next.id(), TurnBudget.start());
     context.sweepRoundClock(previous);

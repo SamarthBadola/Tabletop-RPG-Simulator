@@ -642,10 +642,7 @@ public class EncounterCommands {
             settings.effective(campaign, actor),
             roster.content(campaign, actor),
             store.entries(encounter));
-    var transition =
-        mappedHazardsEnabled && table.mapId() != null
-            ? TurnTransition.forCommand(command, request)
-            : null;
+    var transition = table.mapId() != null ? TurnTransition.forCommand(command, request) : null;
     boolean endTurn = "end-turn".equals(command);
     boolean deathSave = "death-saves".equals(command);
     boolean turnUnholy =
@@ -1276,6 +1273,7 @@ public class EncounterCommands {
     private Map<UUID, FallStore.Event> pendingFalls;
     private final Map<UUID, HazardInstance> pendingHazards = new HashMap<>();
     private Map<UUID, HazardStore.MapPlacement> mappedHazards;
+    private Map<UUID, HazardStore.Trap> traps;
     boolean automaticHazards;
     private boolean mappedLighting = mappedLightingEnabled;
     private MappedSight sight;
@@ -1523,14 +1521,42 @@ public class EncounterCommands {
       write(() -> falls.save(table.id(), event));
     }
 
+    private UUID hazardScene() {
+      return scene
+          ? table.id()
+          : scenes
+              .currentScene(table.campaign(), false)
+              .map(location -> location.id())
+              .orElse(null);
+    }
+
     Map<UUID, HazardStore.MapPlacement> mappedHazards() {
-      if (!automaticHazards || table.mapId() == null) return Map.of();
       if (mappedHazards == null) {
-        var scene = scenes.currentScene(table.campaign(), false).orElse(null);
+        UUID sceneId = hazardScene();
         mappedHazards =
-            scene == null ? Map.of() : hazards.placementsForScene(table.campaign(), scene.id());
+            sceneId == null ? Map.of() : hazards.placementsForScene(table.campaign(), sceneId);
       }
       return mappedHazards;
+    }
+
+    Map<UUID, HazardStore.Trap> traps() {
+      if (traps == null) {
+        traps = new LinkedHashMap<>();
+        UUID sceneId = hazardScene();
+        for (var trap : hazards.traps(table.campaign(), sceneId, scene ? null : table.id()))
+          traps.put(trap.id(), trap);
+      }
+      return traps;
+    }
+
+    void saveTrap(HazardStore.Trap trap) {
+      disableUndo();
+      traps().put(trap.id(), trap);
+      write(() -> hazards.saveTrap(trap));
+    }
+
+    boolean isScene() {
+      return scene;
     }
 
     HazardInstance activeHazard(UUID id) {

@@ -71,6 +71,9 @@ public class CampaignPlay {
         store.latestSession(campaign).orElse(null),
         scene,
         visibleHazards,
+        scene == null || view.role() == CampaignView.Role.DM
+            ? null
+            : hazards.visibleTraps(campaign, scene.id(), actor),
         recap.read(campaign, actor, view.role() == CampaignView.Role.DM));
   }
 
@@ -278,5 +281,6 @@ public class CampaignPlay {
       Session session,
       Scene scene,
       List<SceneHazardVisibility.Visible> hazards,
+      SceneHazardVisibility.TrapBoard trapBoard,
       CampaignRecap.View recap) {}
 }

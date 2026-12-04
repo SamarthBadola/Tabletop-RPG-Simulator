@@ -79,7 +79,13 @@ final class MappedHazards {
                         .anyMatch(affected::contains))
             .map(creature -> creature.entry().id())
             .toList();
-    if (targets.isEmpty()) return false;
+    if (targets.isEmpty()
+        && !context
+            .content
+            .find("hazard", context.activeHazard(placed.getKey()).definitionKey())
+            .orElseThrow()
+            .fields()
+            .containsKey("move")) return false;
     EncounterHazards.trigger(context, new Encounters.HazardInput(placed.getKey(), targets), event);
     return true;
   }

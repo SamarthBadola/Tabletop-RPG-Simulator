@@ -126,7 +126,7 @@ public class CombatActions {
     if (request.knockOut() && weapon.ranged()) throw invalid();
     if (sourced(attacker, "srd-5.1:charmed", target.entry().id()))
       throw new CampaignException(Code.INVALID_TARGET);
-    if (!Encounters.ties(context.entries.values()).isEmpty()) throw invalid();
+    if (!Encounters.ties(context).isEmpty()) throw invalid();
     var equipment = weapon.equipment();
     var underwater =
         weapon.spellAttack()
@@ -698,7 +698,7 @@ public class CombatActions {
     var mover = context.acting(move.actorId());
     if (mover.incapacitated() || mover.entry().tactics().surprised())
       throw new CampaignException(Code.NO_ACTIONS_LEFT);
-    if (!Encounters.ties(context.entries.values()).isEmpty()) throw invalid();
+    if (!Encounters.ties(context).isEmpty()) throw invalid();
     for (UUID id : move.leavesReachOf()) {
       if (!context.entries.containsKey(id) || id.equals(move.actorId())) throw invalid();
     }

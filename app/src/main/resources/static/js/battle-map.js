@@ -82,7 +82,7 @@
   }
 
   function refresh() {
-    document.querySelectorAll("#map").forEach(draw);
+    document.querySelectorAll("#map, [data-trap-map]").forEach(draw);
   }
   document.addEventListener("click", event => {
     const button = event.target.closest("[data-add-hazard-cell]");

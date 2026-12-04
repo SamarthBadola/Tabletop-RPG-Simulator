@@ -31,8 +31,12 @@ public record HazardInstance(UUID id, String definitionKey, HazardState state) {
    * when the data says it resets, and SPENT when it does not.
    */
   public Firing trigger(HazardDefinition definition, boolean eventAlreadyLogged) {
+    return trigger(definition.resets(), eventAlreadyLogged);
+  }
+
+  public Firing trigger(boolean resets, boolean eventAlreadyLogged) {
     if (eventAlreadyLogged || !state.canFire()) return new Firing(this, false);
-    var next = definition.resets() ? HazardState.TRIGGERED : HazardState.SPENT;
+    var next = resets ? HazardState.TRIGGERED : HazardState.SPENT;
     return new Firing(with(next), true);
   }
 

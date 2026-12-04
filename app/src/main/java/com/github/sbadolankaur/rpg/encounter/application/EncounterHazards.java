@@ -43,21 +43,16 @@ final class EncounterHazards {
     var fields = data.fields();
     if (Boolean.TRUE.equals(fields.get("requiresDmConfirmation")) && !request.confirmTrigger())
       throw CombatSpellcasting.invalid("confirmTrigger", "REQUIRED");
+    var move = object(fields.get("move"));
+    var placement = move.isEmpty() ? null : MovingTraps.placement(context, instance.id());
     var attack = object(fields.get("attack"));
-    if (attack.isEmpty() && request.targetIds().isEmpty())
+    if (move.isEmpty() && attack.isEmpty() && request.targetIds().isEmpty())
       throw CombatSpellcasting.invalid("targetIds", "REQUIRED");
     var effects = new ArrayList<>(effects((List<?>) fields.get("effects")));
     if (!attack.isEmpty()) effects.add(attack(context, attack, instance.id()));
-    var definition =
-        new HazardDefinition(
-            data.key(),
-            TriggerKind.valueOf(text(fields, "trigger")),
-            !"visible".equals(text(fields, "visibility")),
-            Boolean.TRUE.equals(fields.get("resets")),
-            Boolean.TRUE.equals(fields.get("requiresDmConfirmation")),
-            effects);
+    boolean resets = Boolean.TRUE.equals(fields.get("resets"));
     var firing =
-        instance.trigger(definition, context.hazardTriggered(request.hazardId(), triggerEvent));
+        instance.trigger(resets, context.hazardTriggered(request.hazardId(), triggerEvent));
     var result =
         Map.of(
             "hazardId",
@@ -69,22 +64,33 @@ final class EncounterHazards {
             "fired",
             firing.fired());
     if (firing.fired()) {
-      HazardResolver.resolve(
-          definition,
-          request.targetIds(),
-          new CombatHazardRolls(
-              context,
-              data.name(),
-              instance.id(),
-              request.targetIds().isEmpty() ? instance.id() : request.targetIds().getFirst()),
-          context::nextDamageInstance,
-          data.key(),
-          outcome -> apply(context, outcome, instance.id(), data.key()),
-          falls -> EncounterFalls.beginHazardFalls(context, falls));
+      if (!effects.isEmpty()) {
+        var definition =
+            new HazardDefinition(
+                data.key(),
+                TriggerKind.valueOf(text(fields, "trigger")),
+                !"visible".equals(text(fields, "visibility")),
+                resets,
+                Boolean.TRUE.equals(fields.get("requiresDmConfirmation")),
+                effects);
+        HazardResolver.resolve(
+            definition,
+            request.targetIds(),
+            new CombatHazardRolls(
+                context,
+                data.name(),
+                instance.id(),
+                request.targetIds().isEmpty() ? instance.id() : request.targetIds().getFirst()),
+            context::nextDamageInstance,
+            data.key(),
+            outcome -> apply(context, outcome, instance.id(), data.key()),
+            falls -> EncounterFalls.beginHazardFalls(context, falls));
+      }
       if (!attack.isEmpty() && request.targetIds().isEmpty())
         context.dm("HazardAttacksHitNothing", Map.of("hazardId", instance.id()));
       context.hazardFired(instance, firing.instance(), triggerEvent);
       context.dm("HazardTriggered", result);
+      if (placement != null) MovingTraps.start(context, instance.id(), data.key(), move, placement);
     }
     context.result("hazard", result);
   }

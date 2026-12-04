@@ -46,6 +46,14 @@ public class CampaignStore {
         .list();
   }
 
+  public Optional<UUID> dungeonMaster(UUID campaign) {
+    return jdbc.sql(
+            "SELECT user_id FROM campaign_member WHERE campaign_id = ? AND role = 'DM' ORDER BY joined_at, user_id LIMIT 1")
+        .param(campaign)
+        .query(UUID.class)
+        .optional();
+  }
+
   public Optional<CampaignView> findFor(UUID id, UUID user) {
     return jdbc.sql(MEMBER_VIEW + " AND c.id = :campaign")
         .param("user", user)

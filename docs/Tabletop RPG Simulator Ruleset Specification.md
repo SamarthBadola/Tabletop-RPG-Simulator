@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Ruleset Specification (v1.23)
+# Tabletop RPG Simulator: Ruleset Specification (v1.24)
 
 Oct 15, 2026 · @Samarth
 
@@ -2354,6 +2354,13 @@ A hazard is content, not engine code. The engine ships the pieces a hazard is ma
 | RS-ENV-055 | Hidden hazards and hidden information. A hazard that is hidden and not detected is not sent to any player. The player's view is built from the player's own visible set, and a hidden hazard, a secret door or an unseen creature is not in it, not in its data, not in the page the player's browser receives and not in the realtime updates. The DM sees all of it, with a marker | A server-side filter in the view-model builder, with a test that serializes a player's page and looks for hidden ids (T-98) |
 | RS-ENV-056 | A trigger that needs a fact the engine does not have is confirmed by the DM. A pressure plate that needs a minimum weight, a chest that opens with the wrong key and a tripwire cut with the wrong tool are examples. A trigger of kind STEP\_ON or ENTER\_AREA with no such condition runs by itself in version 1.5, as soon as a creature's step enters the cell. In version 1 the DM triggers every hazard | The data field requires\_dm\_confirmation. The step trigger is a listener on ON\_MOVE\_STEP |
 
+**Moving traps (DEC-150).** The trigger rolls initiative once. A mapped trap starts at the top-left of its square footprint and moves one square at a time in its fixed direction, paying the campaign's step cost up to its speed. Difficult terrain, creatures and items do not impede it. Before a step, a wall, closed door, blocked square or map edge stops the trap on its current square and ends its turn permanently. A trap that cannot take its first step finishes immediately.
+
+Contact occurs when a creature's footprint begins overlapping the trap's footprint. Creatures already inside at the start count as already overlapped. Resolve each new contact once using the trap's save and effects, in initiative order, and record it. A trap has no hit points and blocks neither movement, sight nor cover. The map shows an active trap to a viewer who can see any square of its footprint.
+
+Outside an encounter the trap waits for the DM to begin an encounter or end it by hand. A DM may end it at any time, through the usual command and reaction rules. The Rolling Sphere's effects on creatures moving into it, the difficult terrain in its space, and the check to slow it stay with the DM.
+
+
 ### 13.8 Afflictions and the madness tracker
 
 The SRD presents madness as an option for campaigns with a horror theme. The owner asked for a tracker inside the simulator, because a simulator that leaves madness to the DM's notes does not make the game easier to run. The tracker is a generic record of an affliction on a creature, with a timer on the game clock, effects that map onto the conditions and modifiers the engine already has, and hooks for cures. Madness is its first and fullest user. Diseases use the same record (RS-MAD-012). It is complete in version 1, because it needs no map and no vision.
@@ -2706,3 +2713,4 @@ Current version: **1.23**. The specification became 1.0 on 2026-11-19, when the 
 | 1.21 | 2026-12-01 | E-175 added: poison repeat (a saving throw repeated until enough passes) and severeFail (extra effects when the save fails by a margin). E-172 clarified: rollKind does not accept damage in version 1. The poison paragraph, the seed trap note and the effects test T-97 extended. Decision Log entry DEC-143. |
 | 1.22 | 2026-12-01 | Decision Log ids recorded: E-173 is DEC-141, E-174 is DEC-142 and E-175 is DEC-143, which replace the pending notes of those three rows and of the E-174 and E-175 history rows. No rule changed. |
 | 1.23 | 2026-12-01 | E-176 added: footprints that touch are 5 feet apart under every metric, so a 5-foot reach covers diagonal neighbours under true\_diagonal, and the metric measures only footprints that do not touch. RS-ENV-029 and RS-ENV-032 reworded. Decision Log entry DEC-145. |
+| 1.24 | 2026-12-04 | DEC-150 adds executable movement and contact for moving traps under RS-ENV-049. |

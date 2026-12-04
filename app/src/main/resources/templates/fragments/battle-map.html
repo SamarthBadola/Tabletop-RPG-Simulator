@@ -42,8 +42,13 @@
             </th:block>
             <span hidden th:each="token, index : ${mapTokens}"
                   th:attr="data-token=${index.count},data-column=${token.position.column},data-row=${token.position.row},data-span=${token.span}"></span>
+            <span hidden th:each="trap : ${mapTraps}" data-token="T"
+                  th:attr="data-column=${trap.position.column},data-row=${trap.position.row},data-span=${trap.span}"></span>
         </div>
         <p class="t-body-small muted">Coordinates start at 0. Enter the column first, then the row.</p>
+        <ul class="battle-map__tokens" th:if="${mapTraps != null and !mapTraps.isEmpty()}">
+            <li th:each="trap : ${mapTraps}" th:text="|${trap.name} (${trap.position.column}, ${trap.position.row})|"></li>
+        </ul>
         <ul class="battle-map__tokens" th:if="${selectedMap.markings.?[structure != null].size() > 0}">
             <li th:each="mark : ${selectedMap.markings.?[structure != null]}"
                 th:text="|${#strings.capitalize(#strings.toLowerCase(#strings.replace(mark.structure.name(), '_', ' ')))} (${mark.cell.column}, ${mark.cell.row})${mark.hidden ? ' · Secret' : ''}|">Structure</li>

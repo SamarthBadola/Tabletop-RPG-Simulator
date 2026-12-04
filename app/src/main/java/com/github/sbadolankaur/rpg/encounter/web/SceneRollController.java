@@ -124,8 +124,7 @@ class SceneRollController {
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     var form = new Fields(fields);
-    // The current hazard vocabulary defines no action that moves a placed instance.
-    form.refusePoints("originCell", "directionCell");
+
     return updated(
         campaign,
         scene,
@@ -140,7 +139,16 @@ class SceneRollController {
             form.optional("hazardKey"),
             form.spellChoiceId("mapId"),
             hazardCells(fields, "triggerCells"),
-            hazardCells(fields, "areaCells")));
+            hazardCells(fields, "areaCells"),
+            trapCell(fields, "originCell"),
+            trapCell(fields, "directionCell")));
+  }
+
+  private static Cell trapCell(MultiValueMap<String, String> fields, String name) {
+    if (fields.getOrDefault(name + "[column]", List.of()).size() > 1
+        || fields.getOrDefault(name + "[row]", List.of()).size() > 1)
+      throw invalid(name, "INCORRECT");
+    return hazardCells(fields, name).stream().findFirst().orElse(null);
   }
 
   private static List<Cell> hazardCells(MultiValueMap<String, String> fields, String name) {
@@ -161,6 +169,25 @@ class SceneRollController {
       }
     }
     return List.copyOf(cells);
+  }
+
+  @PostMapping("/trap-ends")
+  Object endTrap(
+      @PathVariable UUID campaign,
+      @PathVariable UUID scene,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        scene,
+        actor,
+        request,
+        model,
+        hazards.endTrap(campaign, scene, actor, form.envelope(), form.spellChoiceId("hazardId")));
   }
 
   @PostMapping("/hazard-checks")

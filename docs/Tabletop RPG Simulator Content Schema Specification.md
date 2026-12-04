@@ -4,7 +4,7 @@ Nov 21, 2026 · @Samarth
 
 ## 1. Purpose, scope and status
 
-This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.15. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
+This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.16. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
 
 | This document owns | Where the rest lives |
 | --- | --- |
@@ -666,6 +666,7 @@ Fields follow Part H (13.7, 13.8).
 |  | `visibility` | `hidden` or `visible` | No | Default `hidden` (section 15) |
 |  | `resets` | bool | No |  |
 |  | attack | object | No | Weapon attacks of the hazard (Ruleset E-174). count (a whole number, 1 or more), target (random\_in\_area, the only value) and action (an ActionDef). The attack, save and effects of the action work as they do for a monster action. recharge, limit, cost, attacks and replacements are refused by the content build. Each of the count attacks picks its own target through the dice engine among the creatures in the area, so one creature can be picked more than once, and the pick and the attack roll are recorded. In version 1 the DM lists the creatures when triggering the hazard (version 1.5: the area supplies them), and with none listed nothing is rolled. effects may be empty when attack is present. |
+|  | move | object | No | DEC-150. Requires initiative (whole number, may be negative), speedFt and sizeFt (whole multiples of 5 feet, at least 5), and contact (the save and effects fields of ActionDef, with at least one present). A moving hazard may have an empty effects list. Area stays required. |
 | `poison` | `delivery` | `ingested`, `inhaled`, `injury` or `contact` | Yes |  |
 |  | `save`, `effects`, `duration` | `Save`, `Effect[]`, `Duration` | Yes | The duration runs on the game clock |
 |  | onset | Delay | No | A Delay (Ruleset E-174) is an object with kind: after, with dice (a roll formula) and unit (minutes, hours or days), or next\_midnight. The delay is rolled once through the dice engine when the poison instance starts, and its end is stored as a time on the clock. Before then the save and effects do not run, and a cure that names the instance (ends\_affliction) means they never run. Without onset they run at the exposure. Midnight is worked out from the start time of day and the clock, and an exposure at exactly midnight waits for the next one. The same Delay is used by disease.incubation. |
@@ -1114,4 +1115,5 @@ These were the points of the draft that rested on something not yet confirmed. E
 | 1.13 | 2026-11-30 | Ruleset E-174 applied: optional hazard field attack, optional poison field onset (a Delay) and optional affliction field disease. The vocabulary registry is unchanged. No other change. |
 | 1.14 | 2026-12-01 | Ruleset E-175 applied: optional poison fields repeat and severeFail. Ruleset E-172 clarified: rollKind of rollModifiers no longer lists damage, and the content build refuses it. The vocabulary registry is unchanged. No other change. |
 | 1.15 | 2026-12-03 | DEC-149 applied: optional spell property zoneAnchor declares the permitted item targeting for Light, Daylight and Darkness. |
+| 1.16 | 2026-12-04 | DEC-150 adds optional move data to the hazard definition. |
 | 1.6 | 2026-11-24 | The affliction kind gains POISON (Ruleset E-158, 13.8), so a lasting poison from a spell, trap or monster attack is a tracked instance with an id, and a cure such as Lay on Hands can name it. A poison-kind affliction adds save, like a disease. The poison kind of section 13.7 is unchanged. No other change. |

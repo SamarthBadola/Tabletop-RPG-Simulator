@@ -102,9 +102,7 @@
         <p class="muted" th:if="${fight.combatants.isEmpty()}">No combatants yet. Add characters and creatures to begin.</p>
         <ol class="initiative">
             <th:block th:each="creature, row : ${fight.combatants}">
-                <th:block th:if="${row.index == fight.lairOrderIndex()}">
-                    <li th:replace="~{fragments/encounter :: lair-order-entry}"></li>
-                </th:block>
+                <th:block th:replace="~{fragments/encounter :: special-order-entries(${row.index})}"></th:block>
                 <li class="initiative__item" th:classappend="${acting != null and acting.id == creature.id} ? 'is-acting'"
                     th:attr="aria-current=${acting != null and acting.id == creature.id} ? 'step'">
                     <div class="row row--nowrap">
@@ -149,9 +147,7 @@
                     </details>
                 </li>
             </th:block>
-            <th:block th:if="${fight.combatants.size() == fight.lairOrderIndex()}">
-                <li th:replace="~{fragments/encounter :: lair-order-entry}"></li>
-            </th:block>
+            <th:block th:replace="~{fragments/encounter :: special-order-entries(${fight.combatants.size()})}"></th:block>
         </ol>
     </section>
         <div class="stack combat-center">
@@ -914,7 +910,10 @@
                 <span th:text="|Position ${position.count}|"></span>
                 <select name="order"><option th:each="creature : ${fight.combatants}"
                     th:if="${fight.tieIds.contains(creature.id)}" th:value="${creature.id}"
-                    th:text="${creature.name}" th:selected="${creature.id == id}"></option></select>
+                    th:text="${creature.name}" th:selected="${creature.id == id}"></option>
+                    <option th:each="trap : ${mapTraps}" th:if="${fight.tieIds.contains(trap.hazardId)}"
+                            th:value="${trap.hazardId}" th:text="${trap.name}" th:selected="${trap.hazardId == id}"></option>
+                </select>
             </label>
             <button class="btn btn--tonal btn--sm" type="submit">Save order</button>
         </form>

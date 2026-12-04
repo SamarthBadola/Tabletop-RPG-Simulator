@@ -669,6 +669,26 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/trap-ends")
+  Object endTrap(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.endTrap(campaign, id, actor, form.envelope(), form.spellChoiceId("hazardId")),
+        "workspace");
+  }
+
   @PostMapping("/{id}/falls")
   Object fall(
       @PathVariable UUID campaign,
@@ -1645,6 +1665,7 @@ class EncounterController {
       model.addAttribute("selectedMap", map.map());
       model.addAttribute("mapTokens", map.tokens());
       model.addAttribute("mapGroundItems", map.groundItems());
+      model.addAttribute("mapTraps", map.traps());
       model.addAttribute("mapItemLighting", map.itemLighting());
     }
 

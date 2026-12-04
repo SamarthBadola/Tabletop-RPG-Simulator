@@ -52,6 +52,12 @@
                     <label><input type="checkbox" name="confirmTrigger" value="true"> Trigger conditions confirmed</label>
                 <button class="btn btn--tonal btn--sm" type="submit">Trigger hazard</button>
                 </form>
+                <form class="cmd" th:if="${reaction == null and hazard.moving}"
+                      th:action="@{${commandPath + '/trap-ends'}}" method="post">
+                    <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                    <input type="hidden" name="hazardId" th:value="${hazard.id}">
+                    <button class="btn btn--tonal btn--sm" type="submit">End trap</button>
+                </form>
                 <div th:if="${hazard.placement != null}" th:attr="data-hazard-map=${hazard.placement.mapId}">
                     <span th:text="${hazard.placement.mapName}"></span>
                     <span th:if="${hazard.state.name() == 'HIDDEN'}"> · DM only</span>
@@ -99,6 +105,13 @@
                     </div>
                     <button type="button" class="btn btn--tonal btn--sm" data-add-hazard-cell>Add square</button>
                 </fieldset>
+            </fieldset>
+            <fieldset th:if="${!hazards.maps.isEmpty()}">
+                <legend>Moving traps</legend>
+                <label>Start column <input type="number" name="originCell[column]" min="0"></label>
+                <label>Start row <input type="number" name="originCell[row]" min="0"></label>
+                <label>Direction column <input type="number" name="directionCell[column]" min="0"></label>
+                <label>Direction row <input type="number" name="directionCell[row]" min="0"></label>
             </fieldset>
             <button class="btn btn--tonal btn--sm" type="submit">Place hazard</button>
         </form>

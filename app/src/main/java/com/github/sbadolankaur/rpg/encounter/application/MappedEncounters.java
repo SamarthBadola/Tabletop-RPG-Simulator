@@ -64,11 +64,21 @@ public class MappedEncounters {
 
   public record GroundToken(UUID itemId, String name, Cell position, boolean lightSource) {}
 
+  public record TrapToken(
+      UUID hazardId,
+      String name,
+      String text,
+      Cell position,
+      int span,
+      int initiative,
+      int orderIndex) {}
+
   public record MapView(
       BattleMaps.View map,
       List<Token> tokens,
       List<GroundToken> groundItems,
-      boolean itemLighting) {}
+      boolean itemLighting,
+      List<TrapToken> traps) {}
 
   public record Preview(
       List<Cell> path,
@@ -183,7 +193,38 @@ public class MappedEncounters {
                         ground.position(),
                         ItemLighting.controllable(context, ground.item())))
             .toList(),
-        context.mappedLightSourcesEnabled());
+        context.mappedLightSourcesEnabled(),
+        trapTokens(context));
+  }
+
+  static List<TrapToken> trapTokens(Context context) {
+    return MovingTraps.onMap(context).stream()
+        .map(
+            trap -> {
+              var definition = context.content.find("hazard", trap.definitionKey()).orElseThrow();
+              var progress = trap.progress();
+              var move =
+                  com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.object(
+                      definition.fields().get("move"));
+              int span = ((Number) move.get("sizeFt")).intValue() / DistanceMetric.FEET_PER_SQUARE;
+              int order =
+                  (int)
+                      context.entries.values().stream()
+                          .filter(Encounters::present)
+                          .filter(
+                              entry ->
+                                  entry.initiative() != null && !MovingTraps.before(trap, entry))
+                          .count();
+              return new TrapToken(
+                  trap.id(),
+                  definition.name(),
+                  String.valueOf(definition.fields().get("text")),
+                  progress.position(),
+                  span,
+                  progress.initiative(),
+                  order);
+            })
+        .toList();
   }
 
   static JavaPathfinder.ReachResult reach(Context context, UUID key) {
@@ -241,7 +282,7 @@ public class MappedEncounters {
 
   static void resolveMove(Context context, Move request) {
     var mover = context.canAct(request.actorId());
-    if (!Encounters.ties(context.entries.values()).isEmpty()) throw EncounterCommands.invalid();
+    if (!Encounters.ties(context).isEmpty()) throw EncounterCommands.invalid();
     var query =
         query(context, mover, context.table.budget().movementRemainingScaled(mover.speed()));
     if (!query.grid().contains(request.destination()))
