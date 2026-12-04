@@ -6,7 +6,6 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Stealth;
-import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.CheckRules;
@@ -53,8 +52,7 @@ final class CombatStealth {
     for (Creature observer : observers) {
       UUID observerId = observer.entry().id();
       boolean canSee =
-          CombatConditions.canSee(
-              observer.conditions(), hider.conditions(), obscured.contains(observerId));
+          MappedEncounters.canSee(context, observer, hider, obscured.contains(observerId));
       int passive =
           CheckRules.passive(
               observer.passivePerceptionBonus(),

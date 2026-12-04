@@ -10391,6 +10391,63 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void mappedHideUsesTheWallWithoutASeparateDmObscurementList() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("obstacle", "1,0", "1,1", "1,2"))
+        .andExpect(status().isOk());
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "2,1");
+    forceCombatDice(20, 20);
+    var reply =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/hides", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(reply.path("stealth").path("hiddenFrom")).hasSize(1);
+    assertThat(reply.path("stealth").path("hiddenFrom").get(0).asString())
+        .isEqualTo(bout.second().toString());
+    assertThat(reply.path("stealth").path("noticedBy")).isEmpty();
+
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("erase", "1,0", "1,1", "1,2"))
+        .andExpect(status().isOk());
+
+    var exposed =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/hides", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(exposed.path("stealth").path("hiddenFrom")).isEmpty();
+    assertThat(exposed.path("stealth").path("noticedBy").get(0).asString())
+        .isEqualTo(bout.second().toString());
+  }
+
+  @Test
   void dmCreatesBlankMapAndMovesAroundAMarkedWall() throws Exception {
     var bout = combatFixture(false);
     String maps = "/campaigns/" + bout.campaign() + "/maps";

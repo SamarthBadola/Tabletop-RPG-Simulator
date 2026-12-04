@@ -344,19 +344,33 @@ public class MappedEncounters {
   }
 
   static boolean canSee(Context context, Creature viewer, Creature target) {
+    return canSee(
+        context, viewer, target, target.entry().tactics().hiddenFrom(viewer.entry().id()));
+  }
+
+  static boolean canSee(Context context, Creature viewer, Creature target, boolean obscured) {
     var position = target.entry().position();
-    return canSee(context, viewer, target, position == null ? null : space(target, position));
+    return canSee(
+        context, viewer, target, position == null ? null : space(target, position), obscured);
   }
 
   private static boolean canSee(
       Context context, Creature viewer, Creature target, GridSpace targetSpace) {
-    boolean hidden = target.entry().tactics().hiddenFrom(viewer.entry().id());
+    return canSee(
+        context,
+        viewer,
+        target,
+        targetSpace,
+        target.entry().tactics().hiddenFrom(viewer.entry().id()));
+  }
+
+  private static boolean canSee(
+      Context context, Creature viewer, Creature target, GridSpace targetSpace, boolean obscured) {
     if (context.geometry == EncounterGeometry.UNMAPPED)
-      return CombatConditions.canSee(viewer.conditions(), target.conditions(), hidden);
-    if (viewer.entry().position() == null || targetSpace == null || hidden) return false;
+      return CombatConditions.canSee(viewer.conditions(), target.conditions(), obscured);
+    if (viewer.entry().position() == null || targetSpace == null || obscured) return false;
     if (context.automaticSight())
-      return context.sight().state(viewer, target, targetSpace)
-          != com.github.sbadolankaur.rpg.engine.vision.SightState.NOT_SEEN;
+      return context.sight().state(viewer, target, targetSpace).canSee();
     return CombatConditions.canSee(viewer.conditions(), target.conditions(), false)
         && visible(context, space(viewer, viewer.entry().position()), targetSpace);
   }
