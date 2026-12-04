@@ -33,7 +33,7 @@ class SpellPackConformanceTest {
         acid-splash aid animate-dead bane bless blur branding-smite burning-hands calm-emotions chill-touch counterspell
         cure-wounds dispel-magic divine-favor faerie-fire fear find-familiar fire-bolt fireball greater-restoration haste
         healing-word heroism hideous-laughter hold-person hypnotic-pattern identify invisibility
-        lesser-restoration lightning-bolt mage-armor magic-missile misty-step ray-of-frost
+        darkness daylight lesser-restoration light lightning-bolt mage-armor magic-missile misty-step ray-of-frost
         revivify scorching-ray shatter shield-of-faith shield shocking-grasp sleep slow
         thunderwave vicious-mockery web
         """

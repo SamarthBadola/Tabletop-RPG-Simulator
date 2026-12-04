@@ -1065,7 +1065,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.12.0"))
+                    .param("targetVersion", "0.13.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1075,20 +1075,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.12.0")
+                .param("targetVersion", "0.13.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.12.0")
+                .param("targetVersion", "0.13.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.12.0")
+                .param("targetVersion", "0.13.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -3341,7 +3341,7 @@ class ApplicationFlowIT {
             jdbcTemplate.queryForList(
                 """
         SELECT payload->>'targetId' FROM combat_event
-        WHERE encounter_id = ? AND type = 'HazardTargetPicked' ORDER BY id
+        WHERE encounter_id = ? AND type = 'HazardTargetPicked' ORDER BY seq
         """,
                 String.class,
                 bout.id()))
@@ -3350,7 +3350,7 @@ class ApplicationFlowIT {
             jdbcTemplate.queryForList(
                 """
         SELECT payload->>'hit' FROM combat_event
-        WHERE encounter_id = ? AND type = 'HazardAttacked' ORDER BY id
+        WHERE encounter_id = ? AND type = 'HazardAttacked' ORDER BY seq
         """,
                 String.class,
                 bout.id()))
@@ -10716,6 +10716,250 @@ class ApplicationFlowIT {
         .andExpect(status().isSeeOther());
   }
 
+  @Test
+  void lightCastMakesTheCarrierVisibleAfterMovingBeyondItsOriginalRadius() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "light");
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Unlit passage",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.DARK));
+    String scenePath =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(scenePath + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID bandit = addLairMonster(bout, "srd-5.1:bandit");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, bandit, "11,1");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "20,12");
+    forceCombatDice(19, 16, 8, 2);
+    submitBout(bout, "/start");
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var moves =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var combat = running.getBean(EncounterCommands.class);
+      var first = mapMove(bout.first(), 7, 0);
+      assertThat(
+              combat
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), first)
+                  .opportunityAttackers())
+          .isEmpty();
+
+      var spells =
+          running.getBean(
+              com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.class);
+      spells.cast(
+          bout.campaign(),
+          bout.id(),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          new com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.Cast(
+              bout.first(),
+              "srd-5.1:light",
+              null,
+              List.of(),
+              null,
+              Map.of(),
+              Map.of(),
+              null,
+              null,
+              List.of(),
+              false,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              itemsLongsword(bout.left())));
+      var pending =
+          moves.move(bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), first);
+      assertThat(pending.data().path("reaction").path("prompt").path("decider").asString())
+          .isEqualTo(wolf.toString());
+      combat.answer(
+          bout.campaign(),
+          UUID.fromString(pending.data().path("reactionWindowId").asString()),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          new ReactionAnswer(AnswerKind.ANSWER, wolf, null, null));
+
+      var encounters =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      for (int i = 0; i < 4; i++) {
+        encounters.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+      assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+      moves.move(
+          bout.campaign(),
+          bout.id(),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          mapMove(bout.first(), 12, 0));
+      assertThat(tokenPosition(bout.first())).containsExactly(12, 0);
+      assertThat(
+              combat
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 13, 0))
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(bandit);
+    }
+  }
+
+  @Test
+  void darknessOnAGroundedItemMovesWithThePickerAfterRestart() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "darkness");
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,1");
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "1,0");
+    forceCombatDice(19, 16, 3);
+    submitBout(bout, "/start");
+    UUID item = itemsLongsword(bout.left());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", item.toString())
+                .param("groundAction", "DROP"))
+        .andExpect(status().isSeeOther());
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var spells =
+          running.getBean(
+              com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.class);
+      spells.cast(
+          bout.campaign(),
+          bout.id(),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          new com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.Cast(
+              bout.first(),
+              "srd-5.1:darkness",
+              null,
+              List.of(),
+              null,
+              Map.of(),
+              Map.of(),
+              null,
+              null,
+              List.of(),
+              false,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              item));
+      assertThat(
+              running
+                  .getBean(EncounterCommands.class)
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 2, 0))
+                  .opportunityAttackers())
+          .isEmpty();
+    }
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT item_id, map_id, point_x FROM spell_light WHERE campaign_id = ?",
+                bout.campaign()))
+        .containsEntry("item_id", item)
+        .containsEntry("point_x", null)
+        .containsEntry("map_id", null);
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var fighting =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      fighting.endTurn(
+          bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), bout.first());
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.second().toString())
+                  .param("itemId", item.toString())
+                  .param("groundAction", "PICK_UP"))
+          .andExpect(status().isSeeOther());
+      long before =
+          jdbcTemplate.queryForObject(
+              "SELECT light_version FROM scene WHERE campaign_id = ? AND active",
+              Long.class,
+              bout.campaign());
+      var moves =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var moved =
+          moves.move(
+              bout.campaign(),
+              bout.id(),
+              bout.dm(),
+              testEncounterEnvelope(bout),
+              mapMove(bout.second(), 7, 0));
+      assertThat(moved.data().path("outcome").asString()).isEqualTo("moved");
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT light_version FROM scene WHERE campaign_id = ? AND active",
+                  Long.class,
+                  bout.campaign()))
+          .isGreaterThan(before);
+      fighting.endTurn(
+          bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), bout.second());
+      fighting.endTurn(bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), wolf);
+      assertThat(
+              running
+                  .getBean(EncounterCommands.class)
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 2, 0))
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(wolf);
+    }
+  }
+
+  private static com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move mapMove(
+      UUID actor, int column, int row) {
+    return new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+        actor, new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(column, row));
+  }
+
   private MockHttpServletRequestBuilder zoneCast(CombatFixture bout, String key) {
     return combatAction(bout.url() + "/spells", bout.id())
         .param("actorId", bout.first().toString())
@@ -12813,14 +13057,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.12.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.13.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.12.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.13.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -12836,18 +13080,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.12.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.13.0'",
                 String.class))
-        .isEqualTo("0.12.0");
+        .isEqualTo("0.13.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.12.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.13.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.12.0",
+            "0.13.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

@@ -74,19 +74,32 @@ public final class SourcesAndZonesLight implements LightModel {
   private LightResult emittedLight(Emitter emitter, GridSpace target) {
     var cell = target.anchor();
     var anchor = emitter.anchor();
-    int columns = gap(cell.column(), anchor.anchor().column(), anchor.lastColumn());
-    int rows = gap(cell.row(), anchor.anchor().row(), anchor.lastRow());
-    int distance = metric.distance(columns, rows);
-    if (distance > COST_PER_FOOT * (long) emitter.dimFeet()) return LightResult.DARK;
+    var point = emitter.point();
+    int distance =
+        point == null
+            ? metric.distance(
+                gap(cell.column(), anchor.anchor().column(), anchor.lastColumn()),
+                gap(cell.row(), anchor.anchor().row(), anchor.lastRow()))
+            : metric.distance(
+                Math.abs(2 * cell.column() + 1 - point.x()),
+                Math.abs(2 * cell.row() + 1 - point.y()));
+    long costPerFoot = point == null ? COST_PER_FOOT : 2L * COST_PER_FOOT;
+    if (distance > costPerFoot * emitter.dimFeet()) return LightResult.DARK;
     if (emitter.cone() != null
         && !emitter.cone().contains(new AreaShape.Square(cell.column(), cell.row()), coverage))
       return LightResult.DARK;
-    if (!LineOfSight.exists(anchor, target, this::blocksSight, centers)) return LightResult.DARK;
-    var level =
-        distance <= COST_PER_FOOT * (long) emitter.brightFeet()
-            ? LightLevel.BRIGHT
-            : LightLevel.DIM;
+    if (point == null
+        ? !LineOfSight.exists(anchor, target, this::blocksSight, centers)
+        : !visibleFromPoint(point, target)) return LightResult.DARK;
+    var level = distance <= costPerFoot * emitter.brightFeet() ? LightLevel.BRIGHT : LightLevel.DIM;
     return new LightResult(level, emitter.sunlit());
+  }
+
+  private boolean visibleFromPoint(Lattice.Point point, GridSpace target) {
+    Lattice.Cells blockers =
+        (column, row) -> !target.contains(new Cell(column, row)) && blocksSight(column, row);
+    if (centers) return !Lattice.blocked(point, Lattice.center(target), blockers);
+    return Lattice.corners(target).stream().anyMatch(end -> !Lattice.blocked(point, end, blockers));
   }
 
   private static int gap(int coordinate, int first, int last) {
@@ -95,9 +108,25 @@ public final class SourcesAndZonesLight implements LightModel {
 
   /** The anchor space is resolved for this snapshot from the current creature, item or cell. */
   public record Emitter(
-      GridSpace anchor, int brightFeet, int dimFeet, boolean sunlit, AreaShape.Cone cone) {
+      GridSpace anchor,
+      int brightFeet,
+      int dimFeet,
+      boolean sunlit,
+      AreaShape.Cone cone,
+      Lattice.Point point) {
+    public Emitter(
+        GridSpace anchor, int brightFeet, int dimFeet, boolean sunlit, AreaShape.Cone cone) {
+      this(anchor, brightFeet, dimFeet, sunlit, cone, null);
+    }
+
+    public static Emitter atPoint(
+        Lattice.Point point, int brightFeet, int dimFeet, boolean sunlit) {
+      return new Emitter(null, brightFeet, dimFeet, sunlit, null, Objects.requireNonNull(point));
+    }
+
     public Emitter {
-      Objects.requireNonNull(anchor);
+      if ((anchor == null) == (point == null))
+        throw new IllegalArgumentException("Expected one emitter origin");
       if (brightFeet < 0 || dimFeet < brightFeet || dimFeet == 0)
         throw new IllegalArgumentException("Expected a positive outer light radius");
     }

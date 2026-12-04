@@ -18,7 +18,7 @@ class PackLoaderTest {
       throws Exception {
     var files = new HashMap<>(PackInput.readFolder(Path.of("src/main/resources/content/srd-5.1")));
     var pack = loader.load(files, true, List.of());
-    assertThat(pack.version()).isEqualTo("0.12.0");
+    assertThat(pack.version()).isEqualTo("0.13.0");
     assertThat(pack.definitions())
         .anySatisfy(
             def -> {
@@ -56,7 +56,7 @@ class PackLoaderTest {
     } catch (ContentInvalid invalid) {
       throw new AssertionError(invalid.findings().toString(), invalid);
     }
-    assertThat(pack.version()).isEqualTo("0.12.0");
+    assertThat(pack.version()).isEqualTo("0.13.0");
     var keys = pack.definitions().stream().map(definition -> definition.key()).toList();
     assertThat(keys)
         .contains(

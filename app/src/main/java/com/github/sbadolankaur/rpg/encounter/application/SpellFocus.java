@@ -167,6 +167,7 @@ final class SpellFocus {
                     : ConditionInstance.End.turn(DurationKind.UNTIL_TURN_END, next, target)));
       }
     }
+    if (context.observesSpellLight()) context.removeSpellLight(marker.source());
     MonsterTraits.releaseBound(context, marker.source());
     context.dm(
         "ConcentrationEnded",

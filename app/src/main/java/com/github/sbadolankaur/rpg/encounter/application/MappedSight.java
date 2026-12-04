@@ -3,7 +3,6 @@ package com.github.sbadolankaur.rpg.encounter.application;
 import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
-import com.github.sbadolankaur.rpg.engine.grid.AreaShape;
 import com.github.sbadolankaur.rpg.engine.grid.DistanceMetric;
 import com.github.sbadolankaur.rpg.engine.grid.GridSpace;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.LineOfSight;
@@ -19,7 +18,6 @@ import com.github.sbadolankaur.rpg.engine.vision.SightResolver;
 import com.github.sbadolankaur.rpg.engine.vision.SightState;
 import java.math.RoundingMode;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -42,13 +40,8 @@ final class MappedSight {
     centers = MappedEncounters.centers(context);
     var terrain = context.terrain();
     lighting =
-        new SourcesAndZonesLight(
-            metric,
-            (column, row) -> MappedEncounters.wall(terrain, column, row),
-            centers,
-            AreaShape.Coverage.HALF_ALL,
-            List.of(),
-            Map.of());
+        SpellLighting.model(
+            context, metric, (column, row) -> MappedEncounters.wall(terrain, column, row), centers);
   }
 
   SightState state(Creature viewer, Creature target, GridSpace targetSpace) {

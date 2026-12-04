@@ -156,6 +156,7 @@ final class CombatEffects {
   }
 
   static void expire(Context context, UUID acting, Boundary boundary) {
+    context.expireSpellLights();
     context.recordClockEvents(expireClock(context));
     for (var id : List.copyOf(context.entries.keySet())) {
       var entry = context.entries.get(id);

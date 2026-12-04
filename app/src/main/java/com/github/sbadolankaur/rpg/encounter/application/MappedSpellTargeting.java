@@ -120,6 +120,7 @@ final class MappedSpellTargeting {
     var coverage = Coverage.valueOf(context.setting("areaCoverageRule", String.class));
     var cells = affectedCells(terrain, shape, coverage, walls);
     if (spell.zoneAnchor() == SpellDefinition.ZoneAnchor.POINT_OR_ITEM) {
+      context.lightPoint = point(origin);
       context.result("areaCells", cells);
       return request.geometry(List.of(), Map.of(), Map.of(), threatened);
     }

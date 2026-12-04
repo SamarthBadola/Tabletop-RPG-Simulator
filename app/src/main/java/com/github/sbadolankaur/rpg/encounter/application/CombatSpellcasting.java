@@ -765,15 +765,7 @@ public class CombatSpellcasting {
           context, ItemIdentification.select(context, request.identifyItemId()));
     }
     if (spell.tier() == 0) {
-      Object effectText = spell.definition().fields().get("text");
-      if (effectText != null) {
-        context.result("manualEffectText", effectText);
-        var event = new java.util.LinkedHashMap<String, Object>();
-        event.put("spellKey", spell.key());
-        event.put("text", effectText);
-        if (request.zoneItemId() != null) event.put("zoneItemId", request.zoneItemId());
-        context.dm("SpellManualEffect", event);
-      }
+      manualEffect(context, request, spell);
       return;
     }
     if (spell.tier() == 1) {
@@ -841,7 +833,10 @@ public class CombatSpellcasting {
         hit.put(target, spellHit(context, request, spell, caster, target));
     for (var effect : effects) {
       String type = text(effect, "type");
-      if (type.equals("damage")) {
+      if (type.equals("zone")) {
+        if (!SpellLighting.create(context, request, spell, slot, effect))
+          manualEffect(context, request, spell);
+      } else if (type.equals("damage")) {
         Integer shared =
             !attack && !targets.isEmpty()
                 ? damageFormula(
@@ -956,6 +951,18 @@ public class CombatSpellcasting {
           heal(context, creature, value);
         }
       }
+    }
+  }
+
+  private static void manualEffect(Context context, Cast request, SpellDefinition spell) {
+    Object effectText = spell.definition().fields().get("text");
+    if (effectText != null) {
+      context.result("manualEffectText", effectText);
+      var event = new java.util.LinkedHashMap<String, Object>();
+      event.put("spellKey", spell.key());
+      event.put("text", effectText);
+      if (request.zoneItemId() != null) event.put("zoneItemId", request.zoneItemId());
+      context.dm("SpellManualEffect", event);
     }
   }
 

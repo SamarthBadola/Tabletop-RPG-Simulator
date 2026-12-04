@@ -178,6 +178,23 @@ final class ContentVocabulary {
         "properties":{"type":{"const":"forced_movement"},"distanceFeet":{"type":"integer","minimum":1,"maximum":1000}}}
         """,
             node -> new FeatureAmount(node.path("distanceFeet").asString())));
+    entries.put(
+        "zone",
+        new Entry(
+            """
+            {"type":"object","additionalProperties":false,"required":["type"],
+             "oneOf":[{"required":["emits"]},{"required":["flags"]}],
+             "properties":{"type":{"const":"zone"},
+              "emits":{"type":"object","additionalProperties":false,
+               "required":["bright_ft","dim_ft","shape","sunlight"],
+               "properties":{"bright_ft":{"type":"integer","minimum":1,"maximum":1000},
+                "dim_ft":{"type":"integer","minimum":1,"maximum":1000},
+                "shape":{"const":"sphere"},"sunlight":{"type":"boolean"}}},
+              "flags":{"type":"array","minItems":1,"maxItems":1,"items":{"const":"MAGICAL_DARKNESS"}},
+              "dispelsOppositeThroughLevel":{"type":"integer","minimum":0,"maximum":9},
+              "replacesPrevious":{"type":"boolean"}}}
+            """,
+            node -> Boolean.TRUE));
     for (String name : List.of("remove_condition", "dispel", "revive", "teleport", "identify")) {
       entries.put(
           name,

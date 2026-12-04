@@ -27,6 +27,7 @@ import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.FallStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.HazardStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.SpellLightStore;
 import com.github.sbadolankaur.rpg.engine.affliction.Affliction;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
@@ -37,6 +38,7 @@ import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice.Point;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardInstance;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
@@ -89,6 +91,7 @@ public class EncounterCommands {
   private final HazardStore hazards;
   private final FallStore falls;
   private final BattleMapStore maps;
+  private final SpellLightStore spellLight;
   private final boolean mappedHazardsEnabled;
   private final boolean mappedLightingEnabled;
   private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
@@ -111,6 +114,7 @@ public class EncounterCommands {
       HazardStore hazards,
       FallStore falls,
       BattleMapStore maps,
+      SpellLightStore spellLight,
       com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes,
       @org.springframework.beans.factory.annotation.Value("${app.mapped-hazards.enabled:false}")
           boolean mappedHazardsEnabled,
@@ -133,6 +137,7 @@ public class EncounterCommands {
     this.hazards = hazards;
     this.falls = falls;
     this.maps = maps;
+    this.spellLight = spellLight;
     this.mappedHazardsEnabled = mappedHazardsEnabled;
     this.mappedLightingEnabled = mappedLightingEnabled;
     this.scenes = scenes;
@@ -195,7 +200,8 @@ public class EncounterCommands {
             affliction,
             hazardCheck,
             afflictionChange,
-            poison);
+            poison,
+            mappedLightingEnabled ? Boolean.TRUE : null);
     return resolveSceneAction(campaign, scene, actor, envelope, clock, saved, null, null);
   }
 
@@ -407,6 +413,7 @@ public class EncounterCommands {
             contentPacks.openPinned(saved.packHashes()),
             entries);
     context.scene = true;
+    context.mappedLighting = Boolean.TRUE.equals(saved.mappedLighting());
     context.disableUndo();
     context.restoreSpellPaymentsForReplay(saved.payments());
     context.stage = true;
@@ -507,7 +514,8 @@ public class EncounterCommands {
             saved.affliction(),
             saved.hazardCheck(),
             saved.afflictionChange(),
-            saved.poison());
+            saved.poison(),
+            saved.mappedLighting());
     var reaction =
         new Window(
             id,
@@ -547,7 +555,8 @@ public class EncounterCommands {
       CombatAfflictions.Start affliction,
       HazardInteractions.Check hazardCheck,
       CombatAfflictions.Change afflictionChange,
-      CombatPoisons.Exposure poison) {
+      CombatPoisons.Exposure poison,
+      Boolean mappedLighting) {
     void resolve(Context context) {
       if (cast != null) CombatSpellcasting.resolve(context, cast);
       else if (hazard != null) EncounterHazards.trigger(context, hazard);
@@ -1262,6 +1271,62 @@ public class EncounterCommands {
     boolean automaticHazards;
     private boolean mappedLighting = mappedLightingEnabled;
     private MappedSight sight;
+    private long sightSeconds = -1;
+    private List<SpellLightStore.Effect> activeSpellLights;
+    private long spellLightSeconds = -1;
+    Point lightPoint;
+
+    boolean observesSpellLight() {
+      return mappedLighting || activeSpellLights != null;
+    }
+
+    List<SpellLightStore.Effect> spellLights() {
+      if (activeSpellLights == null || spellLightSeconds != seconds) {
+        if (activeSpellLights == null) {
+          activeSpellLights = new ArrayList<>(spellLight.active(table.campaign(), seconds));
+        } else {
+          activeSpellLights.removeIf(effect -> effect.endsAt() <= seconds);
+        }
+        spellLightSeconds = seconds;
+      }
+      return activeSpellLights;
+    }
+
+    void addSpellLight(SpellLightStore.Effect effect) {
+      spellLights().add(effect);
+      disableUndo();
+      write(() -> spellLight.add(table.campaign(), effect));
+      lightingChanged();
+    }
+
+    void removeSpellLight(UUID id) {
+      if (!spellLights().removeIf(effect -> id.equals(effect.id()))) return;
+      disableUndo();
+      write(() -> spellLight.remove(table.campaign(), id));
+      lightingChanged();
+    }
+
+    private void lightingChanged() {
+      sight = null;
+      write(() -> scenes.bumpActiveLightVersion(table.campaign()));
+    }
+
+    void expireSpellLights() {
+      if (!observesSpellLight()) return;
+      write(
+          () -> {
+            if (spellLight.expire(table.campaign(), seconds))
+              scenes.bumpActiveLightVersion(table.campaign());
+          });
+    }
+
+    private void itemLightMoved(UUID item) {
+      if (mappedLighting
+          && spellLights().stream().anyMatch(effect -> item.equals(effect.itemId()))) {
+        lightingChanged();
+        SpellLighting.checkOverlap(this, null);
+      }
+    }
 
     boolean automaticSight() {
       return geometry == EncounterGeometry.MAPPED
@@ -1270,8 +1335,9 @@ public class EncounterCommands {
     }
 
     MappedSight sight() {
-      if (sight == null) {
+      if (sight == null || sightSeconds != seconds) {
         var active = scenes.currentScene(table.campaign(), false).orElse(null);
+        sightSeconds = seconds;
         sight =
             new MappedSight(
                 this,
@@ -1681,9 +1747,24 @@ public class EncounterCommands {
 
     void update(Entry entry) {
       remember(entry.id());
-      entries.put(entry.id(), entry);
+      var before = entries.put(entry.id(), entry);
       if (!stage) profiles.remove(entry.id());
       if (!scene) write(() -> store.update(entry));
+      if (mappedLighting
+          && before != null
+          && !java.util.Objects.equals(before.position(), entry.position())
+          && !spellLights().isEmpty()) {
+        sight = null;
+        var carried =
+            inventory(creature(entry.id())).stream()
+                .map(Item::id)
+                .collect(java.util.stream.Collectors.toSet());
+        if (spellLights().stream()
+            .anyMatch(effect -> effect.itemId() != null && carried.contains(effect.itemId()))) {
+          lightingChanged();
+          SpellLighting.checkOverlap(this, null);
+        }
+      }
     }
 
     void add(Entry entry) {
@@ -2011,6 +2092,7 @@ public class EncounterCommands {
             case PICK_UP -> roster.pickUpFromMap(table.id(), item, creature);
           };
       if (!moved) throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
+      itemLightMoved(item);
     }
 
     UUID groundItem(

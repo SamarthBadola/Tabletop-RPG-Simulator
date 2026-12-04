@@ -35,5 +35,8 @@
     "srd-5.1:warlock",
     "srd-5.1:wizard"
   ],
-  "tier": 0
+  "tier": 2,
+  "effects": [
+    {"type": "zone", "flags": ["MAGICAL_DARKNESS"], "dispelsOppositeThroughLevel": 2}
+  ]
 }
