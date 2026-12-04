@@ -3,20 +3,15 @@ package com.github.sbadolankaur.rpg.encounter.application;
 import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
-import com.github.sbadolankaur.rpg.engine.grid.DistanceMetric;
 import com.github.sbadolankaur.rpg.engine.grid.GridSpace;
-import com.github.sbadolankaur.rpg.engine.grid.geometry.LineOfSight;
 import com.github.sbadolankaur.rpg.engine.light.LightLevel;
 import com.github.sbadolankaur.rpg.engine.light.LightResult;
 import com.github.sbadolankaur.rpg.engine.light.LightScene;
-import com.github.sbadolankaur.rpg.engine.light.LightSpot;
-import com.github.sbadolankaur.rpg.engine.light.SourcesAndZonesLight;
-import com.github.sbadolankaur.rpg.engine.light.SourcesAndZonesLight.ZoneFlag;
+import com.github.sbadolankaur.rpg.engine.vision.GridSight;
 import com.github.sbadolankaur.rpg.engine.vision.Obscurement;
 import com.github.sbadolankaur.rpg.engine.vision.SightQuery;
 import com.github.sbadolankaur.rpg.engine.vision.SightResolver;
 import com.github.sbadolankaur.rpg.engine.vision.SightState;
-import java.math.RoundingMode;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -29,17 +24,16 @@ final class MappedSight {
 
   private final LightScene scene;
   private final Map<UUID, Light> overrides;
-  private final SourcesAndZonesLight lighting;
-  private final DistanceMetric metric;
-  private final boolean centers;
+  private final GridSight grid;
 
   MappedSight(Context context, LightScene scene, Map<UUID, Light> overrides) {
     this.scene = scene == null ? DEFAULT_LIGHT : scene;
     this.overrides = overrides;
-    metric = MappedEncounters.metric(context);
-    centers = MappedEncounters.centers(context);
-    lighting =
+    var metric = MappedEncounters.metric(context);
+    boolean centers = MappedEncounters.centers(context);
+    var lighting =
         SpellLighting.model(context, metric, context.mapSquareTraits()::blocksSight, centers);
+    grid = new GridSight(this.scene, lighting, metric, centers);
   }
 
   SightState state(Creature viewer, Creature target, GridSpace targetSpace) {
@@ -63,41 +57,26 @@ final class MappedSight {
   }
 
   private boolean lineOfSight(GridSpace viewer, GridSpace target) {
-    return LineOfSight.exists(viewer, target, lighting::blocksSight, centers);
+    return grid.lineOfSight(viewer, target);
   }
 
   private SightQuery query(Creature viewer, Creature target, GridSpace targetSpace) {
-    var viewerSpace = space(viewer);
-    int feet =
-        viewerSpace
-            .distanceFt(targetSpace, metric)
-            .setScale(0, RoundingMode.CEILING)
-            .intValueExact();
-    var flags = lighting.flagsAt(targetSpace.anchor());
-    var obscured =
-        flags.contains(ZoneFlag.OBSCURE_HEAVY)
-            ? Obscurement.HEAVY
-            : flags.contains(ZoneFlag.OBSCURE_LIGHT) ? Obscurement.LIGHT : Obscurement.NONE;
     var conditions = target.conditions();
     boolean invisible =
         conditions.contains(INVISIBLE)
             && !conditions.contains("srd-5.1:glowing")
             && !conditions.contains("srd-5.1:branded");
-    return new SightQuery(
+    return grid.query(
+        space(viewer),
+        targetSpace,
         viewer.senses(),
         viewer.conditions().contains(BLINDED),
-        lineOfSight(viewerSpace, targetSpace),
-        feet,
-        false,
         invisible,
-        lightAt(target, targetSpace),
-        flags.contains(ZoneFlag.MAGICAL_DARKNESS),
-        obscured,
-        null);
+        override(target));
   }
 
   private LightResult lightAt(Creature creature, GridSpace space) {
-    return lighting.lightAt(scene, new LightSpot(override(creature), false, space.anchor()));
+    return grid.lightAt(space, override(creature));
   }
 
   static boolean sunlightSensitivity(Context context, Creature creature) {
