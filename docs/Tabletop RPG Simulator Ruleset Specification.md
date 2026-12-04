@@ -2659,7 +2659,7 @@ The owner accepted Part H on 2026-11-19. These changes are made in the other doc
 
 ## 14. Version and revision history
 
-Current version: **1.23**. The specification became 1.0 on 2026-11-19, when the owner accepted Part H.
+Current version: **1.24**. The specification became 1.0 on 2026-11-19, when the owner accepted Part H.
 
 | Version | Date | Changes |
 | --- | --- | --- |
