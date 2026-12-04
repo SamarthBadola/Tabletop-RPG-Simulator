@@ -5,6 +5,15 @@
   "cost": 500,
   "weight": 200,
   "tier": 0,
+  "emits": {
+    "bright_ft": 30,
+    "dim_ft": 60,
+    "shape": "sphere",
+    "sunlight": false,
+    "burnSeconds": 21600,
+    "fuelItem": "srd-5.1:oil-flask",
+    "hoodedDimFeet": 5
+  },
   "category": "gear",
   "text": "Lantern, hooded 5 gp 2 lb."
 }

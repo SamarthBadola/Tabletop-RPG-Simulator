@@ -97,7 +97,7 @@ final class SpellLighting {
 
   static SourcesAndZonesLight model(
       Context context, DistanceMetric metric, Lattice.Cells wall, boolean centers) {
-    var emitters = new ArrayList<Emitter>();
+    var emitters = new ArrayList<>(ItemLighting.emitters(context));
     var flags = new HashMap<Cell, Set<ZoneFlag>>();
     for (var zone : locations(context)) {
       if (zone.effect().darkFeet() == 0) emitters.add(zone.emitter());

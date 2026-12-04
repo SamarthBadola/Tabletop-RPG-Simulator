@@ -168,6 +168,15 @@ public class CampaignSpellcasting {
   }
 
   List<EquipmentOption> equipmentOptions(ContentSet content, UUID character) {
+    var fuelKeys =
+        content.index().values().stream()
+            .filter(definition -> definition.kind().equals("item"))
+            .map(
+                definition ->
+                    SpellDefinition.text(
+                        SpellDefinition.object(definition.fields().get("emits")), "fuelItem"))
+            .filter(key -> !key.isEmpty())
+            .collect(java.util.stream.Collectors.toSet());
     return characters.inventory(character).stream()
         .flatMap(
             item ->
@@ -181,7 +190,11 @@ public class CampaignSpellcasting {
                               definition.name(),
                               item.slot(),
                               SpellDefinition.text(activation, "spellKey"),
-                              !item.identified());
+                              !item.identified(),
+                              item.container() == null
+                                  && SpellDefinition.object(definition.fields().get("emits"))
+                                      .containsKey("burnSeconds"),
+                              item.container() == null && fuelKeys.contains(item.key()));
                         }))
         .toList();
   }
@@ -622,7 +635,13 @@ public class CampaignSpellcasting {
   }
 
   public record EquipmentOption(
-      UUID id, String label, String slot, String spellKey, boolean unidentified) {}
+      UUID id,
+      String label,
+      String slot,
+      String spellKey,
+      boolean unidentified,
+      boolean lightSource,
+      boolean lightFuel) {}
 
   public record Target(UUID id, String name) {}
 

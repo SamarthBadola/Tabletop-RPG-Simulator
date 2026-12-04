@@ -3,6 +3,8 @@ package com.github.sbadolankaur.rpg.character.persistence;
 import com.github.sbadolankaur.rpg.engine.character.AbilityGeneration;
 import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.equipment.ItemLight;
+import com.github.sbadolankaur.rpg.engine.equipment.ItemLight.Facing;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import java.sql.ResultSet;
@@ -397,7 +399,8 @@ public class CharacterStore {
     return jdbc.sql(
             """
             SELECT id, item_key, quantity, equipment_slot, identified, silvered, corrosion,
-                   charges, attuned_to, lit, container_id, slot_override_note
+                   charges, attuned_to, lit, container_id, slot_override_note,
+                   light_ends_at, light_remaining_seconds, light_facing, light_hooded
             FROM inventory_item
             WHERE player_character_id = ? ORDER BY item_key, id
             """)
@@ -419,7 +422,20 @@ public class CharacterStore {
         row.getObject(9, UUID.class),
         row.getBoolean(10),
         row.getObject(11, UUID.class),
-        row.getString(12));
+        row.getString(12),
+        readLight(row));
+  }
+
+  private static ItemLight readLight(ResultSet row) throws SQLException {
+    Long deadline = row.getObject("light_ends_at", Long.class);
+    Long remaining = row.getObject("light_remaining_seconds", Long.class);
+    if (deadline == null && remaining == null) return null;
+    String facing = row.getString("light_facing");
+    return new ItemLight(
+        deadline,
+        remaining == null ? 0 : remaining,
+        facing == null ? null : Facing.valueOf(facing),
+        row.getBoolean("light_hooded"));
   }
 
   public record GroundItem(Item item, Cell position) {}
@@ -428,14 +444,17 @@ public class CharacterStore {
     return jdbc.sql(
             """
             SELECT id, item_key, quantity, equipment_slot, identified, silvered, corrosion,
-                   charges, attuned_to, lit, container_id, slot_override_note, ground_x, ground_y
+                   charges, attuned_to, lit, container_id, slot_override_note,
+                   light_ends_at, light_remaining_seconds, light_facing, light_hooded, ground_x, ground_y
             FROM inventory_item
             WHERE ground_encounter_id = ? AND ground_x IS NOT NULL AND ground_y IS NOT NULL
             ORDER BY item_key, id
             """)
         .param(encounter)
         .query(
-            (row, index) -> new GroundItem(readItem(row), new Cell(row.getInt(13), row.getInt(14))))
+            (row, index) ->
+                new GroundItem(
+                    readItem(row), new Cell(row.getInt("ground_x"), row.getInt("ground_y"))))
         .list();
   }
 
@@ -494,13 +513,16 @@ public class CharacterStore {
             """
         INSERT INTO inventory_item (
           id, player_character_id, item_key, quantity, equipment_slot,
-          identified, silvered, corrosion, charges, attuned_to, lit, container_id, slot_override_note)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          identified, silvered, corrosion, charges, attuned_to, lit, container_id, slot_override_note,
+          light_ends_at, light_remaining_seconds, light_facing, light_hooded)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET quantity = EXCLUDED.quantity, charges = EXCLUDED.charges,
             equipment_slot = EXCLUDED.equipment_slot, lit = EXCLUDED.lit, container_id = EXCLUDED.container_id,
             slot_override_note = EXCLUDED.slot_override_note,
             attuned_to = EXCLUDED.attuned_to, identified = EXCLUDED.identified,
-            silvered = EXCLUDED.silvered, corrosion = EXCLUDED.corrosion
+            silvered = EXCLUDED.silvered, corrosion = EXCLUDED.corrosion,
+            light_ends_at = EXCLUDED.light_ends_at, light_remaining_seconds = EXCLUDED.light_remaining_seconds,
+            light_facing = EXCLUDED.light_facing, light_hooded = EXCLUDED.light_hooded
         WHERE inventory_item.player_character_id = EXCLUDED.player_character_id
         """)
         .params(
@@ -516,28 +538,68 @@ public class CharacterStore {
             item.attunedTo(),
             item.lit(),
             item.container(),
-            item.slotOverrideNote())
+            item.slotOverrideNote(),
+            lightEndsAt(item.light()),
+            lightRemaining(item.light()),
+            lightFacing(item.light()),
+            item.light() != null && item.light().hooded())
         .update();
+  }
+
+  private static Long lightEndsAt(ItemLight light) {
+    return light == null ? null : light.endsAt();
+  }
+
+  private static Long lightRemaining(ItemLight light) {
+    return light == null || light.endsAt() != null ? null : light.fuelSeconds();
+  }
+
+  private static String lightFacing(ItemLight light) {
+    return light == null || light.facing() == null ? null : light.facing().name();
+  }
+
+  public boolean groundItemLight(UUID encounter, UUID item, ItemLight light) {
+    return jdbc.sql(
+                """
+        UPDATE inventory_item SET light_ends_at = ?, light_remaining_seconds = ?,
+          light_facing = ?, light_hooded = ?, quantity = 1
+        WHERE id = ? AND ground_encounter_id = ? AND ground_x IS NOT NULL AND ground_y IS NOT NULL
+        """)
+            .params(
+                lightEndsAt(light),
+                lightRemaining(light),
+                lightFacing(light),
+                light.hooded(),
+                item,
+                encounter)
+            .update()
+        == 1;
   }
 
   public void groundItem(UUID encounter, UUID id, Item item, Cell square) {
     jdbc.sql(
             """
             INSERT INTO inventory_item (
-              id, ground_encounter_id, item_key, quantity, identified, silvered, corrosion, charges, attuned_to, ground_x, ground_y)
-            VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+              id, ground_encounter_id, item_key, quantity, identified, silvered, corrosion, charges, attuned_to, ground_x, ground_y,
+              light_ends_at, light_remaining_seconds, light_facing, light_hooded)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             id,
             encounter,
             item.key(),
+            item.quantity(),
             item.identified(),
             item.silvered(),
             item.corrosion(),
             item.charges(),
             item.attunedTo(),
             square == null ? null : square.column(),
-            square == null ? null : square.row())
+            square == null ? null : square.row(),
+            lightEndsAt(item.light()),
+            lightRemaining(item.light()),
+            lightFacing(item.light()),
+            item.light() != null && item.light().hooded())
         .update();
   }
 
@@ -862,9 +924,46 @@ public class CharacterStore {
       UUID attunedTo,
       boolean lit,
       UUID container,
-      String slotOverrideNote) {
+      String slotOverrideNote,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          ItemLight light) {
     public Item(UUID id, String key, int quantity, String slot) {
-      this(id, key, quantity, slot, true, false, 0, null, null, false, null, null);
+      this(id, key, quantity, slot, true, false, 0, null, null, false, null, null, null);
+    }
+
+    public Item splitRemainder(UUID newId) {
+      return new Item(
+          newId,
+          key,
+          quantity - 1,
+          null,
+          identified,
+          silvered,
+          corrosion,
+          null,
+          null,
+          false,
+          container,
+          null,
+          null);
+    }
+
+    public Item light(ItemLight next) {
+      return new Item(
+          id,
+          key,
+          quantity,
+          slot,
+          identified,
+          silvered,
+          corrosion,
+          charges,
+          attunedTo,
+          lit,
+          container,
+          slotOverrideNote,
+          next);
     }
 
     public Item corrosion(int next) {
@@ -880,7 +979,8 @@ public class CharacterStore {
           attunedTo,
           lit,
           container,
-          slotOverrideNote);
+          slotOverrideNote,
+          light);
     }
 
     public Item quantity(int count) {
@@ -896,7 +996,8 @@ public class CharacterStore {
           attunedTo,
           lit,
           container,
-          slotOverrideNote);
+          slotOverrideNote,
+          light);
     }
 
     public Item charges(int count) {
@@ -912,7 +1013,8 @@ public class CharacterStore {
           attunedTo,
           lit,
           container,
-          slotOverrideNote);
+          slotOverrideNote,
+          light);
     }
 
     public Item equipped(String position, String overrideNote) {
@@ -928,7 +1030,8 @@ public class CharacterStore {
           attunedTo,
           lit && position != null,
           container,
-          overrideNote);
+          overrideNote,
+          light);
     }
 
     public Item identifiedItem() {
@@ -944,7 +1047,8 @@ public class CharacterStore {
           attunedTo,
           lit,
           container,
-          slotOverrideNote);
+          slotOverrideNote,
+          light);
     }
 
     public Item lit(boolean active) {
@@ -960,7 +1064,8 @@ public class CharacterStore {
           attunedTo,
           active,
           container,
-          slotOverrideNote);
+          slotOverrideNote,
+          light);
     }
 
     public Item storedIn(UUID bag) {
@@ -976,7 +1081,8 @@ public class CharacterStore {
           attunedTo,
           false,
           bag,
-          null);
+          null,
+          light);
     }
   }
 

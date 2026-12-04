@@ -12,6 +12,25 @@
           "$ref": "common.schema.json#/$defs/text",
           "x-visibility": "revealed"
         },
+        "emits": {
+          "type": "object",
+          "x-visibility": "revealed",
+          "additionalProperties": false,
+          "required": ["bright_ft", "dim_ft", "shape", "sunlight"],
+          "properties": {
+            "bright_ft": {"type": "integer", "minimum": 0, "maximum": 2000, "x-visibility": "revealed"},
+            "dim_ft": {"type": "integer", "minimum": 1, "maximum": 2000, "x-visibility": "revealed"},
+            "shape": {"enum": ["sphere", "cone"], "x-visibility": "revealed"},
+            "sunlight": {"type": "boolean", "x-visibility": "revealed"},
+            "burnSeconds": {"type": "integer", "minimum": 1, "maximum": 2147483647, "x-visibility": "revealed"},
+            "fuelItem": {"type": "string", "x-reference": "item", "x-visibility": "revealed"},
+            "hoodedDimFeet": {"type": "integer", "minimum": 1, "maximum": 2000, "x-visibility": "revealed"}
+          },
+          "dependentRequired": {
+            "fuelItem": ["burnSeconds"],
+            "hoodedDimFeet": ["burnSeconds"]
+          }
+        },
         "category": {
           "$ref": "vocabulary.json#/$defs/itemCategory",
           "x-visibility": "revealed"

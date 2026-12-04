@@ -79,6 +79,11 @@ class CombatRoster {
     return characterStore.dropOnMap(creature.entry().character(), item, encounter, square);
   }
 
+  boolean groundItemLight(
+      UUID encounter, UUID item, com.github.sbadolankaur.rpg.engine.equipment.ItemLight light) {
+    return characterStore.groundItemLight(encounter, item, light);
+  }
+
   boolean pickUpFromMap(UUID encounter, UUID item, Creature creature) {
     return characterStore.pickUpFromMap(encounter, item, creature.entry().character());
   }

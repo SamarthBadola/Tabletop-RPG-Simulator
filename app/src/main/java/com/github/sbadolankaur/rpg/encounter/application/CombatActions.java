@@ -1197,6 +1197,14 @@ public class CombatActions {
         context -> {
           var acting = context.canAct(form.actor());
           if (form.note() == null || form.note().length() > 200) throw invalid();
+          if (form.lightAction() != null) {
+            ItemLighting.use(context, acting, form);
+            return;
+          }
+          if (form.lightFacing() != null)
+            throw CombatSpellcasting.invalid("lightFacing", "INCORRECT");
+          if (form.fuelItemId() != null)
+            throw CombatSpellcasting.invalid("fuelItemId", "INCORRECT");
           if (form.groundAction() != null) {
             groundInteraction(context, acting, form);
             return;
@@ -1258,33 +1266,31 @@ public class CombatActions {
         || form.distanceFeet() != null)
       throw CombatSpellcasting.invalid("groundAction", "INCORRECT");
     if (form.itemId() == null) throw CombatSpellcasting.invalid("itemId", "REQUIRED");
+    com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Item item;
     if (form.groundAction() == GroundAction.DROP) {
-      if (context.inventory(actor).stream().noneMatch(item -> form.itemId().equals(item.id())))
-        throw CombatSpellcasting.invalid("itemId", "INCORRECT");
+      item =
+          context.inventory(actor).stream()
+              .filter(stack -> form.itemId().equals(stack.id()))
+              .findFirst()
+              .orElseThrow(() -> CombatSpellcasting.invalid("itemId", "INCORRECT"));
     } else {
       var ground =
           context.mappedGroundItems().stream()
-              .filter(item -> item.item().id().equals(form.itemId()))
+              .filter(groundItem -> groundItem.item().id().equals(form.itemId()))
               .findFirst()
               .orElseThrow(() -> CombatSpellcasting.invalid("itemId", "INCORRECT"));
-      var position = MappedEncounters.space(actor, actor.entry().position());
-      var itemSpace = new com.github.sbadolankaur.rpg.engine.grid.GridSpace(ground.position(), 1);
-      if (position
-              .distanceFt(itemSpace, MappedEncounters.metric(context))
-              .compareTo(
-                  java.math.BigDecimal.valueOf(
-                      com.github.sbadolankaur.rpg.engine.grid.DistanceMetric.FEET_PER_SQUARE))
-          > 0) throw new CampaignException(Code.TARGET_OUT_OF_RANGE);
-      context.requireCarryCapacity(actor, ground.item());
+      MappedEncounters.requireGroundReach(context, actor, ground.position());
+      item = ground.item();
+      context.requireCarryCapacity(actor, item);
     }
     useObjectBudget(context, actor, form, false);
-    context.moveItemOnMap(actor, form.itemId(), form.groundAction());
+    context.moveItemOnMap(actor, item, form.groundAction());
     context.dm(
         form.groundAction() == GroundAction.DROP ? "ItemDropped" : "ItemPickedUp",
         Map.of("combatantId", actor.entry().id(), "itemId", form.itemId()));
   }
 
-  private static void useObjectBudget(
+  static void useObjectBudget(
       Context context, Creature actor, ObjectUse form, boolean requiresAction) {
     if (Boolean.TRUE.equals(form.hasteAction())) {
       if (requiresAction || Boolean.TRUE.equals(form.bonusAction())) throw invalidHasteAction();
@@ -2015,5 +2021,17 @@ public class CombatActions {
       @JsonInclude(JsonInclude.Include.NON_NULL) String equipmentSlot,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean extinguish,
       @JsonInclude(JsonInclude.Include.NON_NULL) Integer distanceFeet,
-      @JsonInclude(JsonInclude.Include.NON_NULL) GroundAction groundAction) {}
+      @JsonInclude(JsonInclude.Include.NON_NULL) GroundAction groundAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL) LightAction lightAction,
+      @JsonInclude(JsonInclude.Include.NON_NULL)
+          com.github.sbadolankaur.rpg.engine.equipment.ItemLight.Facing lightFacing,
+      @JsonInclude(JsonInclude.Include.NON_NULL) UUID fuelItemId) {}
+
+  public enum LightAction {
+    LIGHT,
+    DOUSE,
+    AIM,
+    LOWER_HOOD,
+    RAISE_HOOD
+  }
 }

@@ -368,7 +368,7 @@ class ApplicationFlowIT {
               throw new IllegalStateException("After the clock write");
             })
         .when(commandStore)
-        .updateClock(campaign, 3600, nextVersion);
+        .updateClock(campaign, 0, 3600, nextVersion);
     assertThatThrownBy(() -> campaignRests.submit(campaign, dm, envelope, input, false))
         .hasRootCauseInstanceOf(IllegalStateException.class)
         .hasRootCauseMessage("After the clock write");
@@ -397,7 +397,7 @@ class ApplicationFlowIT {
         .isZero();
     org.mockito.Mockito.doCallRealMethod()
         .when(commandStore)
-        .updateClock(campaign, 3600, nextVersion);
+        .updateClock(campaign, 0, 3600, nextVersion);
 
     try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
       var barrier = new java.util.concurrent.CyclicBarrier(2);
@@ -1065,7 +1065,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.13.0"))
+                    .param("targetVersion", "0.14.0"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1075,20 +1075,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.13.0")
+                .param("targetVersion", "0.14.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.13.0")
+                .param("targetVersion", "0.14.0")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.13.0")
+                .param("targetVersion", "0.14.0")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -10895,6 +10895,261 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aTorchLightsOneUnitAndKeepsBurningOnTheGroundUntilDoused() throws Exception {
+    var bout = combatFixture(false);
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Torch passage",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.DARK));
+    String scenePath =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(scenePath + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID watcher = addLairMonster(bout, "srd-5.1:bandit");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, watcher, "0,0");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "10,10");
+    forceCombatDice(19, 16, 3);
+    submitBout(bout, "/start");
+
+    UUID torch = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item (id, player_character_id, item_key, quantity) VALUES (?, ?, 'srd-5.1:torch', 2)",
+        torch,
+        bout.left());
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var encounter = running.getBean(EncounterCommands.class);
+      var preview = mapMove(bout.first(), 2, 0);
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .isEmpty();
+
+      var http =
+          org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
+                  (org.springframework.web.context.WebApplicationContext) running)
+              .apply(
+                  org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers
+                      .springSecurity())
+              .build();
+      long before = activeLightVersion(bout);
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", torch.toString())
+                  .param("lightAction", "LIGHT"))
+          .andExpect(status().isSeeOther());
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(watcher);
+      long lit = activeLightVersion(bout);
+      assertThat(lit).isGreaterThan(before);
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, torch))
+          .isEqualTo(1);
+      long deadline =
+          jdbcTemplate.queryForObject(
+              "SELECT light_ends_at FROM inventory_item WHERE id = ?", Long.class, torch);
+      assertThat(deadline)
+          .isEqualTo(commands.readClock(bout.campaign(), bout.dm()).gameSeconds() + 3600);
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", torch.toString())
+                  .param("groundAction", "DROP"))
+          .andExpect(status().isSeeOther());
+      assertThat(activeLightVersion(bout)).isGreaterThan(lit);
+      assertThat(
+              jdbcTemplate.queryForMap(
+                  "SELECT ground_encounter_id, ground_x, ground_y, light_ends_at FROM inventory_item WHERE id = ?",
+                  torch))
+          .containsEntry("ground_encounter_id", bout.id())
+          .containsEntry("ground_x", 1L)
+          .containsEntry("ground_y", 0L)
+          .containsEntry("light_ends_at", deadline);
+    }
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var encounter = running.getBean(EncounterCommands.class);
+      var fighting =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      var preview = mapMove(bout.first(), 2, 0);
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(watcher);
+      for (int i = 0; i < 3; i++) {
+        fighting.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+      var http =
+          org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
+                  (org.springframework.web.context.WebApplicationContext) running)
+              .apply(
+                  org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers
+                      .springSecurity())
+              .build();
+      long before = activeLightVersion(bout);
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", torch.toString())
+                  .param("lightAction", "DOUSE"))
+          .andExpect(status().isSeeOther());
+      assertThat(activeLightVersion(bout)).isGreaterThan(before);
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .isEmpty();
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT light_remaining_seconds FROM inventory_item WHERE id = ?",
+                  Long.class,
+                  torch))
+          .isBetween(1L, 3599L);
+    }
+  }
+
+  @Test
+  void aBullseyeLanternSpendsOneOilFlaskAndExpiresOnceOnTheCampaignClock() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 3);
+    submitBout(bout, "/start");
+    UUID lantern = UUID.randomUUID();
+    UUID oil = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        INSERT INTO inventory_item (id, player_character_id, item_key, quantity) VALUES
+          (?, ?, 'srd-5.1:lantern-bullseye', 2), (?, ?, 'srd-5.1:oil-flask', 2)
+        """,
+        lantern,
+        bout.left(),
+        oil,
+        bout.left());
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var http = lightingMockMvc(running);
+      http.perform(get(bout.url()).with(user("combat-dm")))
+          .andExpect(status().isOk())
+          .andExpect(content().string(org.hamcrest.Matchers.containsString("Use light source")));
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("groundAction", "DROP"))
+          .andExpect(status().isSeeOther());
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("lightAction", "LIGHT")
+                  .param("fuelItemId", oil.toString())
+                  .accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("lightFacing"));
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("lightAction", "LIGHT")
+                  .param("lightFacing", "E")
+                  .accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("fuelItemId"));
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("lightAction", "LIGHT")
+                  .param("lightFacing", "E")
+                  .param("fuelItemId", oil.toString()))
+          .andExpect(status().isSeeOther());
+    }
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, oil))
+        .isEqualTo(1);
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT quantity, light_ends_at, light_facing FROM inventory_item WHERE id = ?",
+                lantern))
+        .containsEntry(
+            "light_ends_at", commands.readClock(bout.campaign(), bout.dm()).gameSeconds() + 21600)
+        .containsEntry("light_facing", "E")
+        .containsEntry("quantity", 1L);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT sum(quantity) FROM inventory_item
+        WHERE ground_encounter_id = ? AND item_key = 'srd-5.1:lantern-bullseye' AND light_ends_at IS NULL
+        """,
+                Long.class,
+                bout.id()))
+        .isEqualTo(1L);
+
+    long before = activeLightVersion(bout);
+    advanceEnvironmentClock(bout, 359, ClockUnit.MINUTES);
+    assertThat(activeLightVersion(bout)).isEqualTo(before);
+    advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+    assertThat(activeLightVersion(bout)).isEqualTo(before + 1);
+    advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+    assertThat(activeLightVersion(bout)).isEqualTo(before + 1);
+  }
+
+  private static MockMvc lightingMockMvc(
+      org.springframework.context.ConfigurableApplicationContext running) {
+    return org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
+            (org.springframework.web.context.WebApplicationContext) running)
+        .apply(
+            org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers
+                .springSecurity())
+        .build();
+  }
+
+  private long activeLightVersion(CombatFixture bout) {
+    return jdbcTemplate.queryForObject(
+        "SELECT light_version FROM scene WHERE campaign_id = ? AND active",
+        Long.class,
+        bout.campaign());
+  }
+
+  @Test
   void lightCastMakesTheCarrierVisibleAfterMovingBeyondItsOriginalRadius() throws Exception {
     var bout = combatFixture(false);
     makeCaster(bout.left(), "wizard", 5, "light");
@@ -13235,14 +13490,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.13.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.0'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.13.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.14.0'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -13258,18 +13513,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.13.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.0'",
                 String.class))
-        .isEqualTo("0.13.0");
+        .isEqualTo("0.14.0");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.13.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.0'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.13.0",
+            "0.14.0",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

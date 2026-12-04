@@ -5,6 +5,14 @@
   "cost": 1000,
   "weight": 200,
   "tier": 0,
+  "emits": {
+    "bright_ft": 60,
+    "dim_ft": 120,
+    "shape": "cone",
+    "sunlight": false,
+    "burnSeconds": 21600,
+    "fuelItem": "srd-5.1:oil-flask"
+  },
   "category": "gear",
   "text": "Lantern, bullseye 10 gp 2 lb."
 }

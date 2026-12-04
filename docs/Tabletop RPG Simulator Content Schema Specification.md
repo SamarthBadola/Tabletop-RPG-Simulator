@@ -616,6 +616,8 @@ Fields follow the definition half of the Ruleset (11.2).
 | `charges` | object | No | `max` (an `int` formula) and `recharge`, as for a resource |
 | `container` | object | No | `capacity` in hundredths of a pound |
 
+Under RS-ENV-003 an item can declare `emits` with `bright_ft` and `dim_ft` (outer radius), `shape` (`sphere` or `cone`) and `sunlight`. An ordinary flame declares `burnSeconds` plus optional `fuelItem` (a reference to an installed item) and `hoodedDimFeet`. An ignitable weapon can declare a spherical emitter controlled by its existing ignition. The loader rejects a bright or hooded radius larger than the outer dim radius.
+
 An item may also carry `unidentified`, an optional object with a `name` and a `text`. It is what a player sees before the item is identified (section 15).
 
 ### Monster

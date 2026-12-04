@@ -1295,7 +1295,13 @@ class EncounterController {
                 form.optional("equipmentSlot"),
                 form.optionalFlag("extinguish"),
                 form.integer("distanceFeet"),
-                form.choice("groundAction", CombatActions.GroundAction.class, null)));
+                form.choice("groundAction", CombatActions.GroundAction.class, null),
+                form.choice("lightAction", CombatActions.LightAction.class, null),
+                form.choice(
+                    "lightFacing",
+                    com.github.sbadolankaur.rpg.engine.equipment.ItemLight.Facing.class,
+                    null),
+                form.spellChoiceId("fuelItemId")));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 
@@ -1636,6 +1642,7 @@ class EncounterController {
       model.addAttribute("selectedMap", map.map());
       model.addAttribute("mapTokens", map.tokens());
       model.addAttribute("mapGroundItems", map.groundItems());
+      model.addAttribute("mapItemLighting", map.itemLighting());
     }
 
     var acting =

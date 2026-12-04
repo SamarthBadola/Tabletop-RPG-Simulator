@@ -147,6 +147,45 @@
                 <label><input type="checkbox" name="usesAction"> Use an action</label>
                 <button class="btn btn--tonal btn--sm" type="submit">Pick up item</button>
             </form>
+            <form th:if="${mapItemLighting == true and (!equipmentOptions.?[lightSource].isEmpty() or !mapGroundItems.?[lightSource].isEmpty())}"
+                  class="field-group" method="post" th:action="@{${commandPath + '/object-uses'}}"
+                  th:attr="hx-post=@{${commandPath + '/object-uses'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <label>Light source <select name="itemId" required>
+                    <option value="">Choose an item</option>
+                    <optgroup label="Carried" th:unless="${equipmentOptions.?[lightSource].isEmpty()}">
+                        <option th:each="item : ${equipmentOptions.?[lightSource]}" th:value="${item.id}" th:text="${item.label}"></option>
+                    </optgroup>
+                    <optgroup label="Grounded" th:unless="${mapGroundItems.?[lightSource].isEmpty()}">
+                        <option th:each="item : ${mapGroundItems.?[lightSource]}" th:value="${item.itemId}"
+                                th:text="|${item.name} (${item.position.column}, ${item.position.row})|"></option>
+                    </optgroup>
+                </select></label>
+                <label>Light action <select name="lightAction">
+                    <option value="LIGHT">Light</option>
+                    <option value="DOUSE">Douse</option>
+                    <option value="AIM">Aim a bullseye lantern</option>
+                    <option value="LOWER_HOOD">Lower the hood</option>
+                    <option value="RAISE_HOOD">Raise the hood</option>
+                </select></label>
+                <label>Facing <select name="lightFacing">
+                    <option value="">Keep facing</option>
+                    <option value="N">North</option>
+                    <option value="NE">Northeast</option>
+                    <option value="E">East</option>
+                    <option value="SE">Southeast</option>
+                    <option value="S">South</option>
+                    <option value="SW">Southwest</option>
+                    <option value="W">West</option>
+                    <option value="NW">Northwest</option>
+                </select></label>
+                <label th:unless="${equipmentOptions.?[lightFuel].isEmpty()}">Fuel <select name="fuelItemId">
+                    <option value="">No new fuel</option>
+                    <option th:each="item : ${equipmentOptions.?[lightFuel]}" th:value="${item.id}" th:text="${item.label}"></option>
+                </select></label>
+                <button class="btn btn--tonal btn--sm" type="submit">Use light source</button>
+            </form>
             <div id="move-preview" aria-live="polite"></div>
         </div>
     </div>

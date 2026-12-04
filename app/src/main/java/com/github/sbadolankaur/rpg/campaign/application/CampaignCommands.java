@@ -146,7 +146,7 @@ public class CampaignCommands {
             event.recipient());
       }
     }
-    store.updateClock(campaign, change.gameSeconds(), next);
+    store.updateClock(campaign, clock.gameSeconds(), change.gameSeconds(), next);
     return new Reply(next, json.valueToTree(change.result()), false);
   }
 

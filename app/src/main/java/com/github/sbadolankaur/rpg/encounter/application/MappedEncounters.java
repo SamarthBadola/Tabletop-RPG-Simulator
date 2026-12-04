@@ -62,9 +62,13 @@ public class MappedEncounters {
 
   public record Token(UUID combatantId, String name, Cell position, int span) {}
 
-  public record GroundToken(UUID itemId, String name, Cell position) {}
+  public record GroundToken(UUID itemId, String name, Cell position, boolean lightSource) {}
 
-  public record MapView(BattleMaps.View map, List<Token> tokens, List<GroundToken> groundItems) {}
+  public record MapView(
+      BattleMaps.View map,
+      List<Token> tokens,
+      List<GroundToken> groundItems,
+      boolean itemLighting) {}
 
   public record Preview(
       List<Cell> path,
@@ -176,8 +180,10 @@ public class MappedEncounters {
                             .find("item", ground.item().key())
                             .map(definition -> definition.name())
                             .orElse(ground.item().key()),
-                        ground.position()))
-            .toList());
+                        ground.position(),
+                        ItemLighting.controllable(context, ground.item())))
+            .toList(),
+        context.mappedLightSourcesEnabled());
   }
 
   static JavaPathfinder.ReachResult reach(Context context, UUID key) {
@@ -341,6 +347,15 @@ public class MappedEncounters {
         || source.entry().position() != null
             && target.entry().position() != null
             && distance(context, source, target) <= feet;
+  }
+
+  static void requireGroundReach(Context context, Creature actor, Cell square) {
+    var position = space(actor, actor.entry().position());
+    var item = new GridSpace(square, 1);
+    if (position
+            .distanceFt(item, metric(context))
+            .compareTo(java.math.BigDecimal.valueOf(DistanceMetric.FEET_PER_SQUARE))
+        > 0) throw new CampaignException(Code.TARGET_OUT_OF_RANGE);
   }
 
   static boolean canSee(Context context, Creature viewer, Creature target) {

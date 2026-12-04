@@ -757,7 +757,10 @@ public class EncounterCommands {
     store.update(context.table, version);
     if (context.seconds != secondsBefore) {
       clocks.updateClock(
-          table.campaign(), context.seconds, Math.incrementExact(context.clockVersion));
+          table.campaign(),
+          secondsBefore,
+          context.seconds,
+          Math.incrementExact(context.clockVersion));
     }
     criticalWarnings(encounter, context.criticalWarnings, auditedWarnings);
     return new Reply(version, result, false);
@@ -1281,6 +1284,10 @@ public class EncounterCommands {
     private long spellLightSeconds = -1;
     Point lightPoint;
 
+    boolean mappedLightSourcesEnabled() {
+      return mappedLighting && table.mapId() != null;
+    }
+
     boolean observesSpellLight() {
       return mappedLighting || activeSpellLights != null;
     }
@@ -1325,12 +1332,11 @@ public class EncounterCommands {
           });
     }
 
-    private void itemLightMoved(UUID item) {
-      if (mappedLighting
-          && spellLights().stream().anyMatch(effect -> item.equals(effect.itemId()))) {
-        lightingChanged();
-        SpellLighting.checkOverlap(this, null);
-      }
+    private void itemLightMoved(Item item) {
+      if (!mappedLightSourcesEnabled()) return;
+      boolean spell = spellLights().stream().anyMatch(effect -> item.id().equals(effect.itemId()));
+      if (spell || ItemLighting.emitting(this, item)) lightingChanged();
+      if (spell) SpellLighting.checkOverlap(this, null);
     }
 
     boolean automaticSight() {
@@ -1755,20 +1761,22 @@ public class EncounterCommands {
       var before = entries.put(entry.id(), entry);
       if (!stage) profiles.remove(entry.id());
       if (!scene) write(() -> store.update(entry));
-      if (mappedLighting
+      if (mappedLightSourcesEnabled()
           && before != null
-          && !java.util.Objects.equals(before.position(), entry.position())
-          && !spellLights().isEmpty()) {
-        sight = null;
-        var carried =
-            inventory(creature(entry.id())).stream()
-                .map(Item::id)
+          && entry.character() != null
+          && (!java.util.Objects.equals(before.position(), entry.position())
+              || before.present() != entry.present())
+          && (before.position() != null || entry.position() != null)) {
+        var carried = inventory(creature(entry.id()));
+        var anchors =
+            spellLights().stream()
+                .map(SpellLightStore.Effect::itemId)
+                .filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toSet());
-        if (spellLights().stream()
-            .anyMatch(effect -> effect.itemId() != null && carried.contains(effect.itemId()))) {
+        boolean spell = carried.stream().anyMatch(item -> anchors.contains(item.id()));
+        if (spell || carried.stream().anyMatch(item -> ItemLighting.emitting(this, item)))
           lightingChanged();
-          SpellLighting.checkOverlap(this, null);
-        }
+        if (spell) SpellLighting.checkOverlap(this, null);
       }
     }
 
@@ -2089,15 +2097,51 @@ public class EncounterCommands {
       return table.mapId() == null ? List.of() : roster.mappedGroundItems(table.id());
     }
 
-    void moveItemOnMap(Creature creature, UUID item, CombatActions.GroundAction action) {
+    void moveItemOnMap(Creature creature, Item item, CombatActions.GroundAction action) {
       disableUndo();
       boolean moved =
           switch (action) {
-            case DROP -> roster.dropOnMap(creature, item, table.id(), creature.entry().position());
-            case PICK_UP -> roster.pickUpFromMap(table.id(), item, creature);
+            case DROP ->
+                roster.dropOnMap(creature, item.id(), table.id(), creature.entry().position());
+            case PICK_UP -> roster.pickUpFromMap(table.id(), item.id(), creature);
           };
       if (!moved) throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
       itemLightMoved(item);
+    }
+
+    void changeGroundLight(
+        com.github.sbadolankaur.rpg.character.persistence.CharacterStore.GroundItem ground,
+        com.github.sbadolankaur.rpg.engine.equipment.ItemLight light) {
+      disableUndo();
+      UUID encounter = table.id();
+      var item = ground.item();
+      write(
+          () -> {
+            if (!roster.groundItemLight(encounter, item.id(), light))
+              throw new CampaignException(Code.ENCOUNTER_VERSION_CONFLICT);
+            if (item.quantity() > 1) {
+              var remainder = lightStackRemainder(item);
+              roster.groundItem(encounter, remainder.id(), remainder, ground.position());
+            }
+          });
+      lightingChanged();
+    }
+
+    private Item lightStackRemainder(Item original) {
+      UUID id =
+          UUID.nameUUIDFromBytes(
+              (table.id() + ":" + rootActionId + ":light-remainder:" + original.id())
+                  .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      return original.splitRemainder(id);
+    }
+
+    void addLightStackRemainder(Creature creature, Item original) {
+      UUID owner = creature.entry().id();
+      var remainder = lightStackRemainder(original);
+      var items = new ArrayList<>(inventory(creature));
+      items.add(remainder);
+      pendingInventory.put(owner, List.copyOf(items));
+      write(() -> roster.saveInventoryItem(creature, remainder));
     }
 
     UUID groundItem(
@@ -2113,7 +2157,7 @@ public class EncounterCommands {
                       .getBytes(java.nio.charset.StandardCharsets.UTF_8));
       consumeMaterial(creature, item);
       groundedItems.add(id);
-      write(() -> roster.groundItem(encounter, id, item, square));
+      write(() -> roster.groundItem(encounter, id, item.quantity(1), square));
       return id;
     }
 
@@ -2131,6 +2175,12 @@ public class EncounterCommands {
     }
 
     void removeGroundItem(UUID item) {
+      if (mappedLightSourcesEnabled()
+          && mappedGroundItems().stream()
+              .anyMatch(
+                  ground ->
+                      ground.item().id().equals(item)
+                          && ItemLighting.emitting(this, ground.item()))) lightingChanged();
       UUID encounter = table.id();
       write(
           () -> {
@@ -2156,6 +2206,13 @@ public class EncounterCommands {
       remaining.replaceAll(entry -> entry.id().equals(item.id()) ? next : entry);
       remaining.removeIf(entry -> entry.quantity() == 0);
       pendingInventory.put(id, List.copyOf(remaining));
+      if (mappedLightSourcesEnabled()
+          && creature.entry().position() != null
+          && (ItemLighting.emitting(this, item) || ItemLighting.emitting(this, next))
+          && (!java.util.Objects.equals(item.light(), next.light())
+              || item.lit() != next.lit()
+              || next.quantity() == 0
+              || !java.util.Objects.equals(item.container(), next.container()))) lightingChanged();
       write(
           () -> {
             if (next.quantity() == 0) roster.itemQuantity(creature, item, 0);
@@ -2165,7 +2222,15 @@ public class EncounterCommands {
 
     void restoreInventory(Creature creature, List<Item> desired) {
       remember(creature.entry().id());
-      reviseInventory(creature, roster.inventory(creature), desired);
+      var current = roster.inventory(creature);
+      if (mappedLightSourcesEnabled()
+          && creature.entry().position() != null
+          && !current.stream()
+              .filter(item -> ItemLighting.emitting(this, item))
+              .toList()
+              .equals(desired.stream().filter(item -> ItemLighting.emitting(this, item)).toList()))
+        lightingChanged();
+      reviseInventory(creature, current, desired);
     }
 
     private void reviseInventory(Creature creature, List<Item> previous, List<Item> desired) {
