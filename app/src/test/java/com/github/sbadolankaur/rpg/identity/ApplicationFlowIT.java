@@ -8604,7 +8604,7 @@ class ApplicationFlowIT {
           combatAction(bout.url() + "/" + route, bout.id())
               .param("actorId", target)
               .param("hasteAction", "true");
-      if (route.equals("hides")) form.param("obscuredFromIds", caster);
+      if (route.equals("hides")) form.param("observerIds", caster);
       if (route.equals("object-uses")) form.param("note", "Open a chest");
       mockMvc.perform(form).andExpect(status().isSeeOther());
       assertThat(
