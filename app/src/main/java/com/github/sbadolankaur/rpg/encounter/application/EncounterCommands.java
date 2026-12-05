@@ -38,6 +38,8 @@ import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
+import com.github.sbadolankaur.rpg.engine.grid.JavaPathfinder;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice.Point;
 import com.github.sbadolankaur.rpg.engine.hazard.HazardInstance;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
@@ -65,6 +67,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -616,6 +619,40 @@ public class EncounterCommands {
       Object request,
       boolean needsSession,
       Consumer<Context> resolve) {
+    return runCommand(
+        campaign, encounter, actor, envelope, command, request, needsSession, resolve, null);
+  }
+
+  @Transactional
+  Reply runMappedMove(
+      UUID campaign,
+      UUID encounter,
+      UUID actor,
+      Envelope envelope,
+      MappedEncounters.Move move,
+      MappedEncounters.PreparedRoute prepared) {
+    return runCommand(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "moves",
+        move,
+        true,
+        context -> MappedEncounters.resolveMove(context, move, null),
+        prepared);
+  }
+
+  private Reply runCommand(
+      UUID campaign,
+      UUID encounter,
+      UUID actor,
+      Envelope envelope,
+      String command,
+      Object request,
+      boolean needsSession,
+      Consumer<Context> resolve,
+      MappedEncounters.PreparedRoute prepared) {
     campaigns.requireDm(campaign, actor);
     var clock = clocks.clock(campaign, true);
     var table = require(campaign, encounter, true);
@@ -647,6 +684,7 @@ public class EncounterCommands {
             settings.effective(campaign, actor),
             roster.content(campaign, actor),
             store.entries(encounter));
+    context.preparedRoute = prepared;
     var transition = table.mapId() != null ? TurnTransition.forCommand(command, request) : null;
     boolean endTurn = "end-turn".equals(command);
     boolean deathSave = "death-saves".equals(command);
@@ -705,7 +743,8 @@ public class EncounterCommands {
               request instanceof MappedEncounters.Move move ? move : null,
               mappedHazardsEnabled ? Boolean.TRUE : null,
               mappedLightingEnabled ? Boolean.TRUE : null,
-              transition);
+              transition,
+              null);
       return resolveReactionAction(context, envelope, hash, pinned, null, null);
     }
     if (!"overrides".equals(command)
@@ -973,7 +1012,8 @@ public class EncounterCommands {
             saved.mappedMove(),
             saved.automaticHazards(),
             saved.automaticLighting(),
-            saved.transition());
+            saved.transition(),
+            context.mappedPath);
     var next =
         new Window(
             id,
@@ -1089,7 +1129,10 @@ public class EncounterCommands {
       MappedEncounters.Move mappedMove,
       Boolean automaticHazards,
       Boolean automaticLighting,
-      TurnTransition transition) {
+      TurnTransition transition,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          List<Cell> mappedPath) {
     String name() {
       if (transition != null) return transition.command();
       if (cast != null) return "spell";
@@ -1123,7 +1166,7 @@ public class EncounterCommands {
       else if (triggerReadied != null) CombatSpellcasting.triggerReadied(context, triggerReadied);
       else if (action != null) CombatActions.resolveAttack(context, action);
       else if (move != null) CombatActions.resolveManualMove(context, move);
-      else if (mappedMove != null) MappedEncounters.resolveMove(context, mappedMove);
+      else if (mappedMove != null) MappedEncounters.resolveMove(context, mappedMove, mappedPath);
       else if (lair != null) MonsterLairs.execute(context, lair);
       else if (monsterAction != null) MonsterActions.run(context, monsterAction);
       else if (fall != null) CombatEnvironment.fall(context, fall, "dm");
@@ -1194,10 +1237,25 @@ public class EncounterCommands {
     return MappedEncounters.preview(mapContext(campaign, encounter, actor), move);
   }
 
-  @Transactional(readOnly = true)
-  public com.github.sbadolankaur.rpg.engine.grid.JavaPathfinder.ReachResult mapReach(
-      UUID campaign, UUID encounter, UUID actor, UUID combatant) {
-    return MappedEncounters.reach(mapContext(campaign, encounter, actor), combatant);
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  JavaPathfinder.Query mapReachQuery(UUID campaign, UUID encounter, UUID actor, UUID combatant) {
+    return MappedEncounters.reachQuery(mapContext(campaign, encounter, actor), combatant);
+  }
+
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  JavaPathfinder.Query prepareMappedMove(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, MappedEncounters.Move move) {
+    var context = mapContext(campaign, encounter, actor);
+    if (envelope.actionId() == null
+        || context.table.version() != envelope.expectedVersion()
+        || store.action(encounter, envelope.actionId()).isPresent()
+        || reactions.forEncounter(campaign, encounter).isPresent()) return null;
+    try {
+      return MappedEncounters.moveQuery(context, move);
+    } catch (CampaignException requiresLockedState) {
+      // The encounter command owns the public refusal and applies clock expiry under its lock.
+      return null;
+    }
   }
 
   Context mapContext(UUID campaign, UUID encounter, UUID actor) {
@@ -1253,6 +1311,8 @@ public class EncounterCommands {
     int lastDamage;
     UUID chosenItem;
     final long clockVersion;
+    MappedEncounters.PreparedRoute preparedRoute;
+    List<Cell> mappedPath;
     private final Map<UUID, EncounterUndo.Snapshot> originals = new LinkedHashMap<>();
     private boolean captureUndo = true;
     private final UUID actor;

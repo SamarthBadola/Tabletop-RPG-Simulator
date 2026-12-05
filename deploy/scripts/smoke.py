@@ -103,7 +103,7 @@ def wait_until_ready(opener, base_url):
     last_error = None
     while time.monotonic() < deadline:
         try:
-            with request(opener, f"{base_url}/actuator/health/readiness") as response:
+            with request(opener, f"{base_url}/health") as response:
                 body = response.read().decode("utf-8")
                 if response.status == 200 and '"status":"UP"' in body.replace(" ", ""):
                     return

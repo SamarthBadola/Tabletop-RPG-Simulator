@@ -5612,6 +5612,26 @@ class ApplicationFlowIT {
 
   private org.springframework.context.ConfigurableApplicationContext restartWithDice(
       EncounterDice dice, boolean mappedHazardsEnabled, boolean mappedLightingEnabled) {
+    return restartWithDice(dice, mappedHazardsEnabled, mappedLightingEnabled, List.of());
+  }
+
+  private org.springframework.context.ConfigurableApplicationContext restartWithDice(
+      EncounterDice dice,
+      boolean mappedHazardsEnabled,
+      boolean mappedLightingEnabled,
+      List<String> additionalArguments) {
+    var arguments =
+        new java.util.ArrayList<>(
+            List.of(
+                "--server.port=0",
+                "--app.jdbc-sessions=false",
+                "--app.mapped-hazards.enabled=" + mappedHazardsEnabled,
+                "--app.mapped-lighting.enabled=" + mappedLightingEnabled,
+                "--app.instance-key=" + INSTANCE_KEY,
+                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                "--spring.datasource.username=" + POSTGRES.getUsername(),
+                "--spring.datasource.password=" + POSTGRES.getPassword()));
+    arguments.addAll(additionalArguments);
     return new SpringApplicationBuilder(RpgApplication.class)
         .initializers(
             context -> {
@@ -5621,15 +5641,7 @@ class ApplicationFlowIT {
               ((BeanDefinitionRegistry) context.getBeanFactory())
                   .registerBeanDefinition("restartDice", fixedDice);
             })
-        .run(
-            "--server.port=0",
-            "--app.jdbc-sessions=false",
-            "--app.mapped-hazards.enabled=" + mappedHazardsEnabled,
-            "--app.mapped-lighting.enabled=" + mappedLightingEnabled,
-            "--app.instance-key=" + INSTANCE_KEY,
-            "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
-            "--spring.datasource.username=" + POSTGRES.getUsername(),
-            "--spring.datasource.password=" + POSTGRES.getPassword());
+        .run(arguments.toArray(String[]::new));
   }
 
   @Test
@@ -11014,6 +11026,58 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void mappedMovementUsesThePeerAndContinuesWhenItStops() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    var calls = new java.util.concurrent.atomic.AtomicInteger();
+    var peer =
+        com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    peer.createContext(
+        "/v1/path",
+        exchange -> {
+          try (exchange) {
+            calls.incrementAndGet();
+            exchange.getRequestBody().transferTo(java.io.OutputStream.nullOutputStream());
+            var body =
+                """
+            {"found":true,"path":[[0,0],[1,0],[2,0]],"cost":200,"expansions":3}
+            """
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+          }
+        });
+    peer.start();
+    try (var running =
+        restartWithDice(
+            new EncounterDice(),
+            false,
+            false,
+            List.of(
+                "--pathfinder.mode=auto",
+                "--pathfinder.url=http://127.0.0.1:" + peer.getAddress().getPort()))) {
+      var http = lightingMockMvc(running);
+      var first = mappedMove(bout, "2,0");
+      http.perform(first).andExpect(status().isOk());
+      assertThat(tokenPosition(bout.first())).containsExactly(2, 0);
+      assertThat(calls.get()).isOne();
+      peer.stop(0);
+      http.perform(first).andExpect(status().isOk());
+      http.perform(mappedMove(bout, "3,0")).andExpect(status().isOk());
+      assertThat(tokenPosition(bout.first())).containsExactly(3, 0);
+      var metrics = running.getBean(io.micrometer.core.instrument.MeterRegistry.class);
+      assertThat(metrics.get("pathfinder.fallback").counter().count()).isEqualTo(1);
+    } finally {
+      peer.stop(0);
+    }
+  }
+
+  @Test
   void mappedOpportunityAttacksDistinguishTouchingFromLeavingReach() throws Exception {
     var bout = combatFixture(false);
     UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
@@ -14912,6 +14976,12 @@ class ApplicationFlowIT {
   @Test
   void readinessIsPublicAndReportsDatabaseHealth() throws Exception {
     mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/health"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .json("{\"status\":\"UP\"}", org.springframework.test.json.JsonCompareMode.STRICT));
   }
 
   @Test

@@ -40,6 +40,7 @@ public class SecurityConfiguration {
                         "/fonts/**",
                         "/vendor/**",
                         "/favicon.ico",
+                        "/health",
                         "/actuator/health/**",
                         "/actuator/info")
                     .permitAll()

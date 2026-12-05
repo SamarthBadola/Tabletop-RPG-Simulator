@@ -39,11 +39,17 @@ public class MappedEncounters {
   private final EncounterCommands commands;
   private final BattleMapStore maps;
   private final BattleMaps battleMaps;
+  private final CppPathfinderClient pathfinder;
 
-  MappedEncounters(EncounterCommands commands, BattleMapStore maps, BattleMaps battleMaps) {
+  MappedEncounters(
+      EncounterCommands commands,
+      BattleMapStore maps,
+      BattleMaps battleMaps,
+      CppPathfinderClient pathfinder) {
     this.commands = commands;
     this.maps = maps;
     this.battleMaps = battleMaps;
+    this.pathfinder = pathfinder;
   }
 
   public record Assignment(UUID mapId) {}
@@ -159,16 +165,21 @@ public class MappedEncounters {
         });
   }
 
+  record PreparedRoute(JavaPathfinder.Query query, JavaPathfinder.PathResult result) {}
+
   public Reply move(UUID campaign, UUID encounter, UUID actor, Envelope envelope, Move input) {
-    return commands.run(
-        campaign,
-        encounter,
-        actor,
-        envelope,
-        "moves",
-        input,
-        true,
-        context -> resolveMove(context, input));
+    PreparedRoute prepared = null;
+    if (pathfinder.remoteEnabled()) {
+      var query = commands.prepareMappedMove(campaign, encounter, actor, envelope, input);
+      if (query != null && pathfinder.accepts(query) && query.grid().contains(input.destination()))
+        prepared = new PreparedRoute(query, pathfinder.findPath(query, input.destination()));
+    }
+    return commands.runMappedMove(campaign, encounter, actor, envelope, input, prepared);
+  }
+
+  public JavaPathfinder.ReachResult reachable(
+      UUID campaign, UUID encounter, UUID actor, UUID mover) {
+    return pathfinder.reach(commands.mapReachQuery(campaign, encounter, actor, mover));
   }
 
   @Transactional(readOnly = true)
@@ -228,12 +239,15 @@ public class MappedEncounters {
         .toList();
   }
 
-  static JavaPathfinder.ReachResult reach(Context context, UUID key) {
-    return JavaPathfinder.reach(
-        query(
-            context,
-            context.acting(key),
-            context.table.budget().movementRemainingScaled(context.creature(key).speed())));
+  static JavaPathfinder.Query reachQuery(Context context, UUID key) {
+    var mover = context.acting(key);
+    return query(context, mover, context.table.budget().movementRemainingScaled(mover.speed()));
+  }
+
+  static JavaPathfinder.Query moveQuery(Context context, Move move) {
+    var mover = context.canAct(move.actorId());
+    if (!Encounters.ties(context).isEmpty()) throw EncounterCommands.invalid();
+    return query(context, mover, context.table.budget().movementRemainingScaled(mover.speed()));
   }
 
   static Preview preview(Context context, Move request) {
@@ -272,22 +286,30 @@ public class MappedEncounters {
         List.copyOf(reactors.values()));
   }
 
-  static void resolveMove(Context context, Move request) {
-    var mover = context.canAct(request.actorId());
-    if (!Encounters.ties(context).isEmpty()) throw EncounterCommands.invalid();
-    var query =
-        query(context, mover, context.table.budget().movementRemainingScaled(mover.speed()));
+  static void resolveMove(Context context, Move request, List<Cell> recordedPath) {
+    var query = moveQuery(context, request);
     if (!query.grid().contains(request.destination()))
       throw new CampaignException(Code.INVALID_PATH);
-    var result = JavaPathfinder.findPath(query, request.destination());
-    if (!result.found()) throw new CampaignException(Code.INVALID_PATH);
-    JavaPathfinder.validate(query, result.path());
+    var path = recordedPath;
+    if (path == null) {
+      var prepared = context.preparedRoute;
+      var result =
+          prepared != null && prepared.query().equals(query)
+              ? prepared.result()
+              : JavaPathfinder.findPath(query, request.destination());
+      if (!result.found()) throw new CampaignException(Code.INVALID_PATH);
+      path = result.path();
+    }
+    if (!request.destination().equals(path.getLast()))
+      throw new CampaignException(Code.INVALID_PATH);
+    JavaPathfinder.validate(query, path);
+    context.mappedPath = path;
     var completed = new ArrayList<Cell>();
     completed.add(query.start());
     int spent = 0;
-    for (int i = 1; i < result.path().size(); i++) {
+    for (int i = 1; i < path.size(); i++) {
       Cell previous = completed.getLast();
-      Cell next = result.path().get(i);
+      Cell next = path.get(i);
       boolean diagonal = previous.column() != next.column() && previous.row() != next.row();
       int parity = context.table.budget().diagonalParity();
       int cost = query.metric().stepCost(diagonal, parity) * query.grid().multiplier(next);
@@ -315,7 +337,7 @@ public class MappedEncounters {
             || context.activeFall(request.actorId()) != null) break;
       }
     }
-    boolean interrupted = completed.size() != result.path().size();
+    boolean interrupted = completed.size() != path.size();
     var movement =
         Map.of(
             "actorId",
