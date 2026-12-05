@@ -34,7 +34,12 @@ RUN cmake -S . -B build \
 
 # ---- runtime stage: the program and nothing else ------------------------------
 FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
-RUN useradd --system --uid 10001 pathfinder
+# Apply security updates that can land before the pinned base image is refreshed.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 pathfinder
 COPY --from=build /src/build/pathfinder_server /usr/local/bin/pathfinder_server
 USER pathfinder
 EXPOSE 9000
