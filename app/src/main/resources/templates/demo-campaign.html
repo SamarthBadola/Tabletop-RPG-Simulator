@@ -158,6 +158,18 @@
                 </section>
             </div>
         </div>
+        <section class="card battle-map" data-trap-map th:if="${trapBoard != null}">
+            <h2>Visible traps</h2>
+            <div class="battle-map__board" data-battle-map data-reach=""
+                 th:attr="data-columns=${trapBoard.columns},data-rows=${trapBoard.rows},data-size=${trapBoard.squareSizePx}">
+                <canvas class="battle-map__canvas" aria-label="Grid showing visible traps"></canvas>
+                <span hidden th:each="trap : ${trapBoard.traps}" data-token="T"
+                      th:attr="data-column=${trap.position.column},data-row=${trap.position.row},data-span=${trap.span}"></span>
+            </div>
+            <ul class="battle-map__tokens">
+                <li th:each="trap : ${trapBoard.traps}" th:text="|${trap.name} (${trap.position.column}, ${trap.position.row})|"></li>
+            </ul>
+        </section>
         <section class="card" th:if="${visibleHazards != null and !visibleHazards.isEmpty()}">
             <h3>Visible hazards</h3>
             <dl th:each="hazard : ${visibleHazards}">

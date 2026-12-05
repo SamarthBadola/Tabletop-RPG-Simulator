@@ -126,6 +126,32 @@
           ],
           "x-visibility": "dm"
         },
+        "move": {
+          "type": "object",
+          "properties": {
+            "initiative": {"type": "integer", "minimum": -2147483648, "maximum": 2147483627, "x-visibility": "dm"},
+            "speedFt": {"type": "integer", "minimum": 5, "maximum": 2147483645, "multipleOf": 5, "x-visibility": "dm"},
+            "sizeFt": {"type": "integer", "minimum": 5, "maximum": 2147483645, "multipleOf": 5, "x-visibility": "dm"},
+            "contact": {
+              "type": "object",
+              "properties": {
+                "save": {"$ref": "common.schema.json#/$defs/save", "x-visibility": "dm"},
+                "effects": {
+                  "type": "array",
+                  "items": {"$ref": "common.schema.json#/$defs/effect"},
+                  "minItems": 1,
+                  "x-visibility": "dm"
+                }
+              },
+              "anyOf": [{"required": ["save"]}, {"required": ["effects"]}],
+              "additionalProperties": false,
+              "x-visibility": "dm"
+            }
+          },
+          "required": ["initiative", "speedFt", "sizeFt", "contact"],
+          "additionalProperties": false,
+          "x-visibility": "dm"
+        },
         "requiresDmConfirmation": {
           "type": "boolean",
           "x-visibility": "dm"
@@ -160,6 +186,7 @@
   ],
   "anyOf": [
     {"required": ["attack"]},
+    {"required": ["move"]},
     {"properties": {"effects": {"minItems": 1}}}
   ],
   "unevaluatedProperties": false

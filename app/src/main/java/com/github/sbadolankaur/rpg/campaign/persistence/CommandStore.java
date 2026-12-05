@@ -24,10 +24,34 @@ public class CommandStore {
         .single();
   }
 
-  public void updateClock(UUID campaign, long seconds, long version) {
+  public void updateClock(UUID campaign, long before, long seconds, long version) {
     jdbc.sql("UPDATE game_clock SET game_seconds = ?, version = ? WHERE campaign_id = ?")
         .params(seconds, version, campaign)
         .update();
+    if (before != seconds) {
+      long earlier = Math.min(before, seconds);
+      long later = Math.max(before, seconds);
+      jdbc.sql(
+              """
+          UPDATE scene AS active_scene SET light_version = light_version + 1
+          WHERE active_scene.campaign_id = ? AND active_scene.active
+            AND (EXISTS (
+              SELECT 1 FROM inventory_item AS item
+              LEFT JOIN player_character AS holder ON holder.id = item.player_character_id
+              LEFT JOIN encounter AS battlefield ON battlefield.id = item.ground_encounter_id
+              WHERE item.light_ends_at > ? AND item.light_ends_at <= ?
+                AND item.container_id IS NULL
+                AND (holder.campaign_id = active_scene.campaign_id
+                  OR item.ground_scene_id = active_scene.id
+                  OR (battlefield.campaign_id = active_scene.campaign_id AND battlefield.state <> 'FINISHED'))
+            ) OR EXISTS (
+              SELECT 1 FROM spell_light AS spell
+              WHERE spell.campaign_id = active_scene.campaign_id AND spell.ends_at > ? AND spell.ends_at <= ?
+            ))
+          """)
+          .params(campaign, earlier, later, earlier, later)
+          .update();
+    }
   }
 
   public Optional<SavedAction> action(UUID campaign, UUID id) {

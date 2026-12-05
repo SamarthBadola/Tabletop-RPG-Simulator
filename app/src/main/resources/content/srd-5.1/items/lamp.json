@@ -5,6 +5,14 @@
   "cost": 50,
   "weight": 100,
   "tier": 0,
+  "emits": {
+    "bright_ft": 15,
+    "dim_ft": 45,
+    "shape": "sphere",
+    "sunlight": false,
+    "burnSeconds": 21600,
+    "fuelItem": "srd-5.1:oil-flask"
+  },
   "category": "gear",
   "text": "Lamp 5 sp 1 lb."
 }

@@ -6,6 +6,7 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.light.LightLevel;
 import com.github.sbadolankaur.rpg.engine.spell.SpellTurn;
 import java.util.HashSet;
@@ -33,7 +34,8 @@ public final class EncounterState {
       UUID acting,
       TurnBudget budget,
       long version,
-      boolean inLair) {
+      boolean inLair,
+      UUID mapId) {
     public Table(
         UUID id,
         UUID campaign,
@@ -46,12 +48,29 @@ public final class EncounterState {
       this(id, campaign, name, phase, round, acting, budget, version, false);
     }
 
+    public Table(
+        UUID id,
+        UUID campaign,
+        String name,
+        Phase phase,
+        int round,
+        UUID acting,
+        TurnBudget budget,
+        long version,
+        boolean inLair) {
+      this(id, campaign, name, phase, round, acting, budget, version, inLair, null);
+    }
+
+    public Table map(UUID id) {
+      return new Table(this.id, campaign, name, phase, round, acting, budget, version, inLair, id);
+    }
+
     public boolean lairTurn() {
       return phase == Phase.ACTIVE && acting == null && inLair;
     }
 
     public Table position(Phase phase, int round, UUID acting, TurnBudget budget) {
-      return new Table(id, campaign, name, phase, round, acting, budget, version, inLair);
+      return new Table(id, campaign, name, phase, round, acting, budget, version, inLair, mapId);
     }
   }
 
@@ -67,7 +86,8 @@ public final class EncounterState {
       MonsterState state,
       Breath breath,
       boolean underwater,
-      LightLevel lightOverride) {
+      LightLevel lightOverride,
+      Cell position) {
     private static final int REMOVED = Integer.MAX_VALUE;
 
     public Entry {
@@ -109,6 +129,7 @@ public final class EncounterState {
           state,
           Breath.NORMAL,
           false,
+          null,
           null);
     }
 
@@ -125,7 +146,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          next);
+          next,
+          position);
     }
 
     public Entry breath(Breath next) {
@@ -141,7 +163,8 @@ public final class EncounterState {
           state,
           next,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry underwater(boolean next) {
@@ -157,7 +180,25 @@ public final class EncounterState {
           state,
           breath,
           next,
-          lightOverride);
+          lightOverride,
+          position);
+    }
+
+    public Entry position(Cell next) {
+      return new Entry(
+          id,
+          character,
+          monster,
+          ordinal,
+          initiative,
+          tie,
+          tactics,
+          npcVitals,
+          state,
+          breath,
+          underwater,
+          lightOverride,
+          next);
     }
 
     public boolean present() {
@@ -181,7 +222,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry tactics(Tactics next) {
@@ -197,7 +239,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry vitals(Vitals next) {
@@ -213,7 +256,8 @@ public final class EncounterState {
           state,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
 
     public Entry state(MonsterState next) {
@@ -229,7 +273,8 @@ public final class EncounterState {
           next,
           breath,
           underwater,
-          lightOverride);
+          lightOverride,
+          position);
     }
   }
 
@@ -246,9 +291,12 @@ public final class EncounterState {
       boolean regenSuppressed,
       boolean dyingByTrait,
       boolean inSunlight,
-      Map<String, Integer> spent) {
+      Map<String, Integer> spent,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Boolean sunlightOverride) {
     public static final MonsterState NONE =
-        new MonsterState(null, 0, null, false, false, false, false, Map.of());
+        new MonsterState(null, 0, null, false, false, false, false, Map.of(), null);
 
     public MonsterState {
       if (legendaryPoints < 0) throw new IllegalArgumentException("Negative legendary points");
@@ -264,32 +312,86 @@ public final class EncounterState {
           regenSuppressed,
           dyingByTrait,
           inSunlight,
-          spent);
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState created(boolean next, UUID by) {
       return new MonsterState(
-          form, legendaryPoints, by, next, regenSuppressed, dyingByTrait, inSunlight, spent);
+          form,
+          legendaryPoints,
+          by,
+          next,
+          regenSuppressed,
+          dyingByTrait,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState legendaryPoints(int next) {
       return new MonsterState(
-          form, next, controller, created, regenSuppressed, dyingByTrait, inSunlight, spent);
+          form,
+          next,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState regenSuppressed(boolean next) {
       return new MonsterState(
-          form, legendaryPoints, controller, created, next, dyingByTrait, inSunlight, spent);
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          next,
+          dyingByTrait,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState dyingByTrait(boolean next) {
       return new MonsterState(
-          form, legendaryPoints, controller, created, regenSuppressed, next, inSunlight, spent);
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          next,
+          inSunlight,
+          spent,
+          sunlightOverride);
     }
 
     public MonsterState inSunlight(boolean next) {
       return new MonsterState(
-          form, legendaryPoints, controller, created, regenSuppressed, dyingByTrait, next, spent);
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          next,
+          spent,
+          next);
+    }
+
+    public MonsterState sunlightFromMap() {
+      return new MonsterState(
+          form,
+          legendaryPoints,
+          controller,
+          created,
+          regenSuppressed,
+          dyingByTrait,
+          false,
+          spent,
+          null);
     }
 
     public MonsterState spent(String key, int uses) {
@@ -304,13 +406,19 @@ public final class EncounterState {
           regenSuppressed,
           dyingByTrait,
           inSunlight,
-          next);
+          next,
+          sunlightOverride);
     }
 
     public int spent(String key) {
       return spent.getOrDefault(key, 0);
     }
   }
+
+  public record SightRuling(
+      UUID sceneId,
+      com.github.sbadolankaur.rpg.engine.vision.SightState override,
+      boolean tremorConfirmed) {}
 
   public record Tactics(
       int firstRound,
@@ -327,11 +435,15 @@ public final class EncounterState {
       DeathMode deathMode,
       Stealth stealth,
       SpellTurn spellTurn,
-      List<CombatSpellcasting.PendingSpell> pendingSpells) {
+      List<CombatSpellcasting.PendingSpell> pendingSpells,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+          Map<UUID, SightRuling> sightRulings) {
     public Tactics {
       conditions = List.copyOf(conditions);
       if (spellTurn == null) spellTurn = SpellTurn.start();
       pendingSpells = pendingSpells == null ? List.of() : List.copyOf(pendingSpells);
+      sightRulings = sightRulings == null ? Map.of() : Map.copyOf(sightRulings);
     }
 
     public static Tactics initial(int firstRound, boolean surprised, List<Condition> conditions) {
@@ -350,7 +462,8 @@ public final class EncounterState {
           null,
           null,
           SpellTurn.start(),
-          List.of());
+          List.of(),
+          Map.of());
     }
 
     public Tactics start(int round) {
@@ -369,7 +482,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           SpellTurn.start(),
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics end() {
@@ -388,7 +502,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics flags(
@@ -406,9 +521,10 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          hidden ? stealth : null,
+          hidden == this.hidden ? stealth : null,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics assigned(int round) {
@@ -427,7 +543,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics retainLastTurn(int previous) {
@@ -446,7 +563,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics spendReaction() {
@@ -466,7 +584,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics deathSave(boolean due) {
@@ -485,7 +604,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics conditions(List<Condition> next) {
@@ -504,7 +624,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics deathMode(DeathMode mode) {
@@ -523,7 +644,8 @@ public final class EncounterState {
           mode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics surprise(boolean value) {
@@ -542,7 +664,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics stealth(Stealth next) {
@@ -561,7 +684,8 @@ public final class EncounterState {
           deathMode,
           next,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics spellPayment(SpellTurn next, boolean available) {
@@ -580,7 +704,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           next,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics spellTurn(SpellTurn next) {
@@ -599,7 +724,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           next,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics pendingSpells(List<CombatSpellcasting.PendingSpell> next) {
@@ -618,6 +744,30 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
+          next,
+          sightRulings);
+    }
+
+    Tactics sightRuling(UUID target, SightRuling ruling) {
+      var next = new java.util.HashMap<>(sightRulings);
+      if (ruling.override() == null && !ruling.tremorConfirmed()) next.remove(target);
+      else next.put(target, ruling);
+      return new Tactics(
+          firstRound,
+          lastTurn,
+          surprised,
+          dodging,
+          hidden,
+          reactionAvailable,
+          deathSaveDue,
+          helping,
+          helpedTarget,
+          readied,
+          conditions,
+          deathMode,
+          stealth,
+          spellTurn,
+          pendingSpells,
           next);
     }
 
@@ -627,7 +777,11 @@ public final class EncounterState {
   }
 
   public record Stealth(
-      int total, Set<UUID> hiddenFrom, Set<UUID> noticedBy, Set<UUID> ties, Set<UUID> opponents) {
+      Integer total,
+      Set<UUID> hiddenFrom,
+      Set<UUID> noticedBy,
+      Set<UUID> ties,
+      Set<UUID> opponents) {
     public Stealth {
       hiddenFrom = Set.copyOf(hiddenFrom);
       noticedBy = Set.copyOf(noticedBy);

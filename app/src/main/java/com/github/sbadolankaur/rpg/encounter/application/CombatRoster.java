@@ -18,11 +18,13 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.combat.Exhaustion;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
+import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Recharge;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Trigger;
+import com.github.sbadolankaur.rpg.engine.vision.Senses;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -65,8 +67,25 @@ class CombatRoster {
     characterStore.saveInventoryItem(creature.entry().character(), item);
   }
 
-  void groundItem(UUID encounter, UUID id, CharacterStore.Item item) {
-    characterStore.groundItem(encounter, id, item);
+  void groundItem(UUID encounter, UUID id, CharacterStore.Item item, Cell square) {
+    characterStore.groundItem(encounter, id, item, square);
+  }
+
+  List<CharacterStore.GroundItem> mappedGroundItems(UUID encounter) {
+    return characterStore.mappedGroundItems(encounter);
+  }
+
+  boolean dropOnMap(Creature creature, UUID item, UUID encounter, Cell square) {
+    return characterStore.dropOnMap(creature.entry().character(), item, encounter, square);
+  }
+
+  boolean groundItemLight(
+      UUID encounter, UUID item, com.github.sbadolankaur.rpg.engine.equipment.ItemLight light) {
+    return characterStore.groundItemLight(encounter, item, light);
+  }
+
+  boolean pickUpFromMap(UUID encounter, UUID item, Creature creature) {
+    return characterStore.pickUpFromMap(encounter, item, creature.entry().character());
   }
 
   void groundCorrosion(UUID encounter, UUID item, int corrosion) {
@@ -248,7 +267,8 @@ class CombatRoster {
         sheet.inventory().stream()
             .anyMatch(item -> "OFF_HAND".equals(item.slot()) && "shield".equals(item.category())),
         sheet.classes().stream()
-            .collect(Collectors.toUnmodifiableMap(line -> line.key(), line -> line.level())));
+            .collect(Collectors.toUnmodifiableMap(line -> line.key(), line -> line.level())),
+        sheet.senses());
   }
 
   private boolean wearsNoisyArmor(View sheet, ContentSet content) {
@@ -611,7 +631,8 @@ class CombatRoster {
         entry.tactics().deathMode() == null ? DeathMode.DIE_AT_ZERO : entry.tactics().deathMode(),
         bonusActionMoves(monster),
         false,
-        Map.of());
+        Map.of(),
+        senses(monster.path("senses")));
   }
 
   /** Nimble Escape and its kind (RS-MON-017): a bonus-action Disengage or Hide. */
@@ -703,6 +724,14 @@ class CombatRoster {
     }
   }
 
+  private static Senses senses(JsonNode values) {
+    return new Senses(
+        values.path("darkvision").asInt(),
+        values.path("blindsight").asInt(),
+        values.path("tremorsense").asInt(),
+        values.path("truesight").asInt());
+  }
+
   private static boolean contains(JsonNode values, String value) {
     return values.valueStream().anyMatch(element -> element.asString().equals(value));
   }
@@ -733,7 +762,8 @@ class CombatRoster {
       DeathMode deathMode,
       Set<String> features,
       boolean shield,
-      Map<String, Integer> classLevels) {
+      Map<String, Integer> classLevels,
+      Senses senses) {
     int resourceLimit(String key) {
       return switch (key) {
         case "srd-5.1:action-surge-uses" -> classLevel("srd-5.1:fighter") >= 17 ? 2 : 1;
@@ -774,7 +804,8 @@ class CombatRoster {
           deathMode,
           features,
           shield,
-          classLevels);
+          classLevels,
+          senses);
     }
 
     Set<String> conditions() {

@@ -143,12 +143,16 @@ class SpellcastingController {
     var spellsSelected = fields.getOrDefault("spellKey", List.of());
     if (spellsSelected.size() != 1) throw invalid("spellKey", "INCORRECT");
     var form = new EncounterController.Fields(fields);
+    if (form.has("zoneItemId")) throw invalid("zoneItemId", "INCORRECT");
+    if (!form.perTarget("targetCoverOverride", value -> value).isEmpty())
+      throw invalid("targetCoverOverride", "INCORRECT");
     var cover =
         form.perTarget(
             "targetCover",
             value ->
                 com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover.valueOf(
                     value.toUpperCase(java.util.Locale.ROOT).replace('-', '_')));
+    form.refusePoints("targetPoint", "directionPoint", "cubeCorner", "targetCell", "directionCell");
     spells.castOutside(
         campaign,
         actor,
@@ -163,7 +167,7 @@ class SpellcastingController {
             form.optional("conditionKey"),
             form.spellChoiceId("effectId"),
             form.spellChoiceId("materialItemId"),
-            form.optional("targetCell"),
+            null,
             form.perTarget("targetDistanceFeet", Integer::parseInt),
             cover,
             form.spellChoiceId("identifyItemId")));

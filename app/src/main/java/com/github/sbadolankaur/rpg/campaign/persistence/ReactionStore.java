@@ -61,14 +61,6 @@ public class ReactionStore {
         .optional();
   }
 
-  public boolean campaignHasSceneWindow(UUID campaign) {
-    return jdbc.sql(
-            "SELECT EXISTS (SELECT 1 FROM pending_reaction WHERE campaign_id = ? AND scene_id IS NOT NULL)")
-        .param(campaign)
-        .query(Boolean.class)
-        .single();
-  }
-
   public boolean campaignHasWindow(UUID campaign) {
     return jdbc.sql("SELECT EXISTS (SELECT 1 FROM pending_reaction WHERE campaign_id = ?)")
         .param(campaign)

@@ -30,6 +30,7 @@ public final class PackLoader {
     for (var draft : layout.definitions()) {
       schemas.checkDefinition(draft, errors, vocabularyErrors);
       PackValidation.text(draft, input.text(), errors);
+      PackValidation.itemLight(draft, errors);
       PackValidation.lairOptions(draft, errors);
       PackValidation.hazardEffects(draft, errors);
       PackValidation.afflictionTable(draft, errors);

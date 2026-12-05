@@ -752,3 +752,9 @@ form:has(input[name="classKey"][data-styled]:checked) .wizard-style {
     border-radius: var(--shape-md);
     background: var(--md-sys-color-surface-container-low);
 }
+
+.battle-map__controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: start; }
+.battle-map__board { width: 100%; overflow: auto; margin-block: .75rem; }
+.battle-map__canvas { display: block; max-inline-size: 100%; height: auto; }
+.battle-map__tokens { display: flex; flex-wrap: wrap; column-gap: 2rem; row-gap: .5rem; }
+.battle-map__tokens form { display: inline-block; margin-inline-start: .5rem; }

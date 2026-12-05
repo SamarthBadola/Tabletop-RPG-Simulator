@@ -2,7 +2,6 @@ package com.github.sbadolankaur.rpg.encounter.application;
 
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
 import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
-import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import com.github.sbadolankaur.rpg.engine.dice.RollPlan;
@@ -38,12 +37,8 @@ final class CuttingWords {
         .filter(entry -> !rollerId.equals(entry.id()))
         .map(entry -> context.creature(entry.id()))
         .filter(bard -> bard.features().contains(FEATURE) && CombatActions.canReact(bard))
-        .filter(
-            bard ->
-                CombatConditions.canSee(
-                    bard.conditions(),
-                    roller.conditions(),
-                    roller.entry().tactics().hiddenFrom(bard.entry().id())))
+        .filter(bard -> MappedEncounters.inRange(context, bard, roller, 60))
+        .filter(bard -> MappedEncounters.canSee(context, bard, roller))
         .filter(
             bard ->
                 bard.resources().containsKey(POOL)

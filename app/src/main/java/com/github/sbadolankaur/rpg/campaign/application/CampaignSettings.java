@@ -26,13 +26,20 @@ public class CampaignSettings {
   private final CampaignCommands commands;
   private final SettingsStore store;
   private final JsonMapper json;
+  private final boolean mappedLightingEnabled;
 
   public CampaignSettings(
-      Campaigns campaigns, CampaignCommands commands, SettingsStore store, JsonMapper json) {
+      Campaigns campaigns,
+      CampaignCommands commands,
+      SettingsStore store,
+      JsonMapper json,
+      @org.springframework.beans.factory.annotation.Value("${app.mapped-lighting.enabled:false}")
+          boolean mappedLightingEnabled) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.store = store;
     this.json = json;
+    this.mappedLightingEnabled = mappedLightingEnabled;
   }
 
   @Transactional(readOnly = true)
@@ -41,7 +48,7 @@ public class CampaignSettings {
     var decisions = store.decisions(campaign);
     var rows =
         SettingsRegistry.all().stream()
-            .filter(definition -> available(definition.key()))
+            .map(this::availableOptions)
             .map(definition -> row(definition, decisions))
             .toList();
     var setup = store.setup(campaign);
@@ -55,7 +62,16 @@ public class CampaignSettings {
         envelope,
         Kind.SETTING_DECIDE,
         new Input(key, value),
-        clock -> change(campaign, actor, clock, configurable(key), value, false, "PANEL", null));
+        clock ->
+            change(
+                campaign,
+                actor,
+                clock,
+                SettingsRegistry.require(key),
+                value,
+                false,
+                "PANEL",
+                null));
   }
 
   public Reply reset(UUID campaign, UUID actor, Envelope envelope, String key) {
@@ -65,19 +81,9 @@ public class CampaignSettings {
         envelope,
         Kind.SETTING_RESET,
         key,
-        clock -> change(campaign, actor, clock, configurable(key), null, true, "PANEL", null));
-  }
-
-  private static Definition configurable(String key) {
-    if (!available(key)) throw new CampaignException(CampaignException.Code.SETTING_INVALID);
-    return SettingsRegistry.require(key);
-  }
-
-  static boolean available(String key) {
-    return switch (key) {
-      case "coverMethod", "flanking", "fallDescentPerRound" -> false;
-      default -> true;
-    };
+        clock ->
+            change(
+                campaign, actor, clock, SettingsRegistry.require(key), null, true, "PANEL", null));
   }
 
   public Reply mode(UUID campaign, UUID actor, Envelope envelope, String mode) {
@@ -137,6 +143,10 @@ public class CampaignSettings {
       Integer setupStep) {
     Object prior = snapshot(campaign).value(definition.key());
     Object next = reset ? definition.defaultValue() : definition.parse(value);
+    if (!mappedLightingEnabled
+        && "lightingMode".equals(definition.key())
+        && "AUTOMATIC".equals(next))
+      throw new CampaignException(CampaignException.Code.SETTING_INVALID);
     var now = OffsetDateTime.now(ZoneOffset.UTC);
     if (reset) {
       store.reset(campaign, definition.key());
@@ -228,6 +238,19 @@ public class CampaignSettings {
         decision.decidedBy(),
         decision.decidedAt(),
         decision.source());
+  }
+
+  private Definition availableOptions(Definition definition) {
+    if (mappedLightingEnabled || !"lightingMode".equals(definition.key())) return definition;
+    return new Definition(
+        definition.key(),
+        definition.label(),
+        definition.type(),
+        definition.tier(),
+        definition.defaultValue(),
+        definition.explanation(),
+        Map.of("DM_ONLY", definition.options().get("DM_ONLY")),
+        definition.parser());
   }
 
   private record Input(String key, String value) {}

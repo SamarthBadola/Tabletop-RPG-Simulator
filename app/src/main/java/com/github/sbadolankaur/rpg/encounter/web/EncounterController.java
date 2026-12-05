@@ -9,6 +9,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.AmmunitionRecoveries;
+import com.github.sbadolankaur.rpg.encounter.application.BattleMaps;
 import com.github.sbadolankaur.rpg.encounter.application.CampaignSpellcasting;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions;
 import com.github.sbadolankaur.rpg.encounter.application.CombatAfflictions;
@@ -20,6 +21,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.application.HazardInteractions;
+import com.github.sbadolankaur.rpg.encounter.application.MappedEncounters;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
@@ -31,6 +33,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.security.Principal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -57,6 +60,8 @@ class EncounterController {
   private final CampaignSpellcasting spellbook;
   private final CombatOverrides overrides;
   private final AccountDirectory accounts;
+  private final BattleMaps maps;
+  private final MappedEncounters mapped;
 
   EncounterController(
       Campaigns campaigns,
@@ -69,7 +74,9 @@ class EncounterController {
       CombatSpellcasting spells,
       CampaignSpellcasting spellbook,
       CombatOverrides overrides,
-      AccountDirectory accounts) {
+      AccountDirectory accounts,
+      BattleMaps maps,
+      MappedEncounters mapped) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -81,6 +88,8 @@ class EncounterController {
     this.spellbook = spellbook;
     this.overrides = overrides;
     this.accounts = accounts;
+    this.maps = maps;
+    this.mapped = mapped;
   }
 
   @GetMapping
@@ -100,10 +109,14 @@ class EncounterController {
       HttpServletRequest request) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
-    if (form.optional("mapId") != null) throw invalid();
     var result =
         commands.create(
-            campaign, actor, form.envelope(), form.optional("name"), form.flag("inLair"));
+            campaign,
+            actor,
+            form.envelope(),
+            form.optional("name"),
+            form.flag("inLair"),
+            form.spellChoiceId("mapId"));
     return CampaignWeb.go(
         request, path(campaign, UUID.fromString(result.data().path("encounterId").asString())));
   }
@@ -127,6 +140,122 @@ class EncounterController {
       Model model) {
     populate(campaign, id, dm(campaign, principal), model, before, limit);
     return CampaignWeb.htmx(request) ? "demo-encounter :: " + region : "demo-encounter";
+  }
+
+  @PostMapping("/{id}/map-assignments")
+  String assignMap(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var reply =
+        mapped.assign(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new MappedEncounters.Assignment(form.spellChoiceId("mapId")));
+    return mapFragment(campaign, id, actor, model, reply);
+  }
+
+  @PostMapping("/{id}/placement/tokens")
+  String placeToken(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var reply =
+        mapped.place(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new MappedEncounters.Placement(
+                form.spellChoiceId("combatantId"), BattleMapController.cell(form, "cell")));
+    return mapFragment(campaign, id, actor, model, reply);
+  }
+
+  @PostMapping("/{id}/placement/tokens/{combatantId}/removals")
+  String removeToken(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @PathVariable UUID combatantId,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var reply =
+        mapped.place(
+            campaign,
+            id,
+            actor,
+            new Fields(fields).envelope(),
+            new MappedEncounters.Placement(combatantId, null));
+    return mapFragment(campaign, id, actor, model, reply);
+  }
+
+  @PostMapping("/{id}/moves")
+  Object mappedMove(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var move =
+        new MappedEncounters.Move(
+            form.spellChoiceId("actorId"), BattleMapController.cell(form, "destination"));
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        mapped.move(campaign, id, actor, form.envelope(), move),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/moves/previews")
+  String mapPreview(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    var move =
+        new MappedEncounters.Move(
+            form.spellChoiceId("actorId"), BattleMapController.cell(form, "destination"));
+    model.addAttribute("movePreview", commands.mapPreview(campaign, id, actor, move));
+    return "fragments/battle-map :: move-preview";
+  }
+
+  @GetMapping("/{id}/reach")
+  String reach(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam UUID combatant,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    populate(campaign, id, actor, model, Long.MAX_VALUE, 50);
+    model.addAttribute("mapReach", commands.mapReach(campaign, id, actor, combatant));
+    return "fragments/battle-map :: map";
+  }
+
+  private String mapFragment(UUID campaign, UUID encounter, UUID actor, Model model, Reply reply) {
+    populate(campaign, encounter, actor, model, Long.MAX_VALUE, 50);
+    model.addAttribute("result", reply.data());
+    return "fragments/battle-map :: map";
   }
 
   @PostMapping("/{id}/combatants")
@@ -277,7 +406,10 @@ class EncounterController {
             id,
             actor,
             form.envelope(),
-            new Encounters.Sunlight(form.uuid("combatantId"), form.flag("inSunlight"))),
+            new Encounters.Sunlight(
+                form.uuid("combatantId"),
+                form.flag("inSunlight"),
+                form.optionalFlag("useMapLight"))),
         "workspace");
   }
 
@@ -330,6 +462,35 @@ class EncounterController {
         request,
         model,
         encounters.underwater(campaign, id, actor, form.envelope(), input),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/sight-rulings")
+  Object sightRuling(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.sightRuling(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.SightDecision(
+                form.spellChoiceId("viewerId"),
+                form.spellChoiceId("targetId"),
+                form.optional("sight"),
+                form.optionalFlag("tremorConfirmed"))),
         "workspace");
   }
 
@@ -538,6 +699,26 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/trap-ends")
+  Object endTrap(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.endTrap(campaign, id, actor, form.envelope(), form.spellChoiceId("hazardId")),
+        "workspace");
+  }
+
   @PostMapping("/{id}/falls")
   Object fall(
       @PathVariable UUID campaign,
@@ -655,6 +836,7 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     var form = new Fields(fields);
+    Cover cover = form.choice("cover", Cover.class, null);
     var result =
         combat.attack(
             campaign,
@@ -666,7 +848,7 @@ class EncounterController {
                 form.uuid("targetId"),
                 form.optional("attackKey"),
                 form.number("distanceFeet", 5),
-                form.choice("cover", Cover.class, Cover.NONE),
+                cover == null ? Cover.NONE : cover,
                 form.choice("rollMode", RollMode.class, RollMode.NORMAL),
                 form.flag("knockOut"),
                 form.flag("attackerObscured"),
@@ -677,7 +859,8 @@ class EncounterController {
                 form.ids("protectingAllyIds"),
                 form.integer("smiteSlotLevel"),
                 form.optionalFlag("enemyNearTarget"),
-                form.hasteAction()));
+                form.hasteAction(),
+                cover == Cover.NONE ? Boolean.TRUE : null));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 
@@ -708,6 +891,7 @@ class EncounterController {
   static CombatSpellcasting.Cast spellCast(Fields form, String trigger, UUID caster) {
     if (form.has("hasteAction"))
       throw new CampaignException(new CampaignException.FieldError("hasteAction", "INCORRECT"));
+    form.refusePoints("targetCell", "directionCell");
     var distances = form.perTarget("targetDistanceFeet", Integer::parseInt);
     var cover =
         form.perTarget(
@@ -718,7 +902,7 @@ class EncounterController {
         form.optional("spellKey"),
         form.integer("slotLevel"),
         form.ids("targetIds"),
-        form.optional("targetCell"),
+        form.point("targetPoint"),
         distances,
         cover,
         form.optional("conditionKey"),
@@ -729,7 +913,14 @@ class EncounterController {
         form.spellChoiceId("materialItemId"),
         form.spellChoiceId("itemId"),
         form.spellChoiceId("identifyItemId"),
-        form.optional("creatureKey"));
+        form.optional("creatureKey"),
+        form.point("directionPoint"),
+        form.point("cubeCorner"),
+        form.spellChoiceId("zoneItemId"),
+        form.perTarget(
+            "targetCoverOverride",
+            value -> Cover.valueOf(value.toUpperCase(Locale.ROOT).replace('-', '_'))),
+        Map.of());
   }
 
   @PostMapping("/{id}/readied-spell-triggers")
@@ -986,11 +1177,36 @@ class EncounterController {
             actor,
             form.envelope(),
             new CombatActions.Hide(
-                form.uuid("actorId"),
-                form.ids("obscuredFromIds"),
-                form.ids("opponentIds"),
+                form.spellChoiceId("actorId"),
+                form.observerIds(),
                 form.optionalFlag("bonusAction"),
                 form.hasteAction())),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/hiding-rulings")
+  Object hidingRuling(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        combat.hidingRuling(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new CombatActions.HidingRuling(
+                form.spellChoiceId("actorId"), form.observerIds(), form.optionalFlag("hidden"))),
         "workspace");
   }
 
@@ -1162,7 +1378,14 @@ class EncounterController {
                 form.uuid("targetId"),
                 form.optional("equipmentSlot"),
                 form.optionalFlag("extinguish"),
-                form.integer("distanceFeet")));
+                form.integer("distanceFeet"),
+                form.choice("groundAction", CombatActions.GroundAction.class, null),
+                form.choice("lightAction", CombatActions.LightAction.class, null),
+                form.choice(
+                    "lightFacing",
+                    com.github.sbadolankaur.rpg.engine.equipment.ItemLight.Facing.class,
+                    null),
+                form.spellChoiceId("fuelItemId")));
     return updated(campaign, id, actor, request, model, result, "workspace");
   }
 
@@ -1480,7 +1703,7 @@ class EncounterController {
     return CampaignWeb.region(request, "demo-encounter :: " + fragment, path(campaign, id));
   }
 
-  private void populate(UUID campaign, UUID id, UUID actor, Model model, long before, int limit) {
+  void populate(UUID campaign, UUID id, UUID actor, Model model, long before, int limit) {
     var view = encounters.view(campaign, id, actor, before, limit);
     var reaction = commands.reaction(campaign, id, actor);
     model.addAttribute("reaction", reaction);
@@ -1495,6 +1718,23 @@ class EncounterController {
               .orElse("Creature"));
     }
     model.addAttribute("fight", view);
+    model.addAttribute(
+        "automaticSight",
+        view.table().mapId() != null
+            && commands.mappedLightingEnabled()
+            && "AUTOMATIC".equals(settings.effective(campaign, actor).value("lightingMode")));
+    model.addAttribute("mapsPath", "/campaigns/" + campaign + "/maps");
+    if (view.table().phase() == EncounterState.Phase.SETUP)
+      model.addAttribute("battleMaps", maps.list(campaign, actor));
+    if (view.table().mapId() != null) {
+      var map = mapped.view(campaign, id, actor);
+      model.addAttribute("selectedMap", map.map());
+      model.addAttribute("mapTokens", map.tokens());
+      model.addAttribute("mapGroundItems", map.groundItems());
+      model.addAttribute("mapTraps", map.traps());
+      model.addAttribute("mapItemLighting", map.itemLighting());
+    }
+
     var acting =
         view.combatants().stream()
             .filter(row -> row.id().equals(view.table().acting()))
@@ -1583,6 +1823,23 @@ class EncounterController {
       return values.containsKey(key);
     }
 
+    void refusePoints(String... names) {
+      for (String key : names) {
+        if (has(key) || has(key + "[column]") || has(key + "[row]"))
+          throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      }
+    }
+
+    String point(String key) {
+      if (has(key)) throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      String column = optional(key + "[column]");
+      String row = optional(key + "[row]");
+      if (column == null && row == null) return null;
+      if (column == null || row == null)
+        throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      return column + "," + row;
+    }
+
     UUID uuid(String key) {
       return parse(optional(key), UUID::fromString);
     }
@@ -1592,6 +1849,14 @@ class EncounterController {
         return uuid(key);
       } catch (CampaignException failure) {
         throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      }
+    }
+
+    List<UUID> observerIds() {
+      try {
+        return ids("observerIds");
+      } catch (CampaignException failure) {
+        throw new CampaignException(new CampaignException.FieldError("observerIds", "INCORRECT"));
       }
     }
 

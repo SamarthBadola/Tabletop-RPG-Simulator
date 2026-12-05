@@ -14,6 +14,7 @@
         </div>
         <span class="tag" th:text="${#strings.capitalize(#strings.toLowerCase(fight.table.phase.name()))}">Active</span>
     </div>
+    <div th:if="${fight.table.mapId != null or fight.table.phase.name() == 'SETUP'}" th:insert="~{fragments/battle-map :: map}"></div>
     <section id="clock" class="row t-body-medium muted" th:fragment="clock">
         <h2 class="t-label-large">Game clock</h2>
         <p class="num" th:text="|${gameSeconds} s|">0 s</p>
@@ -101,9 +102,7 @@
         <p class="muted" th:if="${fight.combatants.isEmpty()}">No combatants yet. Add characters and creatures to begin.</p>
         <ol class="initiative">
             <th:block th:each="creature, row : ${fight.combatants}">
-                <th:block th:if="${row.index == fight.lairOrderIndex()}">
-                    <li th:replace="~{fragments/encounter :: lair-order-entry}"></li>
-                </th:block>
+                <th:block th:replace="~{fragments/encounter :: special-order-entries(${row.index})}"></th:block>
                 <li class="initiative__item" th:classappend="${acting != null and acting.id == creature.id} ? 'is-acting'"
                     th:attr="aria-current=${acting != null and acting.id == creature.id} ? 'step'">
                     <div class="row row--nowrap">
@@ -148,9 +147,7 @@
                     </details>
                 </li>
             </th:block>
-            <th:block th:if="${fight.combatants.size() == fight.lairOrderIndex()}">
-                <li th:replace="~{fragments/encounter :: lair-order-entry}"></li>
-            </th:block>
+            <th:block th:replace="~{fragments/encounter :: special-order-entries(${fight.combatants.size()})}"></th:block>
         </ol>
     </section>
         <div class="stack combat-center">
@@ -176,6 +173,8 @@
             <input type="hidden" name="combatantId" th:value="${acting.id}">
             <label><input type="checkbox" name="inSunlight" value="true" th:checked="${acting.inSunlight}">In sunlight</label>
             <button class="btn btn--tonal btn--sm" type="submit">Set sunlight</button>
+            <button th:if="${mapItemLighting == true}" class="btn btn--tonal btn--sm"
+                    type="submit" name="useMapLight" value="true">Use map light</button>
         </form>
         </details>
         <details class="action" th:unless="${acting.forms.isEmpty()}">
@@ -194,12 +193,16 @@
             <label>Attack <select name="attackKey"><option th:each="attack : ${acting.attacks}" th:value="${attack.key}" th:text="${attack.label}"></option></select></label>
             <th:block th:replace="~{fragments/encounter :: target}"></th:block>
             <label>Distance (feet) <input type="number" name="distanceFeet" min="0" value="5" required></label>
-            <label>Cover <select name="cover"><option th:each="cover : ${covers}" th:text="${cover}"></option></select></label>
+            <label>Cover <select name="cover">
+                <option th:if="${fight.table.mapId != null}" value="">Automatic</option>
+                <option th:each="cover : ${covers}" th:value="${cover}"
+                        th:text="${cover.name() == 'NONE' ? 'None' : cover}"></option>
+            </select></label>
             <label><input type="checkbox" name="knockOut" value="true">Knock out if reduced to zero by melee</label>
-            <label><input type="checkbox" name="nearbyHostile" value="true">Another visible hostile is within 5 feet</label>
+            <label th:if="${fight.table.mapId == null}"><input type="checkbox" name="nearbyHostile" value="true">Another visible hostile is within 5 feet</label>
             <label><input type="checkbox" name="attackerObscured" value="true">Attacker is obscured</label>
             <label><input type="checkbox" name="targetObscured" value="true">Target is obscured</label>
-            <label><input type="checkbox" name="fearSourceVisible" value="true">Attacker can see the source of fear</label>
+            <th:block th:replace="~{fragments/encounter :: fear-ruling}"></th:block>
             <fieldset>
                 <legend>Allies within 5 feet who can see the target</legend>
                 <label th:each="creature : ${fight.combatants}" th:unless="${creature.id == acting.id}">
@@ -229,7 +232,9 @@
         </details>
         <details class="action" th:unless="${castOptions.isEmpty()}">
             <summary>Cast a spell</summary>
-            <form class="cmd" th:action="@{${commandPath + '/spells'}}" method="post">
+            <form class="cmd" th:action="@{${commandPath + '/spells'}}" method="post"
+                  th:attr="hx-post=${fight.table.mapId != null ? commandPath + '/spells' : null}"
+                  hx-target="#encounter" hx-swap="outerHTML">
             <th:block th:replace="~{fragments/encounter :: turn-command}"></th:block>
             <fieldset>
                 <legend>Cast a spell</legend>
@@ -240,6 +245,21 @@
                     </select>
                 </label>
                 <label>Slot level <input type="number" name="slotLevel" min="0" max="9"></label>
+                <th:block th:if="${fight.table.mapId != null}">
+                    <fieldset th:replace="~{fragments/battle-map :: spell-area}"></fieldset>
+                </th:block>
+                <label th:if="${!castOptions.?[objectAnchor].isEmpty()}">Light or darkness anchor
+                    <select name="zoneItemId">
+                        <option value="">No item</option>
+                        <optgroup label="Carried">
+                            <option th:each="item : ${equipmentOptions}" th:value="${item.id}" th:text="${item.label}"></option>
+                        </optgroup>
+                        <optgroup label="Grounded" th:if="${mapGroundItems != null and !mapGroundItems.isEmpty()}">
+                            <option th:each="item : ${mapGroundItems}" th:value="${item.itemId}"
+                                    th:text="|${item.name} (${item.position.column}, ${item.position.row})|"></option>
+                        </optgroup>
+                    </select>
+                </label>
                 <fieldset>
                     <legend>Targets</legend>
                     <div th:each="creature : ${fight.combatants}">
@@ -250,10 +270,10 @@
                             <input type="checkbox" name="sculptedTargetIds" th:value="${creature.id}">
                             Protect with Sculpt Spells
                         </label>
-                        <label>Distance (feet)
+                        <label th:if="${fight.table.mapId == null}">Distance (feet)
                             <input type="number" min="0" th:name="|targetDistanceFeet[${creature.id}]|">
                         </label>
-                        <label>Cover
+                        <label th:if="${fight.table.mapId == null}">Cover
                             <select th:name="|targetCover[${creature.id}]|">
                                 <option value="">None</option>
                                 <option value="half">Half</option>
@@ -261,9 +281,18 @@
                                 <option value="total">Total</option>
                             </select>
                         </label>
+                        <label th:if="${fight.table.mapId != null}">Cover ruling
+                            <select th:name="|targetCoverOverride[${creature.id}]|">
+                                <option value="">Use map</option>
+                                <option value="none">No cover</option>
+                                <option value="half">Half</option>
+                                <option value="three-quarters">Three-quarters</option>
+                                <option value="total">Total</option>
+                            </select>
+                        </label>
                     </div>
                 </fieldset>
-                <label><input type="checkbox" name="nearbyHostile" value="true">
+                <label th:if="${fight.table.mapId == null}"><input type="checkbox" name="nearbyHostile" value="true">
                     A hostile creature who can see the caster is within 5 feet and can act
                 </label>
                 <label>Ailment for Lesser Restoration
@@ -304,7 +333,7 @@
         </details>
         <details class="action" >
             <summary>Move</summary>
-            <form class="cmd" th:action="@{${commandPath + '/manual-moves'}}" method="post">
+            <form class="cmd" th:if="${fight.table.mapId == null}" th:action="@{${commandPath + '/manual-moves'}}" method="post">
             <th:block th:replace="~{fragments/encounter :: turn-command}"></th:block>
             <label>Distance (feet) <input type="number" name="distanceFeet" min="1" max="1000" required></label>
             <label>Hostile creatures whose reach the move leaves
@@ -581,6 +610,7 @@
                 <option th:each="creature : ${fight.combatants}" th:unless="${creature.id == acting.id}"
                         th:value="${creature.id}" th:text="${creature.name}"></option>
             </select></label>
+            <th:block th:replace="~{fragments/encounter :: fear-ruling}"></th:block>
             <button class="btn btn--tonal btn--sm" type="submit">Search</button>
         </form>
         <details class="action" th:if="${acting.features.contains('srd-5.1:fast-hands')}">
@@ -593,6 +623,7 @@
             <input type="hidden" name="skillKey" value="sleight-of-hand">
             <input type="hidden" name="bonusAction" value="true">
             <label>Difficulty class <input type="number" name="dc" min="1" max="40" required></label>
+            <th:block th:replace="~{fragments/encounter :: fear-ruling}"></th:block>
             <button class="btn btn--tonal btn--sm" type="submit">Sleight of Hand as a bonus action</button>
         </form>
         </details>
@@ -790,6 +821,34 @@
         </form>
     </section>
     </section>
+    <details class="card" th:if="${automaticSight and reaction == null and fight.table.phase.name() != 'FINISHED'}">
+        <summary>Sight and tremorsense rulings</summary>
+        <form class="cmd" method="post" th:action="@{${commandPath + '/sight-rulings'}}"
+              th:attr="hx-post=${commandPath + '/sight-rulings'}" hx-target="#encounter" hx-swap="outerHTML">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Viewer <select name="viewerId" required>
+                <option value="">Choose a viewer</option>
+                <option th:each="token : ${mapTokens}" th:value="${token.combatantId}" th:text="${token.name}"></option>
+            </select></label>
+            <label>Target <select name="targetId" required>
+                <option value="">Choose a target</option>
+                <option th:each="token : ${mapTokens}" th:value="${token.combatantId}" th:text="${token.name}"></option>
+            </select></label>
+            <label>Sight <select name="sight">
+                <option value="">Keep ruling</option>
+                <option value="AUTOMATIC">Use automatic sight</option>
+                <option value="SEEN">Seen clearly</option>
+                <option value="SEEN_OBSCURED">Lightly obscured</option>
+                <option value="NOT_SEEN">Unseen</option>
+            </select></label>
+            <label>Tremorsense <select name="tremorConfirmed">
+                <option value="">Keep confirmation</option>
+                <option value="true">Confirm both creatures touch the same surface</option>
+                <option value="false">Clear confirmation</option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Save ruling</button>
+        </form>
+    </details>
     <section class="card" id="result" th:fragment="result" th:if="${result != null}">
         <h2>Result</h2>
         <pre class="payload" th:text="${result.toPrettyString()}"></pre>
@@ -852,15 +911,9 @@
             <label th:if="${acting == null}">Hider <select name="actorId">
                 <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
             </select></label>
-            <fieldset><legend>Obscured from</legend>
+            <fieldset><legend>Hide from</legend>
                 <label th:each="creature : ${fight.combatants}" th:if="${acting == null or creature.id != acting.id}">
-                    <input type="checkbox" name="obscuredFromIds" th:value="${creature.id}">
-                    <span th:text="${creature.name}"></span>
-                </label>
-            </fieldset>
-            <fieldset th:if="${acting == null}"><legend>Opponents for surprise</legend>
-                <label th:each="creature : ${fight.combatants}">
-                    <input type="checkbox" name="opponentIds" th:value="${creature.id}">
+                    <input type="checkbox" name="observerIds" th:value="${creature.id}">
                     <span th:text="${creature.name}"></span>
                 </label>
             </fieldset>
@@ -869,17 +922,28 @@
             <button class="btn btn--tonal btn--sm" th:if="${acting != null and acting.features.contains('srd-5.1:cunning-action')}"
                     type="submit" name="bonusAction" value="true">Hide as a bonus action</button>
         </form>
-        <form class="cmd" th:each="hider : ${fight.combatants}" th:unless="${hider.stealthTies.isEmpty()}"
-              th:action="@{${commandPath + '/stealth-ties'}}" method="post">
+        <th:block th:each="hider : ${fight.combatants}">
+            <form class="cmd" th:each="observer : ${fight.combatants}"
+                  th:if="${hider.stealthTies.contains(observer.id)}"
+                  th:action="@{${commandPath + '/hiding-rulings'}}" method="post">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${hider.id}">
+                <input type="hidden" name="observerIds" th:value="${observer.id}">
+                <span th:text="|Stealth tie between ${hider.name} and ${observer.name}|"></span>
+                <button class="btn btn--tonal btn--sm" name="hidden" value="true">Hidden</button>
+                <button class="btn btn--tonal btn--sm" name="hidden" value="false">Noticed</button>
+            </form>
+        </th:block>
+        <form class="cmd" th:action="@{${commandPath + '/hiding-rulings'}}" method="post">
             <th:block th:replace="~{fragments/encounter :: command}"></th:block>
-            <input type="hidden" name="actorId" th:value="${hider.id}">
-            <fieldset><legend th:text="|Who noticed ${hider.name} on a tie?|"></legend>
-                <label th:each="creature : ${fight.combatants}" th:if="${hider.stealthTies.contains(creature.id)}">
-                    <input type="checkbox" name="noticedIds" th:value="${creature.id}">
-                    <span th:text="${creature.name}"></span>
-                </label>
-            </fieldset>
-            <button class="btn btn--tonal btn--sm" type="submit">Resolve Stealth ties</button>
+            <label>Hider <select name="actorId" required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+            </select></label>
+            <label>Observers <select name="observerIds" required multiple>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" name="hidden" value="true">Rule hidden</button>
+            <button class="btn btn--tonal btn--sm" name="hidden" value="false">Rule noticed</button>
         </form>
     </details>
     <section class="card" th:unless="${fight.tieIds.isEmpty()}">
@@ -894,7 +958,10 @@
                 <span th:text="|Position ${position.count}|"></span>
                 <select name="order"><option th:each="creature : ${fight.combatants}"
                     th:if="${fight.tieIds.contains(creature.id)}" th:value="${creature.id}"
-                    th:text="${creature.name}" th:selected="${creature.id == id}"></option></select>
+                    th:text="${creature.name}" th:selected="${creature.id == id}"></option>
+                    <option th:each="trap : ${mapTraps}" th:if="${fight.tieIds.contains(trap.hazardId)}"
+                            th:value="${trap.hazardId}" th:text="${trap.name}" th:selected="${trap.hazardId == id}"></option>
+                </select>
             </label>
             <button class="btn btn--tonal btn--sm" type="submit">Save order</button>
         </form>

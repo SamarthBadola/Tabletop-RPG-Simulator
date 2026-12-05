@@ -13,25 +13,19 @@
     "check": "perception",
     "dc": "15"
   },
-  "effects": [
-    {
-      "type": "save",
-      "ability": "dex",
-      "dc": 15,
-      "onSuccess": "none",
+  "effects": [],
+  "move": {
+    "initiative": 8,
+    "speedFt": 60,
+    "sizeFt": 10,
+    "contact": {
+      "save": {"ability": "dex", "dc": "15", "onSuccess": "none"},
       "effects": [
-        {
-          "type": "damage",
-          "amount": "10d10",
-          "damageType": "bludgeoning"
-        },
-        {
-          "type": "condition",
-          "condition": "srd-5.1:prone"
-        }
+        {"type": "damage", "amount": "10d10", "damageType": "bludgeoning"},
+        {"type": "condition", "condition": "srd-5.1:prone"}
       ]
     }
-  ],
-  "requiresDmConfirmation": true,
+  },
+  "requiresDmConfirmation": false,
   "resets": true
 }

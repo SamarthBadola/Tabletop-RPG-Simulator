@@ -370,14 +370,16 @@ final class SpellConditions {
                 effect ->
                     !effect.spell().key().equals("srd-5.1:fear")
                         || context.entries.containsKey(effect.spell().caster())
-                            && !CombatConditions.canSee(
-                                context.creature(target).conditions(),
-                                context.creature(effect.spell().caster()).conditions(),
-                                context
-                                    .creature(effect.spell().caster())
-                                    .entry()
-                                    .tactics()
-                                    .hiddenFrom(target)))
+                            && (context.automaticSight()
+                                ? !context
+                                    .sight()
+                                    .lineOfSight(
+                                        context.creature(target),
+                                        context.creature(effect.spell().caster()))
+                                : !MappedEncounters.canSee(
+                                    context,
+                                    context.creature(target),
+                                    context.creature(effect.spell().caster()))))
             .collect(
                 java.util.stream.Collectors.toMap(
                     ConditionInstance::source,

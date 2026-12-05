@@ -91,15 +91,18 @@ public class CampaignCommands {
       return new Reply(clock.version(), json.readTree(action.result()), true);
     }
     if ((kind == Kind.CLOCK_ADVANCE
-                || kind == Kind.REST
-                || kind == Kind.PREPARE_SPELLS
-                || kind == Kind.RITUAL_CAST
-                || kind == Kind.TIMED_SPELL_CAST
-                || kind == Kind.SCENE_SPELL
-                || kind == Kind.SCENE_ENVIRONMENT)
-            && reactions.campaignHasWindow(campaign)
-        || (kind == Kind.SCENE_ACTIVATE || kind == Kind.SESSION_END)
-            && reactions.campaignHasSceneWindow(campaign)) {
+            || kind == Kind.REST
+            || kind == Kind.PREPARE_SPELLS
+            || kind == Kind.RITUAL_CAST
+            || kind == Kind.TIMED_SPELL_CAST
+            || kind == Kind.SCENE_SPELL
+            || kind == Kind.SCENE_ENVIRONMENT
+            || kind == Kind.SCENE_ACTIVATE
+            || kind == Kind.SCENE_EDIT
+            || kind == Kind.SCENE_LIGHT_OVERRIDE
+            || kind == Kind.MAP_SQUARES
+            || kind == Kind.SESSION_END)
+        && reactions.campaignHasWindow(campaign)) {
       throw new CampaignException(CampaignException.Code.REACTION_PENDING);
     }
     if (clock.version() != envelope.expectedVersion()) {
@@ -143,7 +146,7 @@ public class CampaignCommands {
             event.recipient());
       }
     }
-    store.updateClock(campaign, change.gameSeconds(), next);
+    store.updateClock(campaign, clock.gameSeconds(), change.gameSeconds(), next);
     return new Reply(next, json.valueToTree(change.result()), false);
   }
 
@@ -165,9 +168,12 @@ public class CampaignCommands {
     RITUAL_CAST,
     TIMED_SPELL_CAST,
     INVITE_REVOKE,
+    MAP_CREATE,
+    MAP_SQUARES,
     SCENE_CREATE,
     SCENE_EDIT,
     SCENE_HAZARD_PLACE,
+    SCENE_TRAP_END,
     SCENE_ENVIRONMENT,
     SCENE_LIGHT_OVERRIDE,
     SCENE_ACTIVATE,

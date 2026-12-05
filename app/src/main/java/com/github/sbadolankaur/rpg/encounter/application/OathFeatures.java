@@ -70,9 +70,7 @@ final class OathFeatures {
       var target = context.creature(id);
       String type = context.creatureType(target);
       boolean hears = !target.conditions().contains("srd-5.1:deafened");
-      boolean sees =
-          CombatConditions.canSee(
-              target.conditions(), paladin.conditions(), paladin.entry().tactics().hiddenFrom(id));
+      boolean sees = MappedEncounters.canSee(context, target, paladin);
       if (!("fiend".equals(type) || "undead".equals(type)) || !hears && !sees)
         throw CombatFeatures.invalidInput("targetIds");
     }

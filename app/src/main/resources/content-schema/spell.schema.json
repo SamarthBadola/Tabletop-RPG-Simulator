@@ -88,6 +88,10 @@
           "$ref": "common.schema.json#/$defs/area",
           "x-visibility": "dm"
         },
+        "zoneAnchor": {
+          "enum": ["ITEM_REQUIRED", "POINT_OR_ITEM"],
+          "x-visibility": "dm"
+        },
         "targeting": {
           "type": "object",
           "properties": {

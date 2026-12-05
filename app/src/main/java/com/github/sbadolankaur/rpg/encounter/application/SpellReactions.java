@@ -2,7 +2,6 @@ package com.github.sbadolankaur.rpg.encounter.application;
 
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Context;
-import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import com.github.sbadolankaur.rpg.engine.dice.DiceExpression;
@@ -165,9 +164,14 @@ final class SpellReactions {
                 new ConditionInstance.SpellTag(SHIELD, decider, level, null, context.seconds)));
   }
 
-  private record ReactionCast(CombatSpellcasting.Caster caster, UUID instance) {}
+  record ReactionCast(CombatSpellcasting.Caster caster, UUID instance) {}
 
   private static ReactionCast castReaction(Context context, UUID decider, String key, int level) {
+    return castReaction(context, decider, key, level, List.of());
+  }
+
+  static ReactionCast castReaction(
+      Context context, UUID decider, String key, int level, List<UUID> targets) {
     var spell = SpellDefinition.find(context.content, key).orElseThrow();
     var reactor = context.creature(decider);
     var casting = CombatSpellcasting.known(context, reactor, spell);
@@ -179,10 +183,10 @@ final class SpellReactions {
             level,
             casting,
             SpellTurn.CastingTime.REACTION,
-            List.of(),
+            targets,
             SpellMaterials.select(context.content, context.inventory(reactor), spell, null));
     boolean countered =
-        context.reactions().nested(key, () -> onCast(context, decider, spell, level, List.of()));
+        context.reactions().nested(key, () -> onCast(context, decider, spell, level, targets));
     SpellConditions.endOnCast(context, decider);
     return countered ? null : new ReactionCast(casting, instance);
   }
@@ -193,18 +197,13 @@ final class SpellReactions {
         .filter(Encounters::present)
         .filter(entry -> !entry.id().equals(caster) && entry.initiative() != null)
         .map(entry -> context.creature(entry.id()))
-        .filter(
-            reactor ->
-                CombatConditions.canSee(
-                    reactor.conditions(),
-                    source.conditions(),
-                    source.entry().tactics().hiddenFrom(reactor.entry().id())))
+        .filter(reactor -> MappedEncounters.inRange(context, reactor, source, 60))
+        .filter(reactor -> MappedEncounters.canSee(context, reactor, source))
         .flatMap(reactor -> reactionSlots(context, reactor, COUNTERSPELL, 0).stream())
         .toList();
   }
 
-  private static List<Offer> reactionSlots(
-      Context context, Creature reactor, String key, int priority) {
+  static List<Offer> reactionSlots(Context context, Creature reactor, String key, int priority) {
     if (!CombatActions.canReact(reactor) || context.alwaysPass(reactor, key)) return List.of();
     var spell = SpellDefinition.find(context.content, key).orElse(null);
     if (spell == null) return List.of();

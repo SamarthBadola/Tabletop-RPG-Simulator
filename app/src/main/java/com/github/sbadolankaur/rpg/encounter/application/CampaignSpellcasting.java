@@ -92,9 +92,7 @@ public class CampaignSpellcasting {
             .map(
                 spell ->
                     new Option(
-                        spell.key(),
-                        spell.name(),
-                        spell.level(),
+                        spell,
                         selections.stream()
                             .anyMatch(
                                 selection ->
@@ -111,7 +109,7 @@ public class CampaignSpellcasting {
                                 caster ->
                                     caster.profile().ritual()
                                         && onRitualList(caster, spell, selections)))
-            .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+            .map(spell -> new Option(spell, false))
             .toList();
     var known =
         selections.stream()
@@ -121,7 +119,7 @@ public class CampaignSpellcasting {
     var longCasts =
         definitions.stream()
             .filter(spell -> longCasting(spell) && known.contains(spell.key()))
-            .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+            .map(spell -> new Option(spell, false))
             .toList();
     var targets =
         characters.list(campaign, actor, true).stream()
@@ -170,6 +168,15 @@ public class CampaignSpellcasting {
   }
 
   List<EquipmentOption> equipmentOptions(ContentSet content, UUID character) {
+    var fuelKeys =
+        content.index().values().stream()
+            .filter(definition -> definition.kind().equals("item"))
+            .map(
+                definition ->
+                    SpellDefinition.text(
+                        SpellDefinition.object(definition.fields().get("emits")), "fuelItem"))
+            .filter(key -> !key.isEmpty())
+            .collect(java.util.stream.Collectors.toSet());
     return characters.inventory(character).stream()
         .flatMap(
             item ->
@@ -183,7 +190,11 @@ public class CampaignSpellcasting {
                               definition.name(),
                               item.slot(),
                               SpellDefinition.text(activation, "spellKey"),
-                              !item.identified());
+                              !item.identified(),
+                              item.container() == null
+                                  && SpellDefinition.object(definition.fields().get("emits"))
+                                      .containsKey("burnSeconds"),
+                              item.container() == null && fuelKeys.contains(item.key()));
                         }))
         .toList();
   }
@@ -239,7 +250,7 @@ public class CampaignSpellcasting {
         .sorted(
             java.util.Comparator.comparingInt(SpellDefinition::level)
                 .thenComparing(SpellDefinition::name))
-        .map(spell -> new Option(spell.key(), spell.name(), spell.level(), false))
+        .map(spell -> new Option(spell, false))
         .toList();
   }
 
@@ -490,7 +501,7 @@ public class CampaignSpellcasting {
 
   private void validateOutsideTargets(
       UUID campaign, SpellDefinition spell, OutsideCast cast, long now) {
-    if (cast.targetCell() != null) throw invalid("targetCell", "INCORRECT");
+    if (cast.targetPoint() != null) throw invalid("targetPoint", "INCORRECT");
     if (!cast.targets().containsAll(cast.distances().keySet()))
       throw invalid("targetDistanceFeet", "INCORRECT");
     if (!cast.targets().containsAll(cast.cover().keySet()))
@@ -624,7 +635,13 @@ public class CampaignSpellcasting {
   }
 
   public record EquipmentOption(
-      UUID id, String label, String slot, String spellKey, boolean unidentified) {}
+      UUID id,
+      String label,
+      String slot,
+      String spellKey,
+      boolean unidentified,
+      boolean lightSource,
+      boolean lightFuel) {}
 
   public record Target(UUID id, String name) {}
 
@@ -636,7 +653,16 @@ public class CampaignSpellcasting {
       List<Target> materials,
       List<Target> unidentified) {}
 
-  public record Option(String key, String name, int level, boolean selected) {}
+  public record Option(String key, String name, int level, boolean selected, boolean objectAnchor) {
+    Option(SpellDefinition spell, boolean selected) {
+      this(
+          spell.key(),
+          spell.name(),
+          spell.level(),
+          selected,
+          spell.zoneAnchor() != SpellDefinition.ZoneAnchor.NONE);
+    }
+  }
 
   private record Caster(ClassLevel level, ClassProfile profile, SlotPool slots) {}
 
@@ -652,7 +678,7 @@ public class CampaignSpellcasting {
       String conditionKey,
       UUID effectId,
       UUID materialItemId,
-      String targetCell,
+      String targetPoint,
       Map<UUID, Integer> distances,
       Map<UUID, com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover> cover,
       @com.fasterxml.jackson.annotation.JsonInclude(

@@ -5,6 +5,7 @@ import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.object;
 import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.FieldError;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.AttackOption;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
@@ -106,6 +107,7 @@ public final class MonsterActions {
     var variables = variables(context, source);
     var attack = object(action.get("attack"));
     if (!attack.isEmpty()) {
+      rejectSelfAttack(actor, targets);
       int bonus =
           CombatSpellcasting.formula(context, name, actor, text(attack, "bonus"), variables);
       var health = source.vitals().health();
@@ -118,8 +120,13 @@ public final class MonsterActions {
               health.current() * 2 <= health.maximum());
       var hitTargets = new ArrayList<UUID>();
       for (UUID target : targets) {
-        RollMode mode = traitMode(context, source, allyNear, target);
-        var extra = extraDamage(context, source, target, allyNear, base);
+        Boolean adjacent =
+            context.geometry == EncounterGeometry.MAPPED
+                ? Boolean.valueOf(
+                    MappedEncounters.allyNearTarget(context, source, context.creature(target)))
+                : allyNear;
+        RollMode mode = traitMode(context, source, adjacent, target);
+        var extra = extraDamage(context, source, target, adjacent, base);
         var option =
             extra == null
                 ? base
@@ -181,6 +188,26 @@ public final class MonsterActions {
       }
       targets = hitTargets;
     }
+    resolveSaveAndEffects(
+        context,
+        actor,
+        context.rootActionId,
+        name,
+        source.entry().state().form(),
+        action,
+        targets,
+        variables);
+  }
+
+  static void resolveSaveAndEffects(
+      Context context,
+      UUID actor,
+      UUID effectSource,
+      String name,
+      String sourceForm,
+      Map<?, ?> action,
+      List<UUID> targets,
+      Map<String, Object> variables) {
     var save = object(action.get("save"));
     var successes = new HashMap<UUID, Boolean>();
     if (!save.isEmpty() && !targets.isEmpty()) {
@@ -276,8 +303,7 @@ public final class MonsterActions {
           }
         }
         case "condition" -> {
-          if (effect.get("inForm") instanceof String needed
-              && !needed.equals(source.entry().state().form())) continue;
+          if (effect.get("inForm") instanceof String needed && !needed.equals(sourceForm)) continue;
           boolean sourced =
               Set.of("srd-5.1:grappled", "srd-5.1:charmed", "srd-5.1:frightened")
                   .contains(text(effect, "condition"));
@@ -289,7 +315,7 @@ public final class MonsterActions {
                   withEscape(
                       new ConditionInstance(
                           text(effect, "condition"),
-                          sourced ? actor : context.rootActionId,
+                          sourced ? actor : effectSource,
                           new ConditionInstance.End(
                               DurationKind.UNTIL_DISPELLED, null, null, null)),
                       effect));
@@ -377,6 +403,11 @@ public final class MonsterActions {
     context.geometry.validateAllyNearTarget(use.allyNearTarget());
     context.chosenItem = use.itemId();
     var fields = MonsterTraits.definition(context, entry);
+    if (!use.targetIds().stream().allMatch(context.entries::containsKey))
+      throw invalid("targetIds");
+    if (context.geometry == EncounterGeometry.MAPPED
+        && use.targetIds().stream().anyMatch(id -> context.entries.get(id).position() == null))
+      throw new CampaignException(Code.INVALID_TARGET);
     if ("Rampage".equals(use.actionName())) {
       rampage(context, use, fields);
       return;
@@ -390,8 +421,6 @@ public final class MonsterActions {
     if (action == null) throw invalid("actionName");
     if (!MonsterTraits.inForm(action, entry.state().form())) throw refused("actionName");
     MonsterTraits.requireAvailable(entry, action);
-    if (!use.targetIds().stream().allMatch(context.entries::containsKey))
-      throw invalid("targetIds");
     CombatActions.spend(context, bonus ? TurnBudget::bonusAction : TurnBudget::action);
     var labels =
         perform(
@@ -446,14 +475,23 @@ public final class MonsterActions {
       steps.add(action);
       labels.add(text(action, "name"));
     }
+    var plannedTargets = new ArrayList<List<UUID>>(steps.size());
     for (int i = 0; i < steps.size(); i++) {
       var step = steps.get(i);
-      boolean single = !object(step.get("attack")).isEmpty() && object(step.get("save")).isEmpty();
+      boolean attacks = !object(step.get("attack")).isEmpty();
+      boolean single = attacks && object(step.get("save")).isEmpty();
       if (single && targetIds.isEmpty()) throw invalid("targetIds");
       var targets = single ? List.of(targetIds.get(i % targetIds.size())) : targetIds;
-      execute(context, context.creature(actor), step, targets, allyNear);
+      if (attacks) rejectSelfAttack(actor, targets);
+      plannedTargets.add(targets);
     }
+    for (int i = 0; i < steps.size(); i++)
+      execute(context, context.creature(actor), steps.get(i), plannedTargets.get(i), allyNear);
     return labels;
+  }
+
+  private static void rejectSelfAttack(UUID actor, List<UUID> targets) {
+    if (targets.contains(actor)) throw new CampaignException(Code.INVALID_TARGET);
   }
 
   static Map<?, ?> find(Map<String, Object> fields, String list, String name) {
@@ -507,11 +545,7 @@ public final class MonsterActions {
             || !MonsterTraits.effects(context, source.entry(), "grapple_advantage").isEmpty()
                 && CombatActions.sourced(
                     context.creature(target), "srd-5.1:grappled", source.entry().id());
-    boolean disadvantage =
-        source.entry().state().inSunlight()
-            && !MonsterTraits.effects(context, source.entry(), "sunlight_sensitivity").isEmpty();
-    if (advantage == disadvantage) return RollMode.NORMAL;
-    return advantage ? RollMode.ADVANTAGE : RollMode.DISADVANTAGE;
+    return advantage ? RollMode.ADVANTAGE : RollMode.NORMAL;
   }
 
   /** Martial Advantage once a turn, and Surprise Attack in the first round (RS-MON-020, 021). */

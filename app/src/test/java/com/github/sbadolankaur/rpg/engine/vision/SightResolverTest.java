@@ -56,8 +56,10 @@ class SightResolverTest {
     var viewer = Senses.NORMAL.withTremorsense(30);
     var dark = look(viewer, 20, DARK);
     assertThat(state(dark)).isEqualTo(SightState.NOT_SEEN);
-    assertThat(state(dark.locatedByTremor())).isEqualTo(SightState.SEEN);
-    assertThat(state(look(viewer, 35, DARK).locatedByTremor())).isEqualTo(SightState.NOT_SEEN);
+    assertThat(SightResolver.locatedByTremor(dark)).isFalse();
+    assertThat(SightResolver.locatedByTremor(dark.locatedByTremor().withoutLineOfSight())).isTrue();
+    assertThat(state(dark.locatedByTremor())).isEqualTo(SightState.NOT_SEEN);
+    assertThat(SightResolver.locatedByTremor(look(viewer, 35, DARK).locatedByTremor())).isFalse();
   }
 
   @Test

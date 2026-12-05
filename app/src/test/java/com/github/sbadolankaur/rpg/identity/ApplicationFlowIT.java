@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.github.sbadolankaur.rpg.RpgApplication;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.ClockUnit;
@@ -23,8 +24,6 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.Answe
 import com.github.sbadolankaur.rpg.encounter.application.EncounterCommands.ReactionAnswer;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterDice;
 import com.github.sbadolankaur.rpg.encounter.application.SpellDamageFixture;
-import com.github.sbadolankaur.rpg.engine.grid.AreaShape;
-import com.github.sbadolankaur.rpg.engine.grid.AreaShape.Square;
 import com.github.sbadolankaur.rpg.identity.web.RegistrationForm;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.security.SecureRandom;
@@ -120,10 +119,10 @@ class ApplicationFlowIT {
     jdbcTemplate.update(
         """
         DELETE FROM campaign_pack WHERE pack_id IN (
-            SELECT id FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0'))
+            SELECT id FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0','99.14.0'))
         """);
     jdbcTemplate.update(
-        "DELETE FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0')");
+        "DELETE FROM content_pack WHERE pack_key = 'srd-5.1' AND version IN ('99.8.0','99.10.0','99.14.0')");
   }
 
   @BeforeEach
@@ -369,7 +368,7 @@ class ApplicationFlowIT {
               throw new IllegalStateException("After the clock write");
             })
         .when(commandStore)
-        .updateClock(campaign, 3600, nextVersion);
+        .updateClock(campaign, 0, 3600, nextVersion);
     assertThatThrownBy(() -> campaignRests.submit(campaign, dm, envelope, input, false))
         .hasRootCauseInstanceOf(IllegalStateException.class)
         .hasRootCauseMessage("After the clock write");
@@ -398,7 +397,7 @@ class ApplicationFlowIT {
         .isZero();
     org.mockito.Mockito.doCallRealMethod()
         .when(commandStore)
-        .updateClock(campaign, 3600, nextVersion);
+        .updateClock(campaign, 0, 3600, nextVersion);
 
     try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
       var barrier = new java.util.concurrent.CyclicBarrier(2);
@@ -1066,7 +1065,7 @@ class ApplicationFlowIT {
                     .with(csrf())
                     .header("HX-Request", "true")
                     .param("action", "upgrade")
-                    .param("targetVersion", "0.11.0"))
+                    .param("targetVersion", "0.14.1"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm upgrade")))
             .andReturn();
@@ -1076,20 +1075,20 @@ class ApplicationFlowIT {
     mockMvc
         .perform(
             action(apply, "upgrade-player", campaign, player)
-                .param("targetVersion", "0.11.0")
+                .param("targetVersion", "0.14.1")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.11.0")
+                .param("targetVersion", "0.14.1")
                 .param("reviewHash", "expired-review"))
         .andExpect(status().isConflict());
     assertThat(contentPacks.open(campaign).find("class", "srd-5.1:fighter")).isEmpty();
     mockMvc
         .perform(
             action(apply, "upgrade-dm", campaign, dm)
-                .param("targetVersion", "0.11.0")
+                .param("targetVersion", "0.14.1")
                 .param("reviewHash", preview.hash()))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(packs));
@@ -1755,8 +1754,7 @@ class ApplicationFlowIT {
                     combatAction(bout.url() + "/hides", bout.id())
                         .header("HX-Request", "true")
                         .param("actorId", first)
-                        .param("obscuredFromIds", second, monster.toString())
-                        .param("opponentIds", second, monster.toString()))
+                        .param("observerIds", second, monster.toString()))
                 .andExpect(status().isOk())
                 .andReturn());
     assertThat(hide.path("stealth").path("total").asInt()).isEqualTo(13);
@@ -3342,7 +3340,7 @@ class ApplicationFlowIT {
             jdbcTemplate.queryForList(
                 """
         SELECT payload->>'targetId' FROM combat_event
-        WHERE encounter_id = ? AND type = 'HazardTargetPicked' ORDER BY id
+        WHERE encounter_id = ? AND type = 'HazardTargetPicked' ORDER BY seq
         """,
                 String.class,
                 bout.id()))
@@ -3351,7 +3349,7 @@ class ApplicationFlowIT {
             jdbcTemplate.queryForList(
                 """
         SELECT payload->>'hit' FROM combat_event
-        WHERE encounter_id = ? AND type = 'HazardAttacked' ORDER BY id
+        WHERE encounter_id = ? AND type = 'HazardAttacked' ORDER BY seq
         """,
                 String.class,
                 bout.id()))
@@ -3447,7 +3445,7 @@ class ApplicationFlowIT {
   @Test
   void anEncounterCreatureLightOverrideAffectsOnlySightChecks() throws Exception {
     var bout = combatFixture(false);
-    forceCombatDice(19, 8, 19, 4, 19, 19);
+    forceCombatDice(19, 8, 19, 4, 19, 4, 19, 19);
     submitBout(bout, "/start");
     String endpoint = bout.url() + "/light-overrides";
     mockMvc
@@ -3475,6 +3473,16 @@ class ApplicationFlowIT {
             .get(0);
     assertThat(dim.path("lightPenalty").asInt()).isEqualTo(5);
     assertThat(dim.path("roll").path("terms").get(0).path("dice").size()).isEqualTo(2);
+    var explicitlySightBased =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, null).param("requiresSight", "true"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .get(0);
+    assertThat(explicitlySightBased.path("lightPenalty").asInt()).isEqualTo(5);
+    assertThat(explicitlySightBased.path("roll").path("mode").asString()).isEqualTo("DISADVANTAGE");
     var otherwise =
         result(
                 mockMvc
@@ -3502,14 +3510,64 @@ class ApplicationFlowIT {
     assertThat(clear.path("lightPenalty").asInt()).isZero();
   }
 
+  @Test
+  void blindActorsFailOnlyFlaggedAbilityChecksAndStillRollFlaggedSaves() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 12, 16, 15);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            conditionCorrection(
+                bout, bout.first(), "srd-5.1:blinded", bout.second(), "add-condition"))
+        .andExpect(status().isSeeOther());
+    var blocked =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, null).param("requiresSight", "true"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .path(0);
+    assertThat(blocked.path("automaticFailure").asBoolean()).isTrue();
+    assertThat(blocked.has("roll")).isFalse();
+    var hearing =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, null))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .path(0);
+    assertThat(hearing.path("roll").path("mode").asString()).isEqualTo("NORMAL");
+    var save =
+        result(
+                mockMvc
+                    .perform(
+                        combatAction(bout.url() + "/saving-throws", bout.id())
+                            .header("HX-Request", "true")
+                            .param("actorId", bout.first().toString())
+                            .param("targetIds", bout.first().toString())
+                            .param("ability", "wis")
+                            .param("requiresSight", "true")
+                            .param("dc", "10"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .path(0);
+    assertThat(save.path("automaticFailure").asBoolean()).isFalse();
+    assertThat(save.path("roll").path("mode").asString()).isEqualTo("NORMAL");
+  }
+
   private MockHttpServletRequestBuilder encounterPerception(CombatFixture bout, String sense) {
-    return combatAction(bout.url() + "/ability-checks", bout.id())
-        .header("HX-Request", "true")
-        .param("actorId", bout.first().toString())
-        .param("subjectIds", bout.first().toString())
-        .param("ability", "wis")
-        .param("skillKey", "perception")
-        .param("sense", sense);
+    var request =
+        combatAction(bout.url() + "/ability-checks", bout.id())
+            .header("HX-Request", "true")
+            .param("actorId", bout.first().toString())
+            .param("subjectIds", bout.first().toString())
+            .param("ability", "wis")
+            .param("skillKey", "perception");
+    if (sense != null) request.param("sense", sense);
+    return request;
   }
 
   @Test
@@ -5544,6 +5602,16 @@ class ApplicationFlowIT {
 
   private org.springframework.context.ConfigurableApplicationContext restartWithDice(
       EncounterDice dice) {
+    return restartWithDice(dice, false);
+  }
+
+  private org.springframework.context.ConfigurableApplicationContext restartWithDice(
+      EncounterDice dice, boolean mappedHazardsEnabled) {
+    return restartWithDice(dice, mappedHazardsEnabled, false);
+  }
+
+  private org.springframework.context.ConfigurableApplicationContext restartWithDice(
+      EncounterDice dice, boolean mappedHazardsEnabled, boolean mappedLightingEnabled) {
     return new SpringApplicationBuilder(RpgApplication.class)
         .initializers(
             context -> {
@@ -5556,6 +5624,8 @@ class ApplicationFlowIT {
         .run(
             "--server.port=0",
             "--app.jdbc-sessions=false",
+            "--app.mapped-hazards.enabled=" + mappedHazardsEnabled,
+            "--app.mapped-lighting.enabled=" + mappedLightingEnabled,
             "--app.instance-key=" + INSTANCE_KEY,
             "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
             "--spring.datasource.username=" + POSTGRES.getUsername(),
@@ -5680,7 +5750,7 @@ class ApplicationFlowIT {
         .perform(
             combatAction(bout.url() + "/hides", bout.id())
                 .param("actorId", first)
-                .param("obscuredFromIds", second))
+                .param("observerIds", second))
         .andExpect(status().isSeeOther());
     mockMvc
         .perform(combatAction(bout.url() + "/end-turn", bout.id()).param("actorId", first))
@@ -5870,15 +5940,12 @@ class ApplicationFlowIT {
             UUID.class,
             bout.id());
 
-    // Step 14 supplies this projection to the form. Step 10 uses the DM's selected targets.
-    var area = new AreaShape.Sphere(new AreaShape.Intersection(0, 0), 20);
-    var positions = List.of(new Square(0, 0), new Square(2, 0), new Square(4, 0));
-    var selected =
-        java.util.stream.IntStream.range(0, positions.size())
-            .filter(i -> area.contains(positions.get(i), AreaShape.Coverage.HALF_ALL))
-            .mapToObj(goblins::get)
-            .toList();
-    assertThat(selected).containsExactly(goblins.get(0), goblins.get(1));
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "7,0");
+    placeBattleToken(bout, bout.second(), "8,4");
+    placeBattleToken(bout, goblins.get(0), "0,2");
+    placeBattleToken(bout, goblins.get(1), "2,0");
+    placeBattleToken(bout, goblins.get(2), "4,0");
     forceCombatDice(20, 8, 17, 13, 11, 6, 5, 4, 4, 3, 2, 2, 1, 9, 15);
     submitBout(bout, "/start");
     var response =
@@ -5889,11 +5956,8 @@ class ApplicationFlowIT {
                         .header("HX-Request", "true")
                         .param("actorId", bout.first().toString())
                         .param("spellKey", "srd-5.1:fireball")
-                        .param(
-                            "targetIds",
-                            selected.reversed().stream()
-                                .map(UUID::toString)
-                                .toArray(String[]::new)))
+                        .param("targetPoint[column]", "0")
+                        .param("targetPoint[row]", "0"))
                 .andExpect(status().isOk())
                 .andReturn());
     assertThat(response.path("outcome").asString()).isEqualTo("resolved");
@@ -8540,7 +8604,7 @@ class ApplicationFlowIT {
           combatAction(bout.url() + "/" + route, bout.id())
               .param("actorId", target)
               .param("hasteAction", "true");
-      if (route.equals("hides")) form.param("obscuredFromIds", caster);
+      if (route.equals("hides")) form.param("observerIds", caster);
       if (route.equals("object-uses")) form.param("note", "Open a chest");
       mockMvc.perform(form).andExpect(status().isSeeOther());
       assertThat(
@@ -9070,6 +9134,36 @@ class ApplicationFlowIT {
                 String.class,
                 combatant),
             new tools.jackson.core.type.TypeReference<java.util.Map<String, Integer>>() {});
+  }
+
+  @Test
+  void mappedMonsterActionsDistinguishUnknownAndUnchoosableTargetsBeforeTheyRoll()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:young-blue-dragon");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, dragon, "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    forceCombatDice(2, 1, 18);
+    submitBout(bout, "/start");
+    long version = combatVersion(bout.id());
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Bite", UUID.randomUUID()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[0].field").value("targetIds"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Multiattack", bout.second(), dragon))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("INVALID_TARGET"))
+        .andExpect(jsonPath("$.title").value("That target cannot be chosen."))
+        .andExpect(jsonPath("$.detail").value("Choose another target."));
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Lightning Breath (Recharge 5–6)", bout.first()))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+    assertThat(combatVersion(bout.id())).isEqualTo(version);
   }
 
   @Test
@@ -9928,6 +10022,109 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void aMappedWightUsesSunlightAndTheDmCanOverrideItUntilCleared() throws Exception {
+    var bout = combatFixture(false);
+    UUID wight = addLairMonster(bout, "srd-5.1:wight");
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Sunny yard",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.BRIGHT),
+            true);
+    String path =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(path + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wight, "1,0");
+    placeBattleToken(bout, bout.first(), "2,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(2, 1, 18);
+    submitBout(bout, "/start");
+
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(1, 2);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var http = lightingMockMvc(running);
+      var fighting =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      http.perform(monsterAction(bout, wight, "Longsword", bout.first()))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice, org.mockito.Mockito.times(2)).nextInt(20);
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/ability-checks", bout.id())
+                  .param("actorId", wight.toString())
+                  .param("subjectIds", wight.toString())
+                  .param("ability", "wisdom")
+                  .param("skillKey", "perception")
+                  .param("sense", "sight"))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice, org.mockito.Mockito.times(2)).nextInt(20);
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/ability-checks", bout.id())
+                  .param("actorId", wight.toString())
+                  .param("subjectIds", wight.toString())
+                  .param("ability", "wisdom")
+                  .param("skillKey", "perception")
+                  .param("sense", "hearing"))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice).nextInt(20);
+      for (int i = 0; i < 3; i++) {
+        fighting.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/sunlight-settings", bout.id())
+                  .param("combatantId", wight.toString())
+                  .param("inSunlight", "false"))
+          .andExpect(status().isSeeOther());
+      http.perform(monsterAction(bout, wight, "Longsword", bout.first()))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice).nextInt(20);
+      for (int i = 0; i < 3; i++) {
+        fighting.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+
+      org.mockito.Mockito.clearInvocations(dice);
+      http.perform(
+              combatAction(bout.url() + "/sunlight-settings", bout.id())
+                  .param("combatantId", wight.toString())
+                  .param("useMapLight", "true"))
+          .andExpect(status().isSeeOther());
+      http.perform(monsterAction(bout, wight, "Longsword", bout.first()))
+          .andExpect(status().isSeeOther());
+      org.mockito.Mockito.verify(dice, org.mockito.Mockito.times(2)).nextInt(20);
+    }
+  }
+
+  @Test
   void aWightInSunlightAttacksWithDisadvantageOnceTheDmSetsTheFlag() throws Exception {
     var bout = combatFixture(false);
     UUID wight = addLairMonster(bout, "srd-5.1:wight");
@@ -10262,6 +10459,2952 @@ class ApplicationFlowIT {
                 .param("spellKey", "srd-5.1:bless")
                 .param("targetIds", bout.first().toString()))
         .andExpect(status().is4xxClientError());
+  }
+
+  @Test
+  void doorsAndPortcullisesHaveIndependentSightCoverAndMovement() throws Exception {
+    var bout = combatFixture(false);
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Gate house",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.BRIGHT));
+    String sceneId = scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(
+            action(
+                "/campaigns/" + bout.campaign() + "/scenes/" + sceneId + "/activations",
+                "combat-dm",
+                bout.campaign(),
+                bout.dm()))
+        .andExpect(status().isSeeOther());
+
+    UUID grid = blankGrid(bout);
+    assignBattleMap(bout, grid);
+    String squares = "/campaigns/" + bout.campaign() + "/maps/" + grid + "/squares";
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "1,0")
+                .param("structure", "PORTCULLIS"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("data-structure=\"PORTCULLIS\"")));
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT terrain, blocks_sight, cover FROM map_cell WHERE map_id = ? AND cell_column = 1",
+                grid))
+        .containsEntry("terrain", "OBSTACLE")
+        .containsEntry("blocks_sight", false)
+        .containsEntry("cover", "THREE_QUARTERS");
+
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_CLOSED")
+                .param("hidden", "true"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("data-hidden=\"true\"")));
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign()).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("DOOR_CLOSED"))));
+    mockMvc
+        .perform(
+            post(squares)
+                .with(user("combat-one"))
+                .with(csrf())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_OPEN"))
+        .andExpect(status().isForbidden());
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT terrain, blocks_sight, cover, hidden FROM map_cell WHERE map_id = ? AND cell_column = 2",
+                grid))
+        .containsEntry("terrain", "OBSTACLE")
+        .containsEntry("blocks_sight", true)
+        .containsEntry("cover", "TOTAL")
+        .containsEntry("hidden", true);
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_OPEN"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("data-hidden=\"true\"")));
+    long mapVersion =
+        jdbcTemplate.queryForObject(
+            "SELECT version FROM battle_map WHERE id = ?", Long.class, grid);
+    long lightVersion =
+        jdbcTemplate.queryForObject(
+            "SELECT light_version FROM scene WHERE id = ?", Long.class, UUID.fromString(sceneId));
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,0")
+                .param("structure", "DOOR_OPEN")
+                .param("hidden", "false"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-structure=\"DOOR_OPEN\"")));
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT terrain, blocks_sight, cover, hidden FROM map_cell WHERE map_id = ? AND cell_column = 2",
+                grid))
+        .containsEntry("terrain", "CLEAR")
+        .containsEntry("blocks_sight", false)
+        .containsEntry("cover", "NONE")
+        .containsEntry("hidden", false);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT version FROM battle_map WHERE id = ?", Long.class, grid))
+        .isEqualTo(mapVersion + 1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT light_version FROM scene WHERE id = ?",
+                Long.class,
+                UUID.fromString(sceneId)))
+        .isEqualTo(lightVersion + 1);
+  }
+
+  @Test
+  void theNamedObserverIsTheDmsSightRulingWithoutAutomaticSight() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("obstacle", "1,0", "1,1", "1,2"))
+        .andExpect(status().isOk());
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "2,1");
+    forceCombatDice(20, 20);
+    var reply =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/hides", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("observerIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(reply.path("stealth").path("hiddenFrom")).hasSize(1);
+    assertThat(reply.path("stealth").path("hiddenFrom").get(0).asString())
+        .isEqualTo(bout.second().toString());
+    assertThat(reply.path("stealth").path("noticedBy")).isEmpty();
+
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("erase", "1,0", "1,1", "1,2"))
+        .andExpect(status().isOk());
+
+    var exposed =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/hides", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("observerIds", bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(exposed.path("stealth").path("hiddenFrom").path(0).asString())
+        .isEqualTo(bout.second().toString());
+  }
+
+  @Test
+  void hideObserversAreExplicitAndRulingsCanSetOrClearWithoutRolling() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    UUID observerCharacter =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    jdbcTemplate.update(
+        "UPDATE pc_ability SET score = 14 WHERE player_character_id = ? AND ability = 'WIS'",
+        observerCharacter);
+    forceCombatDice(13, 11, 12, 18);
+    MockHttpServletRequestBuilder missing = hideFrom(bout, bout.first());
+    mockMvc
+        .perform(missing.accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("observerIds"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    for (UUID[] invalid :
+        List.of(
+            new UUID[] {bout.first()},
+            new UUID[] {wolf, wolf},
+            new UUID[] {UUID.randomUUID()},
+            java.util.stream.IntStream.range(0, 31)
+                .mapToObj(index -> UUID.randomUUID())
+                .toArray(UUID[]::new))) {
+      mockMvc
+          .perform(hideFrom(bout, bout.first(), invalid).accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("observerIds"))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
+    var first =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), bout.second()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(first.path("stealth").path("total").asInt()).isEqualTo(15);
+    assertThat(first.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("HIDDEN");
+    var noticed =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), bout.second()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(noticed.path("stealth").path("total").asInt()).isEqualTo(13);
+    assertThat(noticed.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("NOTICED");
+    var tied =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), bout.second(), wolf, goblin))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(tied.path("stealth").path("total").asInt()).isEqualTo(14);
+    assertThat(tied.path("observerResults").size()).isEqualTo(3);
+    assertThat(tied.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("TIE");
+    assertThat(
+            tied.path("stealth").path("hiddenFrom").values().stream()
+                .map(tools.jackson.databind.JsonNode::asString))
+        .doesNotContain(bout.second().toString());
+
+    mockMvc
+        .perform(hidingRuling(bout, bout.first(), bout.second(), true).with(user("combat-one")))
+        .andExpect(status().isForbidden());
+    var ruled =
+        result(
+            mockMvc
+                .perform(hidingRuling(bout, bout.first(), bout.second(), true))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(ruled.path("stealth").path("total").asInt()).isEqualTo(14);
+    assertThat(ruled.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("HIDDEN");
+    var cleared =
+        result(
+            mockMvc
+                .perform(hidingRuling(bout, bout.first(), bout.second(), false))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(cleared.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("NOTICED");
+
+    var replaced =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), goblin))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(replaced.path("stealth").path("total").asInt()).isEqualTo(20);
+    assertThat(replaced.path("observerResults").propertyNames()).containsExactly(goblin.toString());
+    assertThat(
+            replaced.path("stealth").path("hiddenFrom").values().stream()
+                .map(tools.jackson.databind.JsonNode::asString))
+        .containsExactly(goblin.toString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'DiceRolled'
+          AND payload->>'purpose' = 'Hide'
+        """,
+                Long.class,
+                bout.id()))
+        .isEqualTo(4);
+  }
+
+  private MockHttpServletRequestBuilder hideFrom(
+      CombatFixture bout, UUID actor, UUID... observers) {
+    var request =
+        combatAction(bout.url() + "/hides", bout.id())
+            .header("HX-Request", "true")
+            .param("actorId", actor.toString());
+    for (UUID observer : observers) request.param("observerIds", observer.toString());
+    return request;
+  }
+
+  private MockHttpServletRequestBuilder hidingRuling(
+      CombatFixture bout, UUID actor, UUID observer, boolean hidden) {
+    return combatAction(bout.url() + "/hiding-rulings", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", actor.toString())
+        .param("observerIds", observer.toString())
+        .param("hidden", Boolean.toString(hidden));
+  }
+
+  @Test
+  void hidingAffectsAttacksAndMovementThenClearsForEveryObserver() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, goblin, "0,1");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 10, 3, 2, 1, 2, 3, 4);
+    mockMvc.perform(hidingRuling(bout, bout.first(), wolf, true)).andExpect(status().isOk());
+    mockMvc.perform(hidingRuling(bout, wolf, bout.second(), true)).andExpect(status().isOk());
+    submitBout(bout, "/start");
+
+    var leaving =
+        result(mockMvc.perform(mappedMove(bout, "2,0")).andExpect(status().isOk()).andReturn());
+    assertThat(leaving.path("reaction").path("prompt").path("decider").asString())
+        .isEqualTo(goblin.toString());
+    var resumed = decideCombatReaction(bout, leaving, goblin, null);
+    assertThat(resumed.path("reaction").isMissingNode()).isTrue();
+    assertThat(tokenPosition(bout.first())).containsExactly(2, 0);
+
+    mockMvc.perform(mappedMove(bout, "1,0")).andExpect(status().isOk());
+    mockMvc.perform(hidingRuling(bout, bout.first(), goblin, true)).andExpect(status().isOk());
+    var attack =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        wolf,
+                        "unarmed"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(attack.path("attack").path("roll").path("mode").asString()).isEqualTo("ADVANTAGE");
+    for (int turn = 0; turn < 4; turn++) endFixtureTurn(bout);
+    var nextAttack =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        goblin,
+                        "unarmed"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(nextAttack.path("attack").path("roll").path("mode").asString()).isEqualTo("NORMAL");
+
+    UUID player =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM app_user WHERE username = 'combat-two'", UUID.class);
+    assertThat(
+            encounters.visibleEvents(bout.campaign(), bout.id(), player).stream()
+                .map(Object::toString))
+        .noneMatch(event -> event.contains("HidingRuled") || event.contains("is hidden from"));
+    submitBout(bout, "/end");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM combatant
+        WHERE encounter_id = ? AND tactics->>'stealth' IS NOT NULL
+        """,
+                Long.class,
+                bout.id()))
+        .isZero();
+  }
+
+  @Test
+  void hideInDimLightUsesTheHidersSpaceForObserversPassivePerception() throws Exception {
+    var bout = combatFixture(false);
+    jdbcTemplate.update(
+        "UPDATE pc_ability SET score = 14 WHERE player_character_id = ? AND ability = 'WIS'",
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second()));
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "3,0");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/light-overrides", bout.id())
+                .param("targetId", bout.first().toString())
+                .param("light", "DIM"))
+        .andExpect(status().isSeeOther());
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(7, 6, 18);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var http = lightingMockMvc(running);
+      var observer = bout.second().toString();
+      var hidden =
+          result(
+              http.perform(hideFrom(bout, bout.first(), bout.second()))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(hidden.path("stealth").path("total").asInt()).isEqualTo(10);
+      assertThat(hidden.path("observerResults").path(observer).asString()).isEqualTo("HIDDEN");
+
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+      var tie =
+          result(
+              http.perform(hideFrom(bout, bout.first(), bout.second()))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(tie.path("stealth").path("total").asInt()).isEqualTo(9);
+      assertThat(tie.path("observerResults").path(observer).asString()).isEqualTo("TIE");
+
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/light-overrides", bout.id())
+                  .param("targetId", bout.first().toString())
+                  .param("light", "BRIGHT"))
+          .andExpect(status().isSeeOther());
+      var seen =
+          result(
+              http.perform(hideFrom(bout, bout.first(), bout.second()))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(seen.path("stealth").path("total").asInt()).isEqualTo(21);
+      assertThat(seen.path("observerResults").path(observer).asString()).isEqualTo("NOTICED");
+    }
+  }
+
+  @Test
+  void dmCreatesBlankMapAndMovesAroundAMarkedWall() throws Exception {
+    var bout = combatFixture(false);
+    String maps = "/campaigns/" + bout.campaign() + "/maps";
+    mockMvc
+        .perform(
+            action(maps + "/blank-grids", "combat-dm", bout.campaign(), bout.dm())
+                .param("name", "Oversize")
+                .param("columns", "201")
+                .param("rows", "20")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+    UUID grid = blankGrid(bout);
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT columns, rows, square_size_px, background_asset_id FROM battle_map WHERE id = ?",
+                grid))
+        .containsEntry("columns", 30L)
+        .containsEntry("rows", 20L)
+        .containsEntry("square_size_px", 32L)
+        .containsEntry("background_asset_id", null);
+    mockMvc
+        .perform(
+            action(maps + "/" + grid + "/squares", "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("obstacle", "1,0"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+    assignBattleMap(bout, grid);
+    placeBattleToken(bout, bout.first(), "0,0");
+    mockMvc
+        .perform(
+            post(bout.url() + "/placement/tokens")
+                .with(user("combat-two"))
+                .with(csrf())
+                .param("actionId", commands.newActionId().toString())
+                .param("expectedVersion", String.valueOf(combatVersion(bout.id())))
+                .param("combatantId", bout.second().toString())
+                .param("cell", "8,8"))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placement/tokens", bout.id())
+                .param("combatantId", bout.second().toString())
+                .param("cell", "1,0")
+                .accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("PLACEMENT_INVALID"));
+    placeBattleToken(bout, bout.second(), "9,9");
+    mockMvc
+        .perform(
+            combatAction(
+                bout.url() + "/placement/tokens/" + bout.second() + "/removals", bout.id()))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT cell_column FROM combatant WHERE id = ?", Long.class, bout.second()))
+        .isNull();
+    placeBattleToken(bout, bout.second(), "8,8");
+
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/manual-moves", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("distanceFeet", "5")
+                .accept("application/problem+json"))
+        .andExpect(jsonPath("$.code").value("MANUAL_MOVE_NOT_ALLOWED"));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/moves/previews", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("destination", "3,0"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: move-preview"));
+    mockMvc
+        .perform(
+            get(bout.url() + "/reach")
+                .with(user("combat-dm"))
+                .param("combatant", bout.first().toString()))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+
+    var move = mappedMove(bout, "3,0");
+    var resolved = result(mockMvc.perform(move).andExpect(status().isOk()).andReturn());
+    assertThat(resolved.path("movement").path("costScaled").asInt()).isEqualTo(400);
+    for (var cell : resolved.path("movement").path("path")) {
+      assertThat(cell.path("column").asInt() == 1 && cell.path("row").asInt() == 0).isFalse();
+    }
+    assertThat(tokenPosition(bout.first())).containsExactly(3, 0);
+    assertThat(tokenPosition(bout.second())).containsExactly(8, 8);
+    mockMvc.perform(move).andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'MovementResolved'",
+                Long.class,
+                bout.id()))
+        .isOne();
+  }
+
+  @Test
+  void mappedOpportunityAttacksDistinguishTouchingFromLeavingReach() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    jdbcTemplate.update(
+        """
+        INSERT INTO campaign_setting
+          (campaign_id, key, value, source, decided_by, decided_at, decided_game_time)
+        VALUES (?, 'distanceMetric', '"TRUE_DIAGONAL"'::jsonb, 'WIZARD', ?, CURRENT_TIMESTAMP, 0)
+        ON CONFLICT (campaign_id, key) DO UPDATE SET value = EXCLUDED.value
+        """,
+        bout.campaign(),
+        bout.dm());
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12, 2, 1, 1);
+    submitBout(bout, "/start");
+
+    var touching =
+        result(mockMvc.perform(mappedMove(bout, "1,1")).andExpect(status().isOk()).andReturn());
+    assertThat(touching.path("outcome").asString()).isEqualTo("moved");
+    assertThat(tokenPosition(bout.first())).containsExactly(1, 1);
+    mockMvc
+        .perform(
+            combatStrike(
+                    bout.url(),
+                    commands.newActionId(),
+                    combatVersion(bout.id()),
+                    bout.first(),
+                    wolf,
+                    "unarmed")
+                .param("distanceFeet", "99"))
+        .andExpect(status().isOk());
+
+    var leaving =
+        result(mockMvc.perform(mappedMove(bout, "2,1")).andExpect(status().isOk()).andReturn());
+    assertThat(leaving.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_MOVE_STEP");
+    assertThat(leaving.path("reaction").path("prompt").path("decider").asString())
+        .isEqualTo(wolf.toString());
+    assertThat(tokenPosition(bout.first())).containsExactly(1, 1);
+    String opportunity =
+        leaving.path("reaction").path("prompt").path("options").get(0).path("key").asString();
+    assertThat(opportunity).startsWith("opportunity:");
+    var resumed = decideCombatReaction(bout, leaving, wolf, opportunity);
+    assertThat(resumed.path("movement").path("costScaled").asInt()).isEqualTo(100);
+    assertThat(tokenPosition(bout.first())).containsExactly(2, 1);
+    mockMvc
+        .perform(
+            combatStrike(
+                    bout.url(),
+                    commands.newActionId(),
+                    combatVersion(bout.id()),
+                    bout.first(),
+                    wolf,
+                    "unarmed")
+                .param("distanceFeet", "5")
+                .accept("application/problem+json"))
+        .andExpect(jsonPath("$.code").value("TARGET_OUT_OF_RANGE"));
+  }
+
+  @Test
+  void mappedAttackReportsComputedCoverAndHonorsOverridesInBothDirections() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    String squares = "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares";
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "1,0")
+                .param("structure", "LOW_WALL"))
+        .andExpect(status().isOk());
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:shortbow', 1, 'BOTH_HANDS')",
+        UUID.randomUUID(),
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:arrows', 3, NULL)",
+        UUID.randomUUID(),
+        bout.left());
+    forceCombatDice(19, 12, 1, 1, 1);
+    submitBout(bout, "/start");
+
+    var automatic =
+        result(mockMvc.perform(mappedBowAttack(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(automatic.path("cover").asString()).isEqualTo("HALF");
+    assertThat(automatic.path("coverSource").asString()).isEqualTo("PARTIAL_TERRAIN");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var lower =
+        result(
+            mockMvc
+                .perform(mappedBowAttack(bout).param("cover", "NONE"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(lower.path("cover").asString()).isEqualTo("NONE");
+    assertThat(lower.path("coverSource").asString()).isEqualTo("DM_OVERRIDE");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var raise =
+        result(
+            mockMvc
+                .perform(mappedBowAttack(bout).param("cover", "THREE_QUARTERS"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(raise.path("cover").asString()).isEqualTo("THREE_QUARTERS");
+    assertThat(raise.path("coverSource").asString()).isEqualTo("DM_OVERRIDE");
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT payload #>> '{roll,coverSource}' FROM combat_event
+        WHERE encounter_id = ? AND type = 'DiceRolled' AND payload ->> 'purpose' = 'Attack'
+        ORDER BY round
+        """,
+                String.class,
+                bout.id()))
+        .containsExactly("PARTIAL_TERRAIN", "DM_OVERRIDE", "DM_OVERRIDE");
+    assertThat(
+            encounters
+                .visibleEvents(
+                    bout.campaign(),
+                    bout.id(),
+                    jdbcTemplate.queryForObject(
+                        "SELECT id FROM app_user WHERE username = 'combat-two'", UUID.class))
+                .stream()
+                .map(Object::toString))
+        .anyMatch(event -> event.contains("Half cover from terrain"))
+        .anyMatch(event -> event.contains("DM ruled no cover"));
+  }
+
+  private MockHttpServletRequestBuilder mappedBowAttack(CombatFixture bout) {
+    return combatStrike(
+        bout.url(),
+        commands.newActionId(),
+        combatVersion(bout.id()),
+        bout.first(),
+        bout.second(),
+        "srd-5.1:shortbow");
+  }
+
+  @Test
+  void mappedFearUsesLineOfSightEvenInDarknessAndStopsWhenADoorBlocksIt() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    jdbcTemplate.update(
+        "UPDATE scene SET ambient_light = 'DARK' WHERE campaign_id = ? AND active",
+        bout.campaign());
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    String squares = "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares";
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("obstacle", "2,0", "2,2"))
+        .andExpect(status().isOk());
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "4,1");
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:shortbow', 1, 'BOTH_HANDS')",
+        UUID.randomUUID(),
+        bout.left());
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item VALUES (?, ?, 'srd-5.1:arrows', 1, NULL)",
+        UUID.randomUUID(),
+        bout.left());
+    forceCombatDice(19, 12, 17, 4, 16, 1, 15);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            conditionCorrection(
+                bout, bout.first(), "srd-5.1:frightened", bout.second(), "add-condition"))
+        .andExpect(status().isSeeOther());
+
+    var open =
+        result(mockMvc.perform(mappedFearCheck(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(open.path("outcomes").get(0).path("roll").path("mode").asString())
+        .isEqualTo("DISADVANTAGE");
+    assertThat(open.path("outcomes").get(0).path("roll").path("naturalD20").asInt()).isEqualTo(4);
+    var attack =
+        result(mockMvc.perform(mappedBowAttack(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(attack.path("rolls").get(0).path("mode").asString()).isEqualTo("DISADVANTAGE");
+    assertThat(attack.path("rolls").get(0).path("naturalD20").asInt()).isOne();
+
+    mockMvc
+        .perform(
+            action(squares, "combat-dm", bout.campaign(), bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "2,1")
+                .param("structure", "DOOR_CLOSED"))
+        .andExpect(status().isOk());
+    var blocked =
+        result(
+            mockMvc
+                .perform(mappedFearCheck(bout).param("fearSourceVisible", "true"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(blocked.path("outcomes").get(0).path("roll").path("mode").asString())
+        .isEqualTo("NORMAL");
+    assertThat(blocked.path("outcomes").get(0).path("roll").path("naturalD20").asInt())
+        .isEqualTo(15);
+
+    mockMvc
+        .perform(mappedMove(bout, "1,1").accept("application/problem+json"))
+        .andExpect(jsonPath("$.code").value("INVALID_PATH"));
+    assertThat(tokenPosition(bout.first())).containsExactly(0, 1);
+    mockMvc.perform(mappedMove(bout, "0,6")).andExpect(status().isOk());
+    assertThat(tokenPosition(bout.first())).containsExactly(0, 6);
+  }
+
+  private MockHttpServletRequestBuilder mappedFearCheck(CombatFixture bout) {
+    return combatAction(bout.url() + "/ability-checks", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", bout.first().toString())
+        .param("subjectIds", bout.first().toString())
+        .param("ability", "strength")
+        .param("skillKey", "athletics");
+  }
+
+  @Test
+  void aSpellRequiringSightRefusesDarkOrHiddenTargetsButAcceptsDimLight() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "hold-person");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "3,0");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(19);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var http = lightingMockMvc(running);
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/light-overrides", bout.id())
+                  .param("targetId", bout.second().toString())
+                  .param("light", "DARKNESS"))
+          .andExpect(status().isSeeOther());
+      http.perform(holdPerson(bout))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/light-overrides", bout.id())
+                  .param("targetId", bout.second().toString())
+                  .param("light", "DIM"))
+          .andExpect(status().isSeeOther());
+      mockMvc
+          .perform(hidingRuling(bout, bout.second(), bout.first(), true))
+          .andExpect(status().isOk());
+      http.perform(holdPerson(bout))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+      mockMvc
+          .perform(hidingRuling(bout, bout.second(), bout.first(), false))
+          .andExpect(status().isOk());
+      http.perform(holdPerson(bout)).andExpect(status().isSeeOther());
+    }
+  }
+
+  @Test
+  void fogChangesSightButLeavesMovementAndCoverIndependent() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    makeCaster(bout.left(), "wizard", 5, "hold-person");
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "3,1");
+    UUID bulette = addLairMonster(bout, "srd-5.1:bulette");
+    placeBattleToken(bout, bulette, "0,3");
+    forceCombatDice(19, 12, 1);
+    submitBout(bout, "/start");
+
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(19);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var http = lightingMockMvc(running);
+
+      http.perform(fogSquare(bout, map, "3,1", "THIN"))
+          .andExpect(status().isOk())
+          .andExpect(content().string(org.hamcrest.Matchers.containsString("Thin fog (3, 1)")));
+      var thin =
+          result(
+              http.perform(
+                      sightRuling(bout, bout.first(), bout.second()).param("sight", "AUTOMATIC"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(thin.path("sight").asString()).isEqualTo("SEEN_OBSCURED");
+
+      for (int row = 0; row <= 2; row++)
+        http.perform(fogSquare(bout, map, "1," + row, "DENSE")).andExpect(status().isOk());
+      assertThat(
+              jdbcTemplate.queryForMap(
+                  """
+          SELECT terrain, blocks_sight, cover, fog FROM map_cell
+          WHERE map_id = ? AND cell_column = 1 AND cell_row = 1
+          """,
+                  map))
+          .containsEntry("terrain", "CLEAR")
+          .containsEntry("cover", null)
+          .containsEntry("blocks_sight", null)
+          .containsEntry("fog", "DENSE");
+      http.perform(holdPerson(bout))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+
+      http.perform(fogSquare(bout, map, "3,1", "DENSE")).andExpect(status().isOk());
+      var tremor =
+          result(
+              http.perform(
+                      sightRuling(bout, bulette, bout.second()).param("tremorConfirmed", "true"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(tremor.path("located").asBoolean()).isTrue();
+      assertThat(tremor.path("sight").asString()).isEqualTo("NOT_SEEN");
+      var cleared =
+          result(
+              http.perform(
+                      sightRuling(bout, bulette, bout.second()).param("tremorConfirmed", "false"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(cleared.path("located").asBoolean()).isFalse();
+      http.perform(
+              sightRuling(bout, bout.first(), bout.second())
+                  .param("sight", "SEEN")
+                  .with(user("combat-one")))
+          .andExpect(status().isForbidden());
+      http.perform(sightRuling(bout, bout.first(), bout.second()).param("sight", "SEEN"))
+          .andExpect(status().isOk());
+    }
+
+    try (var restarted = restartWithDice(dice, false, true)) {
+      var http = lightingMockMvc(restarted);
+      var reverse =
+          result(
+              http.perform(
+                      sightRuling(bout, bout.second(), bout.first()).param("sight", "AUTOMATIC"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(reverse.path("sight").asString()).isEqualTo("NOT_SEEN");
+      http.perform(holdPerson(bout)).andExpect(status().isSeeOther());
+      assertThat(spentSpellSlots(bout.left(), 2)).isOne();
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT payload->'sightRulings'->>? FROM combat_event "
+                      + "WHERE encounter_id = ? AND type = 'SpellCast'",
+                  String.class,
+                  bout.second().toString(),
+                  bout.id()))
+          .isEqualTo("SEEN");
+    }
+  }
+
+  private MockHttpServletRequestBuilder fogSquare(
+      CombatFixture bout, UUID map, String square, String fog) {
+    return action(
+            "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+            "combat-dm",
+            bout.campaign(),
+            bout.dm())
+        .param("encounterId", bout.id().toString())
+        .param("fogCell", square)
+        .param("fog", fog);
+  }
+
+  private MockHttpServletRequestBuilder sightRuling(CombatFixture bout, UUID viewer, UUID target) {
+    return combatAction(bout.url() + "/sight-rulings", bout.id())
+        .header("HX-Request", "true")
+        .param("viewerId", viewer.toString())
+        .param("targetId", target.toString());
+  }
+
+  @Test
+  void mappedSpellCoverRulingsApplyToAttacksAndAreaSaves() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "1,0")
+                .param("structure", "LOW_WALL"))
+        .andExpect(status().isOk());
+    makeCaster(bout.left(), "wizard", 5, "fire-bolt", "fireball");
+    forceCombatDice(19, 12, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2);
+    submitBout(bout, "/start");
+    var field = "targetCoverOverride[" + bout.second() + "]";
+    mockMvc
+        .perform(
+            fireBolt(bout)
+                .param("targetCover[" + bout.second() + "]", "none")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("targetCover"));
+
+    var computed = result(mockMvc.perform(fireBolt(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(computed.path("rolls").path(0).path("cover").asString()).isEqualTo("HALF");
+    assertThat(computed.path("rolls").path(0).path("coverSource").asString())
+        .isEqualTo("PARTIAL_TERRAIN");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var lowered =
+        result(
+            mockMvc
+                .perform(fireBolt(bout).param(field, "none"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(lowered.path("rolls").path(0).path("cover").asString()).isEqualTo("NONE");
+    assertThat(lowered.path("rolls").path(0).path("coverSource").asString())
+        .isEqualTo("DM_OVERRIDE");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var raised =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:fireball")
+                        .param("slotLevel", "3")
+                        .param("targetPoint[column]", "4")
+                        .param("targetPoint[row]", "1")
+                        .param(field, "three-quarters"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(
+            raised.path("spellSaves").values().stream()
+                .filter(
+                    save -> save.path("combatantId").asString().equals(bout.second().toString())))
+        .singleElement()
+        .satisfies(
+            save -> {
+              assertThat(save.path("cover").asString()).isEqualTo("THREE_QUARTERS");
+              assertThat(save.path("coverSource").asString()).isEqualTo("DM_OVERRIDE");
+            });
+    assertThat(
+            encounters
+                .visibleEvents(
+                    bout.campaign(),
+                    bout.id(),
+                    jdbcTemplate.queryForObject(
+                        "SELECT id FROM app_user WHERE username = 'combat-two'", UUID.class))
+                .stream()
+                .map(Object::toString))
+        .anyMatch(event -> event.contains("DM ruled three-quarters cover."));
+  }
+
+  private MockHttpServletRequestBuilder fireBolt(CombatFixture bout) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", bout.first().toString())
+        .param("targetIds", bout.second().toString())
+        .param("spellKey", "srd-5.1:fire-bolt");
+  }
+
+  private MockHttpServletRequestBuilder holdPerson(CombatFixture bout) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .param("actorId", bout.first().toString())
+        .param("targetIds", bout.second().toString())
+        .param("spellKey", "srd-5.1:hold-person")
+        .param("slotLevel", "2")
+        .accept("application/problem+json");
+  }
+
+  @Test
+  void automaticMappedSightUsesTheMoversLightAndTheReactorsSenses() throws Exception {
+    var bout = combatFixture(false);
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Unlit corridor",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.DARK));
+    String scenePath =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(scenePath + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, goblin, "0,1");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12, 4, 1);
+    submitBout(bout, "/start");
+    assertThatThrownBy(
+            () ->
+                settings.decide(
+                    bout.campaign(),
+                    bout.dm(),
+                    combatCampaignEnvelope(bout.campaign(), bout.dm()),
+                    "lightingMode",
+                    "AUTOMATIC"))
+        .isInstanceOf(com.github.sbadolankaur.rpg.campaign.application.CampaignException.class);
+
+    var move =
+        new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+            bout.first(), new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(2, 0));
+    UUID window;
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var runningCommands = running.getBean(EncounterCommands.class);
+      assertThat(
+              runningCommands
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), move)
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(goblin);
+
+      for (String light : List.of("BRIGHT", "")) {
+        mockMvc
+            .perform(
+                action(scenePath + "/light-overrides", "combat-dm", bout.campaign(), bout.dm())
+                    .param("characterId", bout.left().toString())
+                    .param("light", light))
+            .andExpect(status().isSeeOther());
+        var attackers =
+            runningCommands
+                .mapPreview(bout.campaign(), bout.id(), bout.dm(), move)
+                .opportunityAttackers();
+        if (light.isEmpty())
+          assertThat(attackers)
+              .extracting(
+                  com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token
+                      ::combatantId)
+              .containsExactly(goblin);
+        else
+          assertThat(attackers)
+              .extracting(
+                  com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token
+                      ::combatantId)
+              .containsExactlyInAnyOrder(goblin, wolf);
+      }
+
+      var pending =
+          running
+              .getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class)
+              .move(bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), move);
+      assertThat(pending.data().path("reaction").path("prompt").path("decider").asString())
+          .isEqualTo(goblin.toString());
+      window = UUID.fromString(pending.data().path("reactionWindowId").asString());
+    }
+    var passed =
+        combatCommands.answer(
+            bout.campaign(),
+            window,
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            new ReactionAnswer(AnswerKind.ANSWER, goblin, null, null));
+    assertThat(passed.data().path("outcome").asString()).isEqualTo("moved");
+    assertThat(tokenPosition(bout.first())).containsExactly(2, 0);
+  }
+
+  @Test
+  void mappedDropAndPickupRetainTheStackIdForItemAnchors() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "7,7");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    UUID item =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM inventory_item WHERE player_character_id = ? AND item_key = 'srd-5.1:longsword'",
+            UUID.class,
+            bout.left());
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", item.toString())
+                .param("groundAction", "DROP"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT ground_encounter_id, ground_x, ground_y, player_character_id FROM inventory_item WHERE id = ?",
+                item))
+        .containsEntry("ground_encounter_id", bout.id())
+        .containsEntry("ground_x", 1L)
+        .containsEntry("ground_y", 1L)
+        .containsEntry("player_character_id", null);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", item.toString())
+                .param("groundAction", "PICK_UP")
+                .param("usesAction", "true"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT ground_encounter_id, ground_x, ground_y, player_character_id FROM inventory_item WHERE id = ?",
+                item))
+        .containsEntry("player_character_id", bout.left())
+        .containsEntry("ground_encounter_id", null)
+        .containsEntry("ground_x", null)
+        .containsEntry("ground_y", null);
+  }
+
+  @Test
+  void zoneAnchorFieldsAreValidatedBeforeSpendingTheCast() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "light", "darkness", "magic-missile");
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "2,1");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    UUID carried = itemsLongsword(bout.left());
+    UUID other =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    UUID borrowed = itemsLongsword(other);
+    mockMvc
+        .perform(zoneCast(bout, "light").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "light")
+                .param("zoneItemId", borrowed.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(zoneCast(bout, "daylight").accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("targetPoint"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "daylight")
+                .param("zoneItemId", carried.toString())
+                .param("targetPoint[column]", "1")
+                .param("targetPoint[row]", "1")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "darkness")
+                .param("zoneItemId", carried.toString())
+                .param("directionPoint[column]", "2")
+                .param("directionPoint[row]", "1")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            zoneCast(bout, "magic-missile")
+                .param("zoneItemId", carried.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/"
+                        + bout.campaign()
+                        + "/characters/"
+                        + bout.left()
+                        + "/ritual-casts",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("spellKey", "srd-5.1:identify")
+                .param("zoneItemId", carried.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("zoneItemId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"zoneItemId\"")));
+    mockMvc
+        .perform(zoneCast(bout, "light").param("zoneItemId", carried.toString()))
+        .andExpect(status().isSeeOther());
+    endBoutTurn(bout, bout.first());
+    endBoutTurn(bout, bout.second());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", carried.toString())
+                .param("groundAction", "DROP"))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(zoneCast(bout, "darkness").param("zoneItemId", carried.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(spentSpellSlots(bout.left(), 2)).isOne();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT payload->>'zoneItemId' FROM combat_event WHERE encounter_id = ? AND type = 'SpellManualEffect' AND payload->>'spellKey' = 'srd-5.1:darkness'",
+                String.class,
+                bout.id()))
+        .isEqualTo(carried.toString());
+  }
+
+  @Test
+  void sceneSpellAcceptsItsCastersInventoryAnchor() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 1, "light");
+    UUID carried = itemsLongsword(bout.left());
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(get(scene).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"zoneItemId\"")));
+    mockMvc
+        .perform(
+            action(scene + "/spells", "combat-dm", bout.campaign(), bout.dm())
+                .param("casterId", bout.left().toString())
+                .param("spellKey", "srd-5.1:light")
+                .param("zoneItemId", carried.toString()))
+        .andExpect(status().isSeeOther());
+  }
+
+  @Test
+  void aTorchLightsOneUnitAndKeepsBurningOnTheGroundUntilDoused() throws Exception {
+    var bout = combatFixture(false);
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Torch passage",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.DARK));
+    String scenePath =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(scenePath + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID watcher = addLairMonster(bout, "srd-5.1:bandit");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, watcher, "0,0");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "10,10");
+    forceCombatDice(19, 16, 3);
+    submitBout(bout, "/start");
+
+    UUID torch = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO inventory_item (id, player_character_id, item_key, quantity) VALUES (?, ?, 'srd-5.1:torch', 2)",
+        torch,
+        bout.left());
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var encounter = running.getBean(EncounterCommands.class);
+      var preview = mapMove(bout.first(), 2, 0);
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .isEmpty();
+
+      var http =
+          org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
+                  (org.springframework.web.context.WebApplicationContext) running)
+              .apply(
+                  org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers
+                      .springSecurity())
+              .build();
+      long before = activeLightVersion(bout);
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", torch.toString())
+                  .param("lightAction", "LIGHT"))
+          .andExpect(status().isSeeOther());
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(watcher);
+      long lit = activeLightVersion(bout);
+      assertThat(lit).isGreaterThan(before);
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, torch))
+          .isEqualTo(1);
+      long deadline =
+          jdbcTemplate.queryForObject(
+              "SELECT light_ends_at FROM inventory_item WHERE id = ?", Long.class, torch);
+      assertThat(deadline)
+          .isEqualTo(commands.readClock(bout.campaign(), bout.dm()).gameSeconds() + 3600);
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", torch.toString())
+                  .param("groundAction", "DROP"))
+          .andExpect(status().isSeeOther());
+      assertThat(activeLightVersion(bout)).isGreaterThan(lit);
+      assertThat(
+              jdbcTemplate.queryForMap(
+                  "SELECT ground_encounter_id, ground_x, ground_y, light_ends_at FROM inventory_item WHERE id = ?",
+                  torch))
+          .containsEntry("ground_encounter_id", bout.id())
+          .containsEntry("ground_x", 1L)
+          .containsEntry("ground_y", 0L)
+          .containsEntry("light_ends_at", deadline);
+    }
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var encounter = running.getBean(EncounterCommands.class);
+      var fighting =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      var preview = mapMove(bout.first(), 2, 0);
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(watcher);
+      for (int i = 0; i < 3; i++) {
+        fighting.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+      var http =
+          org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
+                  (org.springframework.web.context.WebApplicationContext) running)
+              .apply(
+                  org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers
+                      .springSecurity())
+              .build();
+      long before = activeLightVersion(bout);
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", torch.toString())
+                  .param("lightAction", "DOUSE"))
+          .andExpect(status().isSeeOther());
+      assertThat(activeLightVersion(bout)).isGreaterThan(before);
+      assertThat(
+              encounter
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), preview)
+                  .opportunityAttackers())
+          .isEmpty();
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT light_remaining_seconds FROM inventory_item WHERE id = ?",
+                  Long.class,
+                  torch))
+          .isBetween(1L, 3599L);
+    }
+  }
+
+  @Test
+  void aBullseyeLanternSpendsOneOilFlaskAndExpiresOnceOnTheCampaignClock() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 3);
+    submitBout(bout, "/start");
+    UUID lantern = UUID.randomUUID();
+    UUID oil = UUID.randomUUID();
+    jdbcTemplate.update(
+        """
+        INSERT INTO inventory_item (id, player_character_id, item_key, quantity) VALUES
+          (?, ?, 'srd-5.1:lantern-bullseye', 2), (?, ?, 'srd-5.1:oil-flask', 2)
+        """,
+        lantern,
+        bout.left(),
+        oil,
+        bout.left());
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var http = lightingMockMvc(running);
+      http.perform(get(bout.url()).with(user("combat-dm")))
+          .andExpect(status().isOk())
+          .andExpect(content().string(org.hamcrest.Matchers.containsString("Use light source")));
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("groundAction", "DROP"))
+          .andExpect(status().isSeeOther());
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("lightAction", "LIGHT")
+                  .param("fuelItemId", oil.toString())
+                  .accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("lightFacing"));
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("lightAction", "LIGHT")
+                  .param("lightFacing", "E")
+                  .accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("fuelItemId"));
+      http.perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.first().toString())
+                  .param("itemId", lantern.toString())
+                  .param("lightAction", "LIGHT")
+                  .param("lightFacing", "E")
+                  .param("fuelItemId", oil.toString()))
+          .andExpect(status().isSeeOther());
+    }
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT quantity FROM inventory_item WHERE id = ?", Integer.class, oil))
+        .isEqualTo(1);
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT quantity, light_ends_at, light_facing FROM inventory_item WHERE id = ?",
+                lantern))
+        .containsEntry(
+            "light_ends_at", commands.readClock(bout.campaign(), bout.dm()).gameSeconds() + 21600)
+        .containsEntry("light_facing", "E")
+        .containsEntry("quantity", 1L);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT sum(quantity) FROM inventory_item
+        WHERE ground_encounter_id = ? AND item_key = 'srd-5.1:lantern-bullseye' AND light_ends_at IS NULL
+        """,
+                Long.class,
+                bout.id()))
+        .isEqualTo(1L);
+
+    long before = activeLightVersion(bout);
+    advanceEnvironmentClock(bout, 359, ClockUnit.MINUTES);
+    assertThat(activeLightVersion(bout)).isEqualTo(before);
+    advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+    assertThat(activeLightVersion(bout)).isEqualTo(before + 1);
+    advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+    assertThat(activeLightVersion(bout)).isEqualTo(before + 1);
+  }
+
+  private static MockMvc lightingMockMvc(
+      org.springframework.context.ConfigurableApplicationContext running) {
+    return org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
+            (org.springframework.web.context.WebApplicationContext) running)
+        .apply(
+            org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers
+                .springSecurity())
+        .build();
+  }
+
+  private long activeLightVersion(CombatFixture bout) {
+    return jdbcTemplate.queryForObject(
+        "SELECT light_version FROM scene WHERE campaign_id = ? AND active",
+        Long.class,
+        bout.campaign());
+  }
+
+  @Test
+  void lightCastMakesTheCarrierVisibleAfterMovingBeyondItsOriginalRadius() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "light");
+    var scene =
+        play.saveScene(
+            bout.campaign(),
+            bout.dm(),
+            combatCampaignEnvelope(bout.campaign(), bout.dm()),
+            null,
+            new com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput(
+                "Unlit passage",
+                null,
+                com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.DARK));
+    String scenePath =
+        "/campaigns/" + bout.campaign() + "/scenes/" + scene.data().path("sceneId").asString();
+    mockMvc
+        .perform(action(scenePath + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID bandit = addLairMonster(bout, "srd-5.1:bandit");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, bandit, "11,1");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "20,12");
+    forceCombatDice(19, 16, 8, 2);
+    submitBout(bout, "/start");
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var moves =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var combat = running.getBean(EncounterCommands.class);
+      var first = mapMove(bout.first(), 7, 0);
+      assertThat(
+              combat
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), first)
+                  .opportunityAttackers())
+          .isEmpty();
+
+      var spells =
+          running.getBean(
+              com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.class);
+      spells.cast(
+          bout.campaign(),
+          bout.id(),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          new com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.Cast(
+              bout.first(),
+              "srd-5.1:light",
+              null,
+              List.of(),
+              null,
+              Map.of(),
+              Map.of(),
+              null,
+              null,
+              List.of(),
+              false,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              itemsLongsword(bout.left()),
+              Map.of(),
+              Map.of()));
+      var pending =
+          moves.move(bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), first);
+      assertThat(pending.data().path("reaction").path("prompt").path("decider").asString())
+          .isEqualTo(wolf.toString());
+      combat.answer(
+          bout.campaign(),
+          UUID.fromString(pending.data().path("reactionWindowId").asString()),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          new ReactionAnswer(AnswerKind.ANSWER, wolf, null, null));
+
+      var encounters =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      for (int i = 0; i < 4; i++) {
+        encounters.endTurn(
+            bout.campaign(),
+            bout.id(),
+            bout.dm(),
+            testEncounterEnvelope(bout),
+            actingCombatant(bout));
+      }
+      assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+      moves.move(
+          bout.campaign(),
+          bout.id(),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          mapMove(bout.first(), 12, 0));
+      assertThat(tokenPosition(bout.first())).containsExactly(12, 0);
+      assertThat(
+              combat
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 13, 0))
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(bandit);
+
+      long version = activeLightVersion(bout);
+      advanceEnvironmentClock(bout, 60, ClockUnit.MINUTES);
+      assertThat(activeLightVersion(bout)).isEqualTo(version + 1);
+      assertThat(
+              combat
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 13, 0))
+                  .opportunityAttackers())
+          .isEmpty();
+      advanceEnvironmentClock(bout, 1, ClockUnit.MINUTES);
+      assertThat(activeLightVersion(bout)).isEqualTo(version + 1);
+    }
+  }
+
+  @Test
+  void darknessOnAGroundedItemMovesWithThePickerAfterRestart() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "darkness");
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,1");
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "1,0");
+    forceCombatDice(19, 16, 3);
+    submitBout(bout, "/start");
+    UUID item = itemsLongsword(bout.left());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/object-uses", bout.id())
+                .param("actorId", bout.first().toString())
+                .param("itemId", item.toString())
+                .param("groundAction", "DROP"))
+        .andExpect(status().isSeeOther());
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var configured =
+          running.getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class);
+      configured.decide(
+          bout.campaign(),
+          bout.dm(),
+          combatCampaignEnvelope(bout.campaign(), bout.dm()),
+          "lightingMode",
+          "AUTOMATIC");
+      var spells =
+          running.getBean(
+              com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.class);
+      spells.cast(
+          bout.campaign(),
+          bout.id(),
+          bout.dm(),
+          testEncounterEnvelope(bout),
+          new com.github.sbadolankaur.rpg.encounter.application.CombatSpellcasting.Cast(
+              bout.first(),
+              "srd-5.1:darkness",
+              null,
+              List.of(),
+              null,
+              Map.of(),
+              Map.of(),
+              null,
+              null,
+              List.of(),
+              false,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              item,
+              Map.of(),
+              Map.of()));
+      assertThat(
+              running
+                  .getBean(EncounterCommands.class)
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 2, 0))
+                  .opportunityAttackers())
+          .isEmpty();
+    }
+    assertThat(
+            jdbcTemplate.queryForMap(
+                "SELECT item_id, map_id, point_x FROM spell_light WHERE campaign_id = ?",
+                bout.campaign()))
+        .containsEntry("item_id", item)
+        .containsEntry("point_x", null)
+        .containsEntry("map_id", null);
+
+    try (var running = restartWithDice(new EncounterDice(), false, true)) {
+      var fighting =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class);
+      fighting.endTurn(
+          bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), bout.first());
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/object-uses", bout.id())
+                  .param("actorId", bout.second().toString())
+                  .param("itemId", item.toString())
+                  .param("groundAction", "PICK_UP"))
+          .andExpect(status().isSeeOther());
+      long before =
+          jdbcTemplate.queryForObject(
+              "SELECT light_version FROM scene WHERE campaign_id = ? AND active",
+              Long.class,
+              bout.campaign());
+      var moves =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var moved =
+          moves.move(
+              bout.campaign(),
+              bout.id(),
+              bout.dm(),
+              testEncounterEnvelope(bout),
+              mapMove(bout.second(), 7, 0));
+      assertThat(moved.data().path("outcome").asString()).isEqualTo("moved");
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT light_version FROM scene WHERE campaign_id = ? AND active",
+                  Long.class,
+                  bout.campaign()))
+          .isGreaterThan(before);
+      fighting.endTurn(
+          bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), bout.second());
+      fighting.endTurn(bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), wolf);
+      assertThat(
+              running
+                  .getBean(EncounterCommands.class)
+                  .mapPreview(bout.campaign(), bout.id(), bout.dm(), mapMove(bout.first(), 2, 0))
+                  .opportunityAttackers())
+          .extracting(
+              com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Token::combatantId)
+          .containsExactly(wolf);
+    }
+  }
+
+  private static com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move mapMove(
+      UUID actor, int column, int row) {
+    return new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+        actor, new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(column, row));
+  }
+
+  private MockHttpServletRequestBuilder zoneCast(CombatFixture bout, String key) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .param("actorId", bout.first().toString())
+        .param("spellKey", "srd-5.1:" + key);
+  }
+
+  private UUID itemsLongsword(UUID character) {
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM inventory_item WHERE player_character_id = ? AND item_key = 'srd-5.1:longsword'",
+        UUID.class,
+        character);
+  }
+
+  @Test
+  void mappedDirectSpellsUseGridRangeAndRejectDmDistance() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "shocking-grasp");
+    UUID adjacent = addLairMonster(bout, "srd-5.1:wolf");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    placeBattleToken(bout, adjacent, "1,1");
+    forceCombatDice(19, 12, 2, 1);
+    submitBout(bout, "/start");
+
+    String route = bout.url() + "/spells";
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:shocking-grasp")
+                .param("targetIds", bout.second().toString())
+                .param("targetDistanceFeet[" + bout.second() + "]", "5")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("targetDistanceFeet"));
+
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:shocking-grasp")
+                .param("targetIds", bout.second().toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("TARGET_OUT_OF_RANGE"));
+
+    mockMvc
+        .perform(
+            combatAction(route, bout.id())
+                .param("actorId", bout.first().toString())
+                .param("spellKey", "srd-5.1:shocking-grasp")
+                .param("targetIds", adjacent.toString())
+                .header("HX-Request", "true"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void mappedSpellPlacementChecksIntersectionsAndTheCastersFullEdge() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "burning-hands", "lightning-bolt", "thunderwave");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "3,1");
+    forceCombatDice(19, 12, 4, 4, 2);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(mappedSpell(bout, "burning-hands"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            mappedSpell(bout, "burning-hands")
+                .param("directionPoint[column]", "2")
+                .param("directionPoint[row]", "1"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            mappedSpell(bout, "lightning-bolt")
+                .param("directionPoint[column]", "31")
+                .param("directionPoint[row]", "1"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            mappedSpell(bout, "thunderwave")
+                .param("directionPoint[column]", "5")
+                .param("directionPoint[row]", "1"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionPoint"));
+    mockMvc
+        .perform(mappedSpell(bout, "thunderwave"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("cubeCorner"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    for (String corner : List.of("3,1", "2,2")) {
+      mockMvc
+          .perform(
+              mappedSpell(bout, "thunderwave")
+                  .param("cubeCorner[column]", corner.substring(0, 1))
+                  .param("cubeCorner[row]", corner.substring(2)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("cubeCorner"))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
+    assertThat(spentSpellSlots(bout.left(), 1)).isZero();
+    var response =
+        result(
+            mockMvc
+                .perform(
+                    mappedSpell(bout, "thunderwave")
+                        .param("cubeCorner[column]", "2")
+                        .param("cubeCorner[row]", "1")
+                        .accept("text/html")
+                        .header("HX-Request", "true"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(response.path("areaCells")).hasSize(9);
+    assertThat(response.path("spellSaves")).hasSize(1);
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+  }
+
+  private MockHttpServletRequestBuilder mappedSpell(CombatFixture bout, String key) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .param("actorId", bout.first().toString())
+        .param("spellKey", "srd-5.1:" + key)
+        .param("targetPoint[column]", "2")
+        .param("targetPoint[row]", "1")
+        .accept("application/problem+json");
+  }
+
+  @Test
+  void mappedLayOnHandsRequiresTouchBeforeSpendingThePool() throws Exception {
+    var bout = combatFixture(false);
+    stepEightClass(bout, "paladin", 4, "lay-on-hands-pool", 0);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    mockMvc
+        .perform(layOnHands(bout, bout.second(), 1).accept("application/problem+json"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("FEATURE_INPUT_INVALID"))
+        .andExpect(jsonPath("$.details.field").value("targetId"));
+    assertThat(layOnHandsUsed(bout)).isZero();
+    mockMvc.perform(layOnHands(bout, bout.first(), 1)).andExpect(status().isSeeOther());
+    assertThat(layOnHandsUsed(bout)).isOne();
+  }
+
+  @Test
+  void mappedSneakAttackFindsAnAllyNextToTheTarget() throws Exception {
+    var bout = combatFixture(false);
+    stepEightClass(bout, "rogue", 3, null, 0);
+    equipDaggers(bout.left(), false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "2,2");
+    placeBattleToken(bout, wolf, "2,1");
+    forceCombatDice(18, 12, 6, 19, 2, 1, 3);
+    submitBout(bout, "/start");
+
+    mockMvc
+        .perform(
+            combatStrike(
+                    bout.url(),
+                    commands.newActionId(),
+                    combatVersion(bout.id()),
+                    bout.first(),
+                    wolf,
+                    "srd-5.1:dagger")
+                .param("enemyNearTarget", "false")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("enemyNearTarget"));
+    var hit =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        wolf,
+                        "srd-5.1:dagger"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(hit.path("damage").path("piercing").asInt()).isEqualTo(8);
+    assertThat(sneakAttackDice()).containsExactly(4);
+  }
+
+  @Test
+  void mappedFlankingUsesAnAllyAcrossTheTargetsSpace() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "flanking",
+        "ADVANTAGE");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "1,1");
+    placeBattleToken(bout, bout.second(), "3,1");
+    placeBattleToken(bout, wolf, "2,1");
+    forceCombatDice(18, 12, 6, 19, 19);
+    submitBout(bout, "/start");
+
+    var hit =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        wolf,
+                        "unarmed"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(hit.path("rolls").get(0).path("mode").asString()).isEqualTo("ADVANTAGE");
+  }
+
+  @Test
+  void mappedFallDescendsAcrossTurnsAndResumesAWindowAfterRestart() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    var opened = beginMappedFall(bout, 1500, 0);
+    assertThat(opened.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_FALL");
+    var falling = decideCombatReaction(bout, opened, bout.first(), null).path("fall");
+    assertThat(falling.path("state").asString()).isEqualTo("DESCENDING");
+    assertThat(falling.path("remainingFeet").asInt()).isEqualTo(1000);
+    UUID fall = UUID.fromString(falling.path("fallId").asString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT cell_column FROM fall_event WHERE id = ?", Integer.class, fall))
+        .isEqualTo(5);
+
+    var atTurnEnd = endFixtureTurnForReaction(bout, bout.first());
+    assertThat(atTurnEnd.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_FALL");
+    UUID window = UUID.fromString(atTurnEnd.path("reactionWindowId").asString());
+    var envelope =
+        new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+            commands.newActionId(), combatVersion(bout.id()));
+    var pass = new ReactionAnswer(AnswerKind.ANSWER, bout.first(), null, null);
+    try (var restarted = restartWithDice(new EncounterDice())) {
+      var service = restarted.getBean(EncounterCommands.class);
+      var descended = service.answer(bout.campaign(), window, bout.dm(), envelope, pass);
+      assertThat(descended.data().path("fall").path("remainingFeet").asInt()).isEqualTo(500);
+      assertThat(service.answer(bout.campaign(), window, bout.dm(), envelope, pass).data())
+          .isEqualTo(descended.data());
+    }
+
+    endBoutTurn(bout, bout.second());
+    var lastWindow = endFixtureTurnForReaction(bout, bout.first());
+    var landed = decideCombatReaction(bout, lastWindow, bout.first(), null).path("fall");
+    assertThat(landed.path("state").asString()).isEqualTo("LANDED");
+    assertThat(landed.path("remainingFeet").asInt()).isZero();
+    assertThat(landed.path("prone").asBoolean()).isFalse();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'FallResolved'",
+                Long.class,
+                bout.id()))
+        .isOne();
+  }
+
+  @Test
+  void mappedFallCanBeCancelledBeforeTheMoverTakesDamage() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    int hp = fighterHp(bout.left());
+    var cancelled =
+        decideCombatReaction(bout, beginMappedFall(bout, 40, null), bout.first(), "cancel-fall")
+            .path("fall");
+    assertThat(cancelled.path("state").asString()).isEqualTo("CANCELLED");
+    assertThat(fighterHp(bout.left())).isEqualTo(hp);
+    assertThat(tokenPosition(bout.first())).containsExactly(5, 5);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'FallResolved'",
+                Long.class,
+                bout.id()))
+        .isZero();
+  }
+
+  @Test
+  void mappedFallsApplyTheCurrentDescentSettingAtTheNextTurnEnd() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    var initial = decideCombatReaction(bout, beginMappedFall(bout, 800, 0), bout.first(), null);
+    assertThat(initial.path("fall").path("remainingFeet").asInt()).isEqualTo(300);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "fallDescentPerRound",
+        "100");
+    var descent =
+        decideCombatReaction(
+            bout, endFixtureTurnForReaction(bout, bout.first()), bout.first(), null);
+    assertThat(descent.path("fall").path("remainingFeet").asInt()).isEqualTo(200);
+    settings.decide(
+        bout.campaign(),
+        bout.dm(),
+        combatCampaignEnvelope(bout.campaign(), bout.dm()),
+        "fallDescentPerRound",
+        "0");
+    endBoutTurn(bout, bout.second());
+    var landed =
+        decideCombatReaction(
+            bout, endFixtureTurnForReaction(bout, bout.first()), bout.first(), null);
+    assertThat(landed.path("fall").path("state").asString()).isEqualTo("LANDED");
+    var instant = decideCombatReaction(bout, beginMappedFall(bout, 1500, 0), bout.first(), null);
+    assertThat(instant.path("fall").path("state").asString()).isEqualTo("LANDED");
+  }
+
+  @Test
+  void oneFeatherFallReactionProtectsTwoCreaturesInTheSamePit() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "feather-fall");
+    var scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit"))
+        .andExpect(status().isSeeOther());
+    UUID pit =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE definition_key = 'srd-5.1:simple-pit'",
+            UUID.class);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "5,5");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+
+    var opened =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/hazard-triggers", bout.id())
+                        .header("HX-Request", "true")
+                        .param("hazardId", pit.toString())
+                        .param("targetIds", bout.first().toString(), bout.second().toString()))
+                .andExpect(status().isOk())
+                .andReturn());
+    var feather = decideCombatReaction(bout, opened, bout.first(), null);
+    assertThat(feather.path("reaction").path("prompt").path("point").asString())
+        .isEqualTo("ON_FALL");
+    var first = decideCombatReaction(bout, feather, bout.first(), "srd-5.1:feather-fall/1");
+    assertThat(first.path("reaction").path("prompt").path("followUp").asBoolean()).isTrue();
+    var second = followUpCombatReaction(bout, first, bout.first(), bout.first().toString());
+    var landing = followUpCombatReaction(bout, second, bout.first(), bout.second().toString());
+    var resolved = decideCombatReaction(bout, landing, bout.second(), null);
+    assertThat(resolved.path("hazard").path("fired").asBoolean()).isTrue();
+    assertThat(spentSpellSlots(bout.left(), 1)).isOne();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+        SELECT (payload->>'damageDice')::int FROM combat_event
+        WHERE encounter_id = ? AND type = 'FallResolved' ORDER BY seq
+        """,
+                Integer.class,
+                bout.id()))
+        .containsExactly(0, 0);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM fall_event WHERE encounter_id = ? AND state = 'LANDED'",
+                Long.class,
+                bout.id()))
+        .isEqualTo(2L);
+  }
+
+  private tools.jackson.databind.JsonNode beginMappedFall(
+      CombatFixture bout, int feet, Integer overrideDice) throws Exception {
+    var form =
+        combatAction(bout.url() + "/falls", bout.id())
+            .header("HX-Request", "true")
+            .param("targetId", bout.first().toString())
+            .param("distanceFeet", Integer.toString(feet));
+    if (overrideDice != null) form.param("overrideDice", overrideDice.toString());
+    return result(mockMvc.perform(form).andExpect(status().isOk()).andReturn());
+  }
+
+  @Test
+  void mappedHazardSquaresArePrivateAndDoNotFireInMilestoneA() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    String route = scene + "/hazards";
+    var placed =
+        action(route, "combat-dm", bout.campaign(), bout.dm())
+            .param("hazardKey", "srd-5.1:simple-pit")
+            .param("mapId", map.toString())
+            .param("triggerCells[column]", "1", "2")
+            .param("triggerCells[row]", "0", "0");
+    mockMvc.perform(placed).andExpect(status().isSeeOther());
+    mockMvc.perform(placed).andExpect(status().isSeeOther());
+    UUID hazard =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT jsonb_array_length(trigger_cells) FROM hazard_instance WHERE id = ?",
+                Integer.class,
+                hazard))
+        .isEqualTo(2);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT trigger_cells = area_cells FROM hazard_instance WHERE id = ?",
+                Boolean.class,
+                hazard))
+        .isTrue();
+    mockMvc
+        .perform(get(scene).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("data-hazard-map")));
+    mockMvc
+        .perform(get("/campaigns/" + bout.campaign()).with(user("combat-one")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString(hazard.toString()))))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("data-hazard-map"))));
+    UUID player =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM app_user WHERE username = 'combat-one'", UUID.class);
+    assertThat(play.workspace(bout.campaign(), player).hazards()).isEmpty();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM campaign_event WHERE campaign_id = ? AND type = 'HazardPlaced'
+          AND audience <> 'DM'
+        """,
+                Long.class,
+                bout.campaign()))
+        .isZero();
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "5,5");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    mockMvc.perform(mappedMove(bout, "3,0")).andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM hazard_trigger_log WHERE hazard_instance_id = ?",
+                Long.class,
+                hazard))
+        .isZero();
+  }
+
+  @Test
+  void hazardPlacementRejectsRepeatedSquaresInEitherList() throws Exception {
+    var bout = combatFixture(false);
+    String route = createSpellScene(bout) + "/hazards";
+    UUID map = blankGrid(bout);
+    for (String field : List.of("triggerCells", "areaCells")) {
+      var request =
+          action(route, "combat-dm", bout.campaign(), bout.dm())
+              .param("hazardKey", "srd-5.1:simple-pit")
+              .param("mapId", map.toString())
+              .param(field + "[column]", "01", "1")
+              .param(field + "[row]", "0", "0");
+      if (field.equals("areaCells")) {
+        request.param("triggerCells[column]", "0").param("triggerCells[row]", "0");
+      }
+      mockMvc
+          .perform(request.accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.errors[0].field").value(field))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
+  }
+
+  @Test
+  void mappedHazardPlacementValidatesTheMapAndTriggerSquares() throws Exception {
+    var bout = combatFixture(false);
+    String route = createSpellScene(bout) + "/hazards";
+    UUID map = blankGrid(bout);
+    for (String field : List.of("originCell", "directionCell")) {
+      mockMvc
+          .perform(
+              action(route, "combat-dm", bout.campaign(), bout.dm())
+                  .param("hazardKey", "srd-5.1:simple-pit")
+                  .param("mapId", map.toString())
+                  .param("triggerCells[column]", "1")
+                  .param("triggerCells[row]", "1")
+                  .param(field + "[column]", "1")
+                  .param(field + "[row]", "1")
+                  .accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value(field))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("triggerCells[column]", "0")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("triggerCells"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("triggerCells"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .param("triggerCells[column]", "30")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("triggerCells"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            action(route, "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", UUID.randomUUID().toString())
+                .param("triggerCells[column]", "0")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("mapId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+  }
+
+  @Test
+  void rollingSphereRollsInitiativeAndContactsOnlyNewOverlaps() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(spherePlacement(bout, scene, map, "0", "0", "5", "0"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "3,1");
+    forceCombatDice(19, 15);
+    submitBout(bout, "/start");
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    var playerPage = get("/campaigns/" + bout.campaign()).with(user("combat-one"));
+    var trapMarker = org.hamcrest.Matchers.containsString("data-trap-map");
+    mockMvc
+        .perform(playerPage)
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.not(trapMarker)));
+    UUID targetCharacter =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    int targetHp = fighterHp(targetCharacter);
+    int initiative =
+        jdbcTemplate.queryForObject(
+            "SELECT initiative FROM combatant WHERE id = ?", Integer.class, bout.second());
+    org.mockito.Mockito.reset(combatDice);
+    forceCombatDice(initiative - 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-triggers", bout.id())
+                .param("hazardId", trap.toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc.perform(playerPage).andExpect(status().isOk()).andExpect(content().string(trapMarker));
+    jdbcTemplate.update(
+        "UPDATE scene SET ambient_light = 'DARK' WHERE campaign_id = ? AND active",
+        bout.campaign());
+    mockMvc
+        .perform(playerPage)
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.not(trapMarker)));
+    jdbcTemplate.update(
+        "UPDATE scene SET ambient_light = 'BRIGHT' WHERE campaign_id = ? AND active",
+        bout.campaign());
+
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Resolve initiative tie")))
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("Trap · Init " + initiative)));
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/initiative-ties", bout.id())
+                .param("order", bout.second().toString(), trap.toString()))
+        .andExpect(status().isSeeOther());
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.first().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(actingCombatant(bout)).isEqualTo(bout.second());
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/end-turn", bout.id())
+                .param("actorId", bout.second().toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    var progress =
+        new tools.jackson.databind.json.JsonMapper()
+            .readTree(
+                jdbcTemplate.queryForObject(
+                    "SELECT trap_progress::text FROM hazard_instance WHERE id = ?",
+                    String.class,
+                    trap));
+    assertThat(progress.path("position").path("column").asInt()).isEqualTo(12);
+    assertThat(progress.path("finished").asBoolean()).isFalse();
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload ->> 'targetId' FROM combat_event WHERE encounter_id = ? AND type = 'TrapContact'",
+                String.class,
+                bout.id()))
+        .containsExactly(bout.second().toString());
+    assertThat(fighterHp(targetCharacter)).isEqualTo(targetHp - 10);
+    assertThat(conditionEffects(targetCharacter)).contains("srd-5.1:prone");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'DiceRolled' AND payload->>'purpose' = 'TrapInitiative'",
+                Long.class,
+                bout.id()))
+        .isEqualTo(1L);
+
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/trap-ends", bout.id()).param("hazardId", trap.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (trap_progress->>'finished')::boolean FROM hazard_instance WHERE id = ?",
+                Boolean.class,
+                trap))
+        .isTrue();
+  }
+
+  @Test
+  void rollingSphereTriggeredInASceneWaitsAndJoinsTheNextMappedEncounter() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(spherePlacement(bout, scene, map, "0", "0", "5", "0"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+
+    forceCombatDice(20, 19, 15);
+    mockMvc
+        .perform(
+            action(scene + "/hazard-triggers", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardId", trap.toString()))
+        .andExpect(status().isSeeOther());
+    assertThat(rollingSpherePosition(trap)).isZero();
+    assertThat(actingCombatant(bout)).isNull();
+
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "0,5");
+    submitBout(bout, "/start");
+    assertThat(rollingSpherePosition(trap)).isEqualTo(12);
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (trap_progress->>'initiative')::int FROM hazard_instance WHERE id = ?",
+                Integer.class,
+                trap))
+        .isEqualTo(28);
+  }
+
+  @Test
+  void rollingSphereStepAutomaticallyTriggersOnceAndResetClearsTheMovingEntry() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(spherePlacement(bout, scene, map, "10", "10", "11", "10"))
+        .andExpect(status().isSeeOther());
+    UUID trap =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "0,5");
+    forceCombatDice(19, 15);
+    submitBout(bout, "/start");
+
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(4);
+    try (var running = restartWithDice(dice, true)) {
+      var moved =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var reply =
+          moved.move(
+              bout.campaign(),
+              bout.id(),
+              bout.dm(),
+              new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+                  commands.newActionId(), combatVersion(bout.id())),
+              new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+                  bout.first(), new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(1, 1)));
+      assertThat(reply.data().path("movement").path("destination").path("column").asInt())
+          .isEqualTo(1);
+    }
+    assertThat(rollingSpherePosition(trap)).isEqualTo(10);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM hazard_trigger_log WHERE hazard_instance_id = ?",
+                Long.class,
+                trap))
+        .isEqualTo(1L);
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/hazard-checks", bout.id())
+                .param("hazardId", trap.toString())
+                .param("operation", "RESET"))
+        .andExpect(status().isSeeOther());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT state FROM hazard_instance WHERE id = ?", String.class, trap))
+        .isEqualTo("DETECTED");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT (trap_progress->>'finished')::boolean FROM hazard_instance WHERE id = ?",
+                Boolean.class,
+                trap))
+        .isTrue();
+  }
+
+  private int rollingSpherePosition(UUID trap) {
+    return jdbcTemplate.queryForObject(
+        "SELECT (trap_progress #>> '{position,column}')::int FROM hazard_instance WHERE id = ?",
+        Integer.class,
+        trap);
+  }
+
+  @Test
+  void rollingSpherePlacementRequiresAMapAndACompleteStraightTrack() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(
+            spherePlacement(bout, scene, null, "0", "0", "5", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("mapId"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            spherePlacement(bout, scene, map, "29", "0", "28", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("originCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(
+            spherePlacement(bout, scene, map, "0", "0", "2", "1")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("directionCell"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+  }
+
+  private MockHttpServletRequestBuilder spherePlacement(
+      CombatFixture bout, String scene, UUID map, String x, String y, String aimX, String aimY) {
+    var form =
+        action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+            .param("hazardKey", "srd-5.1:rolling-sphere")
+            .param("originCell[column]", x)
+            .param("originCell[row]", y)
+            .param("directionCell[column]", aimX)
+            .param("directionCell[row]", aimY)
+            .param("triggerCells[column]", "1")
+            .param("triggerCells[row]", "1");
+    if (map != null) form.param("mapId", map.toString());
+    return form;
+  }
+
+  @Test
+  void mappedStepTriggersItsPitOnceAfterAColdReplayWithAutomationDisabled() throws Exception {
+    var bout = combatFixture(false);
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .param("triggerCells[column]", "1", "2")
+                .param("triggerCells[row]", "0", "0"))
+        .andExpect(status().isSeeOther());
+    UUID hazard =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM hazard_instance WHERE map_id = ?", UUID.class, map);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "5,5");
+    forceCombatDice(19, 12, 4);
+    submitBout(bout, "/start");
+
+    var envelope =
+        new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+            commands.newActionId(), combatVersion(bout.id()));
+    var request =
+        new com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.Move(
+            bout.first(), new com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell(3, 0));
+    int hpBefore = fighterHp(bout.left());
+    UUID window;
+    try (var running = restartWithDice(new EncounterDice(), true)) {
+      var movement =
+          running.getBean(com.github.sbadolankaur.rpg.encounter.application.MappedEncounters.class);
+      var pending = movement.move(bout.campaign(), bout.id(), bout.dm(), envelope, request);
+      assertThat(pending.data().path("reaction").path("prompt").path("point").asString())
+          .isEqualTo("ON_FALL");
+      window = UUID.fromString(pending.data().path("reactionWindowId").asString());
+      assertThat(tokenPosition(bout.first())).containsExactly(0, 0);
+    }
+    mockMvc
+        .perform(
+            action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                .param("hazardKey", "srd-5.1:simple-pit")
+                .param("mapId", map.toString())
+                .param("triggerCells[column]", "1")
+                .param("triggerCells[row]", "0")
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
+    mockMvc
+        .perform(
+            action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm())
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
+    UUID session = play.workspace(bout.campaign(), bout.dm()).session().id();
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/sessions/" + session + "/end",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .accept("application/problem+json"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("REACTION_PENDING"));
+    // The feature decision is part of the recorded action, even if a restarted server defaults off.
+    var answer =
+        new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+            commands.newActionId(), combatVersion(bout.id()));
+    var pass = new ReactionAnswer(AnswerKind.ANSWER, bout.first(), null, null);
+    var landed = combatCommands.answer(bout.campaign(), window, bout.dm(), answer, pass);
+    assertThat(landed.data().path("outcome").asString()).isEqualTo("interrupted");
+    assertThat(landed.data().path("movement").path("costScaled").asInt()).isEqualTo(100);
+    assertThat(tokenPosition(bout.first())).containsExactly(1, 0);
+    assertThat(fighterHp(bout.left())).isEqualTo(hpBefore - 4);
+    assertThat(combatCommands.answer(bout.campaign(), window, bout.dm(), answer, pass).data())
+        .isEqualTo(landed.data());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM hazard_trigger_log WHERE hazard_instance_id = ?",
+                Long.class,
+                hazard))
+        .isOne();
+  }
+
+  @Test
+  void turnStartHazardsPauseEncounterStartAndTurnAdvanceAndReplayOnce() throws Exception {
+    var bout = combatFixture(false);
+    pinScenarioPack(bout, BundledPacksFixture.turnStartHazard());
+    String scene = createSpellScene(bout);
+    mockMvc
+        .perform(action(scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
+    UUID map = blankGrid(bout);
+    for (String cell : List.of("0", "5")) {
+      mockMvc
+          .perform(
+              action(scene + "/hazards", "combat-dm", bout.campaign(), bout.dm())
+                  .param("hazardKey", "srd-5.1:turn-start-pit")
+                  .param("mapId", map.toString())
+                  .param("areaCells[column]", cell)
+                  .param("areaCells[row]", cell))
+          .andExpect(status().isSeeOther());
+    }
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "5,5");
+    jdbcTemplate.update(
+        """
+        INSERT INTO queued_creature
+          (id, campaign_id, monster_key, creature_count, vanishes, control_until, spell_key, created_at)
+        VALUES (?, ?, 'srd-5.1:skeleton', 1, false, 0, 'srd-5.1:animate-dead', now())
+        """,
+        ServerIds.at(Instant.now()),
+        bout.campaign());
+    var initiative = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(initiative.nextInt(20)).thenReturn(18, 11, 4);
+    int leftHp = fighterHp(bout.left());
+    UUID right =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    int rightHp = fighterHp(right);
+    UUID firstWindow;
+    try (var running = restartWithDice(initiative, true)) {
+      var pending =
+          running
+              .getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class)
+              .start(
+                  bout.campaign(),
+                  bout.id(),
+                  bout.dm(),
+                  testEncounterEnvelope(bout),
+                  java.util.Set.of());
+      assertThat(pending.data().path("reaction").path("prompt").path("point").asString())
+          .isEqualTo("ON_FALL");
+      firstWindow = UUID.fromString(pending.data().path("reactionWindowId").asString());
+      assertThat(actingCombatant(bout)).isNull();
+    }
+    forceCombatDice(4, 3);
+    var firstEnvelope = testEncounterEnvelope(bout);
+    var firstPass = new ReactionAnswer(AnswerKind.ANSWER, bout.first(), null, null);
+    var first =
+        combatCommands.answer(bout.campaign(), firstWindow, bout.dm(), firstEnvelope, firstPass);
+    assertThat(
+            combatCommands
+                .answer(bout.campaign(), firstWindow, bout.dm(), firstEnvelope, firstPass)
+                .data())
+        .isEqualTo(first.data());
+    assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    assertThat(fighterHp(bout.left())).isEqualTo(leftHp - 4);
+    assertThat(fighterHp(right)).isEqualTo(rightHp);
+    UUID summoned =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM combatant WHERE encounter_id = ? AND created", UUID.class, bout.id());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT payload->>'combatantId' FROM combat_event WHERE encounter_id = ? AND type = 'DiceRolled' AND payload->>'purpose' = 'Initiative'",
+                String.class,
+                bout.id()))
+        .containsExactlyInAnyOrder(
+            bout.first().toString(), bout.second().toString(), summoned.toString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM queued_creature WHERE campaign_id = ?",
+                Long.class,
+                bout.campaign()))
+        .isZero();
+
+    UUID nextWindow;
+    try (var running = restartWithDice(new EncounterDice(), true)) {
+      var pending =
+          running
+              .getBean(com.github.sbadolankaur.rpg.encounter.application.Encounters.class)
+              .endTurn(
+                  bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), bout.first());
+      assertThat(pending.data().path("reaction").path("prompt").path("point").asString())
+          .isEqualTo("ON_FALL");
+      nextWindow = UUID.fromString(pending.data().path("reactionWindowId").asString());
+      assertThat(actingCombatant(bout)).isEqualTo(bout.first());
+    }
+    combatCommands.answer(
+        bout.campaign(),
+        nextWindow,
+        bout.dm(),
+        testEncounterEnvelope(bout),
+        new ReactionAnswer(AnswerKind.ANSWER, bout.second(), null, null));
+    assertThat(actingCombatant(bout)).isEqualTo(bout.second());
+    assertThat(fighterHp(right)).isEqualTo(rightHp - 3);
+    assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM hazard_trigger_log", Long.class))
+        .isEqualTo(2L);
+  }
+
+  private com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope
+      testEncounterEnvelope(CombatFixture bout) {
+    return new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
+        commands.newActionId(), combatVersion(bout.id()));
+  }
+
+  private UUID actingCombatant(CombatFixture bout) {
+    return jdbcTemplate.queryForObject(
+        "SELECT acting_id FROM encounter WHERE id = ?", UUID.class, bout.id());
+  }
+
+  private UUID blankGrid(CombatFixture bout) throws Exception {
+    var created =
+        result(
+            mockMvc
+                .perform(
+                    action(
+                            "/campaigns/" + bout.campaign() + "/maps/blank-grids",
+                            "combat-dm",
+                            bout.campaign(),
+                            bout.dm())
+                        .param("encounterId", bout.id().toString())
+                        .param("name", "Test grid")
+                        .param("columns", "30")
+                        .param("rows", "20"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("fragments/battle-map :: map"))
+                .andReturn());
+    assertThat(created.path("state").asString()).isEqualTo("ready");
+    return UUID.fromString(created.path("mapId").asString());
+  }
+
+  private void assignBattleMap(CombatFixture bout, UUID map) throws Exception {
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/map-assignments", bout.id()).param("mapId", map.toString()))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+  }
+
+  private void placeBattleToken(CombatFixture bout, UUID combatant, String square)
+      throws Exception {
+    mockMvc
+        .perform(
+            combatAction(bout.url() + "/placement/tokens", bout.id())
+                .param("combatantId", combatant.toString())
+                .param("cell", square))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"));
+  }
+
+  private MockHttpServletRequestBuilder mappedMove(CombatFixture bout, String destination) {
+    return combatAction(bout.url() + "/moves", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", bout.first().toString())
+        .param("destination", destination);
+  }
+
+  private List<Integer> tokenPosition(UUID combatant) {
+    return jdbcTemplate.queryForObject(
+        "SELECT cell_column, cell_row FROM combatant WHERE id = ?",
+        (row, index) -> List.of(row.getInt(1), row.getInt(2)),
+        combatant);
   }
 
   private void submitBout(CombatFixture bout, String route) throws Exception {
@@ -11549,14 +14692,14 @@ class ApplicationFlowIT {
       throws Exception {
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
+                "SELECT count(*) FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.1'",
                 Integer.class))
         .isEqualTo(1);
     assertThat(
             jdbcTemplate.queryForList(
                 """
                 SELECT d.key FROM content_definition d JOIN content_pack p ON p.id = d.pack_id
-                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.11.0'
+                WHERE d.kind = 'class' AND p.pack_key = 'srd-5.1' AND p.version = '0.14.1'
                 """,
                 String.class))
         .containsExactlyInAnyOrder(
@@ -11572,18 +14715,18 @@ class ApplicationFlowIT {
             "srd-5.1:wizard");
     assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
+                "SELECT version FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.1'",
                 String.class))
-        .isEqualTo("0.11.0");
+        .isEqualTo("0.14.1");
     String manifest =
         jdbcTemplate.queryForObject(
-            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.11.0'",
+            "SELECT manifest::text FROM content_pack WHERE pack_key = 'srd-5.1' AND version = '0.14.1'",
             String.class);
     String notice = contentPacks.notice();
     var changed =
         new ContentPack(
             "srd-5.1",
-            "0.11.0",
+            "0.14.1",
             "sha256:" + "1".repeat(64),
             "srd-5.1",
             "CC-BY-4.0",

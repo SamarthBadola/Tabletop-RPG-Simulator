@@ -14,6 +14,10 @@
 <label th:fragment="haste-action" th:if="${hasteActionAvailable}">
     <input type="checkbox" name="hasteAction" value="true">Use the Haste action
 </label>
+<label th:fragment="fear-ruling" th:if="${acting != null and acting.conditions.contains('srd-5.1:frightened')}">
+    <input type="checkbox" name="fearSourceVisible" value="true">
+    <span th:text="${fight.table.mapId == null ? 'Source of fear is in line of sight' : 'Unplaced source of fear is in line of sight'}"></span>
+</label>
 <th:block th:fragment="turn-command" th:if="${acting != null}">
     <th:block th:replace="~{fragments/encounter :: command}"></th:block>
     <input type="hidden" name="actorId" th:value="${acting.id}">
@@ -22,5 +26,28 @@
     <option th:each="creature : ${fight.combatants}" th:unless="${creature.id == acting.id}"
         th:value="${creature.id}" th:text="${creature.name}"></option>
 </select></label>
+<th:block th:fragment="special-order-entries(index)">
+    <th:block th:replace="~{fragments/encounter :: trap-order-entries(${index},true)}"></th:block>
+    <th:block th:if="${index == fight.lairOrderIndex()}">
+        <li th:replace="~{fragments/encounter :: lair-order-entry}"></li>
+    </th:block>
+    <th:block th:replace="~{fragments/encounter :: trap-order-entries(${index},false)}"></th:block>
+</th:block>
+<th:block th:fragment="trap-order-entries(index,beforeLair)"
+          th:if="${mapTraps != null and fight.table.phase.name() == 'ACTIVE'}">
+    <li th:each="trap : ${mapTraps}"
+        th:if="${trap.orderIndex == index and beforeLair == (trap.initiative >= 20)}"
+        class="initiative__item">
+        <span class="list__title" th:text="${trap.name}">Trap</span>
+        <span class="list__meta num" th:text="|Trap · Init ${trap.initiative}|"></span>
+        <details><summary>Trap rules</summary><p th:text="${trap.text}"></p></details>
+        <form class="cmd" th:if="${reaction == null}"
+              th:action="@{${commandPath + '/trap-ends'}}" method="post">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <input type="hidden" name="hazardId" th:value="${trap.hazardId}">
+            <button class="btn btn--tonal btn--sm" type="submit">End trap</button>
+        </form>
+    </li>
+</th:block>
 </body>
 </html>

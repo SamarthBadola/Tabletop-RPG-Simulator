@@ -47,6 +47,28 @@ final class PackValidation {
         });
   }
 
+  static void itemLight(PackLayout.Draft draft, List<ContentFinding> findings) {
+    if (draft.kind() != ContentKind.ITEM || !draft.body().has("emits")) return;
+    var light = draft.body().path("emits");
+    int dim = light.path("dim_ft").asInt();
+    if (light.path("bright_ft").asInt() > dim || light.path("hoodedDimFeet").asInt() > dim)
+      add(
+          findings,
+          draft,
+          "/emits",
+          "CS-ENV-001",
+          "The dim radius must cover the bright and hooded radii");
+    if (!light.has("burnSeconds")
+        && (!draft.body().path("activation").has("igniteDamage")
+            || !"sphere".equals(light.path("shape").asString())))
+      add(
+          findings,
+          draft,
+          "/emits",
+          "CS-ENV-001",
+          "An emitter needs a fuel duration or a spherical weapon ignition");
+  }
+
   static void lairOptions(PackLayout.Draft draft, List<ContentFinding> findings) {
     if (draft.kind() != ContentKind.MONSTER) return;
     PackLayout.walk(

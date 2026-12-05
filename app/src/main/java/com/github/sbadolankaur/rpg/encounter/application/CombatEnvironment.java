@@ -87,7 +87,8 @@ final class CombatEnvironment {
     int feet =
         FallRules.roundedDistance(
             DISTANCE, new FallRequest(request.targetId(), request.distanceFeet()));
-    land(context, request.targetId(), request.distanceFeet(), feet, request.overrideDice(), cause);
+    EncounterFalls.begin(
+        context, request.targetId(), request.distanceFeet(), feet, request.overrideDice(), cause);
   }
 
   static void land(
@@ -97,9 +98,21 @@ final class CombatEnvironment {
       int feet,
       Integer overrideDice,
       String cause) {
+    land(context, targetId, enteredFeet, feet, overrideDice, cause, false, null);
+  }
+
+  static void land(
+      Context context,
+      UUID targetId,
+      int enteredFeet,
+      int feet,
+      Integer overrideDice,
+      String cause,
+      boolean protectedFromDamage,
+      UUID fallId) {
     var target = context.creature(targetId);
     boolean immune = CombatActions.defense(target, "immunity", "bludgeoning", true);
-    var landing = FallRules.landing(feet, overrideDice, false, immune);
+    var landing = FallRules.landing(feet, overrideDice, protectedFromDamage, immune);
     int damage = 0;
     if (landing.damage() != null) {
       damage =
@@ -121,6 +134,11 @@ final class CombatEnvironment {
     details.put("cause", cause);
     details.put("distanceFeet", enteredFeet);
     details.put("roundedFeet", feet);
+    if (fallId != null) {
+      details.put("fallId", fallId);
+      details.put("state", "LANDED");
+      details.put("remainingFeet", 0);
+    }
     if (overrideDice != null) details.put("overrideDice", overrideDice);
     details.put("damageDice", landing.avoidsDamage() ? 0 : landing.dice());
     details.put("rolledDamage", damage);

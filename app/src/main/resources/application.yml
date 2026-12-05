@@ -26,11 +26,21 @@ spring:
     template-resolver-order: 1
 
 app:
+  mapped-hazards:
+    # Version 1.5 enables automatic triggers for placed hazards.
+    enabled: ${APP_MAPPED_HAZARDS_ENABLED:false}
+  mapped-lighting:
+    # Version 1.5 offers automatic sight on maps.
+    enabled: ${APP_MAPPED_LIGHTING_ENABLED:false}
   instance-key: ${APP_INSTANCE_KEY}
   asset-dir: ${APP_ASSET_DIR:/data/assets}
 
 server:
   shutdown: graceful
+  tomcat:
+    # Two complete 200-by-200 cell lists, each with a column and a row per square.
+    max-parameter-count: 160032
+    max-http-form-post-size: 5MB
   servlet:
     session:
       timeout: 30m

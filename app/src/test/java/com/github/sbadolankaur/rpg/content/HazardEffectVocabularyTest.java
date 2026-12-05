@@ -44,6 +44,47 @@ class HazardEffectVocabularyTest {
   }
 
   @Test
+  void movingHazardsUseARestrictedContactAction() throws Exception {
+    String move =
+        """
+        {"initiative":-2,"speedFt":60,"sizeFt":10,
+         "contact":{"save":{"ability":"dex","dc":"15","onSuccess":"none"},
+                    "effects":[{"type":"damage","amount":"10d10","damageType":"bludgeoning"}]}}
+        """;
+    assertThatCode(() -> loader.load(withMove(move), true, List.of())).doesNotThrowAnyException();
+    for (String invalid :
+        List.of(
+            move.replace("-2", "-2.5"),
+            move.replace("60", "61"),
+            move.replace("sizeFt\":10", "sizeFt\":0"),
+            move.replace("\"initiative\":-2,", ""),
+            move.replace("\"contact\":{", "\"contact\":{\"attack\":{},"),
+            move.replace("\"contact\":{", "\"contact\":{\"cost\":1,"),
+            move.replace("\"contact\":{", "\"contact\":{\"limit\":1,"),
+            move.replace("\"contact\":{", "\"contact\":{\"recharge\":{},"),
+            move.replace("\"contact\":{", "\"contact\":{\"attacks\":[],"),
+            move.replace("\"contact\":{", "\"contact\":{\"replacements\":[],"),
+            move.replace("\"contact\":{", "\"contact\":{\"name\":\"Contact\","),
+            "{\"initiative\":8,\"speedFt\":60,\"sizeFt\":10,\"contact\":{}}")) {
+      assertThatThrownBy(() -> loader.load(withMove(invalid), true, List.of()))
+          .isInstanceOf(ContentInvalid.class);
+    }
+  }
+
+  private static Map<String, byte[]> withMove(String move) throws Exception {
+    var files = withEffect("{\"type\":\"start_fall\",\"distanceFeet\":10}");
+    var hazard =
+        (tools.jackson.databind.node.ObjectNode)
+            PackJson.parse(new String(files.get(HAZARD), StandardCharsets.UTF_8));
+    hazard.set("effects", PackJson.parse("[]"));
+    hazard.set("move", PackJson.parse("{\"fixture\":1}"));
+    files.put(
+        HAZARD,
+        hazard.toString().replace("{\"fixture\":1}", move).getBytes(StandardCharsets.UTF_8));
+    return files;
+  }
+
+  @Test
   void theRegistryExportsBothEffectTypesWithTheirParameters() {
     var export = ContentVocabulary.export();
     assertThat(export).contains("\"effect-save\"");

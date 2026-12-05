@@ -166,6 +166,12 @@ public class PlayStore {
     return true;
   }
 
+  public void bumpActiveLightVersion(UUID campaign) {
+    jdbc.sql("UPDATE scene SET light_version = light_version + 1 WHERE campaign_id = ? AND active")
+        .param(campaign)
+        .update();
+  }
+
   public void clearScene(UUID campaign) {
     jdbc.sql("UPDATE scene SET active = FALSE WHERE campaign_id = ? AND active")
         .param(campaign)

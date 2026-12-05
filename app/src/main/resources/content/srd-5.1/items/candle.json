@@ -5,6 +5,13 @@
   "cost": 1,
   "weight": 0,
   "tier": 0,
+  "emits": {
+    "bright_ft": 5,
+    "dim_ft": 10,
+    "shape": "sphere",
+    "sunlight": false,
+    "burnSeconds": 3600
+  },
   "category": "gear",
   "text": "Candle 1 cp —"
 }

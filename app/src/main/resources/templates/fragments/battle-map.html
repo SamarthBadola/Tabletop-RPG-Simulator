@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section id="map" class="card battle-map" th:fragment="map"
+         th:with="setup=${fight != null and fight.table.phase.name() == 'SETUP'},
+                  assigned=${fight != null and selectedMap != null and fight.table.mapId == selectedMap.grid.id}"
+         th:attr="data-setup-version=${setup ? fight.table.version : null},data-map-action=${setup ? actionId : null}">
+    <h2>Battle map</h2>
+    <div th:if="${setup}" class="battle-map__controls">
+        <form class="field-group" method="post" th:action="@{${mapsPath + '/blank-grids'}(encounterId=${fight.table.id})}"
+              th:attr="hx-post=@{${mapsPath + '/blank-grids'}(encounterId=${fight.table.id})}" hx-target="#map" hx-swap="outerHTML">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+            <label>Map name <input name="name" required maxlength="80"></label>
+            <label>Columns <input type="number" name="columns" min="1" max="200" value="30" required></label>
+            <label>Rows <input type="number" name="rows" min="1" max="200" value="20" required></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Create blank map</button>
+        </form>
+        <form class="field-group" method="post" th:action="@{${commandPath + '/map-assignments'}}"
+              th:attr="hx-post=@{${commandPath + '/map-assignments'}}" hx-target="#map" hx-swap="outerHTML">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+            <label>Encounter map <select name="mapId">
+                <option value="">No map</option>
+                <option th:each="grid : ${battleMaps}" th:value="${grid.id}" th:text="${grid.name}"
+                        th:selected="${selectedMap != null and selectedMap.grid.id == grid.id}"></option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Assign map</button>
+        </form>
+    </div>
+    <div th:if="${selectedMap != null}" th:with="grid=${selectedMap.grid}"
+         th:attr="data-map-id=${grid.id}">
+        <h3 th:text="|${grid.name} · ${grid.columns} × ${grid.rows}|">Map dimensions</h3>
+        <div class="battle-map__board" data-battle-map
+             th:attr="data-columns=${grid.columns},data-rows=${grid.rows},data-size=${grid.squareSizePx},data-reach=${mapReach == null ? '' : #strings.listJoin(mapReach.stop, ',')}">
+            <canvas class="battle-map__canvas" aria-label="Battle grid. Use the coordinate fields below to select a square."></canvas>
+            <span hidden th:each="mark : ${selectedMap.markings}"
+                  th:attr="data-fog=${mark.fog},data-terrain=${mark.terrain},data-structure=${mark.structure},data-hidden=${mark.hidden},data-column=${mark.cell.column},data-row=${mark.cell.row}"></span>
+            <th:block th:if="${result != null}">
+                <span hidden data-spell-area th:each="cell : ${result.path('areaCells')}"
+                      th:attr="data-column=${cell.path('column').asInt()},data-row=${cell.path('row').asInt()}"></span>
+            </th:block>
+            <span hidden th:each="token, index : ${mapTokens}"
+                  th:attr="data-token=${index.count},data-column=${token.position.column},data-row=${token.position.row},data-span=${token.span}"></span>
+            <span hidden th:each="trap : ${mapTraps}" data-token="T"
+                  th:attr="data-column=${trap.position.column},data-row=${trap.position.row},data-span=${trap.span}"></span>
+        </div>
+        <p class="t-body-small muted">Coordinates start at 0. Enter the column first, then the row.</p>
+        <ul class="battle-map__tokens" th:if="${mapTraps != null and !mapTraps.isEmpty()}">
+            <li th:each="trap : ${mapTraps}" th:text="|${trap.name} (${trap.position.column}, ${trap.position.row})|"></li>
+        </ul>
+        <ul class="battle-map__tokens" th:if="${selectedMap.markings.?[structure != null].size() > 0}">
+            <li th:each="mark : ${selectedMap.markings.?[structure != null]}"
+                th:text="|${#strings.capitalize(#strings.toLowerCase(#strings.replace(mark.structure.name(), '_', ' ')))} (${mark.cell.column}, ${mark.cell.row})${mark.hidden ? ' · Secret' : ''}|">Structure</li>
+        </ul>
+        <ul class="battle-map__tokens" th:if="${selectedMap.markings.?[fog.name() != 'NONE'].size() > 0}">
+            <li th:each="mark : ${selectedMap.markings.?[fog.name() != 'NONE']}"
+                th:text="|${#strings.capitalize(#strings.toLowerCase(mark.fog.name()))} fog (${mark.cell.column}, ${mark.cell.row})|"></li>
+        </ul>
+        <ol class="battle-map__tokens" th:if="${mapTokens != null and !mapTokens.isEmpty()}">
+            <li th:each="token : ${mapTokens}">
+                <span th:text="|${token.name} (${token.position.column}, ${token.position.row})|">Token</span>
+                <form th:if="${setup and assigned}" method="post"
+                      th:action="@{${commandPath + '/placement/tokens/' + token.combatantId + '/removals'}}"
+                      th:attr="hx-post=@{${commandPath + '/placement/tokens/' + token.combatantId + '/removals'}}"
+                      hx-target="#map" hx-swap="outerHTML">
+                    <input type="hidden" name="actionId" th:value="${actionId}">
+                    <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+                    <button type="submit" class="btn btn--tonal btn--sm"
+                            th:text="|Remove ${token.name}|">Remove token</button>
+                </form>
+            </li>
+        </ol>
+        <div th:if="${setup}" class="battle-map__controls">
+            <form class="field-group" method="post" th:action="@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}"
+                  th:attr="hx-post=@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}" hx-target="#map" hx-swap="outerHTML">
+                <input type="hidden" name="actionId" th:value="${actionId}">
+                <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+                <label>Wall <input name="obstacle" placeholder="column,row"></label>
+                <label>Difficult terrain <input name="difficult" placeholder="column,row"></label>
+                <label>Clear square <input name="erase" placeholder="column,row"></label>
+                <button class="btn btn--tonal btn--sm" type="submit">Save terrain</button>
+            </form>
+            <form th:if="${assigned and !fight.combatants.isEmpty()}" class="field-group" method="post"
+                  th:action="@{${commandPath + '/placement/tokens'}}"
+                  th:attr="hx-post=@{${commandPath + '/placement/tokens'}}" hx-target="#map" hx-swap="outerHTML">
+                <input type="hidden" name="actionId" th:value="${actionId}">
+                <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+                <label>Creature <select name="combatantId" required>
+                    <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+                </select></label>
+                <label>Square <input name="cell" placeholder="column,row" required data-map-input></label>
+                <button class="btn btn--tonal btn--sm" type="submit">Place token</button>
+            </form>
+        </div>
+        <form th:if="${assigned and reaction == null and (setup or fight.table.phase.name() == 'ACTIVE')}"
+              class="field-group" method="post" th:action="@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}"
+              th:attr="hx-post=@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}" hx-target="#map" hx-swap="outerHTML">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+            <label>Structure square <input name="structureCell" placeholder="column,row" required></label>
+            <label>Structure <select name="structure">
+                <option value="DOOR_CLOSED">Closed door</option>
+                <option value="DOOR_OPEN">Open door</option>
+                <option value="PORTCULLIS">Portcullis</option>
+                <option value="ARROW_SLIT">Arrow slit</option>
+                <option value="LOW_WALL">Low wall</option>
+            </select></label>
+            <label>Door visibility <select name="hidden">
+                <option value="">Keep visibility</option>
+                <option value="true">Secret</option>
+                <option value="false">Revealed</option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Save structure</button>
+        </form>
+        <form th:if="${assigned and automaticSight and reaction == null and (setup or fight.table.phase.name() == 'ACTIVE')}"
+              class="field-group" method="post" th:action="@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}"
+              th:attr="hx-post=@{${mapsPath + '/' + grid.id + '/squares'}(encounterId=${fight.table.id})}" hx-target="#map" hx-swap="outerHTML">
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
+            <label>Fog square <input name="fogCell" placeholder="column,row" required></label>
+            <label>Fog <select name="fog">
+                <option value="THIN">Thin fog</option>
+                <option value="DENSE">Dense fog</option>
+                <option value="NONE">Clear fog</option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Save fog</button>
+        </form>
+        <div th:if="${assigned and acting != null and reaction == null and fight.table.phase.name() == 'ACTIVE'}"
+             class="battle-map__controls">
+            <button class="btn btn--tonal btn--sm" type="button"
+                    th:attr="hx-get=@{${commandPath + '/reach'}(combatant=${acting.id})}"
+                    hx-target="#map" hx-swap="outerHTML">Show reachable squares</button>
+            <form class="field-group" method="post" th:action="@{${commandPath + '/moves'}}"
+                  th:attr="hx-post=@{${commandPath + '/moves'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <input type="hidden" name="actionId" th:value="${actionId}">
+                <input type="hidden" name="expectedVersion" th:value="${fight.table.version}">
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <label>Destination <input name="destination" placeholder="column,row" required data-map-input></label>
+                <div class="btn-row">
+                    <button class="btn btn--tonal btn--sm" type="button"
+                            th:attr="hx-post=@{${commandPath + '/moves/previews'}}"
+                            hx-include="closest form" hx-target="#move-preview" hx-swap="outerHTML">Preview move</button>
+                    <button class="btn btn--sm" type="submit">Move</button>
+                </div>
+            </form>
+            <form th:if="${equipmentOptions != null and !equipmentOptions.isEmpty()}"
+                  class="field-group" method="post" th:action="@{${commandPath + '/object-uses'}}"
+                  th:attr="hx-post=@{${commandPath + '/object-uses'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <input type="hidden" name="groundAction" value="DROP">
+                <label>Carried item <select name="itemId">
+                    <option th:each="item : ${equipmentOptions}" th:value="${item.id}" th:text="${item.label}"></option>
+                </select></label>
+                <label><input type="checkbox" name="usesAction"> Use an action</label>
+                <button class="btn btn--tonal btn--sm" type="submit">Drop item</button>
+            </form>
+            <form th:if="${mapGroundItems != null and !mapGroundItems.isEmpty()}"
+                  class="field-group" method="post" th:action="@{${commandPath + '/object-uses'}}"
+                  th:attr="hx-post=@{${commandPath + '/object-uses'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <input type="hidden" name="groundAction" value="PICK_UP">
+                <label>Grounded item <select name="itemId">
+                    <option th:each="item : ${mapGroundItems}" th:value="${item.itemId}"
+                            th:text="|${item.name} (${item.position.column}, ${item.position.row})|"></option>
+                </select></label>
+                <label><input type="checkbox" name="usesAction"> Use an action</label>
+                <button class="btn btn--tonal btn--sm" type="submit">Pick up item</button>
+            </form>
+            <form th:if="${mapItemLighting == true and (!equipmentOptions.?[lightSource].isEmpty() or !mapGroundItems.?[lightSource].isEmpty())}"
+                  class="field-group" method="post" th:action="@{${commandPath + '/object-uses'}}"
+                  th:attr="hx-post=@{${commandPath + '/object-uses'}}" hx-target="#encounter" hx-swap="outerHTML">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${acting.id}">
+                <label>Light source <select name="itemId" required>
+                    <option value="">Choose an item</option>
+                    <optgroup label="Carried" th:unless="${equipmentOptions.?[lightSource].isEmpty()}">
+                        <option th:each="item : ${equipmentOptions.?[lightSource]}" th:value="${item.id}" th:text="${item.label}"></option>
+                    </optgroup>
+                    <optgroup label="Grounded" th:unless="${mapGroundItems.?[lightSource].isEmpty()}">
+                        <option th:each="item : ${mapGroundItems.?[lightSource]}" th:value="${item.itemId}"
+                                th:text="|${item.name} (${item.position.column}, ${item.position.row})|"></option>
+                    </optgroup>
+                </select></label>
+                <label>Light action <select name="lightAction">
+                    <option value="LIGHT">Light</option>
+                    <option value="DOUSE">Douse</option>
+                    <option value="AIM">Aim a bullseye lantern</option>
+                    <option value="LOWER_HOOD">Lower the hood</option>
+                    <option value="RAISE_HOOD">Raise the hood</option>
+                </select></label>
+                <label>Facing <select name="lightFacing">
+                    <option value="">Keep facing</option>
+                    <option value="N">North</option>
+                    <option value="NE">Northeast</option>
+                    <option value="E">East</option>
+                    <option value="SE">Southeast</option>
+                    <option value="S">South</option>
+                    <option value="SW">Southwest</option>
+                    <option value="W">West</option>
+                    <option value="NW">Northwest</option>
+                </select></label>
+                <label th:unless="${equipmentOptions.?[lightFuel].isEmpty()}">Fuel <select name="fuelItemId">
+                    <option value="">No new fuel</option>
+                    <option th:each="item : ${equipmentOptions.?[lightFuel]}" th:value="${item.id}" th:text="${item.label}"></option>
+                </select></label>
+                <button class="btn btn--tonal btn--sm" type="submit">Use light source</button>
+            </form>
+            <div id="move-preview" aria-live="polite"></div>
+        </div>
+    </div>
+</section>
+<div id="move-preview" th:fragment="move-preview" aria-live="polite">
+    <p th:text="|${movePreview.costFeet} ft of movement|">Movement cost</p>
+    <p th:unless="${movePreview.withinMovement}">Beyond the creature's remaining movement.</p>
+    <p th:if="${movePreview.difficultTerrain}">Crosses difficult terrain.</p>
+    <p th:unless="${movePreview.opportunityAttackers.isEmpty()}">
+        Opportunity attacks
+        <span th:each="token, status : ${movePreview.opportunityAttackers}"
+              th:text="${token.name + (status.last ? '' : ', ')}"></span>
+    </p>
+    <span hidden th:each="cell : ${movePreview.path}"
+          th:attr="data-path-cell=${true},data-column=${cell.column},data-row=${cell.row}"></span>
+</div>
+<fieldset th:fragment="spell-area">
+    <legend>Area placement</legend>
+    <p class="muted">Use grid intersections. The top-left corner of each square has the same column and row as that square.
+        The map selects the targets of an area spell.</p>
+    <fieldset>
+        <legend>Origin</legend>
+        <label>Column <input type="number" name="targetPoint[column]" min="0"></label>
+        <label>Row <input type="number" name="targetPoint[row]" min="0"></label>
+    </fieldset>
+    <fieldset>
+        <legend>Direction for a cone or line</legend>
+        <label>Column <input type="number" name="directionPoint[column]" min="0"></label>
+        <label>Row <input type="number" name="directionPoint[row]" min="0"></label>
+    </fieldset>
+    <fieldset>
+        <legend>Minimum-column, minimum-row corner for a cube</legend>
+        <label>Column <input type="number" name="cubeCorner[column]" min="0"></label>
+        <label>Row <input type="number" name="cubeCorner[row]" min="0"></label>
+    </fieldset>
+</fieldset>
+</body></html>

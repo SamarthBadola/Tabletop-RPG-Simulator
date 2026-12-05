@@ -58,6 +58,19 @@ public final class BundledPacksFixture {
     return new PackLoader().load(files, true, List.of());
   }
 
+  public static ContentPack turnStartHazard() throws IOException {
+    var files = BundledContent.resources();
+    var manifest = (ObjectNode) PackJson.MAPPER.readTree(files.get("manifest.json"));
+    manifest.put("version", "99.14.0");
+    files.put("manifest.json", PackJson.MAPPER.writeValueAsBytes(manifest));
+    var hazard = (ObjectNode) PackJson.MAPPER.readTree(files.get("hazards/simple-pit.json"));
+    hazard.put("key", "srd-5.1:turn-start-pit");
+    hazard.put("name", "Turn-start pit fixture");
+    hazard.put("trigger", "START_TURN_IN_AREA");
+    files.put("hazards/turn-start-pit.json", PackJson.MAPPER.writeValueAsBytes(hazard));
+    return new PackLoader().load(files, true, List.of());
+  }
+
   public static ContentPack stepFive() throws IOException {
     return new PackLoader()
         .load(

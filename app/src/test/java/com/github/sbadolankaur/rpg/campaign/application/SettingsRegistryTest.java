@@ -23,7 +23,7 @@ class SettingsRegistryTest {
   @Test
   void stepNineReactionSnapshotsKeepRecordedValuesAndGainSpellDefaults() {
     var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
-    var campaignSettings = new CampaignSettings(null, null, null, mapper);
+    var campaignSettings = new CampaignSettings(null, null, null, mapper, false);
     var prior = mapper.createObjectNode();
     for (var definition : SettingsRegistry.all()) {
       prior.set(definition.key(), mapper.valueToTree(definition.defaultValue()));
@@ -84,16 +84,12 @@ class SettingsRegistryTest {
 
   @Test
   void environmentSettingsHaveTheDefaultsAndTiersOfPartH() {
-    assertThat(CampaignSettings.available("lightingMode")).isTrue();
-    assertThat(CampaignSettings.available("coverMethod")).isFalse();
-    assertThat(CampaignSettings.available("flanking")).isFalse();
-    assertThat(CampaignSettings.available("fallDescentPerRound")).isFalse();
 
     var lighting = SettingsRegistry.require("lightingMode");
     assertThat(lighting.defaultValue()).isEqualTo("DM_ONLY");
     assertThat(lighting.tier()).isEqualTo(SettingsRegistry.Tier.STRUCTURAL);
-    assertThat(lighting.options().keySet().size()).isEqualTo(1);
-    assertThatThrownBy(() -> lighting.parse("AUTOMATIC")).isInstanceOf(CampaignException.class);
+    assertThat(lighting.options().keySet()).containsExactly("DM_ONLY", "AUTOMATIC");
+    assertThat(lighting.parse("AUTOMATIC")).isEqualTo("AUTOMATIC");
 
     var cover = SettingsRegistry.require("coverMethod");
     assertThat(cover.defaultValue()).isEqualTo("CORNERS");

@@ -5,6 +5,13 @@
   "cost": 1,
   "weight": 100,
   "tier": 0,
+  "emits": {
+    "bright_ft": 20,
+    "dim_ft": 40,
+    "shape": "sphere",
+    "sunlight": false,
+    "burnSeconds": 3600
+  },
   "category": "gear",
   "text": "Torch 1 cp 1 lb."
 }
