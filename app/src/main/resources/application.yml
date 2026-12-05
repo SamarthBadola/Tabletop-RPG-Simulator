@@ -54,6 +54,11 @@ server:
         same-site: lax
         secure: ${APP_COOKIE_SECURE:false}
 
+logging:
+  structured:
+    format:
+      console: logstash
+
 management:
   endpoints:
     web:

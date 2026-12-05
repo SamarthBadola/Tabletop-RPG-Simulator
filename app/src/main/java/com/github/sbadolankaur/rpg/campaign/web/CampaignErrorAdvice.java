@@ -17,6 +17,7 @@ import org.springframework.web.servlet.ModelAndView;
       "com.github.sbadolankaur.rpg.campaign.web",
       "com.github.sbadolankaur.rpg.character.web",
       "com.github.sbadolankaur.rpg.encounter.web",
+      "com.github.sbadolankaur.rpg.platform.web",
       "com.github.sbadolankaur.rpg.rest.web"
     })
 class CampaignErrorAdvice {
@@ -64,7 +65,8 @@ class CampaignErrorAdvice {
               ENCOUNTER_VERSION_CONFLICT,
               MANUAL_MOVE_NOT_ALLOWED,
               REACTION_PENDING,
-              SETTING_DECISION_REQUIRED ->
+              SETTING_DECISION_REQUIRED,
+              LAST_ADMINISTRATOR ->
               HttpStatus.CONFLICT;
           case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
           case SETTING_INVALID,
@@ -96,6 +98,8 @@ class CampaignErrorAdvice {
     String detail =
         switch (failure.code()) {
           case NOT_FOUND -> "This page could not be found.";
+          case LAST_ADMINISTRATOR ->
+              "This is the only administrator account. Keep it active. The installation needs one administrator.";
           case INVALID_PATH -> "Choose a square the creature can move to.";
           case PLACEMENT_INVALID -> "Choose an unoccupied space that fits the creature.";
           case FORBIDDEN -> "You do not have permission to perform this action.";

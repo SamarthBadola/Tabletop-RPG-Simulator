@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Account')}"></head>
+<body>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Account')}"></header>
+<main id="main" class="page page--narrow page--stack">
+    <section id="account-password" class="card" th:fragment="account-password" aria-labelledby="password-title">
+        <h2 id="password-title">Change password</h2>
+        <p th:if="${mustChange}">Set a new password to continue. Use your temporary password as the current password.</p>
+        <p th:if="${sessionsEnded != null}" role="status" th:text="'Password changed. Other sessions ended: ' + ${sessionsEnded}"></p>
+        <form method="post" th:action="@{/account/password}">
+            <label for="current-password">Current password</label>
+            <input type="password" id="current-password" name="currentPassword" autocomplete="current-password" required>
+            <label for="new-password">New password</label>
+            <input type="password" id="new-password" name="newPassword" autocomplete="new-password" required>
+            <p>Use 10 to 128 characters and avoid common passwords.</p>
+            <button type="submit">Change password</button>
+        </form>
+    </section>
+    <th:block th:unless="${mustChange}">
+        <section id="sessions" class="card" th:fragment="sessions" aria-labelledby="sessions-title">
+            <h2 id="sessions-title">Active sessions</h2>
+            <p th:if="${sessions.empty}">No sessions recorded.</p>
+            <ul th:unless="${sessions.empty}">
+                <li th:each="sessionView : ${sessions}">
+                    <span th:text="${sessionView.current ? 'This session' : 'Other session'}">Session</span>
+                    <span th:if="${sessionView.device != null}" th:text="${sessionView.device}"></span>
+                    <span th:text="'Started ' + ${sessionView.createdAt}"></span>
+                    <span th:text="'Last active ' + ${sessionView.lastActiveAt}"></span>
+                    <form method="post" th:action="@{/account/sessions/{id}/revocations(id=${sessionView.id})}">
+                        <button type="submit">Revoke</button>
+                    </form>
+                </li>
+            </ul>
+        </section>
+        <section id="preferences" class="card" th:fragment="preferences" aria-labelledby="preferences-title">
+            <h2 id="preferences-title">Preferences</h2>
+            <form method="post" th:action="@{/account/preferences}">
+                <label><input name="shortcuts" type="checkbox" value="true" th:checked="${account.shortcuts}"> Single-key shortcuts</label>
+                <label for="theme">Theme</label>
+                <select id="theme" name="theme">
+                    <option value="system" th:selected="${account.theme == 'system'}">System</option>
+                    <option value="light" th:selected="${account.theme == 'light'}">Light</option>
+                    <option value="dark" th:selected="${account.theme == 'dark'}">Dark</option>
+                </select>
+                <button type="submit">Save preferences</button>
+            </form>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>

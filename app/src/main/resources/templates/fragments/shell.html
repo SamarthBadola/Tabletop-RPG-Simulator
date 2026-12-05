@@ -59,7 +59,10 @@
             <p class="account__who" th:if="${viewerName != null}" th:text="'Signed in as ' + ${viewerName}">Signed in as</p>
             <a th:href="@{/campaigns}">My campaigns</a>
             <a th:href="@{/join}">Join with a code</a>
-            <a th:href="@{/help}">Help and rules attribution</a>
+            <a th:href="@{/account}">Account</a>
+            <a th:if="${instanceAdministrator}" th:href="@{/admin/users}">Users</a>
+            <a th:if="${instanceAdministrator}" th:href="@{/admin/status}">This installation</a>
+            <a th:href="@{/about}">Help and rules attribution</a>
             <div class="chips" role="group" aria-label="Theme">
                 <button class="chip" type="button" data-theme-choice="system" aria-pressed="true">System</button>
                 <button class="chip" type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>

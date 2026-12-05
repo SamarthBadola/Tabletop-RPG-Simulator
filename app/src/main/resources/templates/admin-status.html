@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='This installation')}"></head>
+<body>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='This installation')}"></header>
+<main id="main" class="page page--narrow page--stack">
+    <a th:href="@{/admin/users}">Users</a>
+    <section class="card" aria-labelledby="health-title">
+        <h2 id="health-title">Health</h2>
+        <dl>
+            <dt>Simulator version</dt><dd th:text="${appVersion}">Development</dd>
+            <dt>Database</dt><dd th:text="${database}">Available</dd>
+            <dt>Pathfinder</dt><dd th:text="${pathfinder}">Available</dd>
+        </dl>
+    </section>
+    <section class="card" aria-labelledby="storage-title">
+        <h2 id="storage-title">Storage</h2>
+        <dl>
+            <dt>Database used</dt><dd th:text="${databaseBytes == null ? 'Unavailable' : databaseBytes + ' bytes'}"></dd>
+            <dt>Uploaded assets used</dt><dd th:text="${assetBytes == null ? 'Unavailable' : assetBytes + ' bytes'}"></dd>
+            <dt>Space left on the assets volume</dt><dd th:text="${volumeFreeBytes == null ? 'Unavailable' : volumeFreeBytes + ' bytes'}"></dd>
+        </dl>
+    </section>
+    <a th:unless="${details}" th:href="@{/admin/status(details=true)}">Show technical details</a>
+    <section class="card" th:if="${details}" aria-labelledby="details-title">
+        <h2 id="details-title">Technical details</h2>
+        <dl><dt>Java runtime</dt><dd th:text="${javaVersion}"></dd>
+            <dt>Operating system and architecture</dt><dd th:text="${platform}"></dd></dl>
+        <a th:href="@{/admin/status}">Hide technical details</a>
+    </section>
+</main>
+</body>
+</html>

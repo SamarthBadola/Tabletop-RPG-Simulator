@@ -13,7 +13,7 @@ class AttributionController {
     this.packs = packs;
   }
 
-  @GetMapping("/help")
+  @GetMapping({"/about", "/help"})
   String help(Model model) {
     model.addAttribute("attribution", packs.notice());
     return "demo-attribution";

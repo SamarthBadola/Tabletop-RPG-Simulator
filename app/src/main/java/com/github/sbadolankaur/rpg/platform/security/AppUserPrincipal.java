@@ -18,6 +18,9 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
   private final String displayName;
   private final boolean instanceAdmin;
   private final List<GrantedAuthority> authorities;
+  private final boolean inactive;
+  private final boolean mustChangePassword;
+  private final long credentialVersion;
 
   public AppUserPrincipal(AppUser user) {
     id = user.getId();
@@ -25,6 +28,9 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
     passwordHash = user.getPasswordHash();
     displayName = user.getDisplayName();
     instanceAdmin = user.isInstanceAdmin();
+    inactive = !user.isActive();
+    mustChangePassword = user.mustChangePassword();
+    credentialVersion = user.getCredentialVersion();
 
     List<GrantedAuthority> granted = new ArrayList<>();
     granted.add(new SimpleGrantedAuthority("AUTHENTICATED"));
@@ -83,6 +89,14 @@ public final class AppUserPrincipal implements UserDetails, CredentialsContainer
 
   @Override
   public boolean isEnabled() {
-    return true;
+    return !inactive;
+  }
+
+  public boolean mustChangePassword() {
+    return mustChangePassword;
+  }
+
+  public long getCredentialVersion() {
+    return credentialVersion;
   }
 }

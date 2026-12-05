@@ -32,6 +32,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -112,6 +113,25 @@ final class CppPathfinderClient {
     return remote;
   }
 
+  boolean healthy() {
+    if (!remote) {
+      return false;
+    }
+    var check = HttpRequest.newBuilder(origin.resolve("/healthz")).timeout(CALL_TIMEOUT);
+    if (!token.isBlank()) {
+      check.header("Authorization", "Bearer " + token);
+    }
+    try {
+      return http.send(check.GET().build(), HttpResponse.BodyHandlers.discarding()).statusCode()
+          == 200;
+    } catch (java.io.IOException unavailable) {
+      return false;
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+  }
+
   boolean accepts(Query query) {
     return remote && query.supportsSharedContract();
   }
@@ -159,7 +179,8 @@ final class CppPathfinderClient {
 
   private <T> T call(
       String endpoint, ObjectNode body, Function<JsonNode, T> decode, Supplier<T> reference) {
-    String requestId = UUID.randomUUID().toString();
+    String traceId = MDC.get("trace_id");
+    String requestId = traceId == null ? UUID.randomUUID().toString() : traceId;
     try {
       return breaker.executeSupplier(
           () ->
