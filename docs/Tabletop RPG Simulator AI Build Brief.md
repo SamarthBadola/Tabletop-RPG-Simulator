@@ -651,7 +651,7 @@ jobs:
 
 ### 10.2 `.github/workflows/release.yml` (on tags `v*`)
 
-DEC-154 closes ADR-009 as promote. On each push to main, the publish job waits for unit, integration, pathfinder, the shared contract and secrets checks. It uses QEMU and Buildx to build rpg-app and rpg-pathfinder for linux/amd64 and linux/arm64, then pushes both images tagged with the git SHA to GHCR. The main Compose smoke job depends on publication and sets RPG_VERSION to that SHA. The source-build override is for local development and pre-merge checks.
+DEC-154 closes ADR-009 as promote. On each push to main, the publish job waits for unit, integration, pathfinder, the shared contract and secrets checks. It uses QEMU and Buildx to build rpg-app and rpg-pathfinder for linux/amd64 and linux/arm64, then pushes both images tagged with the git SHA to GHCR, even for an app-only commit. The pathfinder compile uses the last pathfinder source SHA as its build identifier so that unchanged C++ layers remain cacheable. The main Compose smoke job depends on publication and sets RPG_VERSION to that SHA. The source-build override is for local development and pre-merge checks.
 
 A v* tag checks that the tagged commit is on main and its main CI run is green. Both SHA-tagged image indexes must exist. The workflow promotes their exact digests with docker buildx imagetools create, verifies the two architectures and digest equality, and attaches docker-compose.yml, .env.example and init-env.sh to the GitHub Release. The release workflow has contents: write and packages: write. Roll back by starting the previous tag.
 

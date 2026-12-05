@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -37,8 +37,14 @@ jobs:
       - name: Test patch whitespace history fallbacks
         run: bash .github/scripts/test-check-patch-whitespace.sh
 
-      - name: Dry-run release promotion and refusal cases
-        run: bash .github/scripts/test-release-promotion.sh
+      - name: Dry-run release promotion, including an app-only main commit
+        run: |
+          set -o pipefail
+          ruby -rjson -ryaml -e '
+            names = %w[ci pathfinder-ci]
+            puts JSON.generate(names.to_h { |name| [name, YAML.safe_load_file(".github/workflows/#{name}.yml")] })
+          ' |
+            bash .github/scripts/test-release-promotion.sh
 
       - name: Verify project context and policy files exist
         shell: bash
@@ -336,15 +342,19 @@ jobs:
         include:
           - image: rpg-app
             context: app
-            build_args: ""
           - image: rpg-pathfinder
             context: pathfinder
-            build_args: PATHFINDER_BUILD=${{ github.sha }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Determine the pathfinder source commit
+        id: pathfinder-source
+        if: matrix.image == 'rpg-pathfinder'
+        run: bash .github/scripts/pathfinder-build-args.sh >> "$GITHUB_OUTPUT"
 
       - name: Set up multi-architecture emulation
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -364,7 +374,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ghcr.io/samarthbadola/${{ matrix.image }}:${{ github.sha }}
-          build-args: ${{ matrix.build_args }}
+          build-args: ${{ steps.pathfinder-source.outputs.build_args }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

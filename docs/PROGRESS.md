@@ -201,7 +201,7 @@ The application can use the C++ service for mapped moves and reach. A pathfinder
 
 The optional Compose profile keeps the C++ service on the internal network. The public /health route reports readiness without installation details and is used by the deployment smoke test. The Java client records call duration, fallback, contract violations and circuit state. The shared corpus runs against the Java reference and the built C++ service in pull requests.
 
-DEC-154 adds main-only GHCR publishing for both architectures, a smoke test against the pushed commit images, and a tag workflow that verifies and promotes their digests. Release guard dry runs cover missing images, off-main commits, red CI, and digest and platform checks.
+DEC-154 publishes both GHCR images for each verified push to main, then smokes the pushed commit images. Publication and its pathfinder verification run independently for each main SHA. The pathfinder compile uses the last commit that changed its source, so app-only pushes reuse the C++ build layers and publish both image tags with the new main SHA. Release dry runs cover the app-only case, missing images, off-main commits, red CI, and digest and platform checks.
 
 Remaining Step 15 work includes the administrator screens, deployment and LAN documentation, a complete Milestone A route audit, and shipping the first versioned release.
 
