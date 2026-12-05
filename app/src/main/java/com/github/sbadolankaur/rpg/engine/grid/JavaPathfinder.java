@@ -16,6 +16,7 @@ public final class JavaPathfinder {
   public static final int MAX_BUDGET = 10_000_000;
   private static final int EXPANSION_CAP = 100_000;
   private static final int DEADLINE_CHECK_INTERVAL = 1024;
+  private static final StepRule UNRESTRICTED_STEPS = (from, to) -> true;
   private static final int[] COLUMNS = {0, 1, 0, -1, 1, 1, -1, -1};
   private static final int[] ROWS = {-1, 0, 1, 0, -1, 1, 1, -1};
   private static final Comparator<Node> ORDER =
@@ -55,7 +56,7 @@ public final class JavaPathfinder {
           budget,
           noStop,
           cornerTerrain,
-          (from, to) -> true);
+          UNRESTRICTED_STEPS);
     }
 
     /** For shared contract requests, the one supplied grid also supplies the wall costs. */
@@ -87,6 +88,18 @@ public final class JavaPathfinder {
           || noStop.stream().anyMatch(cell -> !grid.contains(cell) || grid.multiplier(cell) == 0))
         throw new IllegalArgumentException("Invalid no-stop cells");
       if (metric != DistanceMetric.ALTERNATING) parity = 0;
+    }
+
+    public boolean supportsSharedContract() {
+      if (stepRule != UNRESTRICTED_STEPS) return false;
+      if (allowCorners || grid.equals(cornerTerrain)) return true;
+      for (int row = 0; row < grid.height(); row++) {
+        for (int column = 0; column < grid.width(); column++) {
+          if ((grid.multiplier(column, row) == 0) != (cornerTerrain.multiplier(column, row) == 0))
+            return false;
+        }
+      }
+      return true;
     }
 
     public Query withBudget(int nextBudget) {

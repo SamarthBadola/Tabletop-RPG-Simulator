@@ -35,6 +35,11 @@ app:
   instance-key: ${APP_INSTANCE_KEY}
   asset-dir: ${APP_ASSET_DIR:/data/assets}
 
+pathfinder:
+  mode: ${PATHFINDER_MODE:auto}
+  url: ${PATHFINDER_URL:}
+  token: ${PATHFINDER_TOKEN:}
+
 server:
   shutdown: graceful
   tomcat:

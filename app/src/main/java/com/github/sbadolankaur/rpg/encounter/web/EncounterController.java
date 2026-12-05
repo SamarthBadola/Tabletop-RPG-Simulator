@@ -248,7 +248,7 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     populate(campaign, id, actor, model, Long.MAX_VALUE, 50);
-    model.addAttribute("mapReach", commands.mapReach(campaign, id, actor, combatant));
+    model.addAttribute("mapReach", mapped.reachable(campaign, id, actor, combatant));
     return "fragments/battle-map :: map";
   }
 

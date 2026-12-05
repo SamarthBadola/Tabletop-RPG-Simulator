@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.59)
+# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.60)
 
 Oct 15, 2026 · @Samarth
 
@@ -140,6 +140,7 @@ Decision status: **Decided**, **Proposed** (needs confirmation), **Open**, **Sup
 | DEC-151 | Monster targets and full hazard maps | A monster attack cannot select the acting monster. A mapped monster action cannot select a creature without a token. These refusals are INVALID_TARGET (422). Unknown target IDs are VALIDATION_FAILED with targetIds INCORRECT. Each hazard cell list can contain every square of the map. Coordinates must be within the map and each list must contain distinct cells. | Keep valid maps usable at their declared size and distinguish unknown IDs from ineligible targets. | Decided | Owner |
 | DEC-152 | Hide against named observers | The DM names observers. One Stealth roll is compared with each passive Perception. Clear sight rules out hiding when automatic sight is enabled. Light obscurement then reduces passive Perception by 5. A tie counts as noticed until the DM rules. The command applies the result immediately, and hiding-rulings sets or clears it without rolling. | A hider can be hidden from one creature and visible to another. | Decided | Owner, Ruleset E-178 |
 | DEC-153 | Existing sight fields | The optional requiresSight flag on an encounter ability check marks a sight-dependent check. Blindness causes automatic failure, and Wisdom (Perception) applies the dim-light rule. Saving throws accept and ignore the flag. The spell content field targeting.requiresSight checks the caster's can-see predicate. | Record the existing check and spell contracts. | Decided | Owner, Ruleset E-179 |
+| DEC-154 | Promote tested release images | After unit, integration, pathfinder, contract and secrets checks pass on main, CI builds and pushes the app and pathfinder to GHCR with the git SHA for linux/amd64 and linux/arm64. The main smoke job starts the pushed SHA images. A version tag verifies main ancestry, green CI and both source image indexes, promotes their exact digests and publishes the Compose bundle. | The released images are the images verified on main, with both architectures preserved. | Decided | Owner, ADR-009 |
 
 ## Superseded decisions
 
@@ -294,7 +295,7 @@ Measure each time: cold build, warm code-only rebuild, rebuild after a `pom.xml`
 
 ## Version and revision history
 
-Current version: **1.59**. This is a living document: the version number goes up with every batch of decisions or status changes.
+Current version: **1.60**. This is a living document: the version number goes up with every batch of decisions or status changes.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -369,3 +370,4 @@ Every project document has a version in its title and a revision history at the 
 - Documents that only point at others (the Project Design Guide) do not list companion version numbers, so they need no update when a companion changes.
 - Before handing documents to another AI, check the companion versions listed in the AI Build Brief against the current versions.
 | 1.59 | 2026-12-05 | Record DEC-151 through DEC-153 for mapped hazard and monster targets, per-observer Hide and the existing sight fields. |
+| 1.60 | 2026-12-05 | Record DEC-154, the build-once and promote-by-digest release flow. |
