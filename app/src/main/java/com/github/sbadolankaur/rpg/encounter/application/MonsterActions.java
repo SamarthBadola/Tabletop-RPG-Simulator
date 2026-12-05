@@ -5,6 +5,7 @@ import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.object;
 import static com.github.sbadolankaur.rpg.engine.spell.SpellDefinition.text;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.FieldError;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.AttackOption;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
@@ -106,6 +107,7 @@ public final class MonsterActions {
     var variables = variables(context, source);
     var attack = object(action.get("attack"));
     if (!attack.isEmpty()) {
+      rejectSelfAttack(actor, targets);
       int bonus =
           CombatSpellcasting.formula(context, name, actor, text(attack, "bonus"), variables);
       var health = source.vitals().health();
@@ -401,6 +403,11 @@ public final class MonsterActions {
     context.geometry.validateAllyNearTarget(use.allyNearTarget());
     context.chosenItem = use.itemId();
     var fields = MonsterTraits.definition(context, entry);
+    if (!use.targetIds().stream().allMatch(context.entries::containsKey))
+      throw invalid("targetIds");
+    if (context.geometry == EncounterGeometry.MAPPED
+        && use.targetIds().stream().anyMatch(id -> context.entries.get(id).position() == null))
+      throw new CampaignException(Code.INVALID_TARGET);
     if ("Rampage".equals(use.actionName())) {
       rampage(context, use, fields);
       return;
@@ -414,8 +421,6 @@ public final class MonsterActions {
     if (action == null) throw invalid("actionName");
     if (!MonsterTraits.inForm(action, entry.state().form())) throw refused("actionName");
     MonsterTraits.requireAvailable(entry, action);
-    if (!use.targetIds().stream().allMatch(context.entries::containsKey))
-      throw invalid("targetIds");
     CombatActions.spend(context, bonus ? TurnBudget::bonusAction : TurnBudget::action);
     var labels =
         perform(
@@ -470,14 +475,23 @@ public final class MonsterActions {
       steps.add(action);
       labels.add(text(action, "name"));
     }
+    var plannedTargets = new ArrayList<List<UUID>>(steps.size());
     for (int i = 0; i < steps.size(); i++) {
       var step = steps.get(i);
-      boolean single = !object(step.get("attack")).isEmpty() && object(step.get("save")).isEmpty();
+      boolean attacks = !object(step.get("attack")).isEmpty();
+      boolean single = attacks && object(step.get("save")).isEmpty();
       if (single && targetIds.isEmpty()) throw invalid("targetIds");
       var targets = single ? List.of(targetIds.get(i % targetIds.size())) : targetIds;
-      execute(context, context.creature(actor), step, targets, allyNear);
+      if (attacks) rejectSelfAttack(actor, targets);
+      plannedTargets.add(targets);
     }
+    for (int i = 0; i < steps.size(); i++)
+      execute(context, context.creature(actor), steps.get(i), plannedTargets.get(i), allyNear);
     return labels;
+  }
+
+  private static void rejectSelfAttack(UUID actor, List<UUID> targets) {
+    if (targets.contains(actor)) throw new CampaignException(Code.INVALID_TARGET);
   }
 
   static Map<?, ?> find(Map<String, Object> fields, String list, String name) {

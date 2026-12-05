@@ -9090,6 +9090,36 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void mappedMonsterActionsDistinguishUnknownAndUnchoosableTargetsBeforeTheyRoll()
+      throws Exception {
+    var bout = combatFixture(false);
+    UUID dragon = addLairMonster(bout, "srd-5.1:young-blue-dragon");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, dragon, "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    forceCombatDice(2, 1, 18);
+    submitBout(bout, "/start");
+    long version = combatVersion(bout.id());
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Bite", UUID.randomUUID()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[0].field").value("targetIds"))
+        .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Multiattack", bout.second(), dragon))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("INVALID_TARGET"))
+        .andExpect(jsonPath("$.title").value("That target cannot be chosen."))
+        .andExpect(jsonPath("$.detail").value("Choose another target."));
+    mockMvc
+        .perform(monsterAction(bout, dragon, "Lightning Breath (Recharge 5–6)", bout.first()))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+    assertThat(combatVersion(bout.id())).isEqualTo(version);
+  }
+
+  @Test
   void aDragonRunsMultiattackAsOneActionAndSpendsItsRechargeBreathUntilItRecharges()
       throws Exception {
     var bout = combatFixture(false);
@@ -12215,6 +12245,30 @@ class ApplicationFlowIT {
                 Long.class,
                 hazard))
         .isZero();
+  }
+
+  @Test
+  void hazardPlacementRejectsRepeatedSquaresInEitherList() throws Exception {
+    var bout = combatFixture(false);
+    String route = createSpellScene(bout) + "/hazards";
+    UUID map = blankGrid(bout);
+    for (String field : List.of("triggerCells", "areaCells")) {
+      var request =
+          action(route, "combat-dm", bout.campaign(), bout.dm())
+              .param("hazardKey", "srd-5.1:simple-pit")
+              .param("mapId", map.toString())
+              .param(field + "[column]", "01", "1")
+              .param(field + "[row]", "0", "0");
+      if (field.equals("areaCells")) {
+        request.param("triggerCells[column]", "0").param("triggerCells[row]", "0");
+      }
+      mockMvc
+          .perform(request.accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.errors[0].field").value(field))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
   }
 
   @Test

@@ -133,7 +133,7 @@ class CampaignErrorAdvice {
           case SPELL_BONUS_ACTION_RULE ->
               "This spell cannot be combined with the caster's other spell this turn.";
           case TOTAL_COVER -> "This target is behind total cover.";
-          case INVALID_TARGET -> "Choose an eligible target.";
+          case INVALID_TARGET -> "Choose another target.";
           case REST_NOT_ALLOWED -> "A selected character cannot rest in their current state.";
           case REST_TOO_SHORT -> "Increase the duration to the minimum for this rest.";
           case HIT_DICE_UNAVAILABLE -> "Choose a number of Hit Dice the character has left.";
@@ -142,6 +142,8 @@ class CampaignErrorAdvice {
               "Upload a PNG, JPEG or WebP image that is not animated and is within the size limits.";
         };
     var problem = ProblemDetail.forStatusAndDetail(status, detail);
+    if (failure.code() == CampaignException.Code.INVALID_TARGET)
+      problem.setTitle("That target cannot be chosen.");
     problem.setType(URI.create("urn:trpg:error:" + failure.code().name()));
     problem.setProperty("code", failure.code().name());
     if (!failure.fields().isEmpty()) problem.setProperty("errors", failure.fields());

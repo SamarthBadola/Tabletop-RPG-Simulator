@@ -156,7 +156,7 @@ class SceneRollController {
     var columns = fields.getOrDefault(name + "[column]", List.of());
     var rows = fields.getOrDefault(name + "[row]", List.of());
     if (columns.size() != rows.size()) throw invalid(name, "INCORRECT");
-    if (columns.size() > SceneHazards.MAX_PLACEMENT_CELLS) throw invalid(name, "OUT_OF_RANGE");
+
     var cells = new ArrayList<Cell>();
     for (int i = 0; i < columns.size(); i++) {
       String column = columns.get(i).strip();

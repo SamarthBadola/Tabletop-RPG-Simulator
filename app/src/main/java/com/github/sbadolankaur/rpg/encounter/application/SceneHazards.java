@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SceneHazards implements SceneHazardVisibility {
-  public static final int MAX_PLACEMENT_CELLS = 1000;
+
   private static final Comparator<Cell> CELL_ORDER =
       Comparator.comparingInt(Cell::row).thenComparingInt(Cell::column);
   private final Campaigns campaigns;
@@ -390,9 +390,9 @@ public class SceneHazards implements SceneHazardVisibility {
     }
 
     private static List<Cell> ordered(String field, List<Cell> cells) {
-      if (cells.size() > MAX_PLACEMENT_CELLS)
-        throw CombatSpellcasting.invalid(field, "OUT_OF_RANGE");
-      return cells.stream().distinct().sorted(CELL_ORDER).toList();
+      if (new java.util.HashSet<>(cells).size() != cells.size())
+        throw CombatSpellcasting.invalid(field, "INCORRECT");
+      return cells.stream().sorted(CELL_ORDER).toList();
     }
   }
 
