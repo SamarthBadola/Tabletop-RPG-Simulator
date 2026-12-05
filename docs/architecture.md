@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: Architecture (v5.20)
+# Tabletop RPG Simulator: Architecture (v5.21)
 
 Oct 16, 2026 · @Samarth
 
-How the system is built and why. Current version **5.20**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
+How the system is built and why. Current version **5.21**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
 
 ## 0. What changed in v5
 
@@ -1137,8 +1137,8 @@ A monorepo keeps the contract tests and the compose file next to both services. 
 | --- | --- | --- | --- |
 | 1. Fast | every push | about 3 min | Java compile, unit tests (engine, ArchUnit), forbidden-API checks, the engine tests a second time under the Turkish locale and an unusual time zone, random test order, formatter/linter; C++ build and tests with sanitizers |
 | 2. Verify | pull request | under 10 min | Testcontainers integration tests, MockMvc security tests, Flyway migrate on a fresh database, a migration upgrade test from the previous schema, JPA schema validation, a SQL migration lint, rest transaction tests, pathfinder contract tests, secret scan, dependency scan, Docker image build for both services, image vulnerability scan |
-| 3. Publish | merge to `main` | few min | Tag images with the git SHA, push to the container registry, run the compose smoke test in CI (the staging equivalent), including a short rest and a long rest |
-| 4. Release | version tag | few min | Build multi-architecture images, publish them with a GitHub Release carrying the compose bundle; rollback by starting the previous tag |
+| 3. Publish | push to `main` | few min | After unit, integration, pathfinder, shared contract and secrets checks, build both images for linux/amd64 and linux/arm64 and push them to GHCR with the git SHA. Run the Compose smoke test against those images. |
+| 4. Release | version tag | few min | Promote the same tested image indexes by digest after checking main ancestry, green CI and both source images. Attach the Compose bundle to the GitHub Release. Roll back by starting the previous tag. |
 | 5. Nightly | schedule | any | Pathfinder benchmark (results stored as an artifact), full dependency audit, mutation tests of the dice package, a longer parser fuzz run, a non-blocking build on the newest JDK |
 
 Dependabot (or Renovate) opens weekly updates for Maven, Docker base images and GitHub Actions.
@@ -1155,7 +1155,7 @@ Dependabot (or Renovate) opens weekly updates for Maven, Docker base images and 
 
 The product is a self-hosted stack, so 'production' is the user's own machine. The pipeline therefore publishes artifacts and proves they install, instead of deploying to servers.
 
-- **Publish:** on merge to `main`, CI builds both images, tags them with the git SHA, and pushes them to a container registry. A version tag (`v1.0.0`) additionally produces a GitHub Release carrying `docker-compose.yml` and `.env.example`.
+- **Publish and promote (DEC-154):** on `main`, CI publishes both multi-architecture images tagged by SHA, then smokes them from GHCR. A version tag verifies the tagged commit and green CI, promotes the existing image indexes by digest, and produces a GitHub Release with `docker-compose.yml`, `.env.example` and `init-env.sh`.
 - **Install paths:** (a) prebuilt: `docker compose up` pulls the pinned images; (b) from source: a compose override builds the images locally.
 - **Multi-architecture:** images are built for amd64 and arm64 with `buildx` (the C++ image included), so the stack runs on Apple Silicon and small ARM hosts.
 - **Pinned tags:** the compose file references an explicit `RPG_VERSION`, never `latest`.
@@ -1397,7 +1397,7 @@ Stays out of the 8 weeks unless time remains: the rest of v1.5 (journal, checkpo
 
 ## 19. Version and revision history
 
-Current version: **5.20**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
+Current version: **5.21**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -1426,3 +1426,4 @@ Current version: **5.20**. Earlier versions were circulated as the file `archite
 | 5.18 | 2026-11-22 | Password hashing is Argon2id only (DEC-112); the words BCrypt or Argon2 are removed. The security bullet gives the Spring Security encoder, the explicit parameters, the stored encoded string and the 10 to 128 character rule, and states that there is no BCrypt path. No other section changed. |
 | 5.19 | 2026-11-24 | Four error codes added for the Step 8 inputs of Ruleset E-158 (DEC-114): FEATURE\_INPUT\_INVALID, FEATURE\_NOT\_AVAILABLE and FEATURE\_USES\_EXHAUSTED (422, caller), and MANUAL\_MOVE\_NOT\_ALLOWED (409, caller). No other section changed. |
 | 5.20 | 2026-12-01 | The image of a map is optional (DEC-144): the map record and the saved-maps paragraph now say a blank grid is a map. No other section changed. |
+| 5.21 | 2026-12-05 | DEC-154 applies build-once and promote-by-digest to the version 1 delivery workflow. |

@@ -14,7 +14,7 @@ Record non-obvious choices here. Update this log in the same PR as the implement
 | ADR-006 | Action pinning | In progress | Pin third-party GitHub Actions to verified full-length commit SHAs with readable version comments and update through Dependabot. |
 | ADR-007 | Software license | Accepted | License project-owned code and documentation under Apache License 2.0 (\`Apache-2.0\`). SRD and third-party materials retain their own licenses. |
 | ADR-008 | SRD attribution | Accepted | Include the SRD 5.1 attribution statement specified in the project brief in \`README.md\` and \`NOTICE\`. Keep SRD terms distinct from the project's Apache-2.0 license. |
-| ADR-009 | Image publish/release flow | Open — document discrepancy | The build brief describes building/pushing version-tagged images on \`v*\`; architecture v4 says publish commit-SHA images on \`main\`, then promote/re-tag the same image for a version release. Prefer build-once/promote-same-digest, but confirm with the human before enabling CD. |
+| ADR-009 | Image publish/release flow | Accepted — promote | DEC-154. Verified main commits publish both multi-architecture images to GHCR with the commit SHA. Main smoke pulls those images. A version tag promotes the same digests after checking main ancestry and green CI, then publishes the Compose bundle. |
 | ADR-010 | Maven coordinates and Java root package | Accepted | Use Maven \`groupId\` \`com.github.sbadolankaur\`, \`artifactId\` \`tabletop-rpg-simulator\`, and Java root package \`com.github.sbadolankaur.rpg\`. |
 | ADR-011 | GitHub owner, repository name and visibility | Accepted | Public repository \`SamarthBadola/Tabletop-RPG-Simulator\`. |
 | ADR-012 | Developer tooling baseline | Accepted | Local versions reported by the project owner: Git \`2.54.0.windows.1\`; Temurin Java \`25.0.4.1+1\`; Docker Engine/CLI \`29.8.2\`; Compose \`5.5.1\`; Buildx \`0.37.2\`. Use Docker Desktop's supplied Compose and Buildx. |
@@ -40,6 +40,5 @@ Pin versions in build manifests and Dockerfiles. Verify releases and dependency 
 
 ## Open questions
 
-- Resolve ADR-009 before building release automation.
 - The Ruleset Specification is the source of truth for D&D mechanics. Step 2 and Step 3 use Part A only; D-1 to D-13 are decided for the Step 2 dice engine. Do not implement later mechanics from memory.
-- The consolidated tracker records OQ-11 and OQ-12 as Deferred. DM-override presentation (OQ-04), corner-cutting (OQ-05), upload limits (OQ-06), tier-2 spell and monster subsets (OQ-01/OQ-02), and journal capture (OQ-10) are resolved there. ADR-009 remains open; resolve it before building release automation.
+- The consolidated tracker records OQ-11 and OQ-12 as Deferred. DM-override presentation (OQ-04), corner-cutting (OQ-05), upload limits (OQ-06), tier-2 spell and monster subsets (OQ-01/OQ-02), and journal capture (OQ-10) are resolved there. ADR-009 was closed as promote under DEC-154.

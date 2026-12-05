@@ -26,7 +26,7 @@ Step 1 was accepted on 2026-10-12 after the project owner reported that the sour
 - [x] Record live ruleset configuration and remaining cleanup in \`docs/REPOSITORY-GOVERNANCE.md\`.
 - [x] Remove the deletion and non-fast-forward rules from \`main-review-policy\`; the live ruleset now contains only the pull-request/review policy.
 - [ ] Behaviorally verify direct-push rejection, normal-contributor review enforcement, and that an administrator cannot bypass the quality gates.
-- [ ] Resolve the build brief/architecture image-publishing discrepancy (ADR-009) before implementing release automation.
+- [x] Close ADR-009 as promote under DEC-154. Release tags promote the SHA-tagged images verified on main.
 
 ### Step 1 — walking skeleton
 
@@ -194,6 +194,16 @@ The PostgreSQL acceptance tests exercise the scene and encounter commands, idemp
 With automatic sight enabled, thin fog lightly obscures and dense fog blocks sight without granting cover. The DM can persist a directional sight ruling until the scene changes, and can confirm that tremorsense locates a target within range. Location does not satisfy a sight requirement. Hide uses the named observers and keeps its state private.
 
 The full-screen map and image import are Step 18. T-98's live update and export checks follow their respective surfaces.
+
+## Step 15 pathfinder and version 1 release
+
+The application can use the C++ service for mapped moves and reach. A pathfinder call runs outside the encounter write transaction. The write command checks the version and revalidates the route. A paused move stores its path for reaction replay. The Java engine handles outages and movement rules the v1 wire format cannot represent.
+
+The optional Compose profile keeps the C++ service on the internal network. The public /health route reports readiness without installation details and is used by the deployment smoke test. The Java client records call duration, fallback, contract violations and circuit state. The shared corpus runs against the Java reference and the built C++ service in pull requests.
+
+DEC-154 adds main-only GHCR publishing for both architectures, a smoke test against the pushed commit images, and a tag workflow that verifies and promotes their digests. Release guard dry runs cover missing images, off-main commits, red CI, and digest and platform checks.
+
+Remaining Step 15 work includes the administrator screens, deployment and LAN documentation, a complete Milestone A route audit, and shipping the first versioned release.
 
 ## CI status
 

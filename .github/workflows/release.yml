@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  promote:
+    name: Promote tested images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the tagged commit and main history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Sign in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Promote and verify both image indexes
+        run: bash .github/scripts/promote-release.sh "$(git rev-parse 'HEAD^{commit}')" "$GITHUB_REF_NAME"
+
+      - name: Create the GitHub Release and attach the Compose bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          bundle="$(mktemp -d)"
+          cp deploy/docker-compose.yml "$bundle/docker-compose.yml"
+          sed "s/^RPG_VERSION=.*/RPG_VERSION=$version/" deploy/.env.example > "$bundle/.env.example"
+          sed "s/^RPG_VERSION=.*/RPG_VERSION=$version/" deploy/scripts/init-env.sh > "$bundle/init-env.sh"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            "$bundle/docker-compose.yml" "$bundle/.env.example" "$bundle/init-env.sh"

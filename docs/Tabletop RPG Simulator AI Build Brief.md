@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: AI Build Brief (v1.59)
+# Tabletop RPG Simulator: AI Build Brief (v1.60)
 
 Oct 15, 2026 · @Samarth
 
@@ -651,7 +651,9 @@ jobs:
 
 ### 10.2 `.github/workflows/release.yml` (on tags `v*`)
 
-Steps: checkout; set up QEMU and buildx; log in to GHCR with the workflow token; derive the version from the tag; build and push `rpg-app` and `rpg-pathfinder` for `linux/amd64,linux/arm64` tagged with the version; create a GitHub Release attaching `deploy/docker-compose.yml`, `deploy/.env.example` and `deploy/scripts/init-env.sh`. Permissions: `contents: write`, `packages: write`. Only tag commits whose CI run is green.
+DEC-154 closes ADR-009 as promote. On each push to main, the publish job waits for unit, integration, pathfinder, the shared contract and secrets checks. It uses QEMU and Buildx to build rpg-app and rpg-pathfinder for linux/amd64 and linux/arm64, then pushes both images tagged with the git SHA to GHCR. The main Compose smoke job depends on publication and sets RPG_VERSION to that SHA. The source-build override is for local development and pre-merge checks.
+
+A v* tag checks that the tagged commit is on main and its main CI run is green. Both SHA-tagged image indexes must exist. The workflow promotes their exact digests with docker buildx imagetools create, verifies the two architectures and digest equality, and attaches docker-compose.yml, .env.example and init-env.sh to the GitHub Release. The release workflow has contents: write and packages: write. Roll back by starting the previous tag.
 
 ### 10.3 Dependabot, branches, checks
 
@@ -813,7 +815,7 @@ Commits use Conventional Commits, for example `feat(engine): parse keep-highest 
 
 ## 15. Version and revision history
 
-Current version: **1.59**. Companion document versions this brief was written against: Ruleset Specification 1.26, Content Schema Specification 1.16, Grid and Pathfinder Specification 0.4, UX and API Specification 1.25, Requirements Specification 1.21, Decision Log 1.59, Architecture 5.20.
+Current version: **1.60**. Companion document versions this brief was written against: Ruleset Specification 1.26, Content Schema Specification 1.16, Grid and Pathfinder Specification 0.4, UX and API Specification 1.25, Requirements Specification 1.21, Decision Log 1.60, Architecture 5.21.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -886,3 +888,4 @@ Current version: **1.59**. Companion document versions this brief was written ag
 | 1.57 | 2026-12-04 | Step 14 now includes executable moving traps under DEC-150. |
 | 1.58 | 2026-12-05 | Step 14 records DEC-151 through DEC-153 for full-map hazards, monster targets, named Hide observers and existing sight fields. |
 | 1.59 | 2026-12-05 | Complete Step 14 acceptance for map fog, pairwise sight, tremorsense and spell cover. |
+| 1.60 | 2026-12-05 | DEC-154 defines SHA-tagged builds on main, smoke checks against those images and version promotion by digest. Other Step 15 requirements are unchanged. |
