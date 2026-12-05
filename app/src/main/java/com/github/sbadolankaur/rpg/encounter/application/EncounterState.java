@@ -415,6 +415,11 @@ public final class EncounterState {
     }
   }
 
+  public record SightRuling(
+      UUID sceneId,
+      com.github.sbadolankaur.rpg.engine.vision.SightState override,
+      boolean tremorConfirmed) {}
+
   public record Tactics(
       int firstRound,
       int lastTurn,
@@ -430,11 +435,15 @@ public final class EncounterState {
       DeathMode deathMode,
       Stealth stealth,
       SpellTurn spellTurn,
-      List<CombatSpellcasting.PendingSpell> pendingSpells) {
+      List<CombatSpellcasting.PendingSpell> pendingSpells,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+          Map<UUID, SightRuling> sightRulings) {
     public Tactics {
       conditions = List.copyOf(conditions);
       if (spellTurn == null) spellTurn = SpellTurn.start();
       pendingSpells = pendingSpells == null ? List.of() : List.copyOf(pendingSpells);
+      sightRulings = sightRulings == null ? Map.of() : Map.copyOf(sightRulings);
     }
 
     public static Tactics initial(int firstRound, boolean surprised, List<Condition> conditions) {
@@ -453,7 +462,8 @@ public final class EncounterState {
           null,
           null,
           SpellTurn.start(),
-          List.of());
+          List.of(),
+          Map.of());
     }
 
     public Tactics start(int round) {
@@ -472,7 +482,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           SpellTurn.start(),
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics end() {
@@ -491,7 +502,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics flags(
@@ -509,9 +521,10 @@ public final class EncounterState {
           readied,
           conditions,
           deathMode,
-          hidden ? stealth : null,
+          hidden == this.hidden ? stealth : null,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics assigned(int round) {
@@ -530,7 +543,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics retainLastTurn(int previous) {
@@ -549,7 +563,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics spendReaction() {
@@ -569,7 +584,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics deathSave(boolean due) {
@@ -588,7 +604,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     public Tactics conditions(List<Condition> next) {
@@ -607,7 +624,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics deathMode(DeathMode mode) {
@@ -626,7 +644,8 @@ public final class EncounterState {
           mode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics surprise(boolean value) {
@@ -645,7 +664,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics stealth(Stealth next) {
@@ -664,7 +684,8 @@ public final class EncounterState {
           deathMode,
           next,
           spellTurn,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics spellPayment(SpellTurn next, boolean available) {
@@ -683,7 +704,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           next,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics spellTurn(SpellTurn next) {
@@ -702,7 +724,8 @@ public final class EncounterState {
           deathMode,
           stealth,
           next,
-          pendingSpells);
+          pendingSpells,
+          sightRulings);
     }
 
     Tactics pendingSpells(List<CombatSpellcasting.PendingSpell> next) {
@@ -721,6 +744,30 @@ public final class EncounterState {
           deathMode,
           stealth,
           spellTurn,
+          next,
+          sightRulings);
+    }
+
+    Tactics sightRuling(UUID target, SightRuling ruling) {
+      var next = new java.util.HashMap<>(sightRulings);
+      if (ruling.override() == null && !ruling.tremorConfirmed()) next.remove(target);
+      else next.put(target, ruling);
+      return new Tactics(
+          firstRound,
+          lastTurn,
+          surprised,
+          dodging,
+          hidden,
+          reactionAvailable,
+          deathSaveDue,
+          helping,
+          helpedTarget,
+          readied,
+          conditions,
+          deathMode,
+          stealth,
+          spellTurn,
+          pendingSpells,
           next);
     }
 

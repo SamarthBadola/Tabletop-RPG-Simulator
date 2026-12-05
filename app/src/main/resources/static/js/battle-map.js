@@ -23,9 +23,15 @@
       fillCell(square.dataset.column, square.dataset.row, "#e4ab7b");
     });
     board.querySelectorAll("[data-terrain]").forEach(square => {
+      if (square.dataset.terrain === "CLEAR" && !square.dataset.structure) return;
       fillCell(square.dataset.column, square.dataset.row,
         square.dataset.structure === "DOOR_OPEN" ? "#afcfbf" : square.dataset.structure === "DOOR_CLOSED" ? "#765a46" :
           square.dataset.terrain === "OBSTACLE" ? "#344843" : "#cec192");
+    });
+    board.querySelectorAll("[data-fog]").forEach(square => {
+      if (square.dataset.fog === "NONE") return;
+      fillCell(square.dataset.column, square.dataset.row,
+        square.dataset.fog === "DENSE" ? "#546979b3" : "#9aafbd85");
     });
     context.strokeStyle = "#667d77";
     context.beginPath();

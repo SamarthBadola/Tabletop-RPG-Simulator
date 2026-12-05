@@ -650,6 +650,82 @@ public class Encounters {
     }
   }
 
+  public record SightDecision(UUID viewerId, UUID targetId, String sight, Boolean tremorConfirmed) {
+    public SightDecision {
+      if (viewerId == null) throw CombatSpellcasting.invalid("viewerId", "REQUIRED");
+      if (targetId == null) throw CombatSpellcasting.invalid("targetId", "REQUIRED");
+      if (viewerId.equals(targetId)) throw CombatSpellcasting.invalid("targetId", "INCORRECT");
+      if (sight == null && tremorConfirmed == null)
+        throw CombatSpellcasting.invalid("sight", "REQUIRED");
+      if (sight != null
+          && !Set.of("AUTOMATIC", "SEEN", "SEEN_OBSCURED", "NOT_SEEN").contains(sight))
+        throw CombatSpellcasting.invalid("sight", "INCORRECT");
+    }
+  }
+
+  public Reply sightRuling(
+      UUID campaign, UUID encounter, UUID actor, Envelope envelope, SightDecision input) {
+    return commands.run(
+        campaign,
+        encounter,
+        actor,
+        envelope,
+        "sight-rulings",
+        input,
+        true,
+        context -> {
+          if (!context.automaticSight() || context.table.phase() == Phase.FINISHED)
+            throw CombatSpellcasting.invalid("sight", "INCORRECT");
+          var viewer = placedForSight(context, input.viewerId(), "viewerId");
+          var target = placedForSight(context, input.targetId(), "targetId");
+          var previous = context.sight().ruling(context.creature(viewer.id()), target.id());
+          if (previous == null)
+            previous = new EncounterState.SightRuling(context.sight().sceneId, null, false);
+          var sight =
+              switch (input.sight()) {
+                case null -> previous.override();
+                case "AUTOMATIC" -> null;
+                default ->
+                    com.github.sbadolankaur.rpg.engine.vision.SightState.valueOf(input.sight());
+              };
+          boolean tremor =
+              input.tremorConfirmed() == null
+                  ? previous.tremorConfirmed()
+                  : input.tremorConfirmed();
+          if (Boolean.TRUE.equals(input.tremorConfirmed())
+              && context.creature(viewer.id()).senses().tremorsenseFt() == 0)
+            throw CombatSpellcasting.invalid("tremorConfirmed", "INCORRECT");
+          var ruling = new EncounterState.SightRuling(context.sight().sceneId, sight, tremor);
+          context.update(viewer.tactics(viewer.tactics().sightRuling(target.id(), ruling)));
+          var result =
+              Map.of(
+                  "viewerId",
+                  viewer.id(),
+                  "targetId",
+                  target.id(),
+                  "ruling",
+                  ruling,
+                  "sight",
+                  context
+                      .sight()
+                      .state(context.creature(viewer.id()), context.creature(target.id())),
+                  "located",
+                  context
+                      .sight()
+                      .locatedByTremor(
+                          context.creature(viewer.id()), context.creature(target.id())));
+          context.dm("SightRuled", result);
+          result.forEach(context::result);
+        });
+  }
+
+  private static Entry placedForSight(Context context, UUID id, String field) {
+    var entry = context.entries.get(id);
+    if (entry == null || !entry.present() || entry.position() == null)
+      throw CombatSpellcasting.invalid(field, "INCORRECT");
+    return entry;
+  }
+
   public Reply lightOverride(
       UUID campaign, UUID encounter, UUID actor, Envelope envelope, LightOverride input) {
     return commands.run(

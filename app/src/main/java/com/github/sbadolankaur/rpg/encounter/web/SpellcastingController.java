@@ -144,6 +144,8 @@ class SpellcastingController {
     if (spellsSelected.size() != 1) throw invalid("spellKey", "INCORRECT");
     var form = new EncounterController.Fields(fields);
     if (form.has("zoneItemId")) throw invalid("zoneItemId", "INCORRECT");
+    if (!form.perTarget("targetCoverOverride", value -> value).isEmpty())
+      throw invalid("targetCoverOverride", "INCORRECT");
     var cover =
         form.perTarget(
             "targetCover",

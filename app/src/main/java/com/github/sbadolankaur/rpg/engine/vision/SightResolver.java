@@ -10,17 +10,15 @@ public final class SightResolver {
   private SightResolver() {}
 
   /**
-   * The order: the DM's ruling for the pair, no line of sight, blindsight and tremorsense,
-   * blindness, an invisible target, and last the obscurement of the target's cell.
+   * The order: the DM's ruling for the pair, no line of sight, blindsight, blindness, an invisible
+   * target, and last the obscurement of the target's cell.
    */
   public static SightState stateOf(SightQuery query) {
     if (query.dmOverride() != null) return query.dmOverride();
     if (!query.lineOfSight()) return SightState.NOT_SEEN;
     var senses = query.viewer();
     if (within(senses.blindsightFt(), query.distanceFt())) return SightState.SEEN;
-    if (query.tremorLocated() && within(senses.tremorsenseFt(), query.distanceFt())) {
-      return SightState.SEEN;
-    }
+
     if (query.viewerBlinded()) return SightState.NOT_SEEN;
     boolean truesight = within(senses.truesightFt(), query.distanceFt());
     if (query.targetInvisible() && !truesight) return SightState.NOT_SEEN;
@@ -54,6 +52,11 @@ public final class SightResolver {
       fromLight = Obscurement.LIGHT;
     }
     return fromLight.worse(query.zoneObscurement());
+  }
+
+  /** The DM confirms a shared surface. Tremorsense locates a creature without seeing it. */
+  public static boolean locatedByTremor(SightQuery query) {
+    return query.tremorLocated() && within(query.viewer().tremorsenseFt(), query.distanceFt());
   }
 
   private static boolean within(int rangeFt, int distanceFt) {

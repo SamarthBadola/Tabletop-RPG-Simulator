@@ -48,7 +48,12 @@ public final class CoverCalculator {
 
   public static Cover fromOrigin(
       Point origin, GridSpace target, CellCover cover, Collection<GridSpace> others) {
-    return calculate(List.of(origin), origin, null, target, cover, others, false).degree();
+    return assessFromOrigin(origin, target, cover, others).degree();
+  }
+
+  public static Assessment assessFromOrigin(
+      Point origin, GridSpace target, CellCover cover, Collection<GridSpace> others) {
+    return calculate(List.of(origin), origin, null, target, cover, others, false);
   }
 
   public static boolean lineOfEffect(Point origin, Cell target, CellCover cover) {

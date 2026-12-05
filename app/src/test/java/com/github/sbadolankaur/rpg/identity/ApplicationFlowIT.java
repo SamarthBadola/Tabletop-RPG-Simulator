@@ -11292,6 +11292,219 @@ class ApplicationFlowIT {
     }
   }
 
+  @Test
+  void fogChangesSightButLeavesMovementAndCoverIndependent() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    makeCaster(bout.left(), "wizard", 5, "hold-person");
+    placeBattleToken(bout, bout.first(), "0,1");
+    placeBattleToken(bout, bout.second(), "3,1");
+    UUID bulette = addLairMonster(bout, "srd-5.1:bulette");
+    placeBattleToken(bout, bulette, "0,3");
+    forceCombatDice(19, 12, 1);
+    submitBout(bout, "/start");
+
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(19);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var http = lightingMockMvc(running);
+
+      http.perform(fogSquare(bout, map, "3,1", "THIN"))
+          .andExpect(status().isOk())
+          .andExpect(content().string(org.hamcrest.Matchers.containsString("Thin fog (3, 1)")));
+      var thin =
+          result(
+              http.perform(
+                      sightRuling(bout, bout.first(), bout.second()).param("sight", "AUTOMATIC"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(thin.path("sight").asString()).isEqualTo("SEEN_OBSCURED");
+
+      for (int row = 0; row <= 2; row++)
+        http.perform(fogSquare(bout, map, "1," + row, "DENSE")).andExpect(status().isOk());
+      assertThat(
+              jdbcTemplate.queryForMap(
+                  """
+          SELECT terrain, blocks_sight, cover, fog FROM map_cell
+          WHERE map_id = ? AND cell_column = 1 AND cell_row = 1
+          """,
+                  map))
+          .containsEntry("terrain", "CLEAR")
+          .containsEntry("cover", null)
+          .containsEntry("blocks_sight", null)
+          .containsEntry("fog", "DENSE");
+      http.perform(holdPerson(bout))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+
+      http.perform(fogSquare(bout, map, "3,1", "DENSE")).andExpect(status().isOk());
+      var tremor =
+          result(
+              http.perform(
+                      sightRuling(bout, bulette, bout.second()).param("tremorConfirmed", "true"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(tremor.path("located").asBoolean()).isTrue();
+      assertThat(tremor.path("sight").asString()).isEqualTo("NOT_SEEN");
+      var cleared =
+          result(
+              http.perform(
+                      sightRuling(bout, bulette, bout.second()).param("tremorConfirmed", "false"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(cleared.path("located").asBoolean()).isFalse();
+      http.perform(
+              sightRuling(bout, bout.first(), bout.second())
+                  .param("sight", "SEEN")
+                  .with(user("combat-one")))
+          .andExpect(status().isForbidden());
+      http.perform(sightRuling(bout, bout.first(), bout.second()).param("sight", "SEEN"))
+          .andExpect(status().isOk());
+    }
+
+    try (var restarted = restartWithDice(dice, false, true)) {
+      var http = lightingMockMvc(restarted);
+      var reverse =
+          result(
+              http.perform(
+                      sightRuling(bout, bout.second(), bout.first()).param("sight", "AUTOMATIC"))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(reverse.path("sight").asString()).isEqualTo("NOT_SEEN");
+      http.perform(holdPerson(bout)).andExpect(status().isSeeOther());
+      assertThat(spentSpellSlots(bout.left(), 2)).isOne();
+      assertThat(
+              jdbcTemplate.queryForObject(
+                  "SELECT payload->'sightRulings'->>? FROM combat_event "
+                      + "WHERE encounter_id = ? AND type = 'SpellCast'",
+                  String.class,
+                  bout.second().toString(),
+                  bout.id()))
+          .isEqualTo("SEEN");
+    }
+  }
+
+  private MockHttpServletRequestBuilder fogSquare(
+      CombatFixture bout, UUID map, String square, String fog) {
+    return action(
+            "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+            "combat-dm",
+            bout.campaign(),
+            bout.dm())
+        .param("encounterId", bout.id().toString())
+        .param("fogCell", square)
+        .param("fog", fog);
+  }
+
+  private MockHttpServletRequestBuilder sightRuling(CombatFixture bout, UUID viewer, UUID target) {
+    return combatAction(bout.url() + "/sight-rulings", bout.id())
+        .header("HX-Request", "true")
+        .param("viewerId", viewer.toString())
+        .param("targetId", target.toString());
+  }
+
+  @Test
+  void mappedSpellCoverRulingsApplyToAttacksAndAreaSaves() throws Exception {
+    var bout = combatFixture(false);
+    UUID map = blankGrid(bout);
+    assignBattleMap(bout, map);
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "2,0");
+    mockMvc
+        .perform(
+            action(
+                    "/campaigns/" + bout.campaign() + "/maps/" + map + "/squares",
+                    "combat-dm",
+                    bout.campaign(),
+                    bout.dm())
+                .param("encounterId", bout.id().toString())
+                .param("structureCell", "1,0")
+                .param("structure", "LOW_WALL"))
+        .andExpect(status().isOk());
+    makeCaster(bout.left(), "wizard", 5, "fire-bolt", "fireball");
+    forceCombatDice(19, 12, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2);
+    submitBout(bout, "/start");
+    var field = "targetCoverOverride[" + bout.second() + "]";
+    mockMvc
+        .perform(
+            fireBolt(bout)
+                .param("targetCover[" + bout.second() + "]", "none")
+                .accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("targetCover"));
+
+    var computed = result(mockMvc.perform(fireBolt(bout)).andExpect(status().isOk()).andReturn());
+    assertThat(computed.path("rolls").path(0).path("cover").asString()).isEqualTo("HALF");
+    assertThat(computed.path("rolls").path(0).path("coverSource").asString())
+        .isEqualTo("PARTIAL_TERRAIN");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var lowered =
+        result(
+            mockMvc
+                .perform(fireBolt(bout).param(field, "none"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(lowered.path("rolls").path(0).path("cover").asString()).isEqualTo("NONE");
+    assertThat(lowered.path("rolls").path(0).path("coverSource").asString())
+        .isEqualTo("DM_OVERRIDE");
+    endFixtureTurn(bout);
+    endFixtureTurn(bout);
+
+    var raised =
+        result(
+            mockMvc
+                .perform(
+                    combatAction(bout.url() + "/spells", bout.id())
+                        .header("HX-Request", "true")
+                        .param("actorId", bout.first().toString())
+                        .param("spellKey", "srd-5.1:fireball")
+                        .param("slotLevel", "3")
+                        .param("targetPoint[column]", "4")
+                        .param("targetPoint[row]", "1")
+                        .param(field, "three-quarters"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(
+            raised.path("spellSaves").values().stream()
+                .filter(
+                    save -> save.path("combatantId").asString().equals(bout.second().toString())))
+        .singleElement()
+        .satisfies(
+            save -> {
+              assertThat(save.path("cover").asString()).isEqualTo("THREE_QUARTERS");
+              assertThat(save.path("coverSource").asString()).isEqualTo("DM_OVERRIDE");
+            });
+    assertThat(
+            encounters
+                .visibleEvents(
+                    bout.campaign(),
+                    bout.id(),
+                    jdbcTemplate.queryForObject(
+                        "SELECT id FROM app_user WHERE username = 'combat-two'", UUID.class))
+                .stream()
+                .map(Object::toString))
+        .anyMatch(event -> event.contains("DM ruled three-quarters cover."));
+  }
+
+  private MockHttpServletRequestBuilder fireBolt(CombatFixture bout) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", bout.first().toString())
+        .param("targetIds", bout.second().toString())
+        .param("spellKey", "srd-5.1:fire-bolt");
+  }
+
   private MockHttpServletRequestBuilder holdPerson(CombatFixture bout) {
     return combatAction(bout.url() + "/spells", bout.id())
         .param("actorId", bout.first().toString())
@@ -11911,7 +12124,9 @@ class ApplicationFlowIT {
               null,
               null,
               null,
-              itemsLongsword(bout.left())));
+              itemsLongsword(bout.left()),
+              Map.of(),
+              Map.of()));
       var pending =
           moves.move(bout.campaign(), bout.id(), bout.dm(), testEncounterEnvelope(bout), first);
       assertThat(pending.data().path("reaction").path("prompt").path("decider").asString())
@@ -12022,7 +12237,9 @@ class ApplicationFlowIT {
               null,
               null,
               null,
-              item));
+              item,
+              Map.of(),
+              Map.of()));
       assertThat(
               running
                   .getBean(EncounterCommands.class)

@@ -7,6 +7,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Fog;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Grid;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Mark;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Structure;
@@ -60,13 +61,17 @@ public class BattleMaps {
       List<Cell> difficult,
       Cell structureCell,
       Structure structure,
-      Boolean hidden) {
+      Boolean hidden,
+      Cell fogCell,
+      Fog fog) {
     public Squares {
       int structureCount = structureCell == null ? 0 : 1;
       if (erase.size() + obstacle.size() + difficult.size() + structureCount
           > CostGrid.MAX_SIDE * CostGrid.MAX_SIDE) throw invalid("squares", "OUT_OF_RANGE");
       if (structureCell == null && structure != null) throw invalid("structureCell", "REQUIRED");
       if (structureCell != null && structure == null) throw invalid("structure", "REQUIRED");
+      if (fogCell == null && fog != null) throw invalid("fogCell", "REQUIRED");
+      if (fogCell != null && fog == null) throw invalid("fog", "REQUIRED");
       if (hidden != null && (structure == null || !structure.door()))
         throw invalid("hidden", "INCORRECT");
       erase = ordered(erase);
@@ -112,9 +117,12 @@ public class BattleMaps {
           check(grid, "difficult", squares.difficult());
           if (squares.structureCell() != null && !grid.contains(squares.structureCell()))
             throw invalid("structureCell", "OUT_OF_RANGE");
+          if (squares.fogCell() != null && !grid.contains(squares.fogCell()))
+            throw invalid("fogCell", "OUT_OF_RANGE");
           maps.mark(map, squares.erase(), squares.obstacle(), squares.difficult());
           if (squares.structure() != null)
             maps.structure(map, squares.structureCell(), squares.structure(), squares.hidden());
+          if (squares.fog() != null) maps.fog(map, squares.fogCell(), squares.fog());
           maps.bumpVersion(map);
           scenes.bumpActiveLightVersion(campaign);
           return CampaignCommands.Change.unchanged(clock, Map.of("mapId", map));

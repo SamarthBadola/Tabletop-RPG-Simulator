@@ -5,6 +5,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.BattleMaps;
+import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Fog;
 import com.github.sbadolankaur.rpg.encounter.persistence.BattleMapStore.Structure;
 import com.github.sbadolankaur.rpg.encounter.web.EncounterController.Fields;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
@@ -82,7 +83,9 @@ class BattleMapController {
                 cells(values, "difficult"),
                 optionalCell(form, "structureCell"),
                 structure(form),
-                hidden(form)));
+                hidden(form),
+                optionalCell(form, "fogCell"),
+                fog(form)));
     return fragment(campaign, actor, mapId, form.spellChoiceId("encounterId"), model, reply);
   }
 
@@ -138,6 +141,16 @@ class BattleMapController {
       return Structure.valueOf(value);
     } catch (IllegalArgumentException malformed) {
       throw invalid("structure", "INCORRECT");
+    }
+  }
+
+  private static Fog fog(Fields form) {
+    String value = form.optional("fog");
+    if (value == null) return null;
+    try {
+      return Fog.valueOf(value);
+    } catch (IllegalArgumentException malformed) {
+      throw invalid("fog", "INCORRECT");
     }
   }
 

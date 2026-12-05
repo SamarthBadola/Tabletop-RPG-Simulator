@@ -20,7 +20,9 @@ import com.github.sbadolankaur.rpg.engine.grid.CostGrid;
 import com.github.sbadolankaur.rpg.engine.grid.DistanceMetric;
 import com.github.sbadolankaur.rpg.engine.grid.GridSpace;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Assessment;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.CellCover;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Source;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice.Point;
 import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
@@ -39,6 +41,8 @@ final class MappedSpellTargeting {
     context.geometry.validateSpellOverrides(
         !request.targetDistanceFeet().isEmpty(), !request.targetCover().isEmpty());
     SpellZoneTargets.validate(context, request, spell);
+    if ((!mapped || request.zoneItemId() != null) && !request.targetCoverOverride().isEmpty())
+      throw invalid("targetCoverOverride", "INCORRECT");
     if (request.zoneItemId() != null) return request;
     if (!mapped || !spell.area()) {
       if (request.targetPoint() != null) throw invalid("targetPoint", "INCORRECT");
@@ -57,16 +61,23 @@ final class MappedSpellTargeting {
   private static Cast direct(
       Context context, Creature caster, Cast request, SpellDefinition spell, boolean threatened) {
     var distances = new TreeMap<UUID, Integer>();
-    var covers = new TreeMap<UUID, Cover>();
+    var covers = new TreeMap<UUID, Assessment>();
+    if (!request.targetIds().containsAll(request.targetCoverOverride().keySet())
+        || request.targetCoverOverride().containsKey(caster.entry().id()))
+      throw invalid("targetCoverOverride", "INCORRECT");
     for (UUID id : request.targetIds()) {
       if (id.equals(caster.entry().id())) continue;
       var target = context.creature(id);
       int range = MappedEncounters.distance(context, caster, target);
       if (range > spell.rangeFeet()) throw new CampaignException(Code.TARGET_OUT_OF_RANGE);
-      Cover cover = MappedEncounters.cover(context, caster, target);
-      if (cover == Cover.TOTAL) throw new CampaignException(Code.CAST_NO_CLEAR_PATH);
+      Cover override = request.targetCoverOverride().get(id);
+      var cover =
+          override == null
+              ? MappedEncounters.assessCover(context, caster, target)
+              : new Assessment(override, Source.DM_OVERRIDE);
+      if (cover.degree() == Cover.TOTAL) throw new CampaignException(Code.CAST_NO_CLEAR_PATH);
       distances.put(id, range);
-      if (cover != Cover.NONE) covers.put(id, cover);
+      covers.put(id, cover);
     }
     return request.geometry(request.targetIds(), distances, covers, threatened);
   }
@@ -120,6 +131,8 @@ final class MappedSpellTargeting {
     var coverage = Coverage.valueOf(context.setting("areaCoverageRule", String.class));
     var cells = affectedCells(terrain, shape, coverage, walls);
     if (spell.zoneAnchor() == SpellDefinition.ZoneAnchor.POINT_OR_ITEM) {
+      if (!request.targetCoverOverride().isEmpty())
+        throw invalid("targetCoverOverride", "INCORRECT");
       context.lightPoint = point(origin);
       context.result("areaCells", cells);
       return request.geometry(List.of(), Map.of(), Map.of(), threatened);
@@ -138,23 +151,23 @@ final class MappedSpellTargeting {
                     MappedEncounters.space(target, target.entry().position()).cells().stream()
                         .anyMatch(cells::contains))
             .toList();
-    var covers = new TreeMap<UUID, Cover>();
+    var targets = eligible.stream().map(target -> target.entry().id()).toList();
+    if (!targets.containsAll(request.targetCoverOverride().keySet()))
+      throw invalid("targetCoverOverride", "INCORRECT");
+    var covers = new TreeMap<UUID, Assessment>();
     for (var target : eligible) {
+      UUID id = target.entry().id();
+      Cover override = request.targetCoverOverride().get(id);
       var position = MappedEncounters.space(target, target.entry().position());
       var cover =
-          CoverCalculator.fromOrigin(
-              originPoint,
-              position,
-              walls,
-              MappedEncounters.occupants(context, target.entry().id()));
-      if (cover != Cover.NONE) covers.put(target.entry().id(), cover);
+          override == null
+              ? CoverCalculator.assessFromOrigin(
+                  originPoint, position, walls, MappedEncounters.occupants(context, id))
+              : new Assessment(override, Source.DM_OVERRIDE);
+      covers.put(id, cover);
     }
     context.result("areaCells", cells);
-    return request.geometry(
-        eligible.stream().map(target -> target.entry().id()).toList(),
-        Map.of(),
-        covers,
-        threatened);
+    return request.geometry(targets, Map.of(), covers, threatened);
   }
 
   private static LinkedHashSet<Cell> affectedCells(

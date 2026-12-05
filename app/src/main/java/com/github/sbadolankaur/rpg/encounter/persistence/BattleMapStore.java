@@ -43,6 +43,12 @@ public class BattleMapStore {
     CLEAR
   }
 
+  public enum Fog {
+    NONE,
+    THIN,
+    DENSE
+  }
+
   public enum Structure {
     PORTCULLIS(Terrain.OBSTACLE, false, Cover.THREE_QUARTERS),
     ARROW_SLIT(Terrain.OBSTACLE, false, Cover.THREE_QUARTERS),
@@ -71,7 +77,8 @@ public class BattleMapStore {
       boolean blocksSight,
       Cover cover,
       Structure structure,
-      boolean hidden) {}
+      boolean hidden,
+      Fog fog) {}
 
   public record SquareTraits(CostGrid movement, Map<Cell, Mark> markings) {
     public boolean blocksSight(int column, int row) {
@@ -131,7 +138,7 @@ public class BattleMapStore {
   public List<Mark> markings(UUID id) {
     return jdbc.sql(
             """
-        SELECT cell_column, cell_row, terrain, structure, hidden,
+        SELECT cell_column, cell_row, terrain, structure, hidden, coalesce(fog, 'NONE') AS fog,
                coalesce(blocks_sight, terrain = 'OBSTACLE') AS blocks_sight,
                coalesce(cover, CASE WHEN terrain = 'OBSTACLE' THEN 'TOTAL' ELSE 'NONE' END) AS cover
         FROM map_cell WHERE map_id = ? AND confirmed ORDER BY cell_row, cell_column
@@ -146,7 +153,8 @@ public class BattleMapStore {
                   row.getBoolean("blocks_sight"),
                   Cover.valueOf(row.getString("cover")),
                   structure == null ? null : Structure.valueOf(structure),
-                  row.getBoolean("hidden"));
+                  row.getBoolean("hidden"),
+                  Fog.valueOf(row.getString("fog")));
             })
         .list();
   }
@@ -178,11 +186,20 @@ public class BattleMapStore {
     if (!erase.isEmpty())
       jdbc.sql(
               """
-          DELETE FROM map_cell AS old
-          USING jsonb_to_recordset(?::jsonb) AS square("column" integer, "row" integer)
-          WHERE old.map_id = ? AND old.cell_column = square."column" AND old.cell_row = square."row"
+          WITH squares AS (
+              SELECT * FROM jsonb_to_recordset(?::jsonb) AS square("column" integer, "row" integer)
+          ), deleted AS (
+              DELETE FROM map_cell AS old USING squares
+              WHERE old.map_id = ? AND old.fog IS NULL
+                AND old.cell_column = squares."column" AND old.cell_row = squares."row"
+          )
+          UPDATE map_cell AS old
+          SET terrain = 'CLEAR', structure = NULL, blocks_sight = NULL, cover = NULL, hidden = false
+          FROM squares
+          WHERE old.map_id = ? AND old.fog IS NOT NULL
+            AND old.cell_column = squares."column" AND old.cell_row = squares."row"
           """)
-          .params(json.writeValueAsString(erase), id)
+          .params(json.writeValueAsString(erase), id, id)
           .update();
     set(id, obstacles, Terrain.OBSTACLE);
     set(id, difficult, Terrain.DIFFICULT);
@@ -210,6 +227,25 @@ public class BattleMapStore {
             structure.cover.name(),
             hidden,
             hidden)
+        .update();
+  }
+
+  public void fog(UUID id, Cell cell, Fog fog) {
+    if (fog == Fog.NONE) {
+      jdbc.sql(
+              "UPDATE map_cell SET fog = NULL WHERE map_id = ? AND cell_column = ? AND cell_row = ?")
+          .params(id, cell.column(), cell.row())
+          .update();
+      return;
+    }
+    jdbc.sql(
+            """
+            INSERT INTO map_cell (map_id, cell_column, cell_row, terrain, confirmed, fog)
+            VALUES (?, ?, ?, 'CLEAR', true, ?)
+            ON CONFLICT (map_id, cell_row, cell_column)
+            DO UPDATE SET confirmed = true, fog = EXCLUDED.fog
+            """)
+        .params(id, cell.column(), cell.row(), fog.name())
         .update();
   }
 

@@ -94,6 +94,11 @@ public class EncounterCommands {
   private final SpellLightStore spellLight;
   private final boolean mappedHazardsEnabled;
   private final boolean mappedLightingEnabled;
+
+  public boolean mappedLightingEnabled() {
+    return mappedLightingEnabled;
+  }
+
   private final com.github.sbadolankaur.rpg.campaign.persistence.PlayStore scenes;
 
   EncounterCommands(
@@ -1341,6 +1346,7 @@ public class EncounterCommands {
         sight =
             new MappedSight(
                 this,
+                active == null ? null : active.id(),
                 active == null ? null : active.lighting(),
                 active == null ? Map.of() : scenes.lightOverrides(active.id()));
       }
@@ -2568,7 +2574,17 @@ public class EncounterCommands {
         UUID creature,
         RollResult roll,
         com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Assessment cover) {
+      dice(purpose, creature, roll, cover, Map.of());
+    }
+
+    void dice(
+        String purpose,
+        UUID creature,
+        RollResult roll,
+        com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Assessment cover,
+        Map<String, com.github.sbadolankaur.rpg.engine.vision.SightState> sightRulings) {
       var data = json.<tools.jackson.databind.node.ObjectNode>valueToTree(roll);
+      if (!sightRulings.isEmpty()) data.set("sightRulings", json.valueToTree(sightRulings));
       if (cover != null) {
         data.put("cover", cover.degree().name());
         data.put("coverSource", cover.source().name());

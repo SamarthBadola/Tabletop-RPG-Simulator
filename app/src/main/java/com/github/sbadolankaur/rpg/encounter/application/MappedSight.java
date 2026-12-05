@@ -23,11 +23,13 @@ final class MappedSight {
   private static final String FRIGHTENED = "srd-5.1:frightened";
   private static final LightScene DEFAULT_LIGHT = new LightScene(LightLevel.BRIGHT, false, 0);
 
+  final UUID sceneId;
   private final LightScene scene;
   private final Map<UUID, Light> overrides;
   private final GridSight grid;
 
-  MappedSight(Context context, LightScene scene, Map<UUID, Light> overrides) {
+  MappedSight(Context context, UUID sceneId, LightScene scene, Map<UUID, Light> overrides) {
+    this.sceneId = sceneId;
     this.scene = scene == null ? DEFAULT_LIGHT : scene;
     this.overrides = overrides;
     var metric = MappedEncounters.metric(context);
@@ -47,10 +49,21 @@ final class MappedSight {
         : SightState.NOT_SEEN;
   }
 
+  boolean locatedByTremor(Creature viewer, Creature target) {
+    return placed(viewer)
+        && placed(target)
+        && SightResolver.locatedByTremor(query(viewer, target, space(target)));
+  }
+
   Obscurement obscurement(Creature viewer, Creature target) {
-    return placed(viewer) && placed(target)
-        ? SightResolver.obscurementOf(query(viewer, target, space(target)))
-        : Obscurement.NONE;
+    if (!placed(viewer) || !placed(target)) return Obscurement.NONE;
+    var query = query(viewer, target, space(target));
+    return switch (query.dmOverride()) {
+      case null -> SightResolver.obscurementOf(query);
+      case SEEN -> Obscurement.NONE;
+      case SEEN_OBSCURED -> Obscurement.LIGHT;
+      case NOT_SEEN -> Obscurement.HEAVY;
+    };
   }
 
   boolean canSeeSquare(
@@ -81,13 +94,52 @@ final class MappedSight {
         conditions.contains(INVISIBLE)
             && !conditions.contains("srd-5.1:glowing")
             && !conditions.contains("srd-5.1:branded");
-    return grid.query(
-        space(viewer),
-        targetSpace,
-        viewer.senses(),
-        viewer.conditions().contains(BLINDED),
-        invisible,
-        override(target));
+    var query =
+        grid.query(
+            space(viewer),
+            targetSpace,
+            viewer.senses(),
+            viewer.conditions().contains(BLINDED),
+            invisible,
+            override(target));
+    var ruling = ruling(viewer, target.entry().id());
+    if (ruling == null) return query;
+    if (ruling.tremorConfirmed()) query = query.locatedByTremor();
+    return query.ruledBy(ruling.override());
+  }
+
+  EncounterState.SightRuling ruling(Creature viewer, UUID target) {
+    var ruling = viewer.entry().tactics().sightRulings().get(target);
+    return ruling != null && java.util.Objects.equals(ruling.sceneId(), sceneId) ? ruling : null;
+  }
+
+  static Map<String, SightState> attackRulings(
+      Context context,
+      Creature attacker,
+      Creature target,
+      boolean targetObscured,
+      boolean attackerObscured) {
+    if (!context.automaticSight() || !placed(attacker) || !placed(target)) return Map.of();
+    var overrides = new java.util.LinkedHashMap<String, SightState>();
+    if (!targetObscured) addRuling(context, attacker, target, "attacker", overrides);
+    if (!attackerObscured) addRuling(context, target, attacker, "defender", overrides);
+    return overrides;
+  }
+
+  private static void addRuling(
+      Context context,
+      Creature viewer,
+      Creature target,
+      String role,
+      Map<String, SightState> result) {
+    var ruling = context.sight().ruling(viewer, target.entry().id());
+    if (ruling == null
+        || ruling.override() == null
+        || target.entry().tactics().hiddenFrom(viewer.entry().id())) return;
+    result.put(role, ruling.override());
+    if (viewer.owner() != null) {
+      context.tell("SightRulingApplied", viewer.owner(), "A DM sight ruling applied to the roll.");
+    }
   }
 
   private LightResult lightAt(Creature creature, GridSpace space) {

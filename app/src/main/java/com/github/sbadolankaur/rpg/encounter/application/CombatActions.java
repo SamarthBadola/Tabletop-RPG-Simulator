@@ -338,7 +338,13 @@ public class CombatActions {
             attack.target(),
             weapon.criticalOn(),
             CombatConditions.automaticCritical(target.conditions(), request.distance()));
-    context.dice("Attack", request.actor(), attack.roll(), cover);
+    context.dice(
+        "Attack",
+        request.actor(),
+        attack.roll(),
+        cover,
+        MappedSight.attackRulings(
+            context, attacker, target, request.targetObscured(), request.attackerObscured()));
     SpellConditions.endOnAttackRoll(context, request.actor());
     if (attacker.vitals().inspiration() != null) {
       boolean criticalOnHit =
@@ -608,11 +614,7 @@ public class CombatActions {
             hit && critical));
   }
 
-  static void showCover(Context context, Cover cover, UUID first, UUID second) {
-    showCover(context, new Assessment(cover, Source.NONE), first, second);
-  }
-
-  private static void showCover(Context context, Assessment cover, UUID first, UUID second) {
+  static void showCover(Context context, Assessment cover, UUID first, UUID second) {
     String degree =
         switch (cover.degree()) {
           case NONE -> "No cover";
@@ -1477,6 +1479,18 @@ public class CombatActions {
       RollMode selectedMode,
       java.util.Set<UUID> automaticSuccess,
       java.util.Set<UUID> disadvantaged) {
+    return resolveCheck(
+        context, form, internal, selectedMode, automaticSuccess, disadvantaged, Map.of());
+  }
+
+  static List<Map<String, Object>> resolveCheck(
+      Context context,
+      Check form,
+      boolean internal,
+      RollMode selectedMode,
+      java.util.Set<UUID> automaticSuccess,
+      java.util.Set<UUID> disadvantaged,
+      Map<UUID, Source> coverSources) {
     if (!internal) context.acting(form.actor());
     if (form.ability() == null
         || form.combatants().isEmpty()
@@ -1487,7 +1501,10 @@ public class CombatActions {
     if (!form.combatants().containsAll(form.cover().keySet())
         || !form.cover().isEmpty() && (!form.save() || form.ability() != Ability.DEX))
       throw invalid();
-    if (form.cover().containsValue(Cover.TOTAL)) throw new CampaignException(Code.TOTAL_COVER);
+    if (form.cover().entrySet().stream()
+        .anyMatch(
+            entry -> entry.getValue() == Cover.TOTAL && !coverSources.containsKey(entry.getKey())))
+      throw new CampaignException(Code.TOTAL_COVER);
     if (Boolean.TRUE.equals(form.bonusAction())) {
       if (form.save()
           || !"sleight_of_hand".equals(form.skill())
@@ -1640,9 +1657,12 @@ public class CombatActions {
           sources = new AdvantageSources(sources.advantages(), penalties);
         }
         Cover cover = form.cover().getOrDefault(subject, Cover.NONE);
+        Assessment assessment = null;
         if (form.save() && form.ability() == Ability.DEX) {
+          assessment = new Assessment(cover, coverSources.getOrDefault(subject, Source.NONE));
           result.put("cover", cover);
-          showCover(context, cover, creature.owner(), null);
+          if (coverSources.containsKey(subject)) result.put("coverSource", assessment.source());
+          showCover(context, assessment, creature.owner(), null);
         }
         var roll = CombatRolls.coveredSave(bonus, cover, sources.mode(), context.random());
         if (form.save()
@@ -1655,7 +1675,26 @@ public class CombatActions {
                       .build()
                       .roll(context.random()));
         if (form.save()) roll = SpellConditions.rollBonus(context, creature, roll);
-        context.dice(form.save() ? "Saving throw" : "Ability check", subject, roll);
+        Map<String, com.github.sbadolankaur.rpg.engine.vision.SightState> sightRulings = Map.of();
+        if (!form.save()
+            && perception
+            && reliesOnSight
+            && form.searchTarget() != null
+            && context.automaticSight()) {
+          var ruling = context.sight().ruling(creature, form.searchTarget());
+          if (ruling != null && ruling.override() != null) {
+            sightRulings = Map.of("viewer", ruling.override());
+            if (creature.owner() != null)
+              context.tell(
+                  "SightRulingApplied", creature.owner(), "A DM sight ruling applied to the roll.");
+          }
+        }
+        context.dice(
+            form.save() ? "Saving throw" : "Ability check",
+            subject,
+            roll,
+            assessment,
+            sightRulings);
         Boolean success =
             form.dc() == null
                 ? null

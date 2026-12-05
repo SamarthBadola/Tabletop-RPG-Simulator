@@ -99,10 +99,22 @@ final class SpellLighting {
       Context context, DistanceMetric metric, Lattice.Cells wall, boolean centers) {
     var emitters = new ArrayList<>(ItemLighting.emitters(context));
     var flags = new HashMap<Cell, Set<ZoneFlag>>();
+    if (context.automaticSight()) {
+      for (var mark : context.mapSquareTraits().markings().values()) {
+        switch (mark.fog()) {
+          case THIN -> flags.put(mark.cell(), java.util.EnumSet.of(ZoneFlag.OBSCURE_LIGHT));
+          case DENSE -> flags.put(mark.cell(), java.util.EnumSet.of(ZoneFlag.OBSCURE_HEAVY));
+          case NONE -> {}
+        }
+      }
+    }
     for (var zone : locations(context)) {
       if (zone.effect().darkFeet() == 0) emitters.add(zone.emitter());
       else
-        for (var cell : darkness(context, zone)) flags.put(cell, Set.of(ZoneFlag.MAGICAL_DARKNESS));
+        for (var cell : darkness(context, zone))
+          flags
+              .computeIfAbsent(cell, ignored -> java.util.EnumSet.noneOf(ZoneFlag.class))
+              .add(ZoneFlag.MAGICAL_DARKNESS);
     }
     return new SourcesAndZonesLight(
         metric, wall, centers, AreaShape.Coverage.HALF_ALL, emitters, flags);

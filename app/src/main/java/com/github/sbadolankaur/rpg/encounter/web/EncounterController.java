@@ -33,6 +33,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.security.Principal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -464,6 +465,35 @@ class EncounterController {
         "workspace");
   }
 
+  @PostMapping("/{id}/sight-rulings")
+  Object sightRuling(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        encounters.sightRuling(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new Encounters.SightDecision(
+                form.spellChoiceId("viewerId"),
+                form.spellChoiceId("targetId"),
+                form.optional("sight"),
+                form.optionalFlag("tremorConfirmed"))),
+        "workspace");
+  }
+
   @PostMapping("/{id}/light-overrides")
   Object lightOverride(
       @PathVariable UUID campaign,
@@ -886,7 +916,11 @@ class EncounterController {
         form.optional("creatureKey"),
         form.point("directionPoint"),
         form.point("cubeCorner"),
-        form.spellChoiceId("zoneItemId"));
+        form.spellChoiceId("zoneItemId"),
+        form.perTarget(
+            "targetCoverOverride",
+            value -> Cover.valueOf(value.toUpperCase(Locale.ROOT).replace('-', '_'))),
+        Map.of());
   }
 
   @PostMapping("/{id}/readied-spell-triggers")
@@ -1684,6 +1718,11 @@ class EncounterController {
               .orElse("Creature"));
     }
     model.addAttribute("fight", view);
+    model.addAttribute(
+        "automaticSight",
+        view.table().mapId() != null
+            && commands.mappedLightingEnabled()
+            && "AUTOMATIC".equals(settings.effective(campaign, actor).value("lightingMode")));
     model.addAttribute("mapsPath", "/campaigns/" + campaign + "/maps");
     if (view.table().phase() == EncounterState.Phase.SETUP)
       model.addAttribute("battleMaps", maps.list(campaign, actor));

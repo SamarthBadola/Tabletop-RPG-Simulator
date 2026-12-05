@@ -18,6 +18,8 @@ import com.github.sbadolankaur.rpg.engine.combat.CombatRolls;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.content.ContentExpression;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Assessment;
+import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator.Source;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.ProficiencyBonus;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Offer;
@@ -533,6 +535,20 @@ public class CombatSpellcasting {
     event.put("castingClass", casting.classKey());
     event.put("effectId", spellInstance);
     event.put("targets", targets);
+    if (Boolean.TRUE.equals(spell.section("targeting").get("requiresSight"))
+        && context.automaticSight()) {
+      var rulings = new TreeMap<UUID, com.github.sbadolankaur.rpg.engine.vision.SightState>();
+      for (UUID target : targets) {
+        var ruling = context.sight().ruling(caster, target);
+        if (ruling != null && ruling.override() != null) rulings.put(target, ruling.override());
+      }
+      if (!rulings.isEmpty()) {
+        event.put("sightRulings", rulings);
+        if (caster.owner() != null)
+          context.tell(
+              "SightRulingApplied", caster.owner(), "A DM sight ruling applied to the cast.");
+      }
+    }
     if (item != null) event.put("itemId", item.item().id());
     else if (material.untracked()) event.put("material", "Material was not tracked");
     else if (material.item() != null) event.put("materialItemId", material.item().id());
@@ -993,7 +1009,10 @@ public class CombatSpellcasting {
                 true,
                 ability == Ability.DEX
                     ? cast.targetCover().entrySet().stream()
-                        .filter(entry -> entry.getValue() != Cover.TOTAL)
+                        .filter(
+                            entry ->
+                                entry.getValue() != Cover.TOTAL
+                                    || cast.coverSources().containsKey(entry.getKey()))
                         .collect(
                             java.util.stream.Collectors.toMap(
                                 Map.Entry::getKey, Map.Entry::getValue))
@@ -1007,7 +1026,8 @@ public class CombatSpellcasting {
             false,
             RollMode.NORMAL,
             java.util.Set.copyOf(cast.sculptedTargetIds()),
-            disadvantage);
+            disadvantage,
+            cast.coverSources());
     var outcomes = new java.util.HashMap<UUID, Boolean>();
     for (var result : results)
       outcomes.put((UUID) result.get("combatantId"), Boolean.TRUE.equals(result.get("success")));
@@ -1020,9 +1040,19 @@ public class CombatSpellcasting {
     var defender = context.creature(target);
     var attacker = context.creature(cast.actor());
     Cover cover = cast.targetCover().getOrDefault(target, Cover.NONE);
-    CombatActions.showCover(context, cover, attacker.owner(), defender.owner());
+    var assessment = new Assessment(cover, cast.coverSources().getOrDefault(target, Source.NONE));
+    CombatActions.showCover(context, assessment, attacker.owner(), defender.owner());
     context.dm(
-        "SpellAttackCover", Map.of("casterId", cast.actor(), "targetId", target, "cover", cover));
+        "SpellAttackCover",
+        Map.of(
+            "casterId",
+            cast.actor(),
+            "targetId",
+            target,
+            "cover",
+            cover,
+            "coverSource",
+            assessment.source()));
     int distance = cast.targetDistanceFeet().getOrDefault(target, spell.rangeFeet() == 5 ? 5 : 10);
     boolean defenderSees = MappedEncounters.canSee(context, defender, attacker);
     boolean rangedThreat =
@@ -1085,7 +1115,12 @@ public class CombatSpellcasting {
             attack.target(),
             20,
             CombatConditions.automaticCritical(defender.conditions(), distance));
-    context.dice("Spell attack", cast.actor(), attack.roll());
+    context.dice(
+        "Spell attack",
+        cast.actor(),
+        attack.roll(),
+        assessment,
+        MappedSight.attackRulings(context, attacker, defender, false, false));
     var point = Point.AFTER_ATTACK_ROLL;
     int targetArmor = attack.target();
     boolean automaticCritical = CombatConditions.automaticCritical(defender.conditions(), distance);
@@ -1296,20 +1331,36 @@ public class CombatSpellcasting {
           String cubeCorner,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          UUID zoneItemId) {
+          UUID zoneItemId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+          Map<UUID, Cover> targetCoverOverride,
+      @com.fasterxml.jackson.annotation.JsonIgnore Map<UUID, Source> coverSources) {
     public Cast {
       targetIds = List.copyOf(targetIds);
       sculptedTargetIds =
           sculptedTargetIds == null ? List.of() : sculptedTargetIds.stream().sorted().toList();
       targetDistanceFeet = java.util.Collections.unmodifiableMap(new TreeMap<>(targetDistanceFeet));
       targetCover = java.util.Collections.unmodifiableMap(new TreeMap<>(targetCover));
+      targetCoverOverride =
+          targetCoverOverride == null
+              ? Map.of()
+              : java.util.Collections.unmodifiableMap(new TreeMap<>(targetCoverOverride));
+      coverSources = coverSources == null ? Map.of() : Map.copyOf(coverSources);
     }
 
     Cast geometry(
         List<UUID> targets,
         Map<UUID, Integer> distances,
-        Map<UUID, Cover> covers,
+        Map<UUID, Assessment> assessments,
         boolean threatened) {
+      var covers = new TreeMap<UUID, Cover>();
+      var sources = new TreeMap<UUID, Source>();
+      assessments.forEach(
+          (target, assessment) -> {
+            covers.put(target, assessment.degree());
+            sources.put(target, assessment.source());
+          });
       return new Cast(
           actor,
           spellKey,
@@ -1329,7 +1380,9 @@ public class CombatSpellcasting {
           creatureKey,
           directionPoint,
           cubeCorner,
-          zoneItemId);
+          zoneItemId,
+          targetCoverOverride,
+          sources);
     }
   }
 

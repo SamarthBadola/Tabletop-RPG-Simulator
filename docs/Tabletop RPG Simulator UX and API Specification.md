@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.24)
+# Tabletop RPG Simulator: UX and API Specification (v1.25)
 
 Nov 21, 2026 · @Samarth
 
@@ -1112,6 +1112,10 @@ The DM may end an active trap with POST ~/encounters/{encounterId}/trap-ends (Ke
 
 **Sight fields (DEC-153).** Encounter ability-checks accept the existing optional requiresSight flag. Saving-throws accepts the flag and ignores it. Spell targeting.requiresSight is part of the spell definition and uses the caster's can-see predicate.
 
+**Pairwise sight and tremorsense (RS-ENV-014, RS-ENV-018).** The DM-only POST ~/encounters/{encounterId}/sight-rulings command uses Key E for a mapped encounter with automatic sight. It takes distinct viewerId and targetId (placed combatant UUIDs), plus sight (AUTOMATIC, SEEN, SEEN_OBSCURED or NOT_SEEN) and tremorConfirmed (true or false). At least one ruling must be supplied. Omission keeps that part of the ruling. AUTOMATIC clears the sight override, and false clears the DM's confirmation that both creatures touch the same surface. A confirmation requires a viewer with tremorsense. The response reports sight and located separately. The ruling applies to the named direction until changed or the scene ends. It is DM-only, uses the existing validation errors, and is outside the proposal list.
+
+**Mapped spell cover (RS-ENV-026, RS-ENV-027).** Mapped encounter casts take optional targetCoverOverride[targetId] with NONE, HALF, THREE_QUARTERS or TOTAL. The target must be an explicit creature target or one reached by the selected area. The override replaces computed cover, including lowering it to NONE. TOTAL bars a direct target. For an area, the grid still determines which creatures the effect reaches. The roll records the degree and its source. The existing targetCover and targetDistanceFeet fields remain for unmapped casts.
+
 **Frightened creatures on a map (RS-ENV-016).** When the source of fear is placed, the engine uses physical line of sight for roll penalties and excludes any voluntary step that would move closer to that source. The existing DM input handles line-of-sight rulings for unplaced sources.
 
 **Attack cover (RS-ENV-027).** The DM can leave cover on Automatic for a mapped attack. Selecting None, Half or Three-quarters overrides the computation for that attack. Total cover refuses a direct attack. The roll records the applied degree and its source, and the affected players see whether a DM ruling, terrain or a creature supplied the cover.
@@ -1193,7 +1197,7 @@ A roster group is the set of creatures one API-ENC-004 request adds for one mons
 
 Starting an encounter (API-ENC-006) turns the preview into the positions. A random group whose area has too few eligible squares refuses the start with PLACEMENT\_INVALID and too-few-squares. An encounter with no map is placed with no positions, as in version 1.
 
-For RS-ENV-025 and RS-ENV-028, API-MAP-007 also accepts one `structureCell` (text as `column,row`) with `structure` (`PORTCULLIS`, `ARROW_SLIT`, `LOW_WALL`, `DOOR_CLOSED` or `DOOR_OPEN`). A door accepts optional `hidden` (`true` for secret, `false` to reveal, omitted to keep its visibility). The DM can edit the structure during an encounter when no reaction is pending. A structure edit updates both the map version and the active scene's light version. Portcullises and arrow slits block movement and grant three-quarters cover while leaving sight open. A low wall is difficult terrain and grants half cover. Closed doors block movement and sight and grant total cover. Open doors leave the square clear.
+For RS-ENV-025 and RS-ENV-028, API-MAP-007 also accepts one `structureCell` (text as `column,row`) with `structure` (`PORTCULLIS`, `ARROW_SLIT`, `LOW_WALL`, `DOOR_CLOSED` or `DOOR_OPEN`). A door accepts optional `hidden` (`true` for secret, `false` to reveal, omitted to keep its visibility). The DM can edit the structure during an encounter when no reaction is pending. A structure edit updates both the map version and the active scene's light version. Portcullises and arrow slits block movement and grant three-quarters cover while leaving sight open. A low wall is difficult terrain and grants half cover. Closed doors block movement and sight and grant total cover. Open doors leave the square clear. For mapped fog the same route accepts fogCell (a square as column,row) and fog (THIN, DENSE or NONE). Fog is independent of terrain, structures and cover. It affects sight with automatic lighting enabled, and edits advance the same map and light versions.
 
 **Detection, step by step.** The DM uploads (API-MAP-002) and sets the grid (API-MAP-004). The DM asks for detection (API-MAP-005), and the answer is the map editor with the suggestions marked. The work runs on the server in Java, inside that request, and does not use the pathfinder (UXQ-11, NFR-REL-001). It runs outside the database transaction (section 7), and only its result is written. There is no queue, no background task and no status route, so API-MAP-006 is not used and its number is kept so the other route ids stay as they are. The DM edits and finishes (API-MAP-007). A map that was uploaded and not finished after 7 days is removed with its image. The removal runs when the application starts and when the map list is read, so no scheduler is needed.
 
@@ -1642,3 +1646,4 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.22 | 2026-12-03 | DEC-148 and DEC-149 applied: coordinates for moving traps and zoneItemId for item-anchored spells. The mapped item interactions preserve the stack UUID. |
 | 1.23 | 2026-12-04 | DEC-150 applies footprint validation, trap display and the DM controls for ending a trap. |
 | 1.24 | 2026-12-05 | Document DEC-151 through DEC-153, including complete hazard lists, Hide observers and rulings, and the existing sight fields. |
+| 1.25 | 2026-12-05 | Document mapped fog, directional sight and tremorsense rulings, and per-target mapped spell-cover rulings. |

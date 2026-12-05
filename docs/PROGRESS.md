@@ -187,6 +187,14 @@ The SRD pack includes the sample traps, poisons, the three diseases and madness 
 
 The PostgreSQL acceptance tests exercise the scene and encounter commands, idempotent replay, restart recovery, rest and clock integration, and audience filtering. The pure Java package boundary is checked by T-100. Grid-dependent rules follow in Step 14.
 
+## Step 14 grid and movement
+
+[PR #61](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/61) implements blank 5-foot grids, token placement, movement with the Java pathfinder, per-step reach, mapped spells and hazards, and independent map layers for terrain, structures, cover and fog. Light and darkness can follow a carried or grounded item. Mapped spell attacks and area saves record computed cover or the DM's ruling.
+
+With automatic sight enabled, thin fog lightly obscures and dense fog blocks sight without granting cover. The DM can persist a directional sight ruling until the scene changes, and can confirm that tremorsense locates a target within range. Location does not satisfy a sight requirement. Hide uses the named observers and keeps its state private.
+
+The full-screen map and image import are Step 18. T-98's live update and export checks follow their respective surfaces.
+
 ## CI status
 
 The active \`.github/workflows/ci.yml\` defines \`repo-hygiene\`, \`unit\`, \`integration\`, \`secrets\`, and \`compose-smoke\`. All five jobs passed on [PR #12 run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260399502) and [post-merge run on `main`](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260733720). Compose smoke runs on pull requests and branch pushes after integration tests; it is not main-only. The live \`main-quality-gates\` ruleset requires all five jobs plus \`DCO\`.

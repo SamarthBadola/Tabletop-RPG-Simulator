@@ -281,6 +281,15 @@
                                 <option value="total">Total</option>
                             </select>
                         </label>
+                        <label th:if="${fight.table.mapId != null}">Cover ruling
+                            <select th:name="|targetCoverOverride[${creature.id}]|">
+                                <option value="">Use map</option>
+                                <option value="none">No cover</option>
+                                <option value="half">Half</option>
+                                <option value="three-quarters">Three-quarters</option>
+                                <option value="total">Total</option>
+                            </select>
+                        </label>
                     </div>
                 </fieldset>
                 <label th:if="${fight.table.mapId == null}"><input type="checkbox" name="nearbyHostile" value="true">
@@ -812,6 +821,34 @@
         </form>
     </section>
     </section>
+    <details class="card" th:if="${automaticSight and reaction == null and fight.table.phase.name() != 'FINISHED'}">
+        <summary>Sight and tremorsense rulings</summary>
+        <form class="cmd" method="post" th:action="@{${commandPath + '/sight-rulings'}}"
+              th:attr="hx-post=${commandPath + '/sight-rulings'}" hx-target="#encounter" hx-swap="outerHTML">
+            <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+            <label>Viewer <select name="viewerId" required>
+                <option value="">Choose a viewer</option>
+                <option th:each="token : ${mapTokens}" th:value="${token.combatantId}" th:text="${token.name}"></option>
+            </select></label>
+            <label>Target <select name="targetId" required>
+                <option value="">Choose a target</option>
+                <option th:each="token : ${mapTokens}" th:value="${token.combatantId}" th:text="${token.name}"></option>
+            </select></label>
+            <label>Sight <select name="sight">
+                <option value="">Keep ruling</option>
+                <option value="AUTOMATIC">Use automatic sight</option>
+                <option value="SEEN">Seen clearly</option>
+                <option value="SEEN_OBSCURED">Lightly obscured</option>
+                <option value="NOT_SEEN">Unseen</option>
+            </select></label>
+            <label>Tremorsense <select name="tremorConfirmed">
+                <option value="">Keep confirmation</option>
+                <option value="true">Confirm both creatures touch the same surface</option>
+                <option value="false">Clear confirmation</option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" type="submit">Save ruling</button>
+        </form>
+    </details>
     <section class="card" id="result" th:fragment="result" th:if="${result != null}">
         <h2>Result</h2>
         <pre class="payload" th:text="${result.toPrettyString()}"></pre>
