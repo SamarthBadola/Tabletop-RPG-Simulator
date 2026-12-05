@@ -1143,11 +1143,36 @@ class EncounterController {
             actor,
             form.envelope(),
             new CombatActions.Hide(
-                form.uuid("actorId"),
-                form.ids("obscuredFromIds"),
-                form.ids("opponentIds"),
+                form.spellChoiceId("actorId"),
+                form.observerIds(),
                 form.optionalFlag("bonusAction"),
                 form.hasteAction())),
+        "workspace");
+  }
+
+  @PostMapping("/{id}/hiding-rulings")
+  Object hidingRuling(
+      @PathVariable UUID campaign,
+      @PathVariable UUID id,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(fields);
+    return updated(
+        campaign,
+        id,
+        actor,
+        request,
+        model,
+        combat.hidingRuling(
+            campaign,
+            id,
+            actor,
+            form.envelope(),
+            new CombatActions.HidingRuling(
+                form.spellChoiceId("actorId"), form.observerIds(), form.optionalFlag("hidden"))),
         "workspace");
   }
 
@@ -1785,6 +1810,14 @@ class EncounterController {
         return uuid(key);
       } catch (CampaignException failure) {
         throw new CampaignException(new CampaignException.FieldError(key, "INCORRECT"));
+      }
+    }
+
+    List<UUID> observerIds() {
+      try {
+        return ids("observerIds");
+      } catch (CampaignException failure) {
+        throw new CampaignException(new CampaignException.FieldError("observerIds", "INCORRECT"));
       }
     }
 

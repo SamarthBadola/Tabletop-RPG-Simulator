@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.58)
+# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.59)
 
 Oct 15, 2026 · @Samarth
 
@@ -137,6 +137,9 @@ Decision status: **Decided**, **Proposed** (needs confirmation), **Open**, **Sup
 | DEC-148 | Moving traps on maps | A mapped hazard whose data has a move action requires originCell and directionCell. Each is a zero-based cell inside the map. Both require mapId and are INCORRECT for other hazards. The origin is the starting square. The direction cell must differ from the origin and share its row, column or diagonal. The action data gives the move distance. The trap acts in the initiative order as a TRAP entry, outside the combatant roster, and leaves when the data says it is finished. Refusals use VALIDATION_FAILED with INCORRECT on the field. | The position and straight-line direction are properties of this placement. The trap's data owns its movement and stopping rules. | Decided | Owner, 2026-12-03. Ruleset RS-ENV-049 and UX and API Specification 1.22 |
 | DEC-149 | Spells anchored to items | Encounter and scene spells take zoneItemId, a UUID for a stack the caster owns, or a grounded item on that encounter's map. Light requires it. On a map, Daylight and Darkness require exactly one of targetPoint and zoneItemId. Neither is required without a map for those two spells. Other spells and the ritual command refuse zoneItemId. Direction and cube placement do not apply to an object anchor. Light or darkness follows the item when it moves, drops or is picked up. The effect stores the item's ID. Until automatic light sources exist, record the DM note. | Carried and grounded items can move after a cast. The stack's identity lets the engine find its current position. | Decided | Owner, 2026-12-03. UX and API Specification 1.22, Content Schema Specification 1.15 |
 | DEC-150 | Executable moving traps | A hazard can declare move with initiative, speedFt, sizeFt and contact. Once triggered, a moving trap takes its rolled initiative as a TRAP entry. On a mapped encounter it moves straight ahead until it uses its speed or is blocked. The contact action runs when its footprint starts overlapping a creature. The DM may end it. The Rolling Sphere uses this data, and players see the active trap only when they can see a square of its footprint. | Placed geometry and authored movement let the encounter run the same trap in both manual and automatic trigger flows. | Decided | Owner, 2026-12-04. RS-ENV-049, Content Schema 1.16 and UX/API 1.23 |
+| DEC-151 | Monster targets and full hazard maps | A monster attack cannot select the acting monster. A mapped monster action cannot select a creature without a token. These refusals are INVALID_TARGET (422). Unknown target IDs are VALIDATION_FAILED with targetIds INCORRECT. Each hazard cell list can contain every square of the map. Coordinates must be within the map and each list must contain distinct cells. | Keep valid maps usable at their declared size and distinguish unknown IDs from ineligible targets. | Decided | Owner |
+| DEC-152 | Hide against named observers | The DM names observers. One Stealth roll is compared with each passive Perception. Clear sight rules out hiding when automatic sight is enabled. Light obscurement then reduces passive Perception by 5. A tie counts as noticed until the DM rules. The command applies the result immediately, and hiding-rulings sets or clears it without rolling. | A hider can be hidden from one creature and visible to another. | Decided | Owner, Ruleset E-178 |
+| DEC-153 | Existing sight fields | The optional requiresSight flag on an encounter ability check marks a sight-dependent check. Blindness causes automatic failure, and Wisdom (Perception) applies the dim-light rule. Saving throws accept and ignore the flag. The spell content field targeting.requiresSight checks the caster's can-see predicate. | Record the existing check and spell contracts. | Decided | Owner, Ruleset E-179 |
 
 ## Superseded decisions
 
@@ -291,7 +294,7 @@ Measure each time: cold build, warm code-only rebuild, rebuild after a `pom.xml`
 
 ## Version and revision history
 
-Current version: **1.58**. This is a living document: the version number goes up with every batch of decisions or status changes.
+Current version: **1.59**. This is a living document: the version number goes up with every batch of decisions or status changes.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -365,3 +368,4 @@ Every project document has a version in its title and a revision history at the 
 - **Bump the major version** when the design is restructured or a whole part is added (for the architecture, a new design generation; the Ruleset Specification moves from 0.x to 1.0 when Parts C to H are complete).
 - Documents that only point at others (the Project Design Guide) do not list companion version numbers, so they need no update when a companion changes.
 - Before handing documents to another AI, check the companion versions listed in the AI Build Brief against the current versions.
+| 1.59 | 2026-12-05 | Record DEC-151 through DEC-153 for mapped hazard and monster targets, per-observer Hide and the existing sight fields. |

@@ -730,7 +730,11 @@ public final class EncounterState {
   }
 
   public record Stealth(
-      int total, Set<UUID> hiddenFrom, Set<UUID> noticedBy, Set<UUID> ties, Set<UUID> opponents) {
+      Integer total,
+      Set<UUID> hiddenFrom,
+      Set<UUID> noticedBy,
+      Set<UUID> ties,
+      Set<UUID> opponents) {
     public Stealth {
       hiddenFrom = Set.copyOf(hiddenFrom);
       noticedBy = Set.copyOf(noticedBy);

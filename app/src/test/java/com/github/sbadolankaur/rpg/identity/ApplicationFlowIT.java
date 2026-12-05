@@ -1754,8 +1754,7 @@ class ApplicationFlowIT {
                     combatAction(bout.url() + "/hides", bout.id())
                         .header("HX-Request", "true")
                         .param("actorId", first)
-                        .param("obscuredFromIds", second, monster.toString())
-                        .param("opponentIds", second, monster.toString()))
+                        .param("observerIds", second, monster.toString()))
                 .andExpect(status().isOk())
                 .andReturn());
     assertThat(hide.path("stealth").path("total").asInt()).isEqualTo(13);
@@ -3487,7 +3486,7 @@ class ApplicationFlowIT {
     var otherwise =
         result(
                 mockMvc
-                    .perform(encounterPerception(bout, "hearing").param("requiresSight", "true"))
+                    .perform(encounterPerception(bout, "hearing"))
                     .andExpect(status().isOk())
                     .andReturn())
             .path("outcomes")
@@ -3509,6 +3508,54 @@ class ApplicationFlowIT {
             .path("outcomes")
             .get(0);
     assertThat(clear.path("lightPenalty").asInt()).isZero();
+  }
+
+  @Test
+  void blindActorsFailOnlyFlaggedAbilityChecksAndStillRollFlaggedSaves() throws Exception {
+    var bout = combatFixture(false);
+    forceCombatDice(19, 12, 16, 15);
+    submitBout(bout, "/start");
+    mockMvc
+        .perform(
+            conditionCorrection(
+                bout, bout.first(), "srd-5.1:blinded", bout.second(), "add-condition"))
+        .andExpect(status().isSeeOther());
+    var blocked =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, null).param("requiresSight", "true"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .path(0);
+    assertThat(blocked.path("automaticFailure").asBoolean()).isTrue();
+    assertThat(blocked.has("roll")).isFalse();
+    var hearing =
+        result(
+                mockMvc
+                    .perform(encounterPerception(bout, null))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .path(0);
+    assertThat(hearing.path("roll").path("mode").asString()).isEqualTo("NORMAL");
+    var save =
+        result(
+                mockMvc
+                    .perform(
+                        combatAction(bout.url() + "/saving-throws", bout.id())
+                            .header("HX-Request", "true")
+                            .param("actorId", bout.first().toString())
+                            .param("targetIds", bout.first().toString())
+                            .param("ability", "wis")
+                            .param("requiresSight", "true")
+                            .param("dc", "10"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+            .path("outcomes")
+            .path(0);
+    assertThat(save.path("automaticFailure").asBoolean()).isFalse();
+    assertThat(save.path("roll").path("mode").asString()).isEqualTo("NORMAL");
   }
 
   private MockHttpServletRequestBuilder encounterPerception(CombatFixture bout, String sense) {
@@ -5703,7 +5750,7 @@ class ApplicationFlowIT {
         .perform(
             combatAction(bout.url() + "/hides", bout.id())
                 .param("actorId", first)
-                .param("obscuredFromIds", second))
+                .param("observerIds", second))
         .andExpect(status().isSeeOther());
     mockMvc
         .perform(combatAction(bout.url() + "/end-turn", bout.id()).param("actorId", first))
@@ -10536,7 +10583,7 @@ class ApplicationFlowIT {
   }
 
   @Test
-  void mappedHideUsesTheWallWithoutASeparateDmObscurementList() throws Exception {
+  void theNamedObserverIsTheDmsSightRulingWithoutAutomaticSight() throws Exception {
     var bout = combatFixture(false);
     UUID map = blankGrid(bout);
     mockMvc
@@ -10559,7 +10606,8 @@ class ApplicationFlowIT {
                 .perform(
                     combatAction(bout.url() + "/hides", bout.id())
                         .header("HX-Request", "true")
-                        .param("actorId", bout.first().toString()))
+                        .param("actorId", bout.first().toString())
+                        .param("observerIds", bout.second().toString()))
                 .andExpect(status().isOk())
                 .andReturn());
     assertThat(reply.path("stealth").path("hiddenFrom")).hasSize(1);
@@ -10584,17 +10632,223 @@ class ApplicationFlowIT {
                 .perform(
                     combatAction(bout.url() + "/hides", bout.id())
                         .header("HX-Request", "true")
-                        .param("actorId", bout.first().toString()))
+                        .param("actorId", bout.first().toString())
+                        .param("observerIds", bout.second().toString()))
                 .andExpect(status().isOk())
                 .andReturn());
-    assertThat(exposed.path("stealth").path("hiddenFrom")).isEmpty();
-    assertThat(exposed.path("stealth").path("noticedBy").get(0).asString())
+    assertThat(exposed.path("stealth").path("hiddenFrom").path(0).asString())
         .isEqualTo(bout.second().toString());
+  }
+
+  @Test
+  void hideObserversAreExplicitAndRulingsCanSetOrClearWithoutRolling() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    UUID observerCharacter =
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second());
+    jdbcTemplate.update(
+        "UPDATE pc_ability SET score = 14 WHERE player_character_id = ? AND ability = 'WIS'",
+        observerCharacter);
+    forceCombatDice(13, 11, 12, 18);
+    MockHttpServletRequestBuilder missing = hideFrom(bout, bout.first());
+    mockMvc
+        .perform(missing.accept("application/problem+json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("observerIds"))
+        .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
+    for (UUID[] invalid :
+        List.of(
+            new UUID[] {bout.first()},
+            new UUID[] {wolf, wolf},
+            new UUID[] {UUID.randomUUID()},
+            java.util.stream.IntStream.range(0, 31)
+                .mapToObj(index -> UUID.randomUUID())
+                .toArray(UUID[]::new))) {
+      mockMvc
+          .perform(hideFrom(bout, bout.first(), invalid).accept("application/problem+json"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("observerIds"))
+          .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
+    }
+    var first =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), bout.second()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(first.path("stealth").path("total").asInt()).isEqualTo(15);
+    assertThat(first.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("HIDDEN");
+    var noticed =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), bout.second()))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(noticed.path("stealth").path("total").asInt()).isEqualTo(13);
+    assertThat(noticed.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("NOTICED");
+    var tied =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), bout.second(), wolf, goblin))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(tied.path("stealth").path("total").asInt()).isEqualTo(14);
+    assertThat(tied.path("observerResults").size()).isEqualTo(3);
+    assertThat(tied.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("TIE");
+    assertThat(
+            tied.path("stealth").path("hiddenFrom").values().stream()
+                .map(tools.jackson.databind.JsonNode::asString))
+        .doesNotContain(bout.second().toString());
+
+    mockMvc
+        .perform(hidingRuling(bout, bout.first(), bout.second(), true).with(user("combat-one")))
+        .andExpect(status().isForbidden());
+    var ruled =
+        result(
+            mockMvc
+                .perform(hidingRuling(bout, bout.first(), bout.second(), true))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(ruled.path("stealth").path("total").asInt()).isEqualTo(14);
+    assertThat(ruled.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("HIDDEN");
+    var cleared =
+        result(
+            mockMvc
+                .perform(hidingRuling(bout, bout.first(), bout.second(), false))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(cleared.path("observerResults").path(bout.second().toString()).asString())
+        .isEqualTo("NOTICED");
+
+    var replaced =
+        result(
+            mockMvc
+                .perform(hideFrom(bout, bout.first(), goblin))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(replaced.path("stealth").path("total").asInt()).isEqualTo(20);
+    assertThat(replaced.path("observerResults").propertyNames()).containsExactly(goblin.toString());
+    assertThat(
+            replaced.path("stealth").path("hiddenFrom").values().stream()
+                .map(tools.jackson.databind.JsonNode::asString))
+        .containsExactly(goblin.toString());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM combat_event WHERE encounter_id = ? AND type = 'DiceRolled'
+          AND payload->>'purpose' = 'Hide'
+        """,
+                Long.class,
+                bout.id()))
+        .isEqualTo(4);
+  }
+
+  private MockHttpServletRequestBuilder hideFrom(
+      CombatFixture bout, UUID actor, UUID... observers) {
+    var request =
+        combatAction(bout.url() + "/hides", bout.id())
+            .header("HX-Request", "true")
+            .param("actorId", actor.toString());
+    for (UUID observer : observers) request.param("observerIds", observer.toString());
+    return request;
+  }
+
+  private MockHttpServletRequestBuilder hidingRuling(
+      CombatFixture bout, UUID actor, UUID observer, boolean hidden) {
+    return combatAction(bout.url() + "/hiding-rulings", bout.id())
+        .header("HX-Request", "true")
+        .param("actorId", actor.toString())
+        .param("observerIds", observer.toString())
+        .param("hidden", Boolean.toString(hidden));
+  }
+
+  @Test
+  void hidingAffectsAttacksAndMovementThenClearsForEveryObserver() throws Exception {
+    var bout = combatFixture(false);
+    UUID wolf = addLairMonster(bout, "srd-5.1:wolf");
+    UUID goblin = addLairMonster(bout, "srd-5.1:goblin");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, wolf, "0,0");
+    placeBattleToken(bout, goblin, "0,1");
+    placeBattleToken(bout, bout.first(), "1,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 10, 3, 2, 1, 2, 3, 4);
+    mockMvc.perform(hidingRuling(bout, bout.first(), wolf, true)).andExpect(status().isOk());
+    mockMvc.perform(hidingRuling(bout, wolf, bout.second(), true)).andExpect(status().isOk());
+    submitBout(bout, "/start");
+
+    var leaving =
+        result(mockMvc.perform(mappedMove(bout, "2,0")).andExpect(status().isOk()).andReturn());
+    assertThat(leaving.path("reaction").path("prompt").path("decider").asString())
+        .isEqualTo(goblin.toString());
+    var resumed = decideCombatReaction(bout, leaving, goblin, null);
+    assertThat(resumed.path("reaction").isMissingNode()).isTrue();
+    assertThat(tokenPosition(bout.first())).containsExactly(2, 0);
+
+    mockMvc.perform(mappedMove(bout, "1,0")).andExpect(status().isOk());
+    mockMvc.perform(hidingRuling(bout, bout.first(), goblin, true)).andExpect(status().isOk());
+    var attack =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        wolf,
+                        "unarmed"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(attack.path("attack").path("roll").path("mode").asString()).isEqualTo("ADVANTAGE");
+    for (int turn = 0; turn < 4; turn++) endFixtureTurn(bout);
+    var nextAttack =
+        result(
+            mockMvc
+                .perform(
+                    combatStrike(
+                        bout.url(),
+                        commands.newActionId(),
+                        combatVersion(bout.id()),
+                        bout.first(),
+                        goblin,
+                        "unarmed"))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(nextAttack.path("attack").path("roll").path("mode").asString()).isEqualTo("NORMAL");
+
+    UUID player =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM app_user WHERE username = 'combat-two'", UUID.class);
+    assertThat(
+            encounters.visibleEvents(bout.campaign(), bout.id(), player).stream()
+                .map(Object::toString))
+        .noneMatch(event -> event.contains("HidingRuled") || event.contains("is hidden from"));
+    submitBout(bout, "/end");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                """
+        SELECT count(*) FROM combatant
+        WHERE encounter_id = ? AND tactics->>'stealth' IS NOT NULL
+        """,
+                Long.class,
+                bout.id()))
+        .isZero();
   }
 
   @Test
   void hideInDimLightUsesTheHidersSpaceForObserversPassivePerception() throws Exception {
     var bout = combatFixture(false);
+    jdbcTemplate.update(
+        "UPDATE pc_ability SET score = 14 WHERE player_character_id = ? AND ability = 'WIS'",
+        jdbcTemplate.queryForObject(
+            "SELECT character_id FROM combatant WHERE id = ?", UUID.class, bout.second()));
     assignBattleMap(bout, blankGrid(bout));
     placeBattleToken(bout, bout.first(), "0,0");
     placeBattleToken(bout, bout.second(), "3,0");
@@ -10607,7 +10861,7 @@ class ApplicationFlowIT {
                 .param("light", "DIM"))
         .andExpect(status().isSeeOther());
     var dice = org.mockito.Mockito.mock(EncounterDice.class);
-    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(7);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(7, 6, 18);
     try (var running = restartWithDice(dice, false, true)) {
       running
           .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
@@ -10617,21 +10871,41 @@ class ApplicationFlowIT {
               combatCampaignEnvelope(bout.campaign(), bout.dm()),
               "lightingMode",
               "AUTOMATIC");
-      var hide =
-          running.getBean(com.github.sbadolankaur.rpg.encounter.application.CombatActions.class);
-      var reply =
-          hide.hide(
-              bout.campaign(),
-              bout.id(),
-              bout.dm(),
-              new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
-                  commands.newActionId(), combatVersion(bout.id())),
-              new com.github.sbadolankaur.rpg.encounter.application.CombatActions.Hide(
-                  bout.first(), List.of(), List.of(), null, null));
-      var stealth = reply.data().path("stealth");
-      assertThat(stealth.path("total").asInt()).isEqualTo(10);
-      assertThat(stealth.path("hiddenFrom").path(0).asString()).isEqualTo(bout.second().toString());
-      assertThat(stealth.path("noticedBy")).isEmpty();
+      var http = lightingMockMvc(running);
+      var observer = bout.second().toString();
+      var hidden =
+          result(
+              http.perform(hideFrom(bout, bout.first(), bout.second()))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(hidden.path("stealth").path("total").asInt()).isEqualTo(10);
+      assertThat(hidden.path("observerResults").path(observer).asString()).isEqualTo("HIDDEN");
+
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+      var tie =
+          result(
+              http.perform(hideFrom(bout, bout.first(), bout.second()))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(tie.path("stealth").path("total").asInt()).isEqualTo(9);
+      assertThat(tie.path("observerResults").path(observer).asString()).isEqualTo("TIE");
+
+      endFixtureTurn(bout);
+      endFixtureTurn(bout);
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/light-overrides", bout.id())
+                  .param("targetId", bout.first().toString())
+                  .param("light", "BRIGHT"))
+          .andExpect(status().isSeeOther());
+      var seen =
+          result(
+              http.perform(hideFrom(bout, bout.first(), bout.second()))
+                  .andExpect(status().isOk())
+                  .andReturn());
+      assertThat(seen.path("stealth").path("total").asInt()).isEqualTo(21);
+      assertThat(seen.path("observerResults").path(observer).asString()).isEqualTo("NOTICED");
     }
   }
 
@@ -10967,6 +11241,64 @@ class ApplicationFlowIT {
         .param("subjectIds", bout.first().toString())
         .param("ability", "strength")
         .param("skillKey", "athletics");
+  }
+
+  @Test
+  void aSpellRequiringSightRefusesDarkOrHiddenTargetsButAcceptsDimLight() throws Exception {
+    var bout = combatFixture(false);
+    makeCaster(bout.left(), "wizard", 5, "hold-person");
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "3,0");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    var dice = org.mockito.Mockito.mock(EncounterDice.class);
+    org.mockito.Mockito.when(dice.nextInt(20)).thenReturn(19);
+    try (var running = restartWithDice(dice, false, true)) {
+      running
+          .getBean(com.github.sbadolankaur.rpg.campaign.application.CampaignSettings.class)
+          .decide(
+              bout.campaign(),
+              bout.dm(),
+              combatCampaignEnvelope(bout.campaign(), bout.dm()),
+              "lightingMode",
+              "AUTOMATIC");
+      var http = lightingMockMvc(running);
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/light-overrides", bout.id())
+                  .param("targetId", bout.second().toString())
+                  .param("light", "DARKNESS"))
+          .andExpect(status().isSeeOther());
+      http.perform(holdPerson(bout))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+      mockMvc
+          .perform(
+              combatAction(bout.url() + "/light-overrides", bout.id())
+                  .param("targetId", bout.second().toString())
+                  .param("light", "DIM"))
+          .andExpect(status().isSeeOther());
+      mockMvc
+          .perform(hidingRuling(bout, bout.second(), bout.first(), true))
+          .andExpect(status().isOk());
+      http.perform(holdPerson(bout))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
+      mockMvc
+          .perform(hidingRuling(bout, bout.second(), bout.first(), false))
+          .andExpect(status().isOk());
+      http.perform(holdPerson(bout)).andExpect(status().isSeeOther());
+    }
+  }
+
+  private MockHttpServletRequestBuilder holdPerson(CombatFixture bout) {
+    return combatAction(bout.url() + "/spells", bout.id())
+        .param("actorId", bout.first().toString())
+        .param("targetIds", bout.second().toString())
+        .param("spellKey", "srd-5.1:hold-person")
+        .param("slotLevel", "2")
+        .accept("application/problem+json");
   }
 
   @Test

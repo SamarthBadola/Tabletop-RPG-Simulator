@@ -309,8 +309,6 @@ public class CombatActions {
               1));
     }
     if (automaticMiss) {
-      var current = context.creature(request.actor());
-      revealAttack(context, current);
       prepareAttackResult(context, request, false, false, cover.source());
       context.result("missReason", "UNDERWATER_RANGE");
       context.dm(
@@ -373,7 +371,6 @@ public class CombatActions {
       attack = new CombatRolls.Attack(attack.roll(), attack.target(), false, false);
     context.result("attack", attack);
     var currentAttacker = context.creature(attacker.entry().id());
-    revealAttack(context, currentAttacker);
     if (helper != null) {
       var flags = helper.tactics();
       context.update(
@@ -568,22 +565,6 @@ public class CombatActions {
     return hit;
   }
 
-  private static void revealAttack(Context context, Creature attacker) {
-    var flags = attacker.entry().tactics();
-    if (flags.hidden() || flags.stealth() != null) {
-      context.update(
-          attacker
-              .entry()
-              .tactics(
-                  flags.flags(
-                      flags.dodging(),
-                      false,
-                      flags.helping(),
-                      flags.helpedTarget(),
-                      flags.readied())));
-    }
-  }
-
   private static void prepareAttackResult(
       Context context, Attack request, boolean hit, boolean critical, Source coverSource) {
     context.result("actorId", request.actor());
@@ -601,6 +582,7 @@ public class CombatActions {
       boolean hit,
       boolean critical,
       Assessment cover) {
+    CombatStealth.clear(context, context.creature(request.actor()));
     SpellConditions.endOnCast(context, request.actor());
     showCover(
         context,
@@ -999,6 +981,7 @@ public class CombatActions {
         form,
         true,
         context -> {
+          CombatStealth.requireObservers(context, form.observers());
           if (context.table.phase() == EncounterState.Phase.ACTIVE) {
             var creature = context.canAct(form.actor());
             if (Boolean.TRUE.equals(form.hasteAction())) {
@@ -1014,11 +997,28 @@ public class CombatActions {
           } else if (context.table.phase() != EncounterState.Phase.SETUP
               || Boolean.TRUE.equals(form.bonusAction())
               || Boolean.TRUE.equals(form.hasteAction())) throw invalid();
-          CombatStealth.hide(
-              context,
-              target(context, form.actor()),
-              form.obscuredFrom(),
-              form.opponents().isEmpty() ? form.obscuredFrom() : form.opponents());
+          CombatStealth.hideFrom(context, target(context, form.actor()), form.observers());
+        });
+  }
+
+  public Reply hidingRuling(
+      UUID campaign, UUID id, UUID actor, Envelope envelope, HidingRuling form) {
+    return commands.run(
+        campaign,
+        id,
+        actor,
+        envelope,
+        "hiding-rulings",
+        form,
+        true,
+        context -> {
+          if (context.table.phase() != EncounterState.Phase.SETUP
+              && context.table.phase() != EncounterState.Phase.ACTIVE) throw invalid();
+          if (!context.entries.containsKey(form.actor()))
+            throw CombatSpellcasting.invalid("actorId", "INCORRECT");
+          CombatStealth.requireObservers(context, form.observers());
+          CombatStealth.rule(
+              context, target(context, form.actor()), form.observers(), form.hidden());
         });
   }
 
@@ -1055,13 +1055,18 @@ public class CombatActions {
 
   public record Hide(
       UUID actor,
-      List<UUID> obscuredFrom,
-      List<UUID> opponents,
+      List<UUID> observers,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean bonusAction,
       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasteAction) {
     public Hide {
-      obscuredFrom = List.copyOf(obscuredFrom);
-      opponents = List.copyOf(opponents);
+      observers = CombatStealth.checkedObserverIds(actor, observers);
+    }
+  }
+
+  public record HidingRuling(UUID actor, List<UUID> observers, Boolean hidden) {
+    public HidingRuling {
+      observers = CombatStealth.checkedObserverIds(actor, observers);
+      if (hidden == null) throw CombatSpellcasting.invalid("hidden", "REQUIRED");
     }
   }
 
@@ -1497,7 +1502,8 @@ public class CombatActions {
           || form.dc() != null) throw invalid();
       var subject = target(context, form.searchTarget());
       if (!subject.entry().tactics().hiddenFrom(form.actor())
-          || subject.entry().tactics().stealth() == null) throw invalid();
+          || subject.entry().tactics().stealth() == null
+          || subject.entry().tactics().stealth().total() == null) throw invalid();
       spendAfterActor(context, form.actor());
     }
     var rolling =
@@ -1590,8 +1596,9 @@ public class CombatActions {
           }
         }
         boolean reliesOnSight =
-            "sight".equals(form.sense())
-                || form.sense() == null && (form.requiresSight() || form.searchTarget() != null);
+            form.requiresSight()
+                || "sight".equals(form.sense())
+                || form.sense() == null && form.searchTarget() != null;
         boolean perception = form.ability() == Ability.WIS && "perception".equals(form.skill());
         if (!form.save() && (form.lightModifier() != null || reliesOnSight)) {
           var sight =

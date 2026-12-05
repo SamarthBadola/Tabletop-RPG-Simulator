@@ -1100,9 +1100,12 @@ public class CombatSpellcasting {
                 CombatRolls.attackOutcome(candidate, targetArmor, 20, automaticCritical).hit());
     attack = CombatRolls.attackOutcome(roll, targetArmor, 20, automaticCritical);
     SpellConditions.endOnAttackRoll(context, cast.actor());
-    if (!attack.hit() || SpellReactions.defendHit(context, target, attack, cast.actor(), 20))
-      return attack;
-    return new CombatRolls.Attack(attack.roll(), attack.target(), false, false);
+    boolean hit =
+        attack.hit() && SpellReactions.defendHit(context, target, attack, cast.actor(), 20);
+    CombatStealth.clear(context, context.creature(cast.actor()));
+    return hit == attack.hit()
+        ? attack
+        : new CombatRolls.Attack(attack.roll(), attack.target(), false, false);
   }
 
   private static void heal(Context context, Creature creature, int amount) {

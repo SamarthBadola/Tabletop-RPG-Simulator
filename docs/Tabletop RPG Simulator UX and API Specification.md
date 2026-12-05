@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.23)
+# Tabletop RPG Simulator: UX and API Specification (v1.24)
 
 Nov 21, 2026 · @Samarth
 
-**Status:** **version 1.23.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4).
+**Status:** **version 1.24.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4).
 
 This document specifies what the people at the table see and do (the screens and how they behave) and what the browser may ask of the server (the routes, their checks and their failures). It also holds the threat model of the web layer. It does not restate rules, content or engine contracts. It names them by id and says how a screen or a route reaches them.
 
@@ -1100,11 +1100,17 @@ POST `~/scenes/{sceneId}/hazards` is a DM-only command with Key K. hazardKey nam
 
 Placing a hazard on a map (DEC-147). The DM-only scene hazard form, which takes hazardKey, also takes mapId (uuid, optional), triggerCells (cell, multi-valued) and areaCells (cell, multi-valued). Without mapId the form works as before, the DM triggers the hazard by hand, and triggerCells and areaCells are refused as VALIDATION\_FAILED with INCORRECT. With mapId, the map must belong to the campaign, and every cell must lie inside it or is INCORRECT. triggerCells are the squares that trigger the hazard: they are accepted only when the hazard's trigger is STEP\_ON or ENTER\_AREA, where they are required (REQUIRED when missing), and are INCORRECT for any other trigger. areaCells are the squares of the hazard's area, from which the creatures affected are found; they are optional and default to triggerCells, and a hazard with the trigger START\_TURN\_IN\_AREA requires them. The squares are kept with the hazard instance (Ruleset 13.9). Before version 1.5 they are stored and shown to the DM and nothing fires on movement. From version 1.5 a creature's step into a trigger square of a hazard that is neither disabled nor spent triggers it once for each trigger event (Ruleset 13.7, RS-ENV-056). The squares of a hazard that is hidden and not yet detected are sent only to the DM, with a marker, and are left out of every player fragment and live update. No new error code.
 
-Each list accepts up to 1,000 squares. The form repeats the column and row fields in matching order, such as `triggerCells[column]` and `triggerCells[row]` for the trigger squares. The 1.5 deployment enables automatic mapped step hazards with `APP_MAPPED_HAZARDS_ENABLED=true`.
+Each list can contain every square of the map (DEC-151). An out-of-bounds cell or a repeated cell in the same list is VALIDATION_FAILED with INCORRECT on that list. The form repeats the column and row fields in matching order, such as `triggerCells[column]` and `triggerCells[row]` for the trigger squares. The 1.5 deployment enables automatic mapped step hazards with `APP_MAPPED_HAZARDS_ENABLED=true`.
 
 **Moving traps (DEC-148).** The same scene hazard placement form takes originCell and directionCell (cell, zero-based column and row). Both require mapId and must be inside it. They are required for a hazard whose data has an action that moves it and INCORRECT for every other hazard. originCell is the top-left square and the complete footprint must fit on the map (DEC-150). directionCell must be different from originCell and on the same row, column or diagonal. It gives the direction. The move distance and completion come from the trap's data. The moving trap gets an initiative-only TRAP entry. Each refusal is VALIDATION_FAILED with INCORRECT on the field.
 
 The DM may end an active trap with POST ~/encounters/{encounterId}/trap-ends (Key E) or a waiting trap with POST ~/scenes/{sceneId}/trap-ends (Key K). Both take hazardId (UUID) and follow the usual version, retry and reaction rules. A trap that is not active or is outside the command scope is VALIDATION_FAILED with hazardId INCORRECT. The player map projection shows a trap only when an owned creature can see a square of its footprint.
+
+**DEC-151.** In monster-actions, a monster cannot choose itself as the target of an attack step. A mapped monster action cannot choose a creature without a token. These refuse with INVALID_TARGET (422). An unknown target ID is VALIDATION_FAILED, targetIds INCORRECT.
+
+**Hide and rulings (DEC-152).** The hides command takes actorId and observerIds (1 to 30 distinct UUIDs, excluding the actor). It reports HIDDEN, NOTICED or TIE for each named observer and applies the result when accepted. The DM-only POST ~/encounters/{encounterId}/hiding-rulings command uses Key E and takes actorId, observerIds with the same validation, and hidden (required flag). It sets or clears the state for those observers without rolling. Missing input is REQUIRED and invalid IDs are INCORRECT. The ruling command is outside the proposal list.
+
+**Sight fields (DEC-153).** Encounter ability-checks accept the existing optional requiresSight flag. Saving-throws accepts the flag and ignores it. Spell targeting.requiresSight is part of the spell definition and uses the caster's can-see predicate.
 
 **Frightened creatures on a map (RS-ENV-016).** When the source of fear is placed, the engine uses physical line of sight for roll penalties and excludes any voluntary step that would move closer to that source. The existing DM input handles line-of-sight rulings for unplaced sources.
 
@@ -1635,3 +1641,4 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.21 | 2026-12-02 | Decision Log DEC-147 applied: the DM-only scene hazard form that takes hazardKey also takes the optional mapId, triggerCells and areaCells, which place a hazard on a map. No new error code. No other change. |
 | 1.22 | 2026-12-03 | DEC-148 and DEC-149 applied: coordinates for moving traps and zoneItemId for item-anchored spells. The mapped item interactions preserve the stack UUID. |
 | 1.23 | 2026-12-04 | DEC-150 applies footprint validation, trap display and the DM controls for ending a trap. |
+| 1.24 | 2026-12-05 | Document DEC-151 through DEC-153, including complete hazard lists, Hide observers and rulings, and the existing sight fields. |

@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Ruleset Specification (v1.24)
+# Tabletop RPG Simulator: Ruleset Specification (v1.25)
 
 Oct 15, 2026 · @Samarth
 
@@ -2286,6 +2286,10 @@ This section turns light, obscuring zones and senses into one answer: can this v
 | RS-ENV-017 | Disadvantage on Wisdom (Perception) checks that rely on sight applies when the cell of the thing being perceived is lightly obscured (C-H3). With no specific target the viewer's own cell is used. Passive Perception is reduced by 5 under the same condition, as for any passive check with disadvantage. Dim light has no other effect on a creature that is not trying to perceive something | A check modifier of scope SIGHT\_PERCEPTION. The DM can add or remove it on any check |
 | RS-ENV-018 | The DM can override the sight state of any pair of creatures for the rest of the scene, for example to rule on a lit statue, a reflection or a theatre-of-the-mind scene. The override is recorded and shown on every roll it affects | An override table keyed by (viewer, target) with the scene's id. It is read first by SightResolver |
 
+**E-178 (DEC-152), Hide.** The DM names 1 to 30 distinct observers other than the hider. The engine rolls Dexterity (Stealth) once and compares the total with each named observer's passive Perception. In version 1 the DM's observer list supplies the sight ruling. From 1.5, use the underlying sight state before applying hidden status. SEEN always notices the hider. SEEN_OBSCURED reduces the observer's passive value by 5 after other advantage or disadvantage. A roll above passive hides, one below is noticed, and an equal roll is a tie that counts as noticed until the DM changes it. Hide takes effect when accepted and replaces the previous observer set and total. A creature hidden from a viewer fails that viewer's can-see predicate. Attacking clears the hider's state for every observer, as does ending the encounter. The DM can set or clear the ruling for named observers without a roll and keep any existing Stealth total. Outside an encounter, the DM compares ordinary Stealth checks by hand.
+
+**E-179 (DEC-153), sight on checks and casts.** An encounter ability check may take requiresSight. Blindness automatically fails a check when the flag is true. An encounter save accepts the flag and ignores it. For a Wisdom (Perception) check with the flag, apply RS-ENV-017 to the perceived cell or to the viewer's own cell when there is no target. The spell targeting.requiresSight field is separate and requires the caster to see the target.
+
 ### 13.4 Line of sight and cover
 
 This section is the geometry behind RS-ENV-015 and the cover rule of Part B. It lives in the pure-Java package engine.grid, next to the distance metric, so that it works without the C++ pathfinder (the Grid specification keeps line of sight out of the pathfinder until its later endpoints, and the Java code stays the reference for any later accelerator). The map-facing parts are version 1.5 (FR-GRD-009). In version 1 the DM names the cover and the obscurement.
@@ -2659,7 +2663,7 @@ The owner accepted Part H on 2026-11-19. These changes are made in the other doc
 
 ## 14. Version and revision history
 
-Current version: **1.24**. The specification became 1.0 on 2026-11-19, when the owner accepted Part H.
+Current version: **1.25**. The specification became 1.0 on 2026-11-19, when the owner accepted Part H.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -2714,3 +2718,4 @@ Current version: **1.24**. The specification became 1.0 on 2026-11-19, when the 
 | 1.22 | 2026-12-01 | Decision Log ids recorded: E-173 is DEC-141, E-174 is DEC-142 and E-175 is DEC-143, which replace the pending notes of those three rows and of the E-174 and E-175 history rows. No rule changed. |
 | 1.23 | 2026-12-01 | E-176 added: footprints that touch are 5 feet apart under every metric, so a 5-foot reach covers diagonal neighbours under true\_diagonal, and the metric measures only footprints that do not touch. RS-ENV-029 and RS-ENV-032 reworded. Decision Log entry DEC-145. |
 | 1.24 | 2026-12-04 | DEC-150 adds executable movement and contact for moving traps under RS-ENV-049. |
+| 1.25 | 2026-12-05 | E-178 records per-observer Hide and DM rulings. E-179 records the existing sight flags and how they apply. |

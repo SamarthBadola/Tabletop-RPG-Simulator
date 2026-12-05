@@ -874,15 +874,9 @@
             <label th:if="${acting == null}">Hider <select name="actorId">
                 <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
             </select></label>
-            <fieldset><legend>Obscured from</legend>
+            <fieldset><legend>Hide from</legend>
                 <label th:each="creature : ${fight.combatants}" th:if="${acting == null or creature.id != acting.id}">
-                    <input type="checkbox" name="obscuredFromIds" th:value="${creature.id}">
-                    <span th:text="${creature.name}"></span>
-                </label>
-            </fieldset>
-            <fieldset th:if="${acting == null}"><legend>Opponents for surprise</legend>
-                <label th:each="creature : ${fight.combatants}">
-                    <input type="checkbox" name="opponentIds" th:value="${creature.id}">
+                    <input type="checkbox" name="observerIds" th:value="${creature.id}">
                     <span th:text="${creature.name}"></span>
                 </label>
             </fieldset>
@@ -891,17 +885,28 @@
             <button class="btn btn--tonal btn--sm" th:if="${acting != null and acting.features.contains('srd-5.1:cunning-action')}"
                     type="submit" name="bonusAction" value="true">Hide as a bonus action</button>
         </form>
-        <form class="cmd" th:each="hider : ${fight.combatants}" th:unless="${hider.stealthTies.isEmpty()}"
-              th:action="@{${commandPath + '/stealth-ties'}}" method="post">
+        <th:block th:each="hider : ${fight.combatants}">
+            <form class="cmd" th:each="observer : ${fight.combatants}"
+                  th:if="${hider.stealthTies.contains(observer.id)}"
+                  th:action="@{${commandPath + '/hiding-rulings'}}" method="post">
+                <th:block th:replace="~{fragments/encounter :: command}"></th:block>
+                <input type="hidden" name="actorId" th:value="${hider.id}">
+                <input type="hidden" name="observerIds" th:value="${observer.id}">
+                <span th:text="|Stealth tie between ${hider.name} and ${observer.name}|"></span>
+                <button class="btn btn--tonal btn--sm" name="hidden" value="true">Hidden</button>
+                <button class="btn btn--tonal btn--sm" name="hidden" value="false">Noticed</button>
+            </form>
+        </th:block>
+        <form class="cmd" th:action="@{${commandPath + '/hiding-rulings'}}" method="post">
             <th:block th:replace="~{fragments/encounter :: command}"></th:block>
-            <input type="hidden" name="actorId" th:value="${hider.id}">
-            <fieldset><legend th:text="|Who noticed ${hider.name} on a tie?|"></legend>
-                <label th:each="creature : ${fight.combatants}" th:if="${hider.stealthTies.contains(creature.id)}">
-                    <input type="checkbox" name="noticedIds" th:value="${creature.id}">
-                    <span th:text="${creature.name}"></span>
-                </label>
-            </fieldset>
-            <button class="btn btn--tonal btn--sm" type="submit">Resolve Stealth ties</button>
+            <label>Hider <select name="actorId" required>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+            </select></label>
+            <label>Observers <select name="observerIds" required multiple>
+                <option th:each="creature : ${fight.combatants}" th:value="${creature.id}" th:text="${creature.name}"></option>
+            </select></label>
+            <button class="btn btn--tonal btn--sm" name="hidden" value="true">Rule hidden</button>
+            <button class="btn btn--tonal btn--sm" name="hidden" value="false">Rule noticed</button>
         </form>
     </details>
     <section class="card" th:unless="${fight.tieIds.isEmpty()}">

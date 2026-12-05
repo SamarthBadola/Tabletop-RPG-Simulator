@@ -920,6 +920,7 @@ public class Encounters {
     for (var entry : List.copyOf(context.entries.values())) {
       SpellFocus.expireReadied(context, entry.id(), true);
       CombatEffects.leaveEncounter(context, context.creature(entry.id()));
+      CombatStealth.clear(context, context.creature(entry.id()));
     }
     MovingTraps.leaveEncounter(context);
     context.table =
