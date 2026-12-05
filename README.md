@@ -11,7 +11,7 @@ A self-hosted, browser-based tool for Dungeon Masters: character management and 
 - Thymeleaf + self-hosted HTMX
 - C++20 pathfinder service (optional at runtime; Java fallback remains available)
 - Docker Compose for local/LAN use
-- GitHub Actions for CI; GHCR planned for versioned container images
+- GitHub Actions for CI and GHCR for versioned container images
 - D&D 5e SRD 5.1 (2014 rules) only, with the required CC-BY-4.0 attribution
 
 The toolchain entries are selected baselines. See the current implementation status below before assuming a component is already available.
@@ -57,7 +57,22 @@ The Ruleset Specification is the source of truth for D&D mechanics. Step 2 and S
 
 The implemented platform baseline remains Java 25 (Temurin 25.0.4.1), Spring Boot 4.1.1, Maven Wrapper 3.10.0, and PostgreSQL 16.15 unless the project owner explicitly approves a change.
 
-## Local startup
+## Install from a release
+
+Download `docker-compose.yml`, `.env.example` and `init-env.sh` from the same [GitHub Release](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases). Put the files in a new directory. With Docker Compose and Bash (Git Bash or WSL on Windows), run:
+
+```bash
+bash init-env.sh
+docker compose --profile cpp up -d
+```
+
+Open http://localhost:8080 and register the first account. It becomes the installation administrator. Create a campaign and issue an invite from **Players**.
+
+For players on the same network, open the app on the host's LAN address, such as `http://192.168.1.20:8080`, before copying the join address from **Players**. Allow inbound TCP 8080 on the host's private-network firewall. Open the same address from another device to verify it works, then share it and the invite code with your group. Keep plain HTTP on a trusted LAN and use HTTPS if guests share the network.
+
+See the [deployment guide](deploy/README.md) for Java-only startup, backup, restore and rollback.
+
+## Local startup from source
 
 Use Bash (Git Bash or WSL on Windows). From the repository root:
 
