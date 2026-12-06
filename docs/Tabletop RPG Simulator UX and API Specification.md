@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.25)
+# Tabletop RPG Simulator: UX and API Specification (v1.26)
 
 Nov 21, 2026 · @Samarth
 
@@ -311,7 +311,7 @@ A screen used by two roles has one id. The role differences are in the row. The 
 
 ### 4.4 Key flows
 
-**First run.** An empty installation sends every visit to SCR-ACC-002. The first account becomes the administrator (FR-ACC-003) and lands on SCR-DM-001 with one action: create a campaign. The setup wizard (SCR-DM-002) asks the five structural choices from FR-SET-003 with a preset for each, and a "Use the defaults and decide later" link on the first step that skips the rest. It ends on SCR-DM-004 with the join address and an empty invite list and a Create invite button. Setup issues no code (UXD-12).
+**First run.** An empty installation sends every visit to SCR-ACC-002. The first account becomes the administrator (FR-ACC-003) and lands on SCR-DM-001 with one action: create a campaign. The setup wizard (SCR-DM-002) asks the six structural choices (the five of FR-SET-003 and the monster hit point method, Ruleset RS-MON-012) with a preset for each, and a "Use the defaults and decide later" link on the first step that skips the rest. It ends on SCR-DM-004 with the join address and an empty invite list and a Create invite button. Setup issues no code (UXD-12).
 
 **Players join.** The DM shows the address on SCR-DM-004. The address comes from the DM's browser URL, and the screen warns when it is `localhost`, because other devices cannot reach that (FR-NET-002). The screen also shows the address as a QR code, so nobody types it on a phone. The QR code holds the address only, never the code (3.1). The DM creates an invite on the same screen with Create invite, choosing the uses and the expiry; a new campaign has none. The code appears once, in the response to that request, with a copy button and a line that it will not be shown again. If it is lost, the DM revokes it and creates another (UXD-12). A player opens the address, registers with the code on SCR-ACC-002, and lands on SCR-PLY-001 inside the campaign. A signed-in user enters a code on SCR-ACC-004 instead. The code is single use or limited, expires, and is rate limited (SEC-008, SEC-016).
 
@@ -389,7 +389,7 @@ A correction to a log entry (a wrong damage figure, a missed condition) is a DM 
 | ID | Behaviour |
 | --- | --- |
 | UX-042 | My campaigns lists every campaign the person belongs to, with their role in text (DM or player) and the session state. The empty state offers Join with a code. |
-| UX-043 | My characters lists each character with level, class and hit points as text ("21 of 28 hit points"). Create a character starts the six-step wizard and Level up starts the four-step one, where the Requirements allow it (UXQ-9). A stepper names the current step in text, and going back keeps every answer (WCAG 3.3.7). On the abilities step, a rolled method shows a Roll control. The server rolls, and the six values appear as one set that the player assigns to the abilities in any order. Leaving the wizard and coming back shows the same set, so leaving gives no new roll (UXQ-21, RS-ABL-007). |
+| UX-043 | My characters lists each character with level, class and hit points as text ("21 of 28 hit points"). Create a character starts the six-step wizard and Level up starts the four-step one, where the Requirements allow it (UXQ-9). A stepper names the current step in text, with two small arrows beside it, Previous and Next (DEC-155). Previous is disabled on the first step, and Next is enabled only when a later step was already reached. Going back or forward keeps every answer (WCAG 3.3.7). On the abilities step, a rolled method shows a Roll control. The server rolls, and the six values appear as one set that the player assigns to the abilities in any order. Leaving the wizard and coming back shows the same set, so leaving gives no new roll (UXQ-21, RS-ABL-007). |
 | UX-044 | Table (SCR-PLY-006, B) shows the live encounter filtered to what the character can know (FR-LIV-002). The player's own turn is stated in words ("It is your turn") as well as marked. The map has the full-screen mode of UX-024 to UX-026. On a phone the map and the turn order are tabs (4.9). |
 | UX-045 | My rest (SCR-PLY-008, B) shows the player's hit dice and lets them choose how many to spend. The result lists each die and the hit points regained. When no rest is under way the screen says so. |
 | UX-046 | Submit an action (SCR-PLY-011, V2, Could) lets the player pick an action and a target from their own character's options and send it. It is a request: nothing is rolled until the DM approves (FR-LIV-004). The screen says Waiting for the DM, Approved or Declined, in text. |
@@ -608,7 +608,7 @@ View model additions for the real templates (Step 12 frontend). Every view model
 
 | Item | What the frames show |
 | --- | --- |
-| Coverage | All 39 screens in 4.3 are drawn. Several have more than one frame for a state that matters: first run, empty list, invite code expired, localhost warning, a long and a short rest, and the prompt and sent forms of a player reaction. |
+| Coverage | All 39 screens in 4.3 are drawn. Added with DEC-155: the Step navigation button (Teal and Sky) on every step of SCR-DM-002, SCR-PLY-004 and SCR-PLY-005; setup steps 2, 4, 5 and 6; the creation step with a refused choice and the same step reached by going back; and the Request not completed page with a way back. Several have more than one frame for a state that matters: first run, empty list, invite code expired, localhost warning, a long and a short rest, and the prompt and sent forms of a player reaction. |
 | Sizes | DM screens 1660 by 900. Account screens 1280 by 800 (the account page is 1280 by 1000). Player screens on a phone are 390 by 844, except SCR-PLY-006. |
 | Not drawn | SCR-PLY-006 is drawn at 1280 wide only, and its phone layout follows 4.9. The DM console at widths under 1024 px follows 4.9 and is not drawn. Loading skeletons, connection lost and stream lost (4.6) are specified in text only. |
 | Partial | SCR-DM-016 shows the list and one monster entry. Spell, item and condition entries use the same layout with their own fields. SCR-DM-017 is a side sheet over the combat screen, not a page. |
@@ -1649,3 +1649,4 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.23 | 2026-12-04 | DEC-150 applies footprint validation, trap display and the DM controls for ending a trap. |
 | 1.24 | 2026-12-05 | Document DEC-151 through DEC-153, including complete hazard lists, Hide observers and rulings, and the existing sight fields. |
 | 1.25 | 2026-12-05 | Document mapped fog, directional sight and tremorsense rulings, and per-target mapped spell-cover rulings. |
+| 1.26 | 2026-12-06 | DEC-155: step arrows on the multi-step flows, a six-step setup wizard, and the added frames listed in 4.12. |

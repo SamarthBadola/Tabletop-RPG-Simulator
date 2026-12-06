@@ -11,8 +11,12 @@
         <div class="cols cols--even">
             <div class="stack">
                 <section class="card" aria-labelledby="join-title">
+                    <span class="visually-hidden" role="status" id="copy-status"></span>
                     <h3 id="join-title" class="t-title-medium">Join address</h3>
-                    <p class="t-headline-small" th:text="${joinAddress}">http://192.168.1.20:8080</p>
+                    <div class="row row--nowrap">
+                        <p class="t-headline-small grow" id="join-address" th:text="${joinAddress}">http://192.168.1.20:8080</p>
+                        <button type="button" class="btn btn--tonal btn--sm" data-copy="join-address">Copy address</button>
+                    </div>
                     <div class="row row--nowrap">
                         <svg class="qr" xmlns="http://www.w3.org/2000/svg" width="160" height="160" role="img"
                              aria-label="QR code for the join address" th:attr="viewBox=${qr.viewBox}">
@@ -27,7 +31,10 @@
                 <section id="invites" class="card" th:fragment="invites" aria-labelledby="invites-title">
                     <h3 id="invites-title" class="t-title-medium">Invite code</h3>
                     <div th:if="${inviteCode != null}">
-                        <p class="code" id="new-invite-code" th:text="${inviteCode}">WOLF-4821</p>
+                        <div class="row row--nowrap">
+                            <p class="code grow" id="new-invite-code" th:text="${inviteCode}">WOLF-4821</p>
+                            <button type="button" class="btn btn--tonal btn--sm" data-copy="new-invite-code">Copy code</button>
+                        </div>
                     </div>
                     <p class="banner banner--attention" th:if="${shownOnce}">The code was shown once. Create a new invite if you need another code.</p>
                     <p class="muted" th:if="${invites.isEmpty()}">No invites yet.</p>

@@ -73,7 +73,8 @@ class CharacterController {
         new Fields(new org.springframework.util.LinkedMultiValueMap<>()).creation(),
         Step.SPECIES,
         model,
-        null);
+        null,
+        0);
   }
 
   @PostMapping
@@ -91,6 +92,8 @@ class CharacterController {
     Step step = input.enumValue(Step.class, "step");
     if (step == null) throw invalid();
     boolean htmx = CampaignWeb.htmx(request);
+    int reached = reached(parameters);
+    String nav = input.optional("nav");
 
     try {
       // A class that takes no fighting style must not carry one over from an earlier pick.
@@ -100,9 +103,18 @@ class CharacterController {
           && characters.wizard(id, actor, form).styles().isEmpty()) {
         form = form.withFightingStyle(null);
       }
-      if (input.flag("back")) {
+      // The Previous arrow and the Back button keep every answer. The Next arrow moves on only to a
+      // step that was already reached, so it never skips the check that the Next button makes.
+      if (input.flag("back") || "previous".equals(nav)) {
         if (step == Step.SPECIES) throw invalid();
-        String page = creation(id, actor, form, Step.values()[step.ordinal() - 1], model, null);
+        String page =
+            creation(id, actor, form, Step.values()[step.ordinal() - 1], model, null, reached);
+        return htmx ? page + " :: wizard" : page;
+      }
+      if ("next".equals(nav)) {
+        if (step == Step.REVIEW || step.ordinal() + 1 > reached) throw invalid();
+        String page =
+            creation(id, actor, form, Step.values()[step.ordinal() + 1], model, null, reached);
         return htmx ? page + " :: wizard" : page;
       }
       if (input.flag("rollSet")) {
@@ -112,7 +124,7 @@ class CharacterController {
         var result = characters.roll(id, actor, command.envelope(), form);
         var rolled =
             result.data().path("scores").valueStream().map(value -> value.intValue()).toList();
-        String page = creation(id, actor, form, Step.ABILITIES, model, rolled);
+        String page = creation(id, actor, form, Step.ABILITIES, model, rolled, reached);
         return htmx ? page + " :: wizard" : page;
       }
       if (step == Step.REVIEW) {
@@ -121,11 +133,12 @@ class CharacterController {
             request, path(id, UUID.fromString(result.data().path("characterId").asString())));
       }
       characters.validateCreation(id, actor, form, step);
-      String page = creation(id, actor, form, Step.values()[step.ordinal() + 1], model, null);
+      Step next = Step.values()[step.ordinal() + 1];
+      String page = creation(id, actor, form, next, model, null, Math.max(reached, next.ordinal()));
       return htmx ? page + " :: wizard" : page;
     } catch (CampaignException failure) {
       if (!retryable(failure, request)) throw failure;
-      return retry(id, actor, form, step, failure, htmx, response, model);
+      return retry(id, actor, form, step, failure, htmx, response, model, reached);
     }
   }
 
@@ -144,7 +157,8 @@ class CharacterController {
       CampaignException failure,
       boolean htmx,
       HttpServletResponse response,
-      Model model) {
+      Model model,
+      int reached) {
     var error = failure.fields().isEmpty() ? null : failure.fields().getFirst();
     Step shown = CreationMessages.stepOf(error == null ? null : error.field(), step);
     var view = characters.wizard(id, actor, form);
@@ -152,12 +166,30 @@ class CharacterController {
     model.addAttribute("formErrorField", error == null ? null : error.field());
     // htmx only swaps a successful response, so the fragment travels with 200.
     if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
-    String page = creation(id, actor, form, shown, model, null);
+    String page = creation(id, actor, form, shown, model, null, reached);
     return htmx ? page + " :: wizard" : page;
   }
 
+  /** The furthest step the person has reached, as the index of the step. A missing value is 0. */
+  private static int reached(MultiValueMap<String, String> parameters) {
+    String raw = parameters.getFirst("reached");
+    try {
+      return raw == null
+          ? 0
+          : Math.max(0, Math.min(Step.values().length - 1, Integer.parseInt(raw.strip())));
+    } catch (NumberFormatException error) {
+      return 0;
+    }
+  }
+
   private String creation(
-      UUID id, UUID actor, Creation form, Step stage, Model model, List<Integer> rolled) {
+      UUID id,
+      UUID actor,
+      Creation form,
+      Step stage,
+      Model model,
+      List<Integer> rolled,
+      int reached) {
     var view = characters.wizard(id, actor, form);
     if (stage == Step.CLASS && form.classKey() == null && view.classes().size() == 1) {
       form =
@@ -180,6 +212,7 @@ class CharacterController {
     model.addAttribute("wizard", view);
     model.addAttribute("form", form);
     model.addAttribute("creationStep", stage.name().toLowerCase(Locale.ROOT));
+    model.addAttribute("reached", Math.max(reached, stage.ordinal()));
     model.addAttribute("abilityNames", Ability.values());
     model.addAttribute("rolls", rolled == null ? view.rolled() : rolled);
     model.addAttribute(
@@ -273,7 +306,8 @@ class CharacterController {
             List.of(),
             List.of(),
             CharacterSpellChoices.Form.EMPTY),
-        model);
+        model,
+        0);
   }
 
   @PostMapping("/{characterId}/level-ups")
@@ -283,6 +317,7 @@ class CharacterController {
       Principal principal,
       @RequestParam MultiValueMap<String, String> parameters,
       HttpServletRequest request,
+      HttpServletResponse response,
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     var input = new Fields(parameters);
@@ -290,32 +325,98 @@ class CharacterController {
     Advancement form = input.advancement();
     String stage = input.optional("step");
     if (stage == null) throw invalid();
-    if (stage.equals("review")) {
-      characters.advance(id, actor, characterId, input.command().envelope(), form);
-      sheet(id, actor, characterId, model);
-      return CampaignWeb.region(request, "demo-character-sheet :: sheet", path(id, characterId));
+    int index = LEVEL_STEPS.indexOf(stage);
+    if (index < 0) throw invalid();
+    int reached = levelReached(parameters);
+    String nav = input.optional("nav");
+    boolean htmx = CampaignWeb.htmx(request);
+    try {
+      // The Previous arrow and Back keep every answer. The Next arrow moves on only to a step that
+      // was
+      // already reached, so it never skips the check that the Next button makes.
+      if (input.flag("back") || "previous".equals(nav)) {
+        if (index == 0) throw invalid();
+        String page =
+            level(id, actor, characterId, LEVEL_STEPS.get(index - 1), form, model, reached);
+        return htmx ? page + " :: wizard" : page;
+      }
+      if ("next".equals(nav)) {
+        if (index == LEVEL_STEPS.size() - 1 || index + 1 > reached) throw invalid();
+        String page =
+            level(id, actor, characterId, LEVEL_STEPS.get(index + 1), form, model, reached);
+        return htmx ? page + " :: wizard" : page;
+      }
+      if (stage.equals("review")) {
+        characters.advance(id, actor, characterId, input.command().envelope(), form);
+        sheet(id, actor, characterId, model);
+        return CampaignWeb.region(request, "demo-character-sheet :: sheet", path(id, characterId));
+      }
+      String page =
+          level(
+              id,
+              actor,
+              characterId,
+              LEVEL_STEPS.get(index + 1),
+              form,
+              model,
+              Math.max(reached, index + 1));
+      return htmx ? page + " :: wizard" : page;
+    } catch (CampaignException failure) {
+      if (!retryable(failure, request)) throw failure;
+      var error = failure.fields().isEmpty() ? null : failure.fields().getFirst();
+      model.addAttribute("formError", levelMessage(error));
+      if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+      String page = level(id, actor, characterId, stage, form, model, reached);
+      return htmx ? page + " :: wizard" : page;
     }
-    String next =
-        switch (stage) {
-          case "class" -> "hit-points";
-          case "hit-points" -> "ability-scores";
-          case "ability-scores" -> "review";
-          default -> throw invalid();
-        };
-    String page = level(id, actor, characterId, next, form, model);
-    return CampaignWeb.htmx(request) ? page + " :: wizard" : page;
+  }
+
+  private static final List<String> LEVEL_STEPS =
+      List.of("class", "hit-points", "ability-scores", "review");
+
+  private static int levelReached(MultiValueMap<String, String> parameters) {
+    String raw = parameters.getFirst("reached");
+    try {
+      return raw == null
+          ? 0
+          : Math.max(0, Math.min(LEVEL_STEPS.size() - 1, Integer.parseInt(raw.strip())));
+    } catch (NumberFormatException error) {
+      return 0;
+    }
+  }
+
+  private static String levelMessage(CampaignException.FieldError error) {
+    if (error != null && "abilityImprovements".equals(error.field())) {
+      return "Choose an ability score improvement or a feat to continue.";
+    }
+    return CreationMessages.GENERIC;
   }
 
   private String level(
-      UUID campaign, UUID actor, UUID character, String stage, Advancement form, Model model) {
+      UUID campaign,
+      UUID actor,
+      UUID character,
+      String stage,
+      Advancement form,
+      Model model,
+      int reached) {
     var plan = characters.levelPlan(campaign, actor, character, form);
     if (stage.equals("review")
         && plan.improvementRequired()
         && form.improvements().isEmpty()
-        && form.featKey() == null) throw invalid();
+        && form.featKey() == null) {
+      throw new CampaignException(
+          new CampaignException.FieldError("abilityImprovements", "REQUIRED"));
+    }
     model.addAttribute("plan", plan);
     model.addAttribute("form", form);
     model.addAttribute("levelStep", stage);
+    model.addAttribute("reached", Math.max(reached, LEVEL_STEPS.indexOf(stage)));
+    model.addAttribute(
+        "improvementRows",
+        form.improvements().entrySet().stream()
+            .sorted(java.util.Map.Entry.comparingByKey())
+            .toList());
     model.addAttribute("campaignId", campaign);
     model.addAttribute("characterId", character);
     model.addAttribute("abilityNames", Ability.values());

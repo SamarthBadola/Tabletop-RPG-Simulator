@@ -753,8 +753,131 @@ form:has(input[name="classKey"][data-styled]:checked) .wizard-style {
     background: var(--md-sys-color-surface-container-low);
 }
 
-.battle-map__controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: start; }
-.battle-map__board { width: 100%; overflow: auto; margin-block: .75rem; }
-.battle-map__canvas { display: block; max-inline-size: 100%; height: auto; }
-.battle-map__tokens { display: flex; flex-wrap: wrap; column-gap: 2rem; row-gap: .5rem; }
-.battle-map__tokens form { display: inline-block; margin-inline-start: .5rem; }
+/* Battle map (Step 14): the grid is drawn with the theme tokens by battle-map.js. */
+.battle-map {
+    gap: var(--space-4);
+}
+
+/* The map block stacks its parts with one rhythm: heading, board, key, tokens and the control panels. */
+.battle-map [data-map-id] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.battle-map [data-map-id] > h3,
+.battle-map [data-map-id] > p {
+    margin: 0;
+}
+
+.battle-map__board {
+    inline-size: 100%;
+    overflow: auto;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container-lowest);
+}
+
+.battle-map__canvas {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+    cursor: crosshair;
+}
+
+.battle-map__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--type-label-medium);
+}
+
+.battle-map__legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.battle-map__swatch {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    border: 1.5px solid var(--md-sys-color-on-surface);
+}
+
+.battle-map__swatch--character {
+    border-radius: 50%;
+    background: var(--md-sys-color-primary-container);
+}
+
+.battle-map__swatch--monster {
+    border-radius: 4px;
+    background: var(--md-sys-color-error-container);
+}
+
+.battle-map__swatch--wall {
+    border-color: transparent;
+    background: var(--md-sys-color-outline);
+}
+
+.battle-map__swatch--difficult {
+    border-color: var(--md-sys-color-outline-variant);
+    background: color-mix(in srgb, var(--md-sys-color-secondary) 35%, transparent);
+}
+
+.battle-map__swatch--reach {
+    border-color: var(--md-sys-color-outline-variant);
+    background: color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
+}
+
+/* The controls sit in tonal panels beside each other, each a form of its own. */
+.battle-map__controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.battle-map form.field-group,
+.battle-map__controls > form {
+    --field-surface: var(--md-sys-color-surface-container);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container);
+}
+
+.battle-map fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.battle-map__tokens {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-inline-start: var(--space-5);
+    font: var(--type-body-medium);
+}
+
+.battle-map__tokens li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.battle-map__tokens form {
+    display: inline-flex;
+    padding: 0;
+    background: transparent;
+}

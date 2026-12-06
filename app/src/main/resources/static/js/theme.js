@@ -10,3 +10,6 @@
         // Storage can be blocked; the system preference then applies.
     }
 })();
+
+// Controls that need a script, such as Copy buttons, stay hidden until it runs.
+document.documentElement.classList.add("js");

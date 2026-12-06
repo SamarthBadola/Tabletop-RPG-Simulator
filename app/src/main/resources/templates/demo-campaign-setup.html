@@ -6,26 +6,38 @@
 <header th:replace="~{fragments/shell :: header (heading='New campaign: ' + ${campaign.name}, ctx=${campaign}, cid=${campaign.id}, dm=${isDm != null ? isDm : true})}"></header>
 <main id="main" class="page page--center">
     <section id="setup" class="card card--dialog setup" th:fragment="setup" aria-labelledby="setup-title">
-        <p class="t-label-large muted" th:text="|Step ${panel.setupStep} of 5|">Step 1 of 5</p>
-        <progress class="progress" max="5" th:value="${panel.setupStep}" th:attr="aria-label=|Step ${panel.setupStep} of 5|"></progress>
-        <h1 id="setup-title" class="t-headline-small" th:text="${row.definition.label}">Which rules does this campaign use?</h1>
-        <p class="muted" th:text="${row.definition.explanation}">Explanation</p>
         <form class="stack" th:action="@{/campaigns/{id}/setup(id=${campaign.id})}" method="post">
-            <div th:replace="~{fragments/command :: envelope}"></div>
-            <input type="hidden" name="step" th:value="${panel.setupStep}">
-            <fieldset class="group stack stack--tight">
-                <legend class="visually-hidden" th:text="${row.definition.label}">Preset</legend>
-                <label class="option" th:each="option : ${row.definition.options}">
-                    <input type="radio" th:name="${row.definition.key}" th:value="${option.key}"
-                           th:checked="${option.key == row.text()}">
-                    <span class="option__label" th:text="${option.value}">Option</span>
-                </label>
-            </fieldset>
+            <!-- The first submit button is the one Enter presses. It is Next, and it is not shown or tabbed to. -->
+            <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true"
+                    th:text="${panel.setupStep == setupTotal ? 'Finish setup' : 'Next'}">Next</button>
+            <div class="stack stack--tight">
+                <div th:replace="~{fragments/shell :: step-nav(label=${'Step ' + panel.setupStep + ' of ' + setupTotal}, canPrev=${panel.setupStep > 1}, canNext=${setupCanNext})}"></div>
+                <progress class="progress" th:max="${setupTotal}" th:value="${panel.setupStep}" th:attr="aria-label=|Step ${panel.setupStep} of ${setupTotal}|"></progress>
+            </div>
+            <th:block th:with="titles=${ {'ruleset':'Which rules does this campaign use?', 'distanceMetric':'How are diagonal moves counted?', 'restVariant':'How long do rests take?', 'advancement':'How do characters gain levels?', 'hitPointMethod':'How are hit points set on level up?', 'monsterHp':'How do monsters start with hit points?'} },
+                               intros=${ {'ruleset':'The SRD 5.1 rules are always included. Packs add monsters, items and house rules.', 'distanceMetric':'This changes how far creatures can move on the map.', 'restVariant':'This changes how fast hit points and abilities come back.', 'advancement':'You can change this at any time in House rules.', 'hitPointMethod':'This applies to every character in the campaign.', 'monsterHp':'This applies to every monster you add to an encounter.'} },
+                               labels=${ {'SRD_5_1':'SRD 5.1 only'} }">
+                <h1 id="setup-title" class="t-headline-small" th:text="${titles.get(row.definition.key) ?: row.definition.label}">Which rules does this campaign use?</h1>
+                <p class="muted" th:text="${intros.get(row.definition.key) ?: row.definition.explanation}">Explanation</p>
+                <div th:replace="~{fragments/command :: envelope}"></div>
+                <input type="hidden" name="step" th:value="${panel.setupStep}">
+                <fieldset class="group stack stack--tight">
+                    <legend class="visually-hidden" th:text="${row.definition.label}">Preset</legend>
+                    <label class="option" th:each="option : ${row.definition.options}">
+                        <input type="radio" th:name="${row.definition.key}" th:value="${option.key}"
+                               th:checked="${option.key == row.text()}">
+                        <span>
+                            <span class="option__label" th:text="${labels.get(option.key) ?: #strings.capitalize(#strings.toLowerCase(#strings.replace(option.key, '_', ' ')))}">Equal cost</span>
+                            <span class="option__note" th:text="${option.value}">A diagonal costs the same as a straight move.</span>
+                        </span>
+                    </label>
+                </fieldset>
+            </th:block>
             <p class="t-body-small muted">Every choice can be changed later in House rules.</p>
             <div class="row row--between">
                 <button class="btn btn--text" th:if="${panel.setupStep == 1}" name="skip" value="true" type="submit">Use the defaults and decide later</button>
-                <span th:unless="${panel.setupStep == 1}"></span>
-                <button class="btn" type="submit">Next</button>
+                <button class="btn btn--text" th:unless="${panel.setupStep == 1}" name="nav" value="previous" type="submit" formnovalidate>Back</button>
+                <button class="btn" type="submit" th:text="${panel.setupStep == setupTotal ? 'Finish setup' : 'Next'}">Next</button>
             </div>
         </form>
     </section>

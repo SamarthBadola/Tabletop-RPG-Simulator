@@ -550,6 +550,23 @@ fieldset.group.card > legend {
     min-width: 0;
 }
 
+/* A row that holds a field (an inventory item with its slot) wraps, so the name keeps room to read. */
+.list > li:has(> .field) {
+    flex-wrap: wrap;
+}
+
+.list > li:has(> .field) > .list__main {
+    flex: 1 1 10rem;
+    min-width: 8rem;
+    overflow-wrap: anywhere;
+}
+
+.list > li > .field {
+    flex: 1 1 12rem;
+    min-width: 11rem;
+    max-inline-size: 100%;
+}
+
 .list__title {
     display: block;
     font: var(--type-title-small);
@@ -1058,3 +1075,64 @@ dl.pairs dd {
 .ability--int { order: 4; }
 .ability--wis { order: 5; }
 .ability--cha { order: 6; }
+
+/* Step navigation: the step label with a Previous and a Next arrow (Figma "Step navigation button"). */
+.step-nav {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-height: 2.75rem;
+}
+
+.step-nav__label {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.icon-btn {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+}
+
+.icon-btn svg {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    padding: 0.5rem;
+    border-radius: 50%;
+    background: var(--md-sys-color-surface-container-highest);
+    fill: currentColor;
+}
+
+.icon-btn:hover:not(:disabled) svg {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-highest));
+}
+
+.icon-btn:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 0;
+}
+
+.icon-btn:disabled {
+    cursor: default;
+    opacity: 0.38;
+}
+
+/* Copy buttons need a script, so they show only once it has run (theme.js adds the js class). */
+[data-copy] {
+    display: none;
+}
+
+.js [data-copy] {
+    display: inline-flex;
+}

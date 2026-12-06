@@ -102,6 +102,24 @@
        th:attr="aria-current=${navActive == 'characters'} ? 'page'">Characters</a>
 </nav>
 
+<!--
+    Step navigation for a multi-step flow: the step label with two small arrows (UX 4.12, the Figma component
+    "Step navigation button"). It sits inside the wizard form, so each arrow posts the answers on the page and
+    nothing is lost. canPrev is false on the first step. canNext is true only when a later step was already
+    reached, because the Next button on the page checks and saves the step the person is on.
+-->
+<div class="step-nav" th:fragment="step-nav(label, canPrev, canNext)">
+    <p class="step-nav__label t-title-small" th:text="${label}">Step 1 of 5</p>
+    <button class="icon-btn" type="submit" name="nav" value="previous" formnovalidate
+            th:disabled="${!canPrev}" aria-label="Previous step">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+    </button>
+    <button class="icon-btn" type="submit" name="nav" value="next" formnovalidate
+            th:disabled="${!canNext}" aria-label="Next step">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+    </button>
+</div>
+
 <a class="skip-link" href="#main" th:fragment="skip" th:href="${skipTarget != null} ? '#' + ${skipTarget} : '#main'">Skip to the main content</a>
 
 <!-- Footer link to help and the rules attribution, the same place on every authenticated page. -->

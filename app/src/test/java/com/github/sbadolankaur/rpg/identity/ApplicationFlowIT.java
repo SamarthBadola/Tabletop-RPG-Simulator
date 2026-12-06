@@ -15404,6 +15404,242 @@ class ApplicationFlowIT {
         .isEqualTo(1);
   }
 
+  @Test
+  void theSetupWizardHasSixStepsAndItsArrowsMoveWithoutLosingAnswers() throws Exception {
+    registerAndReadHash("owner");
+    UUID campaign = newCampaign("owner", "Setup arrows");
+    String base = "/campaigns/" + campaign;
+    String first =
+        mockMvc
+            .perform(get(base + "/setup").with(user("owner")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(first).contains("Step 1 of 6");
+    assertThat(arrowDisabled(first, "Previous step")).isTrue();
+    assertThat(arrowDisabled(first, "Next step")).isTrue();
+
+    String second = setupAnswer(base, campaign, 1, "ruleset", "SRD_5_1");
+    assertThat(second).contains("Step 2 of 6");
+    assertThat(arrowDisabled(second, "Previous step")).isFalse();
+    assertThat(arrowDisabled(second, "Next step")).isTrue();
+
+    // Forward is refused from a step that has no answer yet.
+    mockMvc
+        .perform(
+            command(base + "/setup", clockVersion(campaign))
+                .param("step", "2")
+                .param("nav", "next"))
+        .andExpect(status().isBadRequest());
+
+    String third = setupAnswer(base, campaign, 2, "distanceMetric", "TRUE_DIAGONAL");
+    assertThat(third).contains("Step 3 of 6");
+
+    String back =
+        mockMvc
+            .perform(
+                command(base + "/setup", clockVersion(campaign))
+                    .param("step", "3")
+                    .param("nav", "previous"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(back).contains("Step 2 of 6");
+    assertThat(back).containsPattern("<input[^>]*value=\"TRUE_DIAGONAL\"[^>]*checked[^>]*>");
+    assertThat(arrowDisabled(back, "Next step")).isFalse();
+
+    String forward =
+        mockMvc
+            .perform(
+                command(base + "/setup", clockVersion(campaign))
+                    .param("step", "2")
+                    .param("nav", "next"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(forward).contains("Step 3 of 6");
+
+    setupAnswer(base, campaign, 3, "restVariant", "STANDARD");
+    setupAnswer(base, campaign, 4, "advancement", "MILESTONE");
+    String last = setupAnswer(base, campaign, 5, "hitPointMethod", "PLAYER_CHOICE");
+    assertThat(last).contains("Step 6 of 6").contains("Finish setup");
+    mockMvc
+        .perform(
+            command(base + "/setup", clockVersion(campaign))
+                .param("step", "6")
+                .param("monsterHp", "AVERAGE"))
+        .andExpect(status().isOk())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("HX-Redirect", base + "/players"));
+  }
+
+  @Test
+  void theCharacterWizardArrowsMoveOnlyToStepsThatWereReached() throws Exception {
+    UUID dm = characterAccount("arrow-dm", true);
+    UUID owner = characterAccount("arrow-player", false);
+    UUID campaign = campaigns.create(dm, "Arrow table").id();
+    joinFixture(campaign, owner);
+    String collection = "/campaigns/" + campaign + "/characters";
+    var html = org.springframework.http.MediaType.TEXT_HTML;
+
+    String previous =
+        mockMvc
+            .perform(
+                classForm(
+                        collection,
+                        "arrow-player",
+                        "background",
+                        "fighter",
+                        "athletics",
+                        "perception")
+                    .param("fightingStyleKey", "srd-5.1:defense")
+                    .param("reached", "3")
+                    .param("nav", "previous")
+                    .accept(html))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(previous)
+        .contains("Step 3 of 6: Abilities")
+        .contains("name=\"reached\" value=\"3\"");
+    assertThat(arrowDisabled(previous, "Previous step")).isFalse();
+    assertThat(arrowDisabled(previous, "Next step")).isFalse();
+
+    // Next moves on to the step that was reached, and the first step has no Previous.
+    mockMvc
+        .perform(
+            classForm(collection, "arrow-player", "abilities", "fighter", "athletics", "perception")
+                .param("fightingStyleKey", "srd-5.1:defense")
+                .param("reached", "3")
+                .param("nav", "next")
+                .accept(html))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 4 of 6")));
+    String start =
+        mockMvc
+            .perform(get(collection + "/new").with(user("arrow-player")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(arrowDisabled(start, "Previous step")).isTrue();
+    assertThat(arrowDisabled(start, "Next step")).isTrue();
+
+    // Next does not skip ahead of the furthest step reached, or without a value for it.
+    for (String reached : new String[] {"2", null}) {
+      var skip =
+          classForm(collection, "arrow-player", "abilities", "fighter", "athletics", "perception")
+              .param("fightingStyleKey", "srd-5.1:defense")
+              .param("nav", "next")
+              .accept(html);
+      if (reached != null) skip.param("reached", reached);
+      mockMvc
+          .perform(skip)
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 3 of 6")));
+    }
+  }
+
+  @Test
+  void theLevelUpArrowsKeepEveryAnswerAndRetryAWrongChoice() throws Exception {
+    UUID dm = characterAccount("class-dm", true);
+    UUID owner = characterAccount("level-arrow-player", false);
+    UUID campaign = campaigns.create(dm, "Level arrows").id();
+    joinFixture(campaign, owner);
+    String base = "/campaigns/" + campaign + "/characters";
+    UUID paladin =
+        createClassCharacter(
+            base,
+            campaign,
+            owner,
+            "level-arrow-player",
+            "paladin",
+            new String[] {"athletics", "religion"});
+    String levelUps = base + "/" + paladin + "/level-ups";
+    grantClassLevel(base + "/" + paladin, campaign, dm);
+    var html = org.springframework.http.MediaType.TEXT_HTML;
+
+    String second =
+        mockMvc
+            .perform(
+                action(levelUps, "level-arrow-player", campaign, owner)
+                    .param("step", "class")
+                    .accept(html))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(second).contains("Step 2 of 4: Hit points").contains("name=\"reached\" value=\"1\"");
+    assertThat(arrowDisabled(second, "Previous step")).isFalse();
+    assertThat(arrowDisabled(second, "Next step")).isTrue();
+
+    // Back to the first step and forward again keeps the hit point method that was picked.
+    String back =
+        mockMvc
+            .perform(
+                action(levelUps, "level-arrow-player", campaign, owner)
+                    .param("step", "hit-points")
+                    .param("hitPointMethod", "average")
+                    .param("reached", "1")
+                    .param("nav", "previous")
+                    .accept(html))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(back).contains("Step 1 of 4");
+    assertThat(back).contains("name=\"hitPointMethod\" value=\"average\"");
+    assertThat(arrowDisabled(back, "Next step")).isFalse();
+
+    // A refused step comes back as the same step with a message, not a dead end.
+    mockMvc
+        .perform(
+            action(levelUps, "level-arrow-player", campaign, owner)
+                .param("step", "class")
+                .param("nav", "next")
+                .accept(html))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 1 of 4")))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.containsString(
+                        "Your other choices are still filled in.")));
+  }
+
+  /** Posts the answer for one setup step and returns the page that comes back. */
+  private String setupAnswer(String base, UUID campaign, int step, String key, String value)
+      throws Exception {
+    return mockMvc
+        .perform(
+            command(base + "/setup", clockVersion(campaign))
+                .param("step", Integer.toString(step))
+                .param(key, value))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
+  private long clockVersion(UUID campaign) {
+    return jdbcTemplate.queryForObject(
+        "SELECT version FROM game_clock WHERE campaign_id = ?", Long.class, campaign);
+  }
+
+  /** Whether the step arrow with this accessible name is disabled in the page. */
+  private static boolean arrowDisabled(String html, String label) {
+    int at = html.indexOf("aria-label=\"" + label + "\"");
+    assertThat(at).as("the page has a " + label + " arrow").isPositive();
+    int open = html.lastIndexOf("<button", at);
+    int close = html.indexOf('>', at);
+    return html.substring(open, close).contains("disabled");
+  }
+
   private static MockHttpServletRequestBuilder command(String path, long version) {
     return command(path, version, ServerIds.at(Instant.now()));
   }

@@ -207,6 +207,19 @@ The account and administrator screens cover sign-in sessions, password changes, 
 
 The Compose smoke test starts with a fresh database, registers an administrator, plays through character setup and rests, and checks mapped movement using both engines. It checks the C++ request trace, stops the C++ container, and confirms that another move and application readiness succeed during the outage. The first versioned GitHub Release follows successful CI and image publication on main.
 
+## Frontend v1 completion (on `feat/frontend-v1-ui`, from `feat/step15-release`)
+
+Figma first, then the code. The file "TTRPG DM Tool: UX screens (draft)" already had a frame for each of the 39 screens, in the dark and Sky themes. The audit found these gaps against the product, and the file now has them: the Step navigation button component (Teal and Sky) placed on every step of the setup wizard, character creation and level up (24 frames); setup steps 2, 4, 5 and 6, because only steps 1 and 3 were drawn; the creation step with a refused choice and the same step reached by going back, with Next enabled; and the Request not completed page. The Index page lists every new frame and explains the arrows.
+
+Code:
+
+- **Step arrows** in the three wizards, one fragment (`fragments/shell :: step-nav`). Creation and level up track the furthest step reached in a hidden field, and keep every answer in hidden fields, so Previous, Next and Back lose nothing. Level up also gets the retry of the creation wizard (a refused step returns as the same step with a message), and its hit point, ability and acknowledgement answers are now kept. Enter presses a hidden Next, not the first arrow.
+- **Setup wizard**: Back, the arrows, six steps (the page said five while the server ran six, so the last step read `Step 6 of 5`), plain-question titles from the Figma frames, and Finish setup on the last step. Moving is a version-checked command, `CampaignSettings.setupMove`.
+- **Battle map** (Step 14): the map was still the demo form. The grid now follows the theme tokens (it was always light), characters are circles and monsters rounded squares (`Token.monster`), the grid lines draw (a script error on `reach` stopped them), clicking a square fills the coordinate field used last, and the controls are outlined fields in tonal panels with a key.
+- **Smaller gaps**: Copy buttons for the join address and invite code, which fall back to selecting the text over plain HTTP; the inventory rows on the sheet that squeezed item names.
+
+Not done, so the owner can decide: the compact action chips of the combat frame (the command forms still sit in one folded row each); the House rules category list (it needs a group on each setting definition); the Confirm password field (the registration form has none, and the specification wins); the Rogue expertise list still shows every skill; milestone B screens. Requirements FR-SET-003 still lists five setup choices and needs the sixth.
+
 ## CI status
 
 The active \`.github/workflows/ci.yml\` defines \`repo-hygiene\`, \`unit\`, \`integration\`, \`secrets\`, and \`compose-smoke\`. All five jobs passed on [PR #12 run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260399502) and [post-merge run on `main`](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260733720). Compose smoke runs on pull requests and branch pushes after integration tests; it is not main-only. The live \`main-quality-gates\` ruleset requires all five jobs plus \`DCO\`.

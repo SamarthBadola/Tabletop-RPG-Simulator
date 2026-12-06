@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.60)
+# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.61)
 
 Oct 15, 2026 · @Samarth
 
@@ -141,6 +141,7 @@ Decision status: **Decided**, **Proposed** (needs confirmation), **Open**, **Sup
 | DEC-152 | Hide against named observers | The DM names observers. One Stealth roll is compared with each passive Perception. Clear sight rules out hiding when automatic sight is enabled. Light obscurement then reduces passive Perception by 5. A tie counts as noticed until the DM rules. The command applies the result immediately, and hiding-rulings sets or clears it without rolling. | A hider can be hidden from one creature and visible to another. | Decided | Owner, Ruleset E-178 |
 | DEC-153 | Existing sight fields | The optional requiresSight flag on an encounter ability check marks a sight-dependent check. Blindness causes automatic failure, and Wisdom (Perception) applies the dim-light rule. Saving throws accept and ignore the flag. The spell content field targeting.requiresSight checks the caster's can-see predicate. | Record the existing check and spell contracts. | Decided | Owner, Ruleset E-179 |
 | DEC-154 | Promote tested release images | After unit, integration, pathfinder, contract and secrets checks pass on main, CI builds and pushes the app and pathfinder to GHCR with the git SHA for linux/amd64 and linux/arm64. The main smoke job starts the pushed SHA images. A version tag verifies main ancestry, green CI and both source image indexes, promotes their exact digests and publishes the Compose bundle. | The released images are the images verified on main, with both architectures preserved. | Decided | Owner, ADR-009 |
+| DEC-155 | Step arrows in every multi-step flow, and a six-step setup wizard | Character creation (six steps), level up (four) and campaign setup (six) show two small arrows beside the step label, Previous and Next (Figma component Step navigation button). Previous is disabled on the first step. Next is enabled only when a later step was already reached, because the Next button checks and saves the current step. Creation and level up carry the furthest step in a hidden `reached` field, and the arrows post the answers on the page, so nothing is lost. Setup keeps its progress in the database, and Next is enabled from a step that already has an answer. The setup wizard asks six choices, because `monsterHp` is a structural setting that the wizard asks (Ruleset RS-MON-012), so the page says `Step n of 6` and the last button says Finish setup. | The specification already says the wizards keep every earlier answer when the person goes back (WCAG 3.3.7), and the setup wizard had no way back at all. The page said `of 5` while the server ran six steps, so the last step read `Step 6 of 5`. | Decided | UX and API Specification 4.4 and 4.12. Requirements FR-SET-003 still lists five choices and needs the sixth added. |
 
 ## Superseded decisions
 
@@ -371,3 +372,4 @@ Every project document has a version in its title and a revision history at the 
 - Before handing documents to another AI, check the companion versions listed in the AI Build Brief against the current versions.
 | 1.59 | 2026-12-05 | Record DEC-151 through DEC-153 for mapped hazard and monster targets, per-observer Hide and the existing sight fields. |
 | 1.60 | 2026-12-05 | Record DEC-154, the build-once and promote-by-digest release flow. |
+| 1.61 | 2026-12-06 | Record DEC-155, step arrows on the multi-step flows and the six-step setup wizard. |

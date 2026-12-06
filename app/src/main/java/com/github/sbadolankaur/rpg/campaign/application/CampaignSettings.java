@@ -132,6 +132,38 @@ public class CampaignSettings {
         });
   }
 
+  /**
+   * Moves the wizard one step back or forward without changing any answer. Forward is allowed only
+   * from a step that already has an answer, which is the same as a step the person has already
+   * completed, so the arrow never skips the check that the Next button makes.
+   */
+  public Reply setupMove(UUID campaign, UUID actor, Envelope envelope, int step, boolean forward) {
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        Kind.SETUP,
+        new SetupMove(step, forward),
+        clock -> {
+          int last = SettingsRegistry.WIZARD_KEYS.size();
+          if (step < 1 || step > last || (forward ? step == last : step == 1)) {
+            throw new CampaignException(CampaignException.Code.VALIDATION_FAILED);
+          }
+          if (store.setup(campaign).step() != step) {
+            throw new CampaignException(CampaignException.Code.CAMPAIGN_VERSION_CONFLICT);
+          }
+          if (forward
+              && !store
+                  .decisions(campaign)
+                  .containsKey(SettingsRegistry.WIZARD_KEYS.get(step - 1))) {
+            throw new CampaignException(CampaignException.Code.VALIDATION_FAILED);
+          }
+          int target = forward ? step + 1 : step - 1;
+          store.setupStep(campaign, target);
+          return Change.unchanged(clock, Map.of("step", target));
+        });
+  }
+
   private Change change(
       UUID campaign,
       UUID actor,
@@ -256,6 +288,8 @@ public class CampaignSettings {
   private record Input(String key, String value) {}
 
   private record SetupInput(int step, boolean skip, String value) {}
+
+  private record SetupMove(int step, boolean forward) {}
 
   public record Panel(int setupStep, String mode, List<SettingRow> rows) {}
 
