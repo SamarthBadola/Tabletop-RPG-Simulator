@@ -504,6 +504,11 @@ fieldset.group.card > legend {
     letter-spacing: var(--track-body-medium);
 }
 
+/* A banner that is one paragraph of running text keeps its words together instead of laying each piece out as a column. */
+p.banner {
+    display: block;
+}
+
 .banner--attention {
     background: var(--md-sys-color-tertiary-container);
     color: var(--md-sys-color-on-tertiary-container);
@@ -1135,4 +1140,91 @@ dl.pairs dd {
 
 .js [data-copy] {
     display: inline-flex;
+}
+
+/* A short list of labelled facts, such as the health of the installation. */
+.facts {
+    display: grid;
+    grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
+    gap: var(--space-2) var(--space-6);
+    font: var(--type-body-medium);
+}
+
+.facts dt {
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+    .facts {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .facts dd {
+        margin-bottom: var(--space-3);
+    }
+}
+
+/* Long unbroken text, such as an address or a licence line, wraps instead of widening the page. */
+p,
+li,
+dd,
+.list__meta {
+    overflow-wrap: anywhere;
+}
+
+/* On a phone a wide table becomes one block per row, each cell labelled by its column. */
+@media (max-width: 599px) {
+    .table--stack thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .table--stack tr {
+        display: block;
+        padding: var(--space-3) 0;
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    .table--stack tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .table--stack th[scope="row"],
+    .table--stack td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-1) 0;
+        border: 0;
+        text-align: right;
+    }
+
+    .table--stack th[scope="row"] {
+        font: var(--type-title-medium);
+    }
+
+    .table--stack td::before {
+        content: attr(data-label);
+        color: var(--md-sys-color-on-surface-variant);
+        font: var(--type-label-large);
+        text-align: left;
+    }
+
+    .table--stack td.btn-row {
+        justify-content: flex-end;
+    }
+
+    .table--stack td.btn-row::before {
+        content: none;
+    }
 }

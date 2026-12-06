@@ -1724,6 +1724,14 @@ class EncounterController {
               .orElse("Creature"));
     }
     model.addAttribute("fight", view);
+    model.addAttribute(
+        "names",
+        view.combatants().stream()
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    Encounters.Combatant::id,
+                    Encounters.Combatant::name,
+                    (first, second) -> first)));
     // Starting a fight needs a running session, so the page says so before the DM is refused.
     model.addAttribute(
         "sessionActive",

@@ -671,6 +671,11 @@ html {
     outline-offset: 1px;
 }
 
+/* A target's distance and cover only matter once the target is picked, so they stay out of the way until then. */
+.cmd div:has(> label > input[name="targetIds"]:not(:checked)) > label:not(:first-child) {
+    display: none;
+}
+
 .cmd fieldset {
     margin: 0;
     padding: var(--space-3);
@@ -751,6 +756,21 @@ details.action[open] > summary {
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
     gap: var(--space-2);
     align-items: start;
+}
+
+#acting-panel > h2,
+#acting-panel > p {
+    order: -2;
+}
+
+/* A dying creature's death save comes before every other command. */
+#acting-panel > details.action--urgent {
+    order: -1;
+}
+
+#acting-panel > details.action--urgent:not([open]) {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
 }
 
 #acting-panel > :not(details.action),
@@ -936,4 +956,29 @@ form:has(input[name="classKey"][data-styled]:checked) .wizard-style {
     display: inline-flex;
     padding: 0;
     background: transparent;
+}
+
+/* Links that stand alone get a touch target of the size a thumb needs, not the height of one line of text. */
+.site-footer a,
+a.list__title,
+.list__title a,
+.page > a.t-label-large,
+.player-page > a.t-label-large,
+.workspace__head a.t-label-large,
+.stack > a.t-label-large {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+#log li > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+.auth__foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
 }

@@ -29,6 +29,52 @@ public final class Words {
     return out.substring(0, 1).toUpperCase(Locale.ROOT) + out.substring(1);
   }
 
+  /**
+   * A content key such as {@code srd-5.1:prone} or {@code fire_bolt} as {@code Prone} or {@code
+   * Fire bolt}.
+   */
+  public String key(String key) {
+    if (key == null || key.isBlank()) {
+      return "";
+    }
+    String local = key.substring(key.lastIndexOf(':') + 1).replace('-', ' ').replace('_', ' ');
+    return local.substring(0, 1).toUpperCase(Locale.ROOT) + local.substring(1);
+  }
+
+  /**
+   * A browser's user agent text as {@code Chrome on Linux}. Anything unrecognised is {@code Unknown
+   * device}.
+   */
+  public String device(String userAgent) {
+    if (userAgent == null || userAgent.isBlank()) {
+      return "Unknown device";
+    }
+    String browser =
+        userAgent.contains("Edg/")
+            ? "Edge"
+            : userAgent.contains("OPR/")
+                ? "Opera"
+                : userAgent.contains("Firefox/")
+                    ? "Firefox"
+                    : userAgent.contains("Chrome/") || userAgent.contains("CriOS/")
+                        ? "Chrome"
+                        : userAgent.contains("Safari/") ? "Safari" : null;
+    String system =
+        userAgent.contains("Android")
+            ? "Android"
+            : userAgent.contains("iPhone") || userAgent.contains("iPad")
+                ? "iOS"
+                : userAgent.contains("Windows")
+                    ? "Windows"
+                    : userAgent.contains("Mac OS X")
+                        ? "macOS"
+                        : userAgent.contains("Linux") ? "Linux" : null;
+    if (browser == null && system == null) {
+      return "Unknown device";
+    }
+    return browser == null ? system : system == null ? browser : browser + " on " + system;
+  }
+
   /** Game seconds as {@code 0 s}, {@code 10 min} or {@code 1 h 10 min}. */
   public String gameTime(Number seconds) {
     if (seconds == null) {

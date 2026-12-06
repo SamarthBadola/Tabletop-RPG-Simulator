@@ -15106,6 +15106,11 @@ class ApplicationFlowIT {
     String code = (String) issue.getModelAndView().getModel().get("inviteCode");
     assertThat(code.length()).isEqualTo(10);
     assertThat(issue.getResponse().getRedirectedUrl()).isNull();
+    // A plain post gets the whole page, with the shell and the code, not a bare fragment.
+    assertThat(issue.getResponse().getContentAsString())
+        .contains("<html")
+        .contains("<main")
+        .contains(code);
     assertThat(
             jdbcTemplate.queryForObject(
                 "SELECT octet_length(code_hash) FROM invite", Integer.class))
@@ -15123,6 +15128,20 @@ class ApplicationFlowIT {
         .andExpect(
             content()
                 .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(code))));
+    // The same post from htmx swaps only the section.
+    mockMvc
+        .perform(
+            post(base + "/invites")
+                .with(user("owner"))
+                .with(csrf())
+                .session(session)
+                .header("HX-Request", "true")
+                .param("formToken", token))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("The code was shown once.")))
+        .andExpect(
+            content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("<html"))));
 
     var register =
         mockMvc

@@ -533,7 +533,7 @@ The 8-week window is sized for v1 plus the first items of v1.5. Proposed order i
 | FR-RST-008 | Players shall be able to complete their part of a rest (spending Hit Dice) on their own screens. | C | v1.5 |
 | FR-SET-001 | Every campaign setting shall be defined once in a registry with a key, type, allowed values, default, tier and a plain-language explanation of each option; a setting the DM has not decided shall use its default. | M | v1 |
 | FR-SET-002 | A House rules panel shall list every setting with its state (default or decided), who decided it and when, and let the DM change it or return it to the default. | M | v1 |
-| FR-SET-003 | Creating a campaign shall offer a short setup wizard with presets for the structural settings (ruleset and packs, distance metric, rest variant, advancement, hit point method). | S | v1 |
+| FR-SET-003 | Creating a campaign shall offer a short setup wizard with presets for the structural settings (ruleset and packs, distance metric, rest variant, advancement, hit point method, starting monster hit points), one step each, with a way back to change an earlier answer. | S | v1 |
 | FR-SET-004 | Every setting decision shall be recorded in the campaign event log (key, old and new value, who, when, how it was decided); a change never alters earlier events, and every action shall record the settings it used. | M | v1 |
 | FR-SET-005 | Only the DM of a campaign shall be able to decide or change its settings; values shall be validated against the registry. | M | v1 |
 | FR-SET-006 | Each campaign shall have a settings mode: configure now, ask as needed, or defaults only (version 1 offers configure now and defaults only). | S | v1 |
@@ -568,7 +568,7 @@ The seams register is maintained in the Architecture document, section 15.
 
 ## 13. Version and revision history
 
-Current version: **1.21**.
+Current version: **1.22**.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -596,3 +596,4 @@ Current version: **1.21**.
 | 1.19 | 2026-11-22 | Duplicate requirement identifiers removed after a review. The monster, spell and rest requirements that predate the rules parts kept the numbers that the new sections then reused. The older FR-MON-001 (the DM chooses the monsters of an encounter from the enabled packs) and FR-MON-002 (custom monsters from a stat-block form) in section 12.2 are now FR-MON-015 and FR-MON-016; the older FR-SPL-009 (homebrew spells) in section 12.2 is now FR-SPL-015. FR-MON-001 to FR-MON-014 in section 3.16 and FR-SPL-009 to FR-SPL-014 in section 3.6 are unchanged. In section 3.9 the original FR-RST-001 and FR-RST-002 are removed because the fuller FR-RST-001 to FR-RST-008 in section 12.2 replace them, and the original FR-RST-003 (refresh at dawn and by turn) is now FR-RST-009 and keeps only the turn-based part, since FR-RST-005 already covers dawn. Priorities and milestones are unchanged. Every identifier is now defined once. |
 | 1.20 | 2026-11-22 | FR-ENC-010 now says how an override is shown: the players who may see the changed value read it as one standard sentence without the old value or the reason, and the DM may make an override quiet only when no player can see that value. Applies UXD-11 and UXQ-24, accepted by the owner. No other requirement changed. |
 | 1.21 | 2026-11-24 | The affliction requirement now lists a lasting poison among the kinds, so that a cure can name a poison by its id (Ruleset E-158, Decision Log DEC-115). No other requirement changed. |
+| 1.22 | 2026-12-06 | FR-SET-003 lists the sixth structural choice, starting monster hit points, which the setup wizard has asked since DEC-155, and says a person can go back to an earlier step. No other requirement changed. |

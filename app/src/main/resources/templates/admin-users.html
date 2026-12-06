@@ -5,39 +5,45 @@
 <a th:replace="~{fragments/shell :: skip}"></a>
 <header th:replace="~{fragments/shell :: header (heading='Users')}"></header>
 <main id="main" class="page page--stack">
-    <a th:href="@{/admin/status}">This installation</a>
-    <form method="get" th:action="@{/admin/users}">
-        <label for="q">Username starts with</label>
-        <input id="q" name="q" type="search" maxlength="64" th:value="${query}">
+    <div class="page-heading">
+        <h2 class="t-headline-small">Accounts</h2>
+        <a class="btn btn--tonal btn--sm" th:href="@{/admin/status}">This installation</a>
+    </div>
+    <form class="row" method="get" th:action="@{/admin/users}" role="search">
+        <div class="field grow">
+            <input id="q" name="q" type="search" maxlength="64" th:value="${query}">
+            <label for="q">Username starts with</label>
+        </div>
         <input name="size" type="hidden" th:value="${size}">
-        <button type="submit">Search</button>
+        <button class="btn btn--tonal" type="submit">Search</button>
     </form>
     <div th:if="${reset != null}" th:insert="~{admin-users :: password-reset}"></div>
-    <p th:if="${users.empty}">No matching accounts.</p>
-    <table th:unless="${users.empty}" class="table">
+    <p class="muted" th:if="${users.empty}">No matching accounts.</p>
+    <div class="table-wrap card" th:unless="${users.empty}">
+    <table class="table table--stack">
         <thead><tr><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Registered</th>
             <th scope="col">Last sign-in</th><th scope="col">Actions</th></tr></thead>
         <tbody>
         <th:block th:each="user : ${users}">
             <tr th:fragment="user-row">
                 <th scope="row" th:text="${user.username}">user</th>
-                <td><span th:text="${user.active ? 'Active' : 'Deactivated'}">Active</span>
-                    <span th:if="${user.instanceAdmin}"> · Administrator</span></td>
-                <td th:text="${@when.date(user.createdAt)}"></td>
-                <td th:text="${user.lastSignInAt != null ? @when.dateTime(user.lastSignInAt) : 'Never'}">Never</td>
-                <td>
+                <td data-label="Status"><span class="tag" th:classappend="${user.active} ? 'tag--primary' : 'tag--danger'" th:text="${user.active ? 'Active' : 'Deactivated'}">Active</span>
+                    <span class="tag" th:if="${user.instanceAdmin}">Administrator</span></td>
+                <td data-label="Registered" th:text="${@when.date(user.createdAt)}"></td>
+                <td data-label="Last sign-in" th:text="${user.lastSignInAt != null ? @when.dateTime(user.lastSignInAt) : 'Never'}">Never</td>
+                <td class="btn-row">
                     <form th:if="${user.active and !user.instanceAdmin}" method="post"
                           th:action="@{/admin/users/{id}/deactivations(id=${user.id})}"
                           th:attr="hx-post=@{/admin/users/{id}/deactivations(id=${user.id})}"
                           hx-target="closest tr" hx-swap="outerHTML">
-                        <button type="submit">Deactivate</button>
+                        <button class="btn btn--danger-text btn--sm" type="submit">Deactivate</button>
                     </form>
                     <form th:if="${user.active and tokens.containsKey(user.id)}" method="post"
                           th:action="@{/admin/users/{id}/password-resets(id=${user.id})}"
                           th:attr="hx-post=@{/admin/users/{id}/password-resets(id=${user.id})}"
                           hx-target="closest tr" hx-swap="outerHTML">
                         <input name="formToken" type="hidden" th:value="${tokens.get(user.id)}">
-                        <button type="submit">Reset password</button>
+                        <button class="btn btn--tonal btn--sm" type="submit">Reset password</button>
                     </form>
                     <div th:if="${inlineReset == true and reset.user.id == user.id}" th:insert="~{admin-users :: password-reset}"></div>
                 </td>
@@ -45,14 +51,16 @@
         </th:block>
         </tbody>
     </table>
-    <nav class="btn-row" aria-label="User pages">
-        <a th:if="${users.hasPrevious()}" th:href="@{/admin/users(q=${query},page=${page - 1},size=${size})}">Previous</a>
-        <p th:text="${users.totalElements} + ' accounts'">0 accounts</p>
-        <a th:if="${users.hasNext()}" th:href="@{/admin/users(q=${query},page=${page + 1},size=${size})}">Next</a>
+    </div>
+    <nav class="row row--between" aria-label="User pages">
+        <a class="btn btn--text btn--sm" th:if="${users.hasPrevious()}" th:href="@{/admin/users(q=${query},page=${page - 1},size=${size})}">Previous</a>
+        <p class="muted" th:text="${users.totalElements} + ' accounts'">0 accounts</p>
+        <a class="btn btn--text btn--sm" th:if="${users.hasNext()}" th:href="@{/admin/users(q=${query},page=${page + 1},size=${size})}">Next</a>
     </nav>
 </main>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
 <th:block th:if="${false}">
-<section id="password-reset" class="card" th:fragment="password-reset" th:if="${reset != null}" role="status">
+<section id="password-reset" class="banner banner--attention" th:fragment="password-reset" th:if="${reset != null}" role="status">
     <p th:if="${reset.temporaryPassword != null}">
         Temporary password for <strong th:text="${reset.user.username}">user</strong>:
         <code th:text="${reset.temporaryPassword}"></code>.

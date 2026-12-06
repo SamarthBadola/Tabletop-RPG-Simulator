@@ -1,0 +1,129 @@
+package com.github.sbadolankaur.rpg.encounter.web;
+
+import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore.Event;
+import com.github.sbadolankaur.rpg.platform.web.Words;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Says what happened in a combat log entry in a sentence, with the names of the creatures instead
+ * of their ids, so the DM reads the outcome of a command where they gave it. Used by the encounter
+ * page as {@code @combatLog.line(event, names)} and {@code @combatLog.latest(events, names)}. An
+ * entry it has no sentence for is named by its type, and the raw details stay one click away.
+ */
+@Component("combatLog")
+public final class CombatLogText {
+  private static final int LATEST_LIMIT = 4;
+  private static final java.util.Set<String> NOTABLE_STATES =
+      java.util.Set.of("dying", "unconscious", "dead", "stable");
+  private final Words words = new Words();
+
+  /** One entry as a sentence, or null for an entry that adds nothing to read, such as a die. */
+  public String line(Event event, Map<UUID, String> names) {
+    JsonNode data = event.payload();
+    return switch (event.type()) {
+      case "InitiativeRolled" -> null;
+      case "DiceRolled" -> roll(data.path("roll").path("terms"));
+      case "DeathSaveResolved" -> {
+        JsonNode health = data.path("health");
+        yield name(names, data.path("combatantId"))
+            + " rolled a death save: "
+            + count(health.path("successes").asInt(), "success", "successes")
+            + ", "
+            + count(health.path("failures").asInt(), "failure", "failures")
+            + ".";
+      }
+      case "AttackResolved" -> {
+        String how =
+            data.path("critical").asBoolean()
+                ? "a critical hit"
+                : data.path("hit").asBoolean() ? "a hit" : "a miss";
+        yield name(names, data.path("actorId"))
+            + " attacked "
+            + name(names, data.path("targetId"))
+            + weapon(data.path("weapon").asString(""))
+            + ": "
+            + how
+            + ".";
+      }
+      case "DamageTaken" -> {
+        String state = data.path("state").asString("").toLowerCase(Locale.ROOT);
+        yield name(names, data.path("targetId"))
+            + " took "
+            + damage(data.path("damage"))
+            + ", losing "
+            + data.path("hitPointsLost").asInt()
+            + " hit points"
+            + (NOTABLE_STATES.contains(state) ? " and is now " + state + "." : ".");
+      }
+      case "TurnStarted" -> name(names, data.path("combatantId")) + "'s turn begins.";
+      case "TurnEnded" -> name(names, data.path("combatantId")) + "'s turn ends.";
+      default -> words.sentence(event.type());
+    };
+  }
+
+  /**
+   * What the last command did, oldest first: the entries after the latest turn boundary that have a
+   * sentence. The list is newest first, as the log is.
+   */
+  public List<String> latest(List<Event> newestFirst, Map<UUID, String> names) {
+    List<String> out = new ArrayList<>();
+    for (Event event : newestFirst) {
+      if (event.type().equals("TurnStarted") || event.type().equals("TurnEnded")) break;
+      if (event.type().equals("DiceRolled")) continue;
+      String line = line(event, names);
+      if (line != null) out.add(line);
+      if (out.size() == LATEST_LIMIT) break;
+    }
+    Collections.reverse(out);
+    return out;
+  }
+
+  private static String name(Map<UUID, String> names, JsonNode id) {
+    try {
+      String found = names.get(UUID.fromString(id.asString("")));
+      return found == null ? "Someone" : found;
+    } catch (IllegalArgumentException notAnId) {
+      return "Someone";
+    }
+  }
+
+  private static String roll(JsonNode terms) {
+    if (!terms.isArray() || terms.isEmpty()) return null;
+    int total = 0;
+    Integer die = null;
+    for (JsonNode term : terms) {
+      total += term.path("sign").asInt(1) * term.path("subtotal").asInt();
+      JsonNode dice = term.path("dice");
+      if (die == null && dice.isArray() && !dice.isEmpty()) die = dice.get(0).path("value").asInt();
+    }
+    return "Rolled "
+        + total
+        + (die == null || die == total ? "" : " (the die showed " + die + ")")
+        + ".";
+  }
+
+  private static String count(int number, String one, String many) {
+    return number + " " + (number == 1 ? one : many);
+  }
+
+  private static String weapon(String key) {
+    if (key.isBlank()) return "";
+    String local = key.substring(key.indexOf(':') + 1).replaceAll("-\\d+$", "").replace('-', ' ');
+    return " with " + local;
+  }
+
+  private static String damage(JsonNode amounts) {
+    List<String> parts = new ArrayList<>();
+    amounts
+        .properties()
+        .forEach(entry -> parts.add(entry.getValue().asInt() + " " + entry.getKey() + " damage"));
+    return parts.isEmpty() ? "damage" : String.join(" and ", parts);
+  }
+}

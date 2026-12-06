@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.26)
+# Tabletop RPG Simulator: UX and API Specification (v1.27)
 
 Nov 21, 2026 · @Samarth
 
@@ -630,6 +630,17 @@ Sections 5.1 to 5.12 list the routes, and 5.18 and 5.19 add the routes for the m
 - A transition of an existing thing takes its name (`/start`, `/end-turn`, `/pause`). A request that records an event takes a plural noun (`/attacks`, `/rests`).
 - **Errors** lists only the codes specific to the route. Every route can also return UNAUTHENTICATED, NOT\_FOUND (campaign routes), FORBIDDEN (wrong role), INTERNAL\_ERROR, and, where the route takes a body, VALIDATION\_FAILED and CSRF\_INVALID. Rate-limited routes (3.8) can return RATE\_LIMITED. Codes are in the Architecture, section 9, and in 3.3.
 - **Rel** is the first release (A is version 1, B is version 1.5, V2 is version 2).
+
+
+**Walkthrough rules (DEC-156).** These came out of driving a fresh installation as a DM and are now part of the screens.
+
+- A moment is shown as a date, such as `6 Dec 2026`, or with a time and the zone, such as `6 Dec 2026, 06:57 UTC`. A raw timestamp is never shown. Event types are written as sentences, and game seconds as the largest useful unit, such as `1 h 10 min`.
+- SCR-DM-014 (House rules) sits under seven headings, with a row of links that stays in view and shows how many settings in each group still need a decision.
+- SCR-DM-010 (the combat workspace) has two columns below 1600 px and three above. The acting panel offers its commands as chips that open in place across the full row. Afflictions, poison, light, water, breath and falls are folded under Environment and hazards. After a command, a status line reads what happened in a sentence with the names of the creatures. A dying creature's turn names that and puts Death save first.
+- Before an encounter starts, SCR-DM-010 says when no session is running and offers Start session.
+- Wizard review (SCR-PLY-004, step 6) says how many of the first spells may be prepared before the person chooses, and a refusal names the same number.
+- A player is not offered the Spells tab of the sheet, because the spellbook is a DM command in version 1.
+- On a phone a table with row actions shows one block per row with each value labelled. A link that stands alone is at least 44 px high.
 
 ### 5.1 Identity and account (IDN)
 
@@ -1650,3 +1661,4 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.24 | 2026-12-05 | Document DEC-151 through DEC-153, including complete hazard lists, Hide observers and rulings, and the existing sight fields. |
 | 1.25 | 2026-12-05 | Document mapped fog, directional sight and tremorsense rulings, and per-target mapped spell-cover rulings. |
 | 1.26 | 2026-12-06 | DEC-155: step arrows on the multi-step flows, a six-step setup wizard, and the added frames listed in 4.12. |
+| 1.27 | 2026-12-06 | DEC-156: the walkthrough rules of 4.12 (dates, plain event words, grouped House rules, the combat workspace layout and result line, the session notice, spell preparation count, no Spells tab for players, stacked tables on phones). |
