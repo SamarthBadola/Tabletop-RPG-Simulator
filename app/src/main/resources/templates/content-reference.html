@@ -11,7 +11,7 @@
         <h2 th:text="${entry.name}">Entry</h2>
         <p class="tag" th:text="${entry.source}">Source</p>
         <p th:if="${entry.fields.get('level') != null}"
-           th:text="|${entry.fields.get('school')} Â· Level ${entry.fields.get('level')}|"></p>
+           th:text="|${entry.fields.get('school')} · Level ${entry.fields.get('level')}|"></p>
         <p th:if="${!entry.text.isEmpty()}" th:text="${entry.text}"></p>
         <p th:if="${entry.fields.get('higherLevel') != null}" th:text="${entry.fields.get('higherLevel')}"></p>
     </section>

@@ -160,7 +160,7 @@
                 <div th:unless="${form.backgroundKey == null}"><dt>Background</dt><dd><th:block th:each="choice : ${wizard.backgrounds}"><span th:if="${choice.key == form.backgroundKey}" th:text="${choice.label}">Acolyte</span></th:block></dd></div>
                 <div><dt>Abilities</dt><dd class="num"><span th:each="ability, stat : ${abilityNames}" th:if="${stat.index < form.abilityScores.size()}" th:text="|${ability} ${form.abilityScores.get(stat.index)}${stat.last ? '' : ' · '}|">STR 15 · </span></dd></div>
             </dl>
-            <th:block th:replace="~{demo-spell-choices :: choices(${wizard.spells}, ${form.spells})}"></th:block>
+            <th:block th:replace="~{demo-spell-choices :: choices(${wizard.spells}, ${form.spells}, ${wizard.preparedLimit})}"></th:block>
             <div class="field">
                 <input id="name" name="name" maxlength="80" required th:value="${form.name}">
                 <label for="name">Character name</label>

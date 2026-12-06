@@ -503,6 +503,37 @@ html {
     align-items: start;
 }
 
+/* House rules: a row of group chips that stays in view, then one headed section per group. */
+.jump-nav {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 2;
+    padding-block: var(--space-2);
+    background: var(--md-sys-color-background);
+}
+
+.jump-nav ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chip__count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 var(--space-1);
+    border-radius: var(--shape-full);
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font-size: 0.75rem;
+}
+
+.rule-group {
+    scroll-margin-top: calc(var(--header-height) + 3.5rem);
+}
+
 /* Combat workspace: initiative, the acting panel and the log (SCR-DM-010). The map area joins in Step 14. */
 .workspace {
     display: flex;
@@ -521,7 +552,8 @@ html {
     min-width: 0;
 }
 
-@media (max-width: 1279px) {
+/* Three columns need room for the side rail as well, so two columns below 1600 px. */
+@media (max-width: 1599px) {
     .combat-grid {
         grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
     }
@@ -711,6 +743,30 @@ details.action > summary {
 
 details.action[open] > summary {
     color: var(--md-sys-color-primary);
+}
+
+/* The acting panel lays its commands out as chips. A chip opens in place across the full row. */
+#acting-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: var(--space-2);
+    align-items: start;
+}
+
+#acting-panel > :not(details.action),
+#acting-panel > details.action[open] {
+    grid-column: 1 / -1;
+}
+
+#acting-panel > details.action:not([open]) > summary {
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0 var(--space-3);
+    text-align: center;
+}
+
+#acting-panel > details.action:not([open]):hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container));
 }
 
 details.action > form.cmd {

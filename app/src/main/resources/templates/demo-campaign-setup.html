@@ -17,7 +17,7 @@
             <th:block th:with="titles=${ {'ruleset':'Which rules does this campaign use?', 'distanceMetric':'How are diagonal moves counted?', 'restVariant':'How long do rests take?', 'advancement':'How do characters gain levels?', 'hitPointMethod':'How are hit points set on level up?', 'monsterHp':'How do monsters start with hit points?'} },
                                intros=${ {'ruleset':'The SRD 5.1 rules are always included. Packs add monsters, items and house rules.', 'distanceMetric':'This changes how far creatures can move on the map.', 'restVariant':'This changes how fast hit points and abilities come back.', 'advancement':'You can change this at any time in House rules.', 'hitPointMethod':'This applies to every character in the campaign.', 'monsterHp':'This applies to every monster you add to an encounter.'} },
                                labels=${ {'SRD_5_1':'SRD 5.1 only'} }">
-                <h1 id="setup-title" class="t-headline-small" th:text="${titles.get(row.definition.key) ?: row.definition.label}">Which rules does this campaign use?</h1>
+                <h2 id="setup-title" class="t-headline-small" th:text="${titles.get(row.definition.key) ?: row.definition.label}">Which rules does this campaign use?</h2>
                 <p class="muted" th:text="${intros.get(row.definition.key) ?: row.definition.explanation}">Explanation</p>
                 <div th:replace="~{fragments/command :: envelope}"></div>
                 <input type="hidden" name="step" th:value="${panel.setupStep}">

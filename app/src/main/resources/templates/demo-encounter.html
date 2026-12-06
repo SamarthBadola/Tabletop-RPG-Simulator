@@ -5,7 +5,7 @@
 <a th:replace="~{fragments/shell :: skip (skipTarget='encounter')}"></a>
 <header th:replace="~{fragments/shell :: header (heading=${fight.table.name + (fight.table.round > 0 ? ' · Round ' + fight.table.round : '')}, cid=${campaignId}, dm=true)}"></header>
 <div class="shell">
-<nav th:replace="~{fragments/shell :: rail (navActive='table', cid=${campaignId})}"></nav>
+<nav th:replace="~{fragments/shell :: rail (navActive='encounters', cid=${campaignId})}"></nav>
 <main id="encounter" th:fragment="workspace" class="page workspace">
     <div class="page-heading workspace__head">
         <div class="stack stack--tight">
@@ -68,6 +68,14 @@
                 <button class="btn btn--tonal btn--sm" type="submit">Cancel action</button>
             </form>
         </div>
+    </section>
+    <section class="banner banner--attention stack stack--tight" role="note"
+             th:if="${fight.table.phase.name() == 'SETUP' and !sessionActive}">
+        <p>No session is running. Start the session before you roll initiative, so the fight is part of it.</p>
+        <form th:action="@{/campaigns/{id}/sessions(id=${campaignId})}" method="post">
+            <div th:replace="~{fragments/command :: envelope}"></div>
+            <button class="btn btn--tonal btn--sm" type="submit">Start session</button>
+        </form>
     </section>
     <div class="combat-grid">
     <section id="turn-order" class="card" th:fragment="turn-order" th:if="${fight.table.phase.name() != 'FINISHED'}" aria-labelledby="turn-order-title">
@@ -691,7 +699,9 @@
         </form>
     </section>
 
-    <section class="stack" id="environment-controls" aria-label="Encounter environment">
+    <details class="card disclosure stack" id="environment-controls" th:if="${fight.table.phase.name() == 'ACTIVE'}">
+        <summary class="t-title-medium">Environment and hazards</summary>
+        <p class="t-body-medium muted">Afflictions, poison, light, water, breath and falls. Open this when the scene calls for one.</p>
 <section class="card" id="hazard-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.readyHazards.isEmpty()}">
         <h2 class="t-title-medium">Hazards</h2>
         <form class="cmd" th:action="@{${commandPath + '/hazard-triggers'}}" method="post">
@@ -820,7 +830,7 @@
             <button class="btn btn--tonal btn--sm" type="submit">Resolve landing</button>
         </form>
     </section>
-    </section>
+    </details>
     <details class="card" th:if="${automaticSight and reaction == null and fight.table.phase.name() != 'FINISHED'}">
         <summary>Sight and tremorsense rulings</summary>
         <form class="cmd" method="post" th:action="@{${commandPath + '/sight-rulings'}}"
@@ -893,7 +903,7 @@
         </form>
         <form class="cmd" th:if="${fight.table.phase.name() == 'SETUP'}" th:action="@{${commandPath + '/start'}}" method="post">
             <th:block th:replace="~{fragments/encounter :: command}"></th:block>
-            <fieldset><legend>Surprised combatants</legend>
+            <fieldset th:unless="${fight.combatants.isEmpty()}"><legend>Surprised combatants</legend>
                 <label th:each="creature : ${fight.combatants}">
                     <input type="checkbox" name="surprisedIds" th:value="${creature.id}"
                            th:checked="${fight.surpriseSuggestions.contains(creature.id)}">
@@ -975,7 +985,8 @@
         <h2>Combat log</h2>
         <p class="muted" th:if="${fight.events.isEmpty()}">Nothing has happened yet.</p>
         <ol class="events"><li th:each="event : ${fight.events}">
-            <span th:text="|${event.type}, round ${event.round}, ${event.gameSeconds} s|"></span>
+            <span class="list__title" th:text="${@words.sentence(event.type)}">Event</span>
+            <span class="list__meta" th:text="|Round ${event.round} · game time ${@words.gameTime(event.gameSeconds)}|">Round 1</span>
             <p th:if="${event.type == 'CorrectionApplied'}"
                th:text="${event.payload.path('quiet').asBoolean() ? 'Only the DM (quiet)' : 'Shown to players'}"></p>
             <details class="disclosure"><summary>Details</summary><pre class="payload" th:text="${event.displayPayload().toPrettyString()}"></pre></details>

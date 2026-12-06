@@ -22,9 +22,9 @@
             <tr th:fragment="user-row">
                 <th scope="row" th:text="${user.username}">user</th>
                 <td><span th:text="${user.active ? 'Active' : 'Deactivated'}">Active</span>
-                    <span th:if="${user.instanceAdmin}"> Â· Administrator</span></td>
-                <td th:text="${user.createdAt}"></td>
-                <td th:text="${user.lastSignInAt ?: 'Never'}">Never</td>
+                    <span th:if="${user.instanceAdmin}"> · Administrator</span></td>
+                <td th:text="${@when.date(user.createdAt)}"></td>
+                <td th:text="${user.lastSignInAt != null ? @when.dateTime(user.lastSignInAt) : 'Never'}">Never</td>
                 <td>
                     <form th:if="${user.active and !user.instanceAdmin}" method="post"
                           th:action="@{/admin/users/{id}/deactivations(id=${user.id})}"

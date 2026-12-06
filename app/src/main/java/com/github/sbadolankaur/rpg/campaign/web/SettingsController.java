@@ -82,7 +82,8 @@ class SettingsController {
 
   @GetMapping("/settings")
   String settings(@PathVariable UUID id, Principal principal, Model model) {
-    populate(id, CampaignWeb.actor(accounts, principal), model);
+    var panel = populate(id, CampaignWeb.actor(accounts, principal), model);
+    model.addAttribute("groups", SettingGroups.of(panel.rows()));
     return "demo-settings";
   }
 

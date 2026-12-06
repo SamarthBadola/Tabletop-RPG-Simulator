@@ -1724,6 +1724,11 @@ class EncounterController {
               .orElse("Creature"));
     }
     model.addAttribute("fight", view);
+    // Starting a fight needs a running session, so the page says so before the DM is refused.
+    model.addAttribute(
+        "sessionActive",
+        campaigns.requireDm(campaign, actor).sessionState()
+            == com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState.ACTIVE);
     model.addAttribute(
         "automaticSight",
         view.table().mapId() != null

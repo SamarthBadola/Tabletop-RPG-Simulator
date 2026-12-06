@@ -26,8 +26,8 @@
                 <li th:each="sessionView : ${sessions}">
                     <span th:text="${sessionView.current ? 'This session' : 'Other session'}">Session</span>
                     <span th:if="${sessionView.device != null}" th:text="${sessionView.device}"></span>
-                    <span th:text="'Started ' + ${sessionView.createdAt}"></span>
-                    <span th:text="'Last active ' + ${sessionView.lastActiveAt}"></span>
+                    <span th:text="'Started ' + ${@when.dateTime(sessionView.createdAt)}"></span>
+                    <span th:text="'Last active ' + ${@when.dateTime(sessionView.lastActiveAt)}"></span>
                     <form method="post" th:action="@{/account/sessions/{id}/revocations(id=${sessionView.id})}">
                         <button type="submit">Revoke</button>
                     </form>
