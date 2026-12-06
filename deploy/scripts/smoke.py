@@ -1,30 +1,42 @@
 #!/usr/bin/env python3
+import argparse
 import http.cookiejar
 import re
 import secrets
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from html.parser import HTMLParser
+from pathlib import Path
 
 
 class CsrfParser(HTMLParser):
-    def __init__(self):
+    def __init__(self, action=None):
         super().__init__()
         self.tokens = {}
+        self.action = action
+        self.in_selected_form = False
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.in_selected_form = False
 
     def handle_starttag(self, tag, attrs):
-        if tag != "input":
-            return
         values = dict(attrs)
-        if values.get("name") in ("_csrf", "formToken", "actionId", "expectedVersion"):
+        if tag == "form":
+            self.in_selected_form = urllib.parse.urlsplit(values.get("action", "")).path == self.action
+        if tag != "input" or (self.action and not self.in_selected_form):
+            return
+        if values.get("name") in ("_csrf", "formToken", "actionId", "expectedVersion", "actorId"):
             self.tokens[values["name"]] = values.get("value")
 
 
-def request(opener, url, data=None):
-    req = urllib.request.Request(url, data=data)
+def request(opener, url, data=None, headers=None):
+    req = urllib.request.Request(url, data=data, headers=headers or {})
     return opener.open(req, timeout=10)
 
 
@@ -32,10 +44,10 @@ def csrf_token(opener, url):
     return form_tokens(opener, url)["_csrf"]
 
 
-def form_tokens(opener, url):
+def form_tokens(opener, url, action=None):
     with request(opener, url) as response:
         html = response.read().decode("utf-8")
-    parser = CsrfParser()
+    parser = CsrfParser(action)
     parser.feed(html)
     if not parser.tokens.get("_csrf"):
         raise RuntimeError(f"No CSRF token found in {url}")
@@ -96,6 +108,79 @@ def verify_rests(opener, base_url):
         if f"{expected_hp} / 13" not in character_sheet:
             raise RuntimeError(f"The {kind} rest did not restore the expected hit points.")
     print("Short rest, long rest, Hit Dice, and game clock passed.")
+    return campaign
+
+
+def mapped_command(opener, encounter, route, trace_id=None, **fields):
+    action = urllib.parse.urlsplit(route).path
+    inputs = form_tokens(opener, encounter, action)
+    body = urllib.parse.urlencode(inputs | fields, doseq=True).encode("utf-8")
+    headers = {} if trace_id is None else {"X-Request-Id": trace_id}
+    with request(opener, route, body, headers) as result:
+        return result.geturl(), result.read().decode("utf-8")
+
+
+def verify_cpp_fallback(opener, base_url, campaign, compose_project):
+    deploy = Path(__file__).resolve().parent.parent
+    compose = [
+        "docker", "compose", "-p", compose_project, "-f", str(deploy / "docker-compose.yml"),
+        "--env-file", str(deploy / ".env"), "--profile", "cpp",
+    ]
+    status_url = base_url + "/admin/status"
+    _, status = page(opener, status_url)
+    if "Unavailable. Using the Java pathfinder." in status or "Off. Using the Java pathfinder." in status:
+        raise RuntimeError("The C++ pathfinder was not available at the start of the smoke test.")
+    encounters = campaign + "/encounters"
+    encounter, _ = command(opener, encounters, encounters, name="Pathfinder smoke")
+    for _ in range(2):
+        mapped_command(opener, encounter, encounter + "/combatants", monsterKey="srd-5.1:goblin")
+    encounter_id = encounter.rsplit("/", 1)[-1]
+    maps = campaign + "/maps"
+    _, grid = mapped_command(
+        opener, encounter, maps + "/blank-grids?" + urllib.parse.urlencode({"encounterId": encounter_id}),
+        name="Pathfinder smoke grid", columns=30, rows=20,
+    )
+    match = re.search(r'data-map-id="([a-f0-9-]+)"', grid)
+    if not match:
+        raise RuntimeError("The blank grid did not render.")
+    map_id = match.group(1)
+    _, placement = mapped_command(opener, encounter, encounter + "/map-assignments", mapId=map_id)
+    actors = re.findall(r'<option value="([a-f0-9-]+)"[^>]*>Goblin[^<]*</option>', placement)
+    if len(set(actors)) != 2:
+        raise RuntimeError("The map did not offer the two combatants for placement.")
+    for actor, row in zip(actors, (0, 10), strict=True):
+        mapped_command(opener, encounter, encounter + "/placement/tokens", combatantId=actor, cell=f"0,{row}")
+    mapped_command(
+        opener, encounter, maps + f"/{map_id}/squares?" + urllib.parse.urlencode({"encounterId": encounter_id}),
+        obstacle=["1,0", "1,10"],
+    )
+    _, started = mapped_command(opener, encounter, encounter + "/start")
+    if "/initiative-ties\"" in started:
+        mapped_command(opener, encounter, encounter + "/initiative-ties", rollOff="true")
+    move_route = encounter + "/moves"
+    acting = form_tokens(opener, encounter, urllib.parse.urlsplit(move_route).path)["actorId"]
+    row = 0 if acting == actors[0] else 10
+    trace_id = str(uuid.uuid4())
+    _, moved = mapped_command(opener, encounter, move_route, trace_id=trace_id, destination=f"2,{row}")
+    if f"(2, {row})" not in moved:
+        raise RuntimeError("The C++ move did not reach the far side of the wall.")
+    logs = subprocess.run(compose + ["logs", "--no-color", "pathfinder"], check=True, capture_output=True, text=True)
+    if not any(trace_id in line and '"/v1/path"' in line and '"status":200' in line
+               for line in (logs.stdout + logs.stderr).splitlines()):
+        raise RuntimeError("No successful C++ path lookup matched the movement request.")
+
+    subprocess.run(compose + ["stop", "pathfinder"], check=True)
+    try:
+        _, moved = mapped_command(opener, encounter, move_route, destination=f"3,{row}")
+        if f"(3, {row})" not in moved:
+            raise RuntimeError("The move did not finish after the pathfinder stopped.")
+        _, status = page(opener, status_url)
+        if "Unavailable. Using the Java pathfinder." not in status:
+            raise RuntimeError("The installation did not report the Java fallback.")
+        wait_until_ready(opener, base_url)
+    finally:
+        subprocess.run(compose + ["start", "pathfinder"], check=True)
+    print("Mapped movement used C++, then succeeded with Java after stopping the pathfinder.")
 
 
 def wait_until_ready(opener, base_url):
@@ -114,7 +199,7 @@ def wait_until_ready(opener, base_url):
     raise RuntimeError(f"Application did not become ready: {last_error}")
 
 
-def run(base_url):
+def run(base_url, compose_project=None):
     cookies = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
     wait_until_ready(opener, base_url)
@@ -154,12 +239,18 @@ def run(base_url):
         if not re.search(r"<h1[^>]*>Campaigns</h1>", body):
             raise RuntimeError("The authenticated campaign list did not render.")
     print("Login and authenticated workspace passed.")
-    verify_rests(opener, base_url)
+    campaign = verify_rests(opener, base_url)
+    if compose_project:
+        verify_cpp_fallback(opener, base_url, campaign, compose_project)
 
 
 if __name__ == "__main__":
     try:
-        run(sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://localhost:8080")
+        parser = argparse.ArgumentParser()
+        parser.add_argument("url", nargs="?", default="http://localhost:8080")
+        parser.add_argument("--compose-project", help="Verify a clean Compose project's C++ fallback")
+        args = parser.parse_args()
+        run(args.url.rstrip("/"), args.compose_project)
     except Exception as error:
         print(f"Smoke test failed: {error}", file=sys.stderr)
         sys.exit(1)

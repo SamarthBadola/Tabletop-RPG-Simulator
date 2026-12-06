@@ -1,7 +1,7 @@
 """Exercise the transport contract through a localhost server."""
 
 from contextlib import contextmanager
-from http.client import HTTPConnection, HTTPException
+from http.client import HTTPConnection
 import json
 import os
 from pathlib import Path
@@ -18,25 +18,25 @@ def server(binary, **settings):
     with socket.socket() as address:
         address.bind(("127.0.0.1", 0))
         port = address.getsockname()[1]
-    env = dict(os.environ, BIND="127.0.0.1", PORT=str(port), PATHFINDER_TOKEN="")
+    env = dict(os.environ, BIND="127.0.0.1", PORT=str(port), PATHFINDER_TOKEN="", LOG_LEVEL="info")
     env.update(settings)
-    with tempfile.TemporaryFile() as logs:
-        process = subprocess.Popen([binary], env=env, stdout=logs, stderr=logs)
+    with tempfile.TemporaryDirectory() as folder:
+        log_path = Path(folder) / "server.log"
+        with log_path.open("wb") as logs:
+            process = subprocess.Popen([binary], env=env, stdout=logs, stderr=logs)
         try:
+            # The service logs readiness after binding. An HTTP probe could still occupy
+            # the only worker when the overload test opens its first connection.
             until = time.monotonic() + 5
             while time.monotonic() < until and process.poll() is None:
-                try:
-                    if get_health(port)[0] == 200:
-                        break
-                except (OSError, HTTPException):
-                    time.sleep(0.05)
+                if b'"event":"service.started"' in log_path.read_bytes():
+                    break
+                time.sleep(0.02)
             else:
-                logs.seek(0)
-                raise RuntimeError(f"Pathfinder did not start: {logs.read().decode(errors='replace')}")
+                raise RuntimeError("Pathfinder did not report startup.")
             yield port
         except Exception:
-            logs.seek(0)
-            print(logs.read().decode(errors="replace"), file=sys.stderr)
+            print(log_path.read_text(errors="replace"), file=sys.stderr)
             raise
         finally:
             if process.poll() is None:
