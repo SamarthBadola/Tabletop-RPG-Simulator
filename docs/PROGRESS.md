@@ -203,7 +203,9 @@ The optional Compose profile keeps the C++ service on the internal network. The 
 
 DEC-154 publishes both GHCR images for each verified push to main, then smokes the pushed commit images. Publication and its pathfinder verification run independently for each main SHA. The pathfinder compile uses the last commit that changed its source, so app-only pushes reuse the C++ build layers and publish both image tags with the new main SHA. Release dry runs cover the app-only case, missing images, off-main commits, red CI, and digest and platform checks.
 
-Remaining Step 15 work includes the administrator screens, deployment and LAN documentation, a complete Milestone A route audit, and shipping the first versioned release.
+The account and administrator screens cover sign-in sessions, password changes, temporary resets and installation status. The deployment guide covers first installation, LAN access, backups, restoring named volumes, administrator recovery and rollback. The rules reference, campaign log, pack detail and encounter map read fill the gaps found in the Milestone A route audit. Pack review and upgrade in Milestone A apply to the bundled SRD. Upload and pack enable, disable and delete arrive in Milestone B.
+
+The Compose smoke test starts with a fresh database, registers an administrator, plays through character setup and rests, and checks mapped movement using both engines. It checks the C++ request trace, stops the C++ container, and confirms that another move and application readiness succeed during the outage. The first versioned GitHub Release follows successful CI and image publication on main.
 
 ## CI status
 

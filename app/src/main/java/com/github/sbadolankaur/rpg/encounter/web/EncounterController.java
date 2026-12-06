@@ -128,6 +128,12 @@ class EncounterController {
     return "demo-encounter";
   }
 
+  @GetMapping("/{id}/map")
+  String map(@PathVariable UUID campaign, @PathVariable UUID id, Principal principal, Model model) {
+    populate(campaign, id, dm(campaign, principal), model, Long.MAX_VALUE, 50);
+    return "fragments/battle-map :: map";
+  }
+
   @GetMapping("/{id}/{region:turn-order|acting-panel|log|clock|reaction}")
   String region(
       @PathVariable UUID campaign,

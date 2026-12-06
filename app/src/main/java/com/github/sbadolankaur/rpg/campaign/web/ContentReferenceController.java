@@ -179,7 +179,7 @@ class ContentReferenceController {
     String text = fields.get("text") instanceof String description ? description : "";
     String summary = text.lines().filter(line -> !line.isBlank()).findFirst().orElse("");
     if (summary.length() > 120) {
-      summary = summary.substring(0, 117) + "â€¦";
+      summary = summary.substring(0, 117) + "...";
     }
     String source =
         "srd-5.1".equals(entry.packKey()) ? "System Reference Document 5.1" : entry.packKey();

@@ -11039,6 +11039,15 @@ class ApplicationFlowIT {
         .andExpect(status().isOk())
         .andExpect(view().name("fragments/battle-map :: map"));
     assignBattleMap(bout, grid);
+    mockMvc
+        .perform(get(bout.url() + "/map").with(user("combat-dm")).header("HX-Request", "true"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"))
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-map-id=\"" + grid + "\"")));
+    mockMvc
+        .perform(get(bout.url() + "/map").with(user("combat-two")))
+        .andExpect(status().isForbidden());
     placeBattleToken(bout, bout.first(), "0,0");
     mockMvc
         .perform(

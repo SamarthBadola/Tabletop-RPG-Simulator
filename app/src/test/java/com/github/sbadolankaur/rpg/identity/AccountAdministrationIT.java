@@ -2,7 +2,9 @@ package com.github.sbadolankaur.rpg.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.sbadolankaur.rpg.RpgApplication;
 import com.github.sbadolankaur.rpg.identity.application.RegistrationService;
+import com.github.sbadolankaur.rpg.platform.account.AccountAdministration;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
 import java.net.URI;
@@ -20,6 +22,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -141,6 +145,24 @@ class AccountAdministrationIT {
                 .firstValue("Location")
                 .orElseThrow())
         .endsWith("/login?error");
+
+    String recoveredPassword = UUID.randomUUID().toString();
+    try (var recovery =
+        new SpringApplicationBuilder(RpgApplication.class)
+            .web(WebApplicationType.NONE)
+            .run(
+                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                "--spring.datasource.username=" + POSTGRES.getUsername(),
+                "--spring.datasource.password=" + POSTGRES.getPassword(),
+                "--app.instance-key=" + INSTANCE_KEY)) {
+      recovery.getBean(AccountAdministration.class).recoverAdministrator(recoveredPassword);
+    }
+    assertThat(get(administrator, "/admin/users").headers().firstValue("Location"))
+        .hasValueSatisfying(location -> assertThat(location).endsWith("/login"));
+    assertThat(login(administrator, "testadmin", initialPassword).headers().firstValue("Location"))
+        .contains("/login?error");
+    assertThat(login(administrator, "testadmin", recoveredPassword).statusCode()).isEqualTo(303);
+    assertThat(get(administrator, "/admin/status").statusCode()).isEqualTo(200);
   }
 
   private HttpResponse<String> login(HttpClient client, String username, String password)
