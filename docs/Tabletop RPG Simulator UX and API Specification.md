@@ -760,13 +760,15 @@ All pack routes are DM only (CS-HBR-003). A player has no pack route.
 | --- | --- | --- | --- | --- | --- | --- |
 | API-CNT-001 | GET `~/packs` | DM |  | Page SCR-DM-005 |  | A |
 | API-CNT-002 | GET `~/packs/{packId}` | DM |  | Fragment `#pack-detail` |  | A |
-| API-CNT-003 | POST `~/packs/{packId}/reviews` (for an enable, an upgrade or a disable) | DM |  | Fragment `#pack-review` with the warnings in groups and a review hash. Nothing is stored. | CONTENT\_INVALID | A |
-| API-CNT-004 | POST `~/packs/{packId}/enablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CONTENT\_INVALID, CAMPAIGN\_VERSION\_CONFLICT | A |
-| API-CNT-005 | POST `~/packs/{packId}/disablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | A |
+| API-CNT-003 | POST `~/packs/{packId}/reviews` (upgrade in A. Enable, disable and delete in B) | DM |  | Fragment `#pack-review` with the warnings in groups and a review hash. Nothing is stored. | CONTENT\_INVALID | A |
+| API-CNT-004 | POST `~/packs/{packId}/enablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CONTENT\_INVALID, CAMPAIGN\_VERSION\_CONFLICT | B |
+| API-CNT-005 | POST `~/packs/{packId}/disablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | B |
 | API-CNT-006 | POST `~/packs/{packId}/upgrades` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CONTENT\_INVALID, CAMPAIGN\_VERSION\_CONFLICT | A |
-| API-CNT-007 | POST `~/packs/{packId}/deletions` (the pack's name typed) | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | A |
+| API-CNT-007 | POST `~/packs/{packId}/deletions` (the pack's name typed) | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | B |
 | API-CNT-008 | POST `~/packs` (multipart pack file) | DM | T | Fragment `#pack-review`. Size and entry limits are the Content Schema's. | CONTENT\_INVALID, RATE\_LIMITED | B |
 | API-CNT-009 | GET `~/content/{type}`, GET `~/content/{type}/{contentKey}` | Mem, by type and audience |  | Browser page with search and paging; stat block, spell or item detail with its source label (4.10). Monster stat blocks are DM only. | NOT\_FOUND | A |
+
+In Milestone A the pack screen lists the SRD versions, shows pack details and warnings, and reviews and applies SRD upgrades. Campaign creation enables the bundled SRD. Pack upload and the enable, disable and delete routes and controls arrive in Step 17 (Milestone B). In A, asking for an enable, disable or delete review returns VALIDATION\_FAILED with a message that the action is available from version 1.5.
 
 `PACK_REVIEW_STALE` (409) is a new code. The confirmation carries the hash of the review the DM saw. If the warnings the server now computes differ, nothing is applied and the review is shown again (4.4).
 
@@ -1528,7 +1530,7 @@ Ids continue after the last test in the Architecture. A test marked B ships with
 | Release | Contents |
 | --- | --- |
 | A | All of Part A except 3.6. Screens SCR-ACC-001 to 005, SCR-DM-001 to 016, SCR-PLY-001 to 005, SCR-ADM-001 and 002. Parts C and D for those routes |
-| B | The stream and live updates (3.6, FR-LIV), SCR-PLY-006 to 011, SCR-DM-017 to 019, pack upload on SCR-DM-005, SCR-DM-020 and SCR-DM-021 (maps, obstacle detection, placement, start areas and the full-screen map), export and import with the campaign's access data and the held characters on SCR-DM-019 and SCR-DM-004, the player side of reactions and rests, the setting decision flow. Tests T-132, T-136, T-151, T-155, T-166 (for maps), T-167, T-169, T-171 to T-174 and the player side of T-133 |
+| B | The stream and live updates (3.6, FR-LIV), SCR-PLY-006 to 011, SCR-DM-017 to 019, pack upload, enable, disable and delete on SCR-DM-005, SCR-DM-020 and SCR-DM-021 (maps, obstacle detection, placement, start areas and the full-screen map), export and import with the campaign's access data and the held characters on SCR-DM-019 and SCR-DM-004, the player side of reactions and rests, the setting decision flow. Tests T-132, T-136, T-151, T-155, T-166 (for maps), T-167, T-169, T-171 to T-174 and the player side of T-133 |
 
 SCR-ACC-004 and FR-CAM-003 are both milestone A (UXQ-5, settled in the Requirements Specification).
 

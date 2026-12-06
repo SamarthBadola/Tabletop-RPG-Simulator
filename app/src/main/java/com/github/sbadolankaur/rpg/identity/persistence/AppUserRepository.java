@@ -19,6 +19,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
   long countByInstanceAdminTrueAndActiveTrue();
 
+  Optional<AppUser> findByInstanceAdminTrue();
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select account from AppUser account where account.id = :id")
   Optional<AppUser> lockById(UUID id);

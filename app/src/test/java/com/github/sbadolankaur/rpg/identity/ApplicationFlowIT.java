@@ -134,6 +134,93 @@ class ApplicationFlowIT {
   }
 
   @Test
+  void campaignLogAndContentReferenceGiveEachAudienceOnlyItsOwnView() throws Exception {
+    UUID dm = characterAccount("audit-keeper", true);
+    UUID player = characterAccount("audit-player", false);
+    UUID campaign = campaigns.create(dm, "Audit table").id();
+    joinFixture(campaign, player);
+    String base = "/campaigns/" + campaign;
+
+    play.start(campaign, dm, combatCampaignEnvelope(campaign, dm));
+    play.advance(
+        campaign,
+        dm,
+        combatCampaignEnvelope(campaign, dm),
+        1,
+        com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.ClockUnit.MINUTES);
+    long newest =
+        jdbcTemplate.queryForObject(
+            "SELECT max(log_sequence) FROM campaign_event WHERE campaign_id = ?",
+            Long.class,
+            campaign);
+    mockMvc
+        .perform(get(base + "/log").with(user("audit-keeper")).param("limit", "1"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-event=\"ClockAdvanced\"")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Older events")));
+    mockMvc
+        .perform(
+            get(base + "/log").with(user("audit-keeper")).param("before", Long.toString(newest)))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-event=\"SessionStarted\"")))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("data-event=\"ClockAdvanced\""))));
+    mockMvc
+        .perform(get(base + "/log").with(user("audit-player")))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            get(base + "/content/spells")
+                .with(user("audit-player"))
+                .param("q", "Fireball")
+                .param("level", "3"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("1 results")));
+    mockMvc
+        .perform(get(base + "/content/spells/srd-5.1:fireball").with(user("audit-player")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("System Reference Document 5.1")));
+    mockMvc
+        .perform(get(base + "/content/monsters/srd-5.1:goblin").with(user("audit-player")))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(base + "/content/monsters/srd-5.1:goblin").with(user("audit-keeper")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Armor class")));
+
+    UUID pack =
+        jdbcTemplate.queryForObject(
+            "SELECT pack_id FROM campaign_pack WHERE campaign_id = ?", UUID.class, campaign);
+    mockMvc
+        .perform(
+            get(base + "/packs/" + pack).with(user("audit-keeper")).header("HX-Request", "true"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"pack-detail\"")));
+    for (String action : List.of("enable", "disable", "delete")) {
+      mockMvc
+          .perform(
+              post(base + "/packs/" + pack + "/reviews")
+                  .with(user("audit-keeper"))
+                  .with(csrf())
+                  .accept("application/problem+json")
+                  .param("action", action))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(
+              jsonPath("$.detail")
+                  .value("Enabling, disabling and deleting packs are available from version 1.5."));
+    }
+  }
+
+  @Test
   void shortAndLongRestsPersistOnceAndReadEachHitDieMethodOnlyForHealing() throws Exception {
     UUID dm = characterAccount("rest-dm", true);
     UUID player = characterAccount("rest-player", false);

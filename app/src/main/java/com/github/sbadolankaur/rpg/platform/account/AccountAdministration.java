@@ -110,6 +110,22 @@ public class AccountAdministration {
     return new ResetResult(lockUser(targetId), result.firstResponseValue(), result.replay());
   }
 
+  /** Runs only from the local recovery command after operator authentication to the host. */
+  @Transactional
+  public void recoverAdministrator(String password) {
+    lockAdministration();
+    AppUser user =
+        users
+            .findByInstanceAdminTrue()
+            .filter(AppUser::isActive)
+            .orElseThrow(
+                () -> new IllegalStateException("The installation has no active administrator."));
+    AppUser admin = lockUser(user.getId());
+    admin.changePassword(passwords.encode(password), false);
+    endSessions(admin.getUsername());
+    audit(admin.getId(), admin.getId(), "account.password_reset");
+  }
+
   private void lockAdministration() {
     instance.lockById((short) 1).orElseThrow();
   }

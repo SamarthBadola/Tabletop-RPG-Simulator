@@ -39,18 +39,43 @@ class PackUpgradeController {
     return "demo-pack-upgrade";
   }
 
+  @GetMapping("/{packId}")
+  String detail(
+      @PathVariable UUID id,
+      @PathVariable UUID packId,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    model.addAttribute("packDetail", upgrades.detail(id, actor, packId));
+    if (CampaignWeb.htmx(request)) {
+      return "demo-pack-upgrade :: pack-detail";
+    }
+    populate(id, actor, model);
+    return "demo-pack-upgrade";
+  }
+
   @PostMapping("/{packId}/reviews")
   String review(
       @PathVariable UUID id,
       @PathVariable UUID packId,
       @RequestParam String action,
-      @RequestParam String targetVersion,
+      @RequestParam(required = false) String targetVersion,
       Principal principal,
       HttpServletRequest request,
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     populate(id, actor, model);
-    if (!action.equals("upgrade")) throw new CampaignException(Code.VALIDATION_FAILED);
+    if (Set.of("enable", "disable", "delete").contains(action)) {
+      throw new CampaignException(
+          Code.VALIDATION_FAILED, java.util.Map.of("reason", "PACK_LIFECYCLE_IN_V1_5"));
+    }
+    if (!"upgrade".equals(action)) {
+      throw new CampaignException(new CampaignException.FieldError("action", "UNKNOWN_VALUE"));
+    }
+    if (targetVersion == null || targetVersion.isBlank()) {
+      throw new CampaignException(new CampaignException.FieldError("targetVersion", "REQUIRED"));
+    }
     model.addAttribute("review", upgrades.review(id, actor, packId, targetVersion));
     return CampaignWeb.htmx(request) ? "demo-pack-upgrade :: pack-review" : "demo-pack-upgrade";
   }

@@ -16,7 +16,7 @@
             <ul class="list">
                 <li th:each="pack : ${versions}">
                     <div class="list__main">
-                        <span class="list__title">SRD 5.1</span>
+                        <a class="list__title" th:href="@{/campaigns/{id}/packs/{packId}(id=${campaignId},packId=${pack.id})}">SRD 5.1</a>
                         <span class="list__meta" th:text="|Version ${pack.version}|">Version 0.6.0</span>
                     </div>
                     <span class="tag" th:classappend="${pack.enabled} ? 'tag--primary'" th:text="${pack.enabled ? 'Enabled' : 'Available'}">Enabled</span>
@@ -27,6 +27,15 @@
                         <button class="btn btn--tonal btn--sm" type="submit">Review upgrade</button>
                     </form>
                 </li>
+            </ul>
+        </section>
+        <section id="pack-detail" class="card" th:fragment="pack-detail" th:if="${packDetail != null}">
+            <h3 th:text="|${packDetail.name} Â· ${packDetail.version}|">Pack</h3>
+            <p th:text="${packDetail.description}"></p>
+            <p th:text="${packDetail.attribution}"></p>
+            <p th:text="|${packDetail.monsters} monsters Â· ${packDetail.spells} spells Â· ${packDetail.items} items|"></p>
+            <ul th:unless="${packDetail.warnings.empty}">
+                <li th:each="warning : ${packDetail.warnings}" th:text="${warning}"></li>
             </ul>
         </section>
         <section id="pack-review" class="card" th:fragment="pack-review" th:if="${review != null}" aria-labelledby="review-title">

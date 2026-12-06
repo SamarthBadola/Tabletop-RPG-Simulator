@@ -84,7 +84,7 @@
     <a th:href="@{/campaigns/{id}/packs(id=${cid})}" th:attr="aria-current=${navActive == 'content'} ? 'page'">Content</a>
     <a th:href="@{/campaigns/{id}/settings(id=${cid})}" th:attr="aria-current=${navActive == 'rules'} ? 'page'">House rules</a>
     <a th:href="@{/campaigns/{id}/players(id=${cid})}" th:attr="aria-current=${navActive == 'players'} ? 'page'">Players</a>
-    <a th:href="@{/campaigns/{id}(id=${cid})} + '#event-log'" th:attr="aria-current=${navActive == 'log'} ? 'page'">Log</a>
+    <a th:href="@{/campaigns/{id}/log(id=${cid})}" th:attr="aria-current=${navActive == 'log'} ? 'page'">Log</a>
 </th:block>
 
 <!-- DM rail, wide screens only; narrow screens use the menu in the header. -->

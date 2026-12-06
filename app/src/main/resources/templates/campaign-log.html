@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Campaign log')}"></head>
+<body class="dm">
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Campaign log', ctx=${campaign}, cid=${campaign.id}, dm=true)}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/shell :: rail (navActive='log', cid=${campaign.id})}"></nav>
+    <main id="main" class="page page--stack">
+        <p th:if="${events.empty}">There are no events to show.</p>
+        <ol class="list" th:unless="${events.empty}">
+            <li th:each="event : ${events}" th:attr="data-event=${event.type}">
+                <span class="list__main" th:text="${event.summary != null ? event.summary : event.type}">Event</span>
+                <strong th:if="${event.rollTotal != null}" th:text="${event.rollTotal}"></strong>
+                <span class="muted" th:text="|${event.username} Â· ${event.gameSeconds} s|">DM</span>
+            </li>
+        </ol>
+        <nav aria-label="Log pages" class="btn-row">
+            <a th:href="@{/campaigns/{id}/log(id=${campaign.id},limit=${limit},type=${types})}">Newest events</a>
+            <a th:if="${nextCursor != null}"
+               th:href="@{/campaigns/{id}/log(id=${campaign.id},before=${nextCursor},limit=${limit},type=${types})}">Older events</a>
+        </nav>
+    </main>
+</div>
+</body>
+</html>

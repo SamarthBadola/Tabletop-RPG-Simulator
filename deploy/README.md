@@ -37,6 +37,14 @@ docker compose --profile cpp ps
 docker compose --profile cpp logs --tail 100 app db pathfinder
 ```
 
+## Recover the administrator
+
+From the Compose directory, a host operator can replace the administrator's password and revoke its browser sessions. Run this from an interactive terminal and type the new password at the prompts.
+
+```bash
+docker compose run --rm --no-deps app --recover-administrator
+```
+
 ## Backup
 
 Back up both named volumes. Stop the app first so the database and asset copies line up. The database service stays up to make a logical dump. Run from the Compose bundle directory:

@@ -104,7 +104,10 @@ class CampaignErrorAdvice {
           case PLACEMENT_INVALID -> "Choose an unoccupied space that fits the creature.";
           case FORBIDDEN -> "You do not have permission to perform this action.";
           case CSRF_INVALID -> "Reload the page before submitting the form.";
-          case VALIDATION_FAILED -> "Check the form and send it again.";
+          case VALIDATION_FAILED ->
+              "PACK_LIFECYCLE_IN_V1_5".equals(failure.details().get("reason"))
+                  ? "Enabling, disabling and deleting packs are available from version 1.5."
+                  : "Check the form and send it again.";
           case IDEMPOTENCY_KEY_CONFLICT -> "Open a new form before making another change.";
           case INVITE_INVALID -> "That code could not be used. Ask the DM for a new one.";
           case RATE_LIMITED -> "Too many attempts. Wait before trying again.";
