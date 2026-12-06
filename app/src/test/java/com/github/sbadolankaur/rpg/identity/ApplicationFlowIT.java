@@ -15358,8 +15358,8 @@ class ApplicationFlowIT {
             .getResponse()
             .getContentAsString();
     assertThat(playerPage)
-        .contains("Public scene", "SceneActivated")
-        .doesNotContain("DM secret notes", "SceneCreated");
+        .contains("Public scene", "Scene activated")
+        .doesNotContain("DM secret notes", "Scene created");
     mockMvc.perform(get(base + "/scenes").with(user("viewer"))).andExpect(status().isForbidden());
     mockMvc
         .perform(
