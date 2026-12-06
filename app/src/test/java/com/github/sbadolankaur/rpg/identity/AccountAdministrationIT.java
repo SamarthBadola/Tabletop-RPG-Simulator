@@ -68,6 +68,14 @@ class AccountAdministrationIT {
     assertThat(login(player, "testplayer", initialPassword).statusCode()).isEqualTo(303);
     assertThat(login(otherDevice, "testplayer", initialPassword).statusCode()).isEqualTo(303);
     assertThat(get(player, "/admin/status").statusCode()).isEqualTo(403);
+    assertThat(get(player, "/actuator/prometheus").statusCode()).isEqualTo(403);
+    var metrics =
+        administrator.send(
+            request("/actuator/prometheus").setHeader("Accept", "text/plain").GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+    assertThat(metrics.statusCode()).isEqualTo(200);
+    assertThat(metrics.body())
+        .contains("http_server_requests_seconds_count", "pathfinder_fallback_total");
     assertThat(get(player, "/admin/users").statusCode()).isEqualTo(403);
     assertThat(get(administrator, "/admin/status").body())
         .contains("Using the Java pathfinder")

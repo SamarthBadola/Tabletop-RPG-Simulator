@@ -31,6 +31,7 @@ For same-machine access, bind the app to `127.0.0.1:8080:8080` in the Compose fi
 - `GET /health` checks database readiness and returns only the status. A pathfinder outage does not make the app unready.
 - `GET /actuator/health/liveness` checks the process.
 - **This installation** in the administrator menu shows database and pathfinder health and storage usage.
+- Instance administrators can read the Prometheus exposition at `GET /actuator/prometheus`. It includes HTTP request timing and pathfinder calls, fallbacks and circuit state.
 
 ```bash
 docker compose --profile cpp ps
@@ -83,3 +84,9 @@ docker compose --profile cpp up -d --pull always
 ```
 
 To roll back, restore the previous `RPG_VERSION` and start the stack again. If the upgrade applied migrations that the older release cannot read, restore the pre-upgrade backup into a clean installation at the previous version. Stop the stack with `docker compose --profile cpp down` to retain the database and assets.
+
+## Publish the first release
+
+Wait for the main workflow to pass the smoke test against both SHA-tagged images. Confirm that `rpg-app` and `rpg-pathfinder` can be pulled from GHCR without credentials. GitHub gives a newly published package private visibility. The package owner can make the two release packages public from their settings. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+
+Tag the verified main commit with a version such as `v1.0.0`. The release workflow promotes the exact image indexes to `1.0.0` and attaches the Compose file, environment example and initialization script to the GitHub Release.
