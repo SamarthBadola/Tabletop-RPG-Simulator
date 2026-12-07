@@ -4,7 +4,7 @@ Nov 21, 2026 · @Samarth
 
 ## 1. Purpose, scope and status
 
-This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.16. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
+This document fixes the exact format of game content: how a content pack is laid out on disk, how each definition is written, which engine pieces a definition may name, and the small grammar used for formulas. The Ruleset Specification says what the rules do; this document says how data refers to them. Current version 1.19. Version 1.0 was accepted by the owner on 2026-11-21. Its decisions are listed in section 18, and the revision history is at the end.
 
 | This document owns | Where the rest lives |
 | --- | --- |
@@ -650,6 +650,8 @@ Monster effect shapes (DEC-131, DEC-136). A `condition` effect may carry `inForm
 
 Monster images. A monster definition has no image field, because a definition is immutable once loaded. A DM maps an uploaded image to a monster by its content key, the same way for an SRD monster and a monster from a pack. The mapping is campaign data kept by the application outside the pack, and one image serves every copy of the monster. Where no image is mapped, the application shows the placeholder silhouette and the initials of the creature (the UX and API Specification, UX-032).
 
+Portraits, sounds and trigger cells (Decision Log DEC-158). A character portrait, a music or effect track and a trigger cell are campaign data kept by the application outside any pack, like a monster image mapping. No definition has a portrait or sound field, no pack folder holds them, and the application ships none. A pack therefore cannot carry music, art or triggers, and the content format is unchanged.
+
 Map assets. A map is an asset and carries no rules. Its fields are name, image (the content hash of the stored image), squareSizePx and offsetX, offsetY in pixels, columns and rows, and the squares that are obstacles and the squares that are difficult terrain, each square written as a column and row. A map belongs either to a campaign, which is the case in version 1.5 where the DM creates it in the application, or to a pack. The pack case is a seam and not a feature: this document does not add a maps folder to the pack layout, and a pack that carries maps would hold confirmed squares only, because the detected or confirmed state of a square is campaign data and never part of a pack.
 
 ### Hazards, poisons and afflictions
@@ -985,12 +987,12 @@ The Requirements place the SRD seed and the loader in version 1, JSON pack impor
 | Vocabulary registry and expression grammar (sections 7, 8) | The names the v1 engine implements | Names added for the new mechanics, such as `ON_FALL` | Further additions |
 | Pack folder, manifest, keys, hashes (sections 3, 4) | Complete | Unchanged | Unchanged |
 | Loader and the nine validation stages, from a folder | Complete | Unchanged | Unchanged |
-| SRD pack, verbatim, with the Ruleset's tiers (section 13) | Seeded at first start | New SRD versions as tiers rise | Further versions |
+| SRD pack, verbatim, with the Ruleset's tiers (section 13) | Seeded at first start | Further SRD versions as tiers rise | Further versions |
 | Resolution index, overrides and dependencies in the engine (section 5) | Built, because every reference goes through the index (CS-OVR-010). Only the SRD pack is enabled | Used by imported packs | Used by the editor |
 | Storage tables and database guards (section 12) | Complete, with only the SRD pack in them | Unchanged | Unchanged |
 | Visibility classes and view models (section 15) | Complete | Unchanged | Unchanged |
 | Zip upload, the import log, the limits of section 16 | Not present | Yes | Yes |
-| Enable, disable, upgrade and delete with their checks (section 11) | The SRD pack is enabled at campaign creation | Complete for any pack | Complete |
+| Enable, disable, upgrade and delete with their checks (section 11) | The SRD pack is enabled at campaign creation, and a campaign can be upgraded to a newer version of it (CS-LIF-008) | Complete for any pack | Complete |
 | Limits derived from SRD data, the command-line check (section 14) | Not present | Yes | Yes |
 | Homebrew monsters and spells | Not present | Yes, as the Requirements state | Yes |
 | Other homebrew kinds (items, features, classes, hazards) | Not present | The loader accepts them, since the schema covers all kinds. They are not part of the committed scope | Supported in the editor |
@@ -1116,4 +1118,7 @@ These were the points of the draft that rested on something not yet confirmed. E
 | 1.14 | 2026-12-01 | Ruleset E-175 applied: optional poison fields repeat and severeFail. Ruleset E-172 clarified: rollKind of rollModifiers no longer lists damage, and the content build refuses it. The vocabulary registry is unchanged. No other change. |
 | 1.15 | 2026-12-03 | DEC-149 applied: optional spell property zoneAnchor declares the permitted item targeting for Light, Daylight and Darkness. |
 | 1.16 | 2026-12-04 | DEC-150 adds optional move data to the hazard definition. |
+| 1.17 | 2026-12-05 | Spell field targeting.requiresSight added (optional boolean, absent means false) for DEC-153, recording the name already used by the implementation. The vocabulary registry is unchanged. No other change. |
+| 1.18 | 2026-12-05 | Decision Log DEC-157 applied: the release phasing row on the lifecycle says that version 1 enables the SRD pack when a campaign is created and lets a campaign upgrade to a newer SRD pack version (CS-LIF-008), while enable, disable and delete for any pack stay in version 1.5. The SRD pack row reads further SRD versions in version 1.5. No rule changed. |
+| 1.19 | 2026-12-06 | The pack routing decision is cited as DEC-157, its new number (main already uses DEC-155 for another decision). Section 9 states that DEC-158 portraits, sounds and trigger cells are campaign data outside packs. No rule or format changed. |
 | 1.6 | 2026-11-24 | The affliction kind gains POISON (Ruleset E-158, 13.8), so a lasting poison from a spell, trap or monster attack is a tracked instance with an id, and a cure such as Lay on Hands can name it. A poison-kind affliction adds save, like a disease. The poison kind of section 13.7 is unchanged. No other change. |
