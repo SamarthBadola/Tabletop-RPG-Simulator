@@ -91,14 +91,22 @@ public final class CombatLogText {
    * sentence. The list is newest first, as the log is.
    */
   public List<String> latest(List<Event> newestFirst, Map<UUID, String> names) {
-    List<String> out = new ArrayList<>();
+    List<String> described = new ArrayList<>();
+    List<String> fallback = new ArrayList<>();
     for (Event event : newestFirst) {
       if (event.type().equals("TurnStarted") || event.type().equals("TurnEnded")) break;
       if (event.type().equals("DiceRolled")) continue;
       String line = line(event, names);
-      if (line != null) out.add(line);
-      if (out.size() == LATEST_LIMIT) break;
+      if (line == null) continue;
+      // Entries with no sentence of their own ("Cover applied") must not push out who was hit.
+      (line.equals(words.sentence(event.type())) ? fallback : described).add(line);
     }
+    List<String> out =
+        new ArrayList<>(
+            (described.isEmpty() ? fallback : described)
+                .subList(
+                    0,
+                    Math.min(LATEST_LIMIT, (described.isEmpty() ? fallback : described).size())));
     Collections.reverse(out);
     return out;
   }

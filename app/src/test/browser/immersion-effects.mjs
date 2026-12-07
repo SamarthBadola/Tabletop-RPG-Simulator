@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 
 const browser = process.argv[2];
 if (!browser) throw new Error("Specify a Chromium browser executable");
-const assets = "app/src/main/resources/static-demo/immersion/";
+const assets = "app/src/main/resources/static/";
 const page = `<!doctype html><html lang="en"><head>
 <link rel="stylesheet" href="/immersion.css"><script defer src="/effects.js"></script>
 <script defer src="/verify.js"></script></head><body>
@@ -38,8 +38,8 @@ const verify = `
     try {
         log.append(entry(1, "damage", "arya", 6, true), entry(2, "heal", "paladin", 4, false),
             entry(3, "miss", "goblin", null, false));
-        await wait(350);
-        check(effect("damage")?.textContent.endsWith("6 Critical"), "Critical damage");
+        await wait(550);
+        check(effect("damage")?.textContent === "Critical\u22126", "Critical damage");
         check(effect("heal")?.textContent === "+4", "Healing");
         check(effect("miss")?.textContent === "Miss", "Miss");
         check(effect("damage").getAttribute("aria-hidden") === "true", "Screen reader suppression");
@@ -66,8 +66,8 @@ const verify = `
 })();
 `;
 const files = {
-  "/effects.js": ["text/javascript", await readFile(assets + "effects.js")],
-  "/immersion.css": ["text/css", await readFile(assets + "immersion.css")],
+  "/effects.js": ["text/javascript", await readFile(assets + "js/effects.js")],
+  "/immersion.css": ["text/css", await readFile(assets + "css/components.css")],
   "/verify.js": ["text/javascript", verify],
   "/": ["text/html", page],
 };

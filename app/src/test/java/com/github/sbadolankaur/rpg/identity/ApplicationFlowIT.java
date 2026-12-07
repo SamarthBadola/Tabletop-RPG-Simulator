@@ -9658,6 +9658,11 @@ class ApplicationFlowIT {
             .perform(upload)
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"portrait\"")))
+            .andExpect(
+                content()
+                    .string(
+                        org.hamcrest.Matchers.containsString(
+                            "id=\"sheet-hero\" class=\"creature-card creature-card--hero card\" hx-swap-oob=\"true\"")))
             .andReturn();
     var sheet =
         (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
@@ -9761,6 +9766,163 @@ class ApplicationFlowIT {
             .matches("[0-9a-f]{64}");
       }
     }
+  }
+
+  /** Two fighters tie on initiative and a third rolls low. */
+  private record TieTable(UUID campaign, String url, UUID encounter, UUID[] entries) {}
+
+  private TieTable tiedTable(boolean deadFirst) throws Exception {
+    UUID dm = characterAccount("combat-dm", true);
+    UUID one = characterAccount("tie-one", false);
+    UUID two = characterAccount("tie-two", false);
+    UUID campaign = campaigns.create(dm, "Tie table").id();
+    joinFixture(campaign, one, two);
+    String characters = "/campaigns/" + campaign + "/characters";
+    UUID a = createCombatFighter(characters, campaign, one, "tie-one");
+    UUID b = createCombatFighter(characters, campaign, two, "tie-two");
+    UUID c = createCombatFighter(characters, campaign, one, "tie-one");
+    if (deadFirst) {
+      jdbcTemplate.update(
+          "UPDATE player_character SET hp_current = 0, death_failures = 3 WHERE id = ?", a);
+    }
+    play.start(campaign, dm, combatCampaignEnvelope(campaign, dm));
+    String url =
+        mockMvc
+            .perform(
+                action("/campaigns/" + campaign + "/encounters", "combat-dm", campaign, dm)
+                    .param("name", "Tie practice"))
+            .andExpect(status().isSeeOther())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    UUID encounter = UUID.fromString(url.substring(url.lastIndexOf('/') + 1));
+    UUID[] entries = new UUID[3];
+    int index = 0;
+    for (UUID character : java.util.List.of(a, b, c)) {
+      mockMvc
+          .perform(
+              combatAction(url + "/combatants", encounter)
+                  .param("characterId", character.toString()))
+          .andExpect(status().isSeeOther());
+      entries[index++] =
+          jdbcTemplate.queryForObject(
+              "SELECT id FROM combatant WHERE character_id = ?", UUID.class, character);
+    }
+    org.mockito.Mockito.when(combatDice.nextInt(20)).thenReturn(9, 9, 1);
+    mockMvc.perform(combatAction(url + "/start", encounter)).andExpect(status().isSeeOther());
+    return new TieTable(campaign, url, encounter, entries);
+  }
+
+  @Test
+  void removingATiedCombatantEndsTheTieAndStartsTheFirstTurn() throws Exception {
+    var table = tiedTable(false);
+    assertThat(jdbcTemplate.queryForObject("SELECT state FROM encounter", String.class))
+        .isEqualTo("INITIATIVE");
+    mockMvc
+        .perform(
+            combatAction(
+                table.url() + "/combatants/" + table.entries()[1] + "/removals", table.encounter()))
+        .andExpect(status().isSeeOther());
+    assertThat(jdbcTemplate.queryForObject("SELECT state FROM encounter", String.class))
+        .isEqualTo("ACTIVE");
+    assertThat(jdbcTemplate.queryForObject("SELECT acting_id FROM encounter", UUID.class))
+        .isEqualTo(table.entries()[0]);
+  }
+
+  @Test
+  void aDeadCombatantNeverNeedsATieBreakAndNeverTakesTheFirstTurn() throws Exception {
+    var table = tiedTable(true);
+    assertThat(jdbcTemplate.queryForObject("SELECT state FROM encounter", String.class))
+        .isEqualTo("ACTIVE");
+    assertThat(jdbcTemplate.queryForObject("SELECT acting_id FROM encounter", UUID.class))
+        .isEqualTo(table.entries()[1]);
+  }
+
+  @Test
+  void aCharacterWithHitPointsIsNeverDeadAndKeepsNoDeathSaves() throws Exception {
+    var bout = combatFixture(false);
+    String path = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    jdbcTemplate.update(
+        "UPDATE player_character SET hp_current = 0, death_successes = 1, death_failures = 3 WHERE id = ?",
+        bout.left());
+    var dead =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            mockMvc
+                .perform(get(path).with(user("combat-dm")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getModelAndView()
+                .getModel()
+                .get("sheet");
+    assertThat(dead.cardState()).isEqualTo("dead");
+
+    mockMvc
+        .perform(
+            action(path + "/edits", "combat-dm", bout.campaign(), bout.dm())
+                .param("section", "hit-points")
+                .param("currentHp", "5")
+                .param("temporaryHp", "0"))
+        .andExpect(status().isSeeOther());
+    var healed =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            mockMvc
+                .perform(get(path).with(user("combat-dm")))
+                .andReturn()
+                .getModelAndView()
+                .getModel()
+                .get("sheet");
+    assertThat(healed.cardState()).isNull();
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT death_successes, death_failures FROM player_character WHERE id = ?",
+                bout.left()))
+        .singleElement()
+        .satisfies(
+            row -> {
+              assertThat(((Number) row.get("death_successes")).intValue()).isZero();
+              assertThat(((Number) row.get("death_failures")).intValue()).isZero();
+            });
+    // Falling to 0 again starts the death saves over.
+    mockMvc
+        .perform(
+            action(path + "/edits", "combat-dm", bout.campaign(), bout.dm())
+                .param("section", "hit-points")
+                .param("currentHp", "0")
+                .param("temporaryHp", "0"))
+        .andExpect(status().isSeeOther());
+    var down =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            mockMvc
+                .perform(get(path).with(user("combat-dm")))
+                .andReturn()
+                .getModelAndView()
+                .getModel()
+                .get("sheet");
+    assertThat(down.cardState()).isEqualTo("down");
+  }
+
+  @Test
+  void theEncounterPageOffersStartSessionBeforeASessionRunsAndStillRenders() throws Exception {
+    UUID dm = characterAccount("setup-dm", true);
+    UUID campaign = campaigns.create(dm, "Setup table").id();
+    String url =
+        mockMvc
+            .perform(
+                action("/campaigns/" + campaign + "/encounters", "setup-dm", campaign, dm)
+                    .param("name", "Early fight")
+                    .param("inLair", "false"))
+            .andExpect(status().isSeeOther())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    mockMvc
+        .perform(get(url).with(user("setup-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("No session is running")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Start session")))
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("data-effects-enabled=\"true\"")));
   }
 
   @Test

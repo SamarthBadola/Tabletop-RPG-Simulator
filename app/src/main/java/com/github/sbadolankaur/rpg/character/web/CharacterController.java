@@ -286,14 +286,17 @@ class CharacterController {
       @RequestParam MultipartFile file,
       Principal principal,
       HttpServletRequest request,
+      HttpServletResponse response,
       Model model)
       throws IOException {
     UUID actor = CampaignWeb.actor(accounts, principal);
     try {
       portraits.upload(id, actor, characterId, form.envelope(), file.getBytes());
+      model.addAttribute("portraitNotice", "Portrait saved.");
     } catch (CampaignException failure) {
-      if (failure.code() != Code.ASSET_INVALID || !CampaignWeb.htmx(request)) throw failure;
+      if (failure.code() != Code.ASSET_INVALID || !wantsPage(request)) throw failure;
       model.addAttribute("portraitError", "Use a PNG, JPEG or WebP image under 5 MB.");
+      if (!CampaignWeb.htmx(request)) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
     }
     return portrait(id, actor, characterId, request, model);
   }
@@ -308,15 +311,20 @@ class CharacterController {
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     portraits.remove(id, actor, characterId, form.envelope());
+    model.addAttribute("portraitNotice", "Portrait removed.");
     return portrait(id, actor, characterId, request, model);
+  }
+
+  /** A browser gets the refusal beside the field. A script or a test gets the problem. */
+  private static boolean wantsPage(HttpServletRequest request) {
+    String accept = request.getHeader("Accept");
+    return CampaignWeb.htmx(request) || (accept != null && accept.contains("text/html"));
   }
 
   private String portrait(
       UUID id, UUID actor, UUID characterId, HttpServletRequest request, Model model) {
-    sheet(id, actor, characterId, model);
-    return CampaignWeb.htmx(request)
-        ? "demo-character-portrait :: portrait"
-        : "demo-character-portrait";
+    String page = sheet(id, actor, characterId, model);
+    return CampaignWeb.htmx(request) ? "fragments/portrait :: update" : page;
   }
 
   @PostMapping("/{characterId}/edits")

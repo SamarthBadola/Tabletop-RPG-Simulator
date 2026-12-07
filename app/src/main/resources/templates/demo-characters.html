@@ -19,9 +19,12 @@
         </section>
         <ul class="list-grid" th:unless="${characters.isEmpty()}">
             <li class="card" th:each="character : ${characters}">
-                <div class="row row--nowrap">
-                    <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(character.name, 0, 1))}">M</span>
-                    <h3 class="t-title-large grow" th:text="${character.name}">Character</h3>
+                <div class="row row--nowrap creature-card" th:attr="data-card-state=${character.cardState}">
+                    <th:block th:replace="~{fragments/card :: face(${campaign.id}, ${character.name}, ${character.portraitAssetId}, ${character.cardState}, false, ${dm ? 'party-card' : 'list-row'}, true)}"></th:block>
+                    <div class="creature-card__body grow">
+                        <h3 class="t-title-large" th:text="${character.name}">Character</h3>
+                        <th:block th:replace="~{fragments/card :: state(${character.cardState})}"></th:block>
+                    </div>
                 </div>
                 <p class="t-body-large">
                     <span th:each="entry, stat : ${character.classes}" th:text="|${stat.first ? 'Level ' : ' / '}${entry.level} ${entry.name}|">Level 5 Wizard</span><span th:text="|, ${character.species}|">, Human</span>

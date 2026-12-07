@@ -8,10 +8,17 @@
                    stepName=${levelStep == 'class' ? 'Class and features' : (levelStep == 'hit-points' ? 'Hit points' : (levelStep == 'ability-scores' ? 'Ability scores' : 'Review'))}">
 <main id="level-wizard" class="player-page stack" th:fragment="wizard">
     <a class="t-label-large" th:href="@{/campaigns/{id}/characters/{pc}(id=${campaignId},pc=${characterId})}">Back to the character sheet</a>
-    <h2 class="t-headline-small" th:text="|Level ${plan.level}|">Level up</h2>
+    <div class="row row--nowrap creature-card">
+        <th:block th:replace="~{fragments/card :: face(${campaignId}, ${sheet.name}, ${sheet.portraitAssetId}, ${sheet.cardState}, false, 'list-row', true)}"></th:block>
+        <div class="creature-card__body">
+            <h2 class="t-headline-small" th:text="|Level ${plan.level}|">Level up</h2>
+            <p class="t-body-medium muted"><span th:text="${sheet.name}">Mira Thornwood</span>
+                <th:block th:replace="~{fragments/card :: state(${sheet.cardState})}"></th:block></p>
+        </div>
+    </div>
     <p class="banner banner--attention" th:unless="${plan.granted}">Ask the DM to grant a level first.</p>
     <form class="stack" th:if="${plan.granted}" th:action="@{/campaigns/{id}/characters/{pc}/level-ups(id=${campaignId},pc=${characterId})}" method="post">
-        <!-- The first submit button is the one Enter presses. It is Next, and it is not shown or tabbed to. -->
+        <!-- Enter presses the first submit button, so this hidden one is Next. -->
         <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true"
                 th:text="${levelStep == 'review' ? 'Apply level' : 'Next'}">Next</button>
         <div class="stack stack--tight">
@@ -28,7 +35,7 @@
         <input type="hidden" name="actionId" th:value="${actionId}">
         <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
 
-        <!-- Choices from the other steps travel in hidden fields, so the arrows, Back and a retry lose nothing. -->
+        <!-- Hidden fields carry the other steps' answers, so Back and a retry lose nothing. -->
         <th:block th:unless="${levelStep == 'class'}">
             <th:block th:replace="~{demo-spell-choices :: preserve(${form.spells})}"></th:block>
             <input type="hidden" name="subclassKey" th:value="${form.subclassKey}">
@@ -117,7 +124,6 @@
         <div class="row row--between">
             <a class="btn btn--text" th:href="@{/campaigns/{id}/characters/{pc}(id=${campaignId},pc=${characterId})}">Cancel</a>
             <div class="row wizard-actions">
-                <!-- Next is first in the markup so Enter submits it. CSS shows Back on its left. -->
                 <button class="btn" type="submit" th:text="${levelStep == 'review' ? 'Apply level' : 'Next'}">Next</button>
                 <button class="btn btn--outlined wizard-back" th:unless="${levelStep == 'class'}"
                         type="submit" name="nav" value="previous" formnovalidate>Back</button>

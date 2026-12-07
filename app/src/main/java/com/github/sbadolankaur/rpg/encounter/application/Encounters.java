@@ -227,7 +227,15 @@ public class Encounters {
         monsters,
         events,
         ties(
-            entries,
+            entries.stream()
+                .filter(
+                    entry ->
+                        rows.stream()
+                            .noneMatch(
+                                row ->
+                                    row.id().equals(entry.id())
+                                        && row.health().state() == State.DEAD))
+                .toList(),
             table.mapId() == null || table.phase() == Phase.SETUP || table.phase() == Phase.FINISHED
                 ? List.of()
                 : MovingTraps.onMap(commands.mapContext(campaign, id, actor))),
@@ -482,7 +490,9 @@ public class Encounters {
       context.update(leaving.removed());
     }
     context.dm("CombatantRemoved", Map.of("combatantId", combatant));
-    if (combatant.equals(context.table.acting())) nextTurn(context);
+    // Nobody acts before the first turn, so a removal may be what ends the tie.
+    if (context.table.phase() == Phase.INITIATIVE && ties(context).isEmpty()) nextTurn(context);
+    else if (combatant.equals(context.table.acting())) nextTurn(context);
   }
 
   public Reply start(UUID cp, UUID id, UUID actor, Envelope envelope, Set<UUID> surprised) {
@@ -1031,8 +1041,14 @@ public class Encounters {
 
   private record InitiativeTie(UUID id, Integer index) {}
 
+  /** A dead creature takes no turn, so it needs no place in the order. */
   static List<UUID> ties(Context context) {
-    return ties(context.entries.values(), MovingTraps.onMap(context));
+    var alive =
+        context.entries.values().stream()
+            .filter(Encounters::present)
+            .filter(entry -> context.creature(entry.id()).vitals().health().state() != State.DEAD)
+            .toList();
+    return ties(alive, MovingTraps.onMap(context));
   }
 
   private static List<UUID> ties(Iterable<Entry> roster, List<HazardStore.Trap> traps) {

@@ -1,21 +1,5 @@
 <!DOCTYPE html>
-<!--
-    Shared page parts (UX and API Specification 4.2). A DM page looks like this:
-
-      <head th:replace="~{fragments/shell :: head (pageTitle='Campaigns')}"></head>
-      <body class="dm">
-      <a th:replace="~{fragments/shell :: skip}"></a>
-      <header th:replace="~{fragments/shell :: header (heading='Campaigns', ctx=${campaign})}"></header>
-      <div class="shell">
-          <nav th:replace="~{fragments/shell :: rail (navActive='table', ctx=${campaign})}"></nav>
-          <main id="main" class="page">...</main>
-      </div>
-      </body>
-
-    Variables: pageTitle, heading, navActive (table, party, encounters, scenes, content, rules, players, log),
-    ctx (a CampaignView, or null), cid (the campaign id, for the rail and menu), dm (true on DM pages)
-    and clockText (game time, or null).
--->
+<!-- Variables: pageTitle, heading, navActive (table, party, encounters, scenes, content, rules, players, log), ctx (a CampaignView or null), cid (campaign id), dm (true on DM pages), clockText (game time or null). -->
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
 <head th:fragment="head">
     <meta charset="utf-8">
@@ -30,10 +14,10 @@
     <script defer th:src="@{/vendor/htmx-2.0.11.min.js}"></script>
     <script defer th:src="@{/js/app.js}"></script>
     <script defer th:src="@{/js/battle-map.js}"></script>
+    <script defer th:src="@{/js/effects.js}"></script>
 </head>
 <body>
 
-<!-- Page header: campaign switcher, session state, game time, rules search and the account menu. -->
 <header class="app-header" th:fragment="header">
     <details class="nav-menu" th:if="${dm == true and cid != null}">
         <summary aria-label="Menu"></summary>
@@ -75,7 +59,6 @@
     </details>
 </header>
 
-<!-- The DM rail items, used by the rail on wide screens and by the menu on narrow ones. -->
 <th:block th:fragment="dm-links">
     <a th:href="@{/campaigns/{id}(id=${cid})}" th:attr="aria-current=${navActive == 'table'} ? 'page'">Table</a>
     <a th:href="@{/campaigns/{id}/characters(id=${cid})}" th:attr="aria-current=${navActive == 'party'} ? 'page'">Party</a>
@@ -87,7 +70,6 @@
     <a th:href="@{/campaigns/{id}/log(id=${cid})}" th:attr="aria-current=${navActive == 'log'} ? 'page'">Log</a>
 </th:block>
 
-<!-- DM rail, wide screens only; narrow screens use the menu in the header. -->
 <nav class="rail" aria-label="Campaign" th:fragment="rail" th:if="${cid != null}">
     <th:block th:insert="~{fragments/shell :: dm-links}"></th:block>
     <span class="rail__spacer"></span>
@@ -95,19 +77,13 @@
     <a class="rail__foot" th:href="@{/help#attribution}">About and rules</a>
 </nav>
 
-<!-- Player tabs, a bottom bar on narrow screens. -->
 <nav class="player-tabs" aria-label="Player" th:fragment="player-nav">
     <a th:href="@{/campaigns}" th:attr="aria-current=${navActive == 'campaigns'} ? 'page'">Campaigns</a>
     <a th:href="${cid != null} ? @{/campaigns/{id}/characters(id=${cid})} : @{/campaigns}"
        th:attr="aria-current=${navActive == 'characters'} ? 'page'">Characters</a>
 </nav>
 
-<!--
-    Step navigation for a multi-step flow: the step label with two small arrows (UX 4.12, the Figma component
-    "Step navigation button"). It sits inside the wizard form, so each arrow posts the answers on the page and
-    nothing is lost. canPrev is false on the first step. canNext is true only when a later step was already
-    reached, because the Next button on the page checks and saves the step the person is on.
--->
+<!-- Sits inside the wizard form, so each arrow posts the answers on the page. canNext is true only when a later step was already reached, because the page's Next saves the step the person is on. -->
 <div class="step-nav" th:fragment="step-nav(label, canPrev, canNext)">
     <p class="step-nav__label t-title-small" th:text="${label}">Step 1 of 5</p>
     <button class="icon-btn" type="submit" name="nav" value="previous" formnovalidate
@@ -122,7 +98,6 @@
 
 <a class="skip-link" href="#main" th:fragment="skip" th:href="${skipTarget != null} ? '#' + ${skipTarget} : '#main'">Skip to the main content</a>
 
-<!-- Footer link to help and the rules attribution, the same place on every authenticated page. -->
 <footer class="site-footer" th:fragment="footer">
     <a th:href="@{/help}">Help</a>
     <a th:href="@{/help#attribution}">Rules attribution</a>

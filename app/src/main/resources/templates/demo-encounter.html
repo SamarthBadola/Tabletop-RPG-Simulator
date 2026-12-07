@@ -4,7 +4,7 @@
 <body class="dm">
 <a th:replace="~{fragments/shell :: skip (skipTarget='encounter')}"></a>
 <header th:replace="~{fragments/shell :: header (heading=${fight.table.name + (fight.table.round > 0 ? ' · Round ' + fight.table.round : '')}, cid=${campaignId}, dm=true)}"></header>
-<div class="shell">
+<div class="shell" th:attr="data-effects-enabled=${effectsEnabled},data-effects-key=${fight.table.id}">
 <nav th:replace="~{fragments/shell :: rail (navActive='encounters', cid=${campaignId})}"></nav>
 <main id="encounter" th:fragment="workspace" class="page workspace">
     <div class="page-heading workspace__head">
@@ -79,7 +79,8 @@
              th:if="${fight.table.phase.name() == 'SETUP' and !sessionActive}">
         <p>No session is running. Start the session before you roll initiative, so the fight is part of it.</p>
         <form th:action="@{/campaigns/{id}/sessions(id=${campaignId})}" method="post">
-            <div th:replace="~{fragments/command :: envelope}"></div>
+            <input type="hidden" name="actionId" th:value="${actionId}">
+            <input type="hidden" name="expectedVersion" th:value="${campaignVersion}">
             <button class="btn btn--tonal btn--sm" type="submit">Start session</button>
         </form>
     </section>
@@ -118,18 +119,17 @@
             <th:block th:each="creature, row : ${fight.combatants}">
                 <th:block th:replace="~{fragments/encounter :: special-order-entries(${row.index})}"></th:block>
                 <li class="initiative__item" th:classappend="${acting != null and acting.id == creature.id} ? 'is-acting'"
-                    th:attr="aria-current=${acting != null and acting.id == creature.id} ? 'step'">
-                    <div class="row row--nowrap">
-                        <span class="avatar" th:classappend="${creature.monster} ? 'avatar--monster'"
-                              th:text="${#strings.toUpperCase(#strings.substring(creature.name, 0, 1))}">M</span>
+                    th:attr="data-effect-anchor=${creature.id},aria-current=${acting != null and acting.id == creature.id} ? 'step'">
+                    <div class="row row--nowrap creature-card">
+                        <th:block th:replace="~{fragments/card :: face(${campaignId}, ${creature.name}, ${creature.portraitAssetId}, ${creature.cardState}, ${creature.monster}, 'list-row', true)}"></th:block>
                         <div class="grow">
                             <span class="list__title" th:text="${creature.name}">Creature</span>
+                            <th:block th:replace="~{fragments/card :: state(${creature.cardState})}"></th:block>
                             <span class="list__meta num" th:text="${creature.initiative != null} ? |Init ${creature.initiative}| : 'No initiative'">Init 12</span>
                         </div>
                         <span class="tag tag--primary" th:if="${acting != null and acting.id == creature.id}">Acting now</span>
                         <span class="tag tag--attention" th:if="${creature.surprised}">Surprised</span>
-                        <span class="tag tag--danger" th:if="${creature.health.state.name() == 'DEAD' or creature.health.state.name() == 'DYING' or creature.health.state.name() == 'UNCONSCIOUS'}"
-                              th:text="${#strings.capitalize(#strings.toLowerCase(creature.health.state.name()))}">Dying</span>
+                        <span class="tag tag--danger" th:if="${creature.health.state.name() == 'DYING'}">Dying</span>
                     </div>
                     <meter class="hp" min="0" th:max="${creature.health.maximum}" th:value="${creature.health.current}"
                            th:classappend="${creature.health.current * 4 <= creature.health.maximum} ? 'hp--low'"
@@ -992,7 +992,8 @@
     <section class="card" id="log" th:fragment="log">
         <h2>Combat log</h2>
         <p class="muted" th:if="${fight.events.isEmpty()}">Nothing has happened yet.</p>
-        <ol class="events"><li th:each="event : ${fight.events}">
+        <ol class="events" data-effect-log><li th:each="event : ${fight.events}" th:with="effect=${@combatLog.effect(event)}"
+            th:attr="data-effect-sequence=${event.sequence},data-effect-kind=${effect?.kind},data-effect-amount=${effect?.amount},data-effect-target=${effect?.target},data-effect-critical=${effect?.critical}">
             <span class="list__title" th:text="${@combatLog.line(event, names) ?: @words.sentence(event.type)}">Event</span>
             <span class="list__meta" th:text="|Round ${event.round} · game time ${@words.gameTime(event.gameSeconds)}|">Round 1</span>
             <p th:if="${event.type == 'CorrectionApplied'}"
@@ -1032,7 +1033,7 @@
 </div>
 <script defer th:src="@{/js/spell-targets.js}"></script>
 <footer th:replace="~{fragments/shell :: footer}"></footer>
-<!-- Fragments below are only reused by th:replace above. th:remove keeps them from rendering again after the footer. -->
+<!-- Reused only by th:replace above. th:remove stops them rendering again after the footer. -->
 <th:block th:remove="all">
     <th:block th:fragment="hazard-check-fields">
         <label>Hazard action <select name="operation">

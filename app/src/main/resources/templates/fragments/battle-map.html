@@ -33,7 +33,10 @@
         <h3 th:text="|${grid.name} · ${grid.columns} × ${grid.rows}|">Map dimensions</h3>
         <div class="battle-map__board" data-battle-map
              th:attr="data-columns=${grid.columns},data-rows=${grid.rows},data-size=${grid.squareSizePx},data-reach=${mapReach == null ? '' : #strings.listJoin(mapReach.stop, ',')}">
-            <canvas class="battle-map__canvas" aria-label="Battle grid. Use the coordinate fields below to select a square."></canvas>
+            <div class="battle-map__stage">
+                <canvas class="battle-map__canvas" aria-label="Battle grid. Use the coordinate fields below to select a square."></canvas>
+                <span class="battle-map__anchors" aria-hidden="true" data-token-anchors></span>
+            </div>
             <span hidden th:each="mark : ${selectedMap.markings}"
                   th:attr="data-fog=${mark.fog},data-terrain=${mark.terrain},data-structure=${mark.structure},data-hidden=${mark.hidden},data-column=${mark.cell.column},data-row=${mark.cell.row}"></span>
             <th:block th:if="${result != null}">
@@ -41,7 +44,7 @@
                       th:attr="data-column=${cell.path('column').asInt()},data-row=${cell.path('row').asInt()}"></span>
             </th:block>
             <span hidden th:each="token, index : ${mapTokens}"
-                  th:attr="data-token=${index.count},data-monster=${token.monster},data-column=${token.position.column},data-row=${token.position.row},data-span=${token.span}"></span>
+                  th:attr="data-token=${index.count},data-monster=${token.monster},data-column=${token.position.column},data-row=${token.position.row},data-span=${token.span},data-combatant=${token.combatantId},data-name=${token.name},data-state=${token.cardState},data-portrait=${token.portraitAssetId == null ? null : '/campaigns/' + campaignId + '/assets/' + token.portraitAssetId}"></span>
             <span hidden th:each="trap : ${mapTraps}" data-token="T"
                   th:attr="data-column=${trap.position.column},data-row=${trap.position.row},data-span=${trap.span}"></span>
         </div>
@@ -66,7 +69,7 @@
         </ul>
         <ol class="battle-map__tokens" th:if="${mapTokens != null and !mapTokens.isEmpty()}">
             <li th:each="token : ${mapTokens}">
-                <span th:text="|${token.name} (${token.position.column}, ${token.position.row})|">Token</span>
+                <span th:text="|${token.name}${token.cardState == null ? '' : (token.cardState == 'dead' ? ', dead' : ', unconscious')} (${token.position.column}, ${token.position.row})|">Token</span>
                 <form th:if="${setup and assigned}" method="post"
                       th:action="@{${commandPath + '/placement/tokens/' + token.combatantId + '/removals'}}"
                       th:attr="hx-post=@{${commandPath + '/placement/tokens/' + token.combatantId + '/removals'}}"

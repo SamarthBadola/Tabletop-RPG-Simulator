@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
 <body>
-<!-- Cantrip and spell choices for character creation and level up. -->
 <th:block th:fragment="choices(options, selected, preparedLimit)">
     <fieldset class="group card card--filled" th:if="${options.cantripCount > 0}">
         <legend class="t-title-small" th:text="|Choose ${options.cantripCount} cantrips|">Choose cantrips</legend>

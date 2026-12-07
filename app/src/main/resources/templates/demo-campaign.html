@@ -126,9 +126,10 @@
                     <ul class="list">
                         <li th:each="character : ${recap.party}">
                             <div class="list__main stack stack--tight">
-                                <div class="row row--nowrap">
-                                    <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(character.name, 0, 1))}">M</span>
+                                <div class="row row--nowrap creature-card">
+                                    <th:block th:replace="~{fragments/card :: face(${campaign.id}, ${character.name}, ${character.portraitAssetId}, ${character.cardState}, false, 'list-row', true)}"></th:block>
                                     <span class="list__main list__title" th:text="${character.name}">Mira</span>
+                                    <th:block th:replace="~{fragments/card :: state(${character.cardState})}"></th:block>
                                     <span class="t-label-medium num" th:text="|${character.hp} / ${character.maximumHp} HP|">27 / 31 HP</span>
                                 </div>
                                 <meter class="hp" min="0" th:max="${character.maximumHp}" th:value="${character.hp}"

@@ -85,6 +85,30 @@ class CombatLogTextTest {
   }
 
   @Test
+  void theResultLineKeepsTheSentencesWhenBookkeepingEntriesFollowThem() {
+    var attack =
+        event(
+            "AttackResolved",
+            "{\"hit\":true,\"critical\":false,\"actorId\":\""
+                + GOBLIN
+                + "\",\"targetId\":\""
+                + ARIA
+                + "\"}");
+    var damage =
+        event(
+            "DamageTaken",
+            "{\"targetId\":\""
+                + ARIA
+                + "\",\"damage\":{\"slashing\":6},\"hitPointsLost\":6,\"state\":\"ALIVE\"}");
+    var cover = event("CoverApplied", "{}");
+    var lost = event("HitPointsLost", "{}");
+    var changed = event("OwnHitPointsChanged", "{}");
+    assertThat(text.latest(List.of(changed, lost, cover, damage, attack), NAMES))
+        .containsExactly(
+            "Goblin attacked Aria: a hit.", "Aria took 6 slashing damage, losing 6 hit points.");
+  }
+
+  @Test
   void aCreatureThatIsStillStandingIsNotAnnouncedAsAlive() {
     var damage =
         event(

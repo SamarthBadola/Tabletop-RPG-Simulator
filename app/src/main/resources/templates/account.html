@@ -55,6 +55,14 @@
                     </select>
                     <label for="theme">Theme</label>
                 </div>
+                <div class="field">
+                    <select id="effects" name="effects" aria-describedby="effects-help">
+                        <option value="true" th:selected="${account.effects}">On</option>
+                        <option value="false" th:selected="${!account.effects}">Off</option>
+                    </select>
+                    <label for="effects">Effects on the map</label>
+                </div>
+                <p id="effects-help" class="t-body-small muted">Damage, healing and misses float over the map and the turn order, for you and your players. Turn them off to keep the screen still. The combat log always lists the same events, and your device's reduced motion setting also stops the movement.</p>
                 <div class="btn-row"><button class="btn" type="submit">Save preferences</button></div>
             </form>
         </section>

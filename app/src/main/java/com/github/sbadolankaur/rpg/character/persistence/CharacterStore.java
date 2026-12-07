@@ -325,9 +325,20 @@ public class CharacterStore {
         .update();
   }
 
+  /**
+   * Clears the death saves above 0 hit points, or three old failures would kill at the next fall to
+   * 0.
+   */
   public void hitPoints(UUID id, int current, int temporary) {
-    jdbc.sql("UPDATE player_character SET hp_current = ?, hp_temp = ? WHERE id = ?")
-        .params(current, temporary, id)
+    jdbc.sql(
+            """
+            UPDATE player_character SET hp_current = ?, hp_temp = ?,
+              death_successes = CASE WHEN ? > 0 THEN 0 ELSE death_successes END,
+              death_failures = CASE WHEN ? > 0 THEN 0 ELSE death_failures END,
+              stable_recovery_at = CASE WHEN ? > 0 THEN NULL ELSE stable_recovery_at END
+            WHERE id = ?
+            """)
+        .params(current, temporary, current, current, current, id)
         .update();
   }
 
