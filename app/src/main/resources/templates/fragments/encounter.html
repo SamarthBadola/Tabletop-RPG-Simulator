@@ -1,12 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
 <body>
-<!-- The marker for the lair turn in the initiative list (count 20). -->
 <li class="initiative__item initiative__lair" th:fragment="lair-order-entry" id="lair-order-entry"
     th:attr="aria-current=${fight.table.lairTurn() ? 'step' : null}">
     <span class="list__title">Lair</span> <span class="list__meta">Initiative 20</span>
 </li>
-<!-- The action id and expected version of a command. -->
 <th:block th:fragment="command">
     <input type="hidden" name="actionId" th:value="${actionId}">
     <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">

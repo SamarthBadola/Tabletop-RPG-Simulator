@@ -1,19 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
-<!--
-    The creature card (UX and API Specification 4.13). One face in five sizes: map token, list row, party card,
-    sheet hero and phone header. The size is a CSS custom property chosen by data-card-size, so a portrait looks
-    the same everywhere.
-
-      face(campaignId, name, portraitAssetId, state, monster, size, named)
-        portraitAssetId  the SHA-256 asset name, or null for the initials
-        state            null, "down" or "dead", already rendered for this viewer's audience
-        monster          true for a rounded square, false for a circle
-        size             list-row, party-card or sheet-hero (the map token is drawn on the canvas by battle-map.js)
-        named            true when the name is written beside the face, so the picture has an empty alternative
-
-      state(state)       the outlined word that says Unconscious or Dead, so the state never rests on colour alone.
--->
+<!-- face: state is null, "down" or "dead" for this viewer's audience. named is true when the name is written beside the face, so the picture gets an empty alt. -->
 <body>
 <span th:fragment="face(campaignId, name, portraitAssetId, state, monster, size, named)"
       class="creature-card__face" th:classappend="${monster} ? 'creature-card__face--monster'"

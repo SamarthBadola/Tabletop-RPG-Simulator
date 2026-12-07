@@ -7,7 +7,7 @@
 <main id="main" class="page page--center">
     <section id="setup" class="card card--dialog setup" th:fragment="setup" aria-labelledby="setup-title">
         <form class="stack" th:action="@{/campaigns/{id}/setup(id=${campaign.id})}" method="post">
-            <!-- The first submit button is the one Enter presses. It is Next, and it is not shown or tabbed to. -->
+            <!-- Enter presses the first submit button, so this hidden one is Next. -->
             <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true"
                     th:text="${panel.setupStep == setupTotal ? 'Finish setup' : 'Next'}">Next</button>
             <div class="stack stack--tight">

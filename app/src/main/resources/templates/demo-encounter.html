@@ -1033,7 +1033,7 @@
 </div>
 <script defer th:src="@{/js/spell-targets.js}"></script>
 <footer th:replace="~{fragments/shell :: footer}"></footer>
-<!-- Fragments below are only reused by th:replace above. th:remove keeps them from rendering again after the footer. -->
+<!-- Reused only by th:replace above. th:remove stops them rendering again after the footer. -->
 <th:block th:remove="all">
     <th:block th:fragment="hazard-check-fields">
         <label>Hazard action <select name="operation">

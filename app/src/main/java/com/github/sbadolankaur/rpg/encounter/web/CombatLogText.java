@@ -98,8 +98,7 @@ public final class CombatLogText {
       if (event.type().equals("DiceRolled")) continue;
       String line = line(event, names);
       if (line == null) continue;
-      // An entry with no sentence of its own, such as "Cover applied", only says that something
-      // changed. It must not push the sentence that says who was hit out of the four lines.
+      // Entries with no sentence of their own ("Cover applied") must not push out who was hit.
       (line.equals(words.sentence(event.type())) ? fallback : described).add(line);
     }
     List<String> out =

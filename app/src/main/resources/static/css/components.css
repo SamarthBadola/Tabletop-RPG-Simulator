@@ -1,8 +1,4 @@
-/*
- * Components, written to the Material 3 specification (UX and API Specification 4.11).
- * No inline styles are used anywhere, because the content security policy forbids them.
- * Every pair of colours used for text meets 4.5:1, and every edge of a control meets 3:1 (UXD-9).
- */
+/* No inline styles: the content security policy forbids them. Text pairs meet 4.5:1 and control edges 3:1 (UXD-9). */
 
 *,
 *::before,
@@ -109,7 +105,6 @@ img {
     transform: none;
 }
 
-/* Text roles */
 .t-display-small { font: var(--type-display-small); letter-spacing: 0; }
 .t-headline-large { font: var(--type-headline-large); letter-spacing: 0; }
 .t-headline-medium { font: var(--type-headline-medium); letter-spacing: 0; }
@@ -124,7 +119,6 @@ img {
 .t-body-small { font: var(--type-body-small); letter-spacing: var(--track-body-small); }
 .muted { color: var(--md-sys-color-on-surface-variant); }
 
-/* Buttons: filled (the default), tonal, outlined, text, elevated; round shape; 56 px and 32 px sizes. */
 .btn {
     position: relative;
     display: inline-flex;
@@ -223,7 +217,6 @@ img {
     justify-content: flex-end;
 }
 
-/* Text fields: outlined, 56 px, with the label notched into the outline. */
 .field {
     position: relative;
     display: block;
@@ -322,7 +315,6 @@ img {
     gap: var(--space-5);
 }
 
-/* Checkboxes, radios and switches use the platform control, coloured by the theme, with a 44 px row. */
 .choice {
     display: flex;
     align-items: center;
@@ -355,13 +347,12 @@ fieldset.group > legend {
     letter-spacing: var(--track-label-large);
 }
 
-/* A fieldset that is also a card keeps the card padding. The plain group rule above would remove it
-   and leave the legend and the controls touching the edge of the tinted block. */
+/* The plain group rule would strip the card padding. */
 fieldset.group.card {
     padding: var(--space-5);
 }
 
-/* Floating the legend makes it an ordinary child inside the padding, instead of sitting on the border. */
+/* Keeps the legend inside the padding, not on the border. */
 fieldset.group.card > legend {
     float: left;
     width: 100%;
@@ -370,7 +361,6 @@ fieldset.group.card > legend {
     font: var(--type-title-small);
 }
 
-/* Long lists of checkboxes use as many columns as fit, instead of one long column. */
 .choice-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
@@ -382,7 +372,6 @@ fieldset.group.card > legend {
     overflow-wrap: anywhere;
 }
 
-/* Cards and sections */
 .card {
     --field-surface: var(--md-sys-color-surface-container-low);
     display: flex;
@@ -420,7 +409,6 @@ fieldset.group.card > legend {
     letter-spacing: var(--track-label-large);
 }
 
-/* Chips */
 .chips {
     display: flex;
     flex-wrap: wrap;
@@ -462,7 +450,6 @@ fieldset.group.card > legend {
     color: var(--md-sys-color-on-secondary-container);
 }
 
-/* Tags: a short status with text beside the colour. */
 .tag {
     display: inline-flex;
     align-items: center;
@@ -491,7 +478,6 @@ fieldset.group.card > legend {
     color: var(--md-sys-color-on-error-container);
 }
 
-/* Banners: info (neutral), attention (tertiary container) and danger (error container). */
 .banner {
     display: flex;
     align-items: flex-start;
@@ -504,7 +490,7 @@ fieldset.group.card > legend {
     letter-spacing: var(--track-body-medium);
 }
 
-/* A banner that is one paragraph of running text keeps its words together instead of laying each piece out as a column. */
+/* A running-text banner must not lay its words out as columns. */
 p.banner {
     display: block;
 }
@@ -528,7 +514,6 @@ p.banner {
     font-weight: 500;
 }
 
-/* Lists and tables */
 .list {
     display: flex;
     flex-direction: column;
@@ -555,7 +540,7 @@ p.banner {
     min-width: 0;
 }
 
-/* A row that holds a field (an inventory item with its slot) wraps, so the name keeps room to read. */
+/* Wraps so the item name keeps room beside its field. */
 .list > li:has(> .field) {
     flex-wrap: wrap;
 }
@@ -631,7 +616,7 @@ p.banner {
     font-variant-numeric: tabular-nums;
 }
 
-/* Avatars: a character is a circle and a monster is a rounded square (shape carries meaning with colour). */
+/* Shape and colour both tell a character from a monster. */
 .avatar {
     display: inline-flex;
     flex: none;
@@ -663,7 +648,6 @@ p.banner {
     font: var(--type-title-large);
 }
 
-/* The creature card (UX 4.13): one face in five sizes. The size is a custom property chosen by data-card-size. */
 .creature-card__face {
     --card-face: 2.5rem;
     display: inline-grid;
@@ -709,7 +693,7 @@ p.banner {
     }
 }
 
-/* Down or dead: the picture or the initials lose strength. The name and numbers beside it keep their colour. */
+/* Muted, but the name and numbers beside it keep their contrast. */
 .creature-card__face[data-card-state] {
     filter: grayscale(0.7);
 }
@@ -718,7 +702,7 @@ p.banner {
     opacity: 0.55;
 }
 
-/* Initials stay readable (WCAG 1.4.3 would fail at half strength), so they lose their colour instead. */
+/* Fading initials would fail WCAG 1.4.3, so they lose their colour instead. */
 .creature-card__face[data-card-state]:not(:has(img)) {
     background: var(--md-sys-color-surface-container-highest);
     color: var(--md-sys-color-on-surface);
@@ -820,7 +804,7 @@ p.banner {
     cursor: pointer;
 }
 
-/* Hit point meter: the platform meter element, so no inline width is needed. */
+/* A meter element, so no inline width is needed. */
 meter.hp {
     display: block;
     width: 100%;
@@ -860,7 +844,6 @@ meter.hp--low::-moz-meter-bar {
     background: var(--md-sys-color-error);
 }
 
-/* Definition grids for stats */
 .stat-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
@@ -885,7 +868,6 @@ meter.hp--low::-moz-meter-bar {
     font: var(--type-headline-small);
 }
 
-/* Tabs and the step indicator */
 .tabs {
     display: flex;
     gap: var(--space-1);
@@ -943,7 +925,6 @@ meter.hp--low::-moz-meter-bar {
     border-top-color: var(--md-sys-color-primary-container);
 }
 
-/* A panel that opens beside the table: a side sheet on wide screens and a full-width sheet on narrow ones. */
 .sheet {
     display: flex;
     flex-direction: column;
@@ -966,7 +947,6 @@ dialog.dialog::backdrop {
     background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
 }
 
-/* Status messages */
 .snackbar {
     display: flex;
     align-items: center;
@@ -1018,7 +998,6 @@ hr.divider {
     }
 }
 
-/* Choice cards (radio options) and choice chips (one setting value each). */
 .option {
     display: flex;
     align-items: flex-start;
@@ -1110,7 +1089,6 @@ hr.divider {
     outline-offset: 2px;
 }
 
-/* Progress through a wizard */
 progress.progress {
     display: block;
     width: 100%;
@@ -1136,7 +1114,6 @@ progress.progress::-moz-progress-bar {
     background: var(--md-sys-color-primary);
 }
 
-/* A code shown once, such as an invite code. */
 .code {
     display: inline-block;
     padding: var(--space-3) var(--space-4);
@@ -1161,7 +1138,6 @@ progress.progress::-moz-progress-bar {
     font-weight: 400;
 }
 
-/* Ability tiles on a character sheet */
 .ability-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1230,7 +1206,7 @@ dl.pairs dd {
     flex: 1 1 12rem;
 }
 
-/* Abilities always read in the order of the rules, whatever order the data arrives in. */
+/* Rules order, whatever order the data arrives in. */
 .ability--str { order: 1; }
 .ability--dex { order: 2; }
 .ability--con { order: 3; }
@@ -1238,7 +1214,6 @@ dl.pairs dd {
 .ability--wis { order: 5; }
 .ability--cha { order: 6; }
 
-/* Step navigation: the step label with a Previous and a Next arrow (Figma "Step navigation button"). */
 .step-nav {
     display: flex;
     align-items: center;
@@ -1290,7 +1265,7 @@ dl.pairs dd {
     opacity: 0.38;
 }
 
-/* Copy buttons need a script, so they show only once it has run (theme.js adds the js class). */
+/* Needs a script: shown only once theme.js adds the js class. */
 [data-copy] {
     display: none;
 }
@@ -1299,7 +1274,6 @@ dl.pairs dd {
     display: inline-flex;
 }
 
-/* A short list of labelled facts, such as the health of the installation. */
 .facts {
     display: grid;
     grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
@@ -1327,7 +1301,7 @@ dl.pairs dd {
     }
 }
 
-/* Long unbroken text, such as an address or a licence line, wraps instead of widening the page. */
+/* An address or licence line would otherwise widen the page. */
 p,
 li,
 dd,
@@ -1335,7 +1309,6 @@ dd,
     overflow-wrap: anywhere;
 }
 
-/* On a phone a wide table becomes one block per row, each cell labelled by its column. */
 @media (max-width: 599px) {
     .table--stack thead {
         position: absolute;
@@ -1386,8 +1359,7 @@ dd,
     }
 }
 
-/* The effects layer (UX 4.13): a number or the word Miss that rises from a target. It sits over the page, takes
-   no focus and ignores the pointer. Sign and word say what colour also shows. */
+/* Effects take no focus and ignore the pointer. The sign and the word carry what colour also shows. */
 .combat-effect {
     position: absolute;
     top: 0;

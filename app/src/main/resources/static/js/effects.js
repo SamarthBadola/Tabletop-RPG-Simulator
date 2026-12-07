@@ -1,18 +1,14 @@
 (() => {
   "use strict";
 
-  // The effects layer (UX and API Specification 4.13, FR-ENC-018). A log entry that carries data-effect-kind is
-  // drawn once, as a number or the word Miss that rises from its target. The log and the status line already say
-  // the same in words, so an effect is hidden from assistive technology, takes no focus, ignores the pointer and
-  // never delays a command. The script writes no style attribute: it only adds a class and an element.
+  // Decoration only: hidden from assistive technology (the log says the same), no focus, no pointer events.
   const root = document.querySelector("[data-effects-enabled]");
   if (!root) return;
 
   const selector = "[data-effect-log] [data-effect-sequence]";
   const sequences = () => Array.from(root.querySelectorAll(selector), entry => Number(entry.dataset.effectSequence));
   const lastSequence = () => Math.max(0, ...sequences());
-  // A command is a plain form post that comes back as a new page, so the last sequence this browser tab drew is
-  // kept for the encounter. Entries newer than it, from the last two minutes of this tab's own visit, are drawn.
+  // A command reloads the page, so the last sequence drawn is kept per encounter. Only newer entries from the last two minutes play.
   const storeKey = root.dataset.effectsKey ? "effects:" + root.dataset.effectsKey : null;
   const stored = (() => {
     try {
@@ -70,7 +66,6 @@
 
   function play(entries) {
     const batch = ++generation;
-    // A result with several parts draws its numbers one after another.
     entries.slice(0, 5).forEach((entry, index) =>
       setTimeout(() => { if (batch === generation) draw(entry); }, 120 + index * 100));
   }
@@ -79,7 +74,6 @@
     .filter(entry => Number(entry.dataset.effectSequence) > seen && entry.dataset.effectKind)
     .sort((a, b) => Number(a.dataset.effectSequence) - Number(b.dataset.effectSequence));
 
-  // The page that a command returned: draw what is new since the last page of this encounter.
   if (stored !== null && root.dataset.effectsEnabled === "true") {
     const entries = fresh();
     seen = Math.max(seen, lastSequence());
@@ -88,7 +82,6 @@
     seen = Math.max(seen, lastSequence());
   }
 
-  // A region swapped in place (htmx): draw the entries that arrived with it.
   const observer = new MutationObserver(() => {
     const next = lastSequence();
     if (root.dataset.effectsEnabled !== "true") {

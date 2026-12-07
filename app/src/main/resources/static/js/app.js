@@ -1,5 +1,4 @@
-// Small enhancements. Every page works without this file; it adds the theme choice and the back button
-// on the error page.
+// Progressive enhancement: every page works without this file.
 document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-theme-choice]');
     if (!button) {
@@ -38,7 +37,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
-// The error page offers to go back to the form that was refused, with the person's input still in it.
+// Back to the refused form with the person's input still in it.
 document.addEventListener('click', function (event) {
     if (event.target.closest('[data-history-back]')) {
         history.back();
@@ -53,7 +52,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
-// Copy buttons: data-copy names the element whose text is copied. The result is announced in #copy-status.
+// data-copy names the element to copy. #copy-status announces the result.
 document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-copy]');
     if (!button) {
@@ -83,7 +82,7 @@ document.addEventListener('click', function (event) {
             }
         });
     } else {
-        // Over plain HTTP on a local network the clipboard API is unavailable, so select the text instead.
+        // Over plain HTTP the clipboard API is unavailable, so select the text instead.
         var range = document.createRange();
         range.selectNodeContents(source);
         var selection = window.getSelection();

@@ -326,9 +326,8 @@ public class CharacterStore {
   }
 
   /**
-   * Sets the hit points. A character with hit points is not dying, stable or dead, so the death
-   * saves and the stable recovery clock are cleared. Otherwise three old failures would kill the
-   * character the next time they fall to 0.
+   * Clears the death saves above 0 hit points, or three old failures would kill at the next fall to
+   * 0.
    */
   public void hitPoints(UUID id, int current, int temporary) {
     jdbc.sql(

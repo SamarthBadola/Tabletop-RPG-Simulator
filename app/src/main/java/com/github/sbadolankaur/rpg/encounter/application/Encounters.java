@@ -490,8 +490,7 @@ public class Encounters {
       context.update(leaving.removed());
     }
     context.dm("CombatantRemoved", Map.of("combatantId", combatant));
-    // Before the first turn nobody is acting, and removing a tied creature may be what ends the
-    // tie.
+    // Nobody acts before the first turn, so a removal may be what ends the tie.
     if (context.table.phase() == Phase.INITIATIVE && ties(context).isEmpty()) nextTurn(context);
     else if (combatant.equals(context.table.acting())) nextTurn(context);
   }
@@ -1042,9 +1041,7 @@ public class Encounters {
 
   private record InitiativeTie(UUID id, Integer index) {}
 
-  /**
-   * The ties still to break. A dead creature takes no turn, so it never needs a place in the order.
-   */
+  /** A dead creature takes no turn, so it needs no place in the order. */
   static List<UUID> ties(Context context) {
     var alive =
         context.entries.values().stream()

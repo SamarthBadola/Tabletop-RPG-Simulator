@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  // Colours come from the theme tokens, so the map follows Teal dark and Sky light.
+  // Theme tokens, so the map follows both themes.
   function palette() {
     const style = getComputedStyle(document.documentElement);
     const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
@@ -26,7 +26,6 @@
     };
   }
 
-  // A theme colour with an opacity, for fills drawn over the grid.
   function alpha(color, value) {
     const hex = color.replace("#", "");
     if (hex.length !== 6) return color;
@@ -34,13 +33,13 @@
     return "rgba(" + channel(0) + "," + channel(2) + "," + channel(4) + "," + value + ")";
   }
 
-  // The same two letters as the card's initials (Words.initials): the first letter of the first two words.
+  // Mirrors Words.initials.
   function initialsOf(name) {
     return (name || "").trim().split(/\s+/, 3).filter(Boolean).slice(0, 2)
       .map(word => String.fromCodePoint(word.codePointAt(0))).join("").toUpperCase();
   }
 
-  // Portraits are loaded once. The map draws the initials until a picture arrives, then draws again.
+  // Initials are drawn until a picture arrives, then the map draws again.
   const portraits = new Map();
   function portraitImage(url, map) {
     let image = portraits.get(url);
@@ -121,12 +120,10 @@
       context.stroke();
     }
 
-    // A character is a circle and a monster a rounded square (UX 4.11). A trap is a small square.
-    // A token shows the creature's portrait or its initials, muted when it is down or dead (UX 4.13).
     context.font = "500 " + Math.max(9, size * 0.4) + "px Roboto, sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    // Tokens that share initials, such as two goblins, are told apart by a number: G1 and G2.
+    // Duplicate initials get a number: G1, G2.
     const sameInitials = {};
     board.querySelectorAll("[data-token][data-name]").forEach(token => {
       token.dataset.initials = initialsOf(token.dataset.name);
@@ -175,12 +172,10 @@
       context.stroke();
     });
 
-    // Anchors over the canvas, so a combat effect can rise from a token. The script places them through the
-    // style property, which the content security policy allows. The markup holds no style attribute.
+    // Placed through the style property, because the content security policy forbids style attributes.
     const anchors = board.querySelector("[data-token-anchors]");
     if (anchors) {
-      // An anchor that is already there is kept, so an effect playing in it is not cut off when the map is
-      // drawn again, for example when a portrait finishes loading.
+      // Kept, so a redraw does not cut off an effect that is playing.
       const existing = new Map(Array.from(anchors.children, anchor => [anchor.dataset.effectAnchor, anchor]));
       const wanted = new Set();
       board.querySelectorAll("[data-token][data-combatant]").forEach(token => {
@@ -201,7 +196,6 @@
       existing.forEach((anchor, id) => { if (!wanted.has(id)) anchor.remove(); });
     }
 
-    // Clicking a square fills the coordinate field that was used last, or the first one on the page.
     canvas.onclick = event => {
       const bounds = canvas.getBoundingClientRect();
       const column = Math.min(columns - 1, Math.floor((event.clientX - bounds.left) * columns / bounds.width));
@@ -235,7 +229,7 @@
     row.querySelector("input").focus();
   });
   document.addEventListener("DOMContentLoaded", refresh);
-  // The theme choice sets data-theme on the page. The system choice changes with the device.
+  // Redraw when the theme changes, by choice or by device.
   new MutationObserver(refresh).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refresh);
   document.addEventListener("htmx:afterSwap", event => {
@@ -249,7 +243,7 @@
       if (map.contains(form)) return;
       const expected = form.elements.namedItem("expectedVersion");
       const action = form.elements.namedItem("actionId");
-      // The setup controls stay in place when one map command advances their version.
+      // Keeps the setup forms' version in step with the map.
       if (expected && action && BigInt(expected.value) === version - 1n) {
         expected.value = version.toString();
         action.value = map.dataset.mapAction;

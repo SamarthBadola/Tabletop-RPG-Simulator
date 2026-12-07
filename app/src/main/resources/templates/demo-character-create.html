@@ -11,7 +11,7 @@
     <p class="banner banner--attention" th:if="${wizard.classes.isEmpty()}">Ask your DM to enable the Fighter content pack.</p>
     <form class="stack" th:unless="${wizard.classes.isEmpty()}" th:action="@{/campaigns/{id}/characters(id=${campaignId})}" method="post"
           th:attr="enctype=${creationStep == 'review' ? 'multipart/form-data' : null}">
-        <!-- The first submit button is the one Enter presses. It is Next, and it is not shown or tabbed to. -->
+        <!-- Enter presses the first submit button, so this hidden one is Next. -->
         <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true"
                 th:unless="${creationStep == 'abilities' and wizard.method.rolled() and rolls.isEmpty()}"
                 th:text="${creationStep == 'review' ? 'Create character' : 'Next'}">Next</button>
@@ -30,7 +30,7 @@
         <input type="hidden" name="actionId" th:value="${actionId}">
         <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
 
-        <!-- Choices from the other steps travel in hidden fields, so Back and a retry lose nothing. -->
+        <!-- Hidden fields carry the other steps' answers, so Back and a retry lose nothing. -->
         <input th:unless="${creationStep == 'species'}" type="hidden" name="speciesKey" th:value="${form.speciesKey}">
         <th:block th:unless="${creationStep == 'class'}">
             <input type="hidden" name="classKey" th:value="${form.classKey}">
@@ -177,7 +177,6 @@
         <div class="row row--between">
             <a class="btn btn--text" th:href="@{/campaigns/{id}/characters(id=${campaignId})}">Cancel</a>
             <div class="row wizard-actions">
-                <!-- Next comes first in the markup so Enter submits it. CSS shows Back on its left. -->
                 <button class="btn" th:unless="${creationStep == 'abilities' and wizard.method.rolled() and rolls.isEmpty()}"
                         type="submit" th:text="${creationStep == 'review' ? 'Create character' : 'Next'}">Next</button>
                 <button class="btn btn--outlined wizard-back" th:unless="${creationStep == 'species'}"

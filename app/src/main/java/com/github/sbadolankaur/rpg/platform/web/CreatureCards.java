@@ -5,8 +5,7 @@ public final class CreatureCards {
   private CreatureCards() {}
 
   /**
-   * "dead" only at 0 hit points: a creature with hit points is alive, whatever death saves are
-   * still recorded. "down" is 0 hit points or the unconscious condition, which can outlast healing.
+   * Dead only at 0 hit points, whatever death saves remain. Down can outlast healing (unconscious).
    */
   public static String state(int hitPoints, boolean dead, boolean unconscious) {
     if (dead && hitPoints == 0) return "dead";

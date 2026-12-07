@@ -315,15 +315,12 @@ class CharacterController {
     return portrait(id, actor, characterId, request, model);
   }
 
-  /**
-   * A person at a browser sees the refusal beside the field. A script or a test gets the problem.
-   */
+  /** A browser gets the refusal beside the field. A script or a test gets the problem. */
   private static boolean wantsPage(HttpServletRequest request) {
     String accept = request.getHeader("Accept");
     return CampaignWeb.htmx(request) || (accept != null && accept.contains("text/html"));
   }
 
-  /** The panel and the hero for a script request, and the whole sheet for a plain one. */
   private String portrait(
       UUID id, UUID actor, UUID characterId, HttpServletRequest request, Model model) {
     String page = sheet(id, actor, characterId, model);

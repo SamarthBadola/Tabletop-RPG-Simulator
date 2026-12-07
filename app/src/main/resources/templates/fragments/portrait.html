@@ -1,11 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
-<!--
-    The sheet hero and the portrait panel (UX and API Specification 4.13, API-AST-004 and API-AST-005).
-    The model holds sheet, portrait, campaignId, actionId and expectedVersion, and maybe portraitError or
-    portraitNotice. A portrait command answers with `update`: the panel, plus the hero swapped out of band so
-    every card of the page shows the new picture at once.
--->
+<!-- A portrait command answers with `update`: the panel plus the hero swapped out of band, so every card on the page changes at once. -->
 <body>
 <section th:fragment="hero(oob)" id="sheet-hero" class="creature-card creature-card--hero card"
          th:attr="hx-swap-oob=${oob ? 'true' : null}">

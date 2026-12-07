@@ -9768,10 +9768,7 @@ class ApplicationFlowIT {
     }
   }
 
-  /**
-   * Three fighters in one encounter. The first two roll the same initiative and the third rolls
-   * low.
-   */
+  /** Two fighters tie on initiative and a third rolls low. */
   private record TieTable(UUID campaign, String url, UUID encounter, UUID[] entries) {}
 
   private TieTable tiedTable(boolean deadFirst) throws Exception {
@@ -9885,7 +9882,7 @@ class ApplicationFlowIT {
               assertThat(((Number) row.get("death_successes")).intValue()).isZero();
               assertThat(((Number) row.get("death_failures")).intValue()).isZero();
             });
-    // Dropping to 0 again starts the death saves from scratch instead of killing at once.
+    // Falling to 0 again starts the death saves over.
     mockMvc
         .perform(
             action(path + "/edits", "combat-dm", bout.campaign(), bout.dm())
