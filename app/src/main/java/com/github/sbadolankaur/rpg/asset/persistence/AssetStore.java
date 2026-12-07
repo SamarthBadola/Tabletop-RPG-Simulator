@@ -141,6 +141,14 @@ public class AssetStore {
         .optional();
   }
 
+  public boolean isMonsterImage(UUID campaign, String hash) {
+    return jdbc.sql(
+            "SELECT EXISTS (SELECT 1 FROM monster_image WHERE campaign_id = ? AND content_hash = ?)")
+        .params(campaign, hash)
+        .query(Boolean.class)
+        .single();
+  }
+
   public boolean visiblePortrait(UUID campaign, UUID viewer, boolean dm, String hash) {
     return jdbc.sql(
             """

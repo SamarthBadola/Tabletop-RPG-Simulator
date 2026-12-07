@@ -9698,6 +9698,10 @@ class ApplicationFlowIT {
     assertThat(list.getModelAndView().getModel().get("characters").toString()).contains(assetId);
 
     mockMvc
+        .perform(imageUpload(bout, "combat-dm", "srd-5.1:goblin", "shared.png", "image/png", photo))
+        .andExpect(status().isOk());
+
+    mockMvc
         .perform(action(portraitPath(bout) + "/removals", "combat-two", bout.campaign(), bout.dm()))
         .andExpect(status().isForbidden());
     mockMvc
@@ -9709,6 +9713,9 @@ class ApplicationFlowIT {
     mockMvc
         .perform(get(assetPath(bout, assetId)).with(user("combat-one")))
         .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(assetPath(bout, assetId)).with(user("combat-dm")))
+        .andExpect(status().isOk());
     assertThat(combatant(bout, bout.first()).portraitAssetId()).isNull();
   }
 

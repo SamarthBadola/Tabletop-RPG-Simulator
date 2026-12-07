@@ -31,7 +31,7 @@ public class CharacterPortraits {
   }
 
   public void upload(UUID campaign, UUID actor, UUID character, Envelope envelope, byte[] upload) {
-    if (!isOwnerOrDm(campaign, actor, character)) throw new CampaignException(Code.FORBIDDEN);
+    if (!requireVisible(campaign, actor, character)) throw new CampaignException(Code.FORBIDDEN);
     commands.runForMember(
         campaign,
         actor,
@@ -46,7 +46,7 @@ public class CharacterPortraits {
   }
 
   public void remove(UUID campaign, UUID actor, UUID character, Envelope envelope) {
-    isOwnerOrDm(campaign, actor, character);
+    requireVisible(campaign, actor, character);
     commands.runForMember(
         campaign,
         actor,
@@ -60,7 +60,7 @@ public class CharacterPortraits {
   }
 
   public View view(UUID campaign, UUID actor, UUID character) {
-    boolean owner = isOwnerOrDm(campaign, actor, character);
+    boolean owner = requireVisible(campaign, actor, character);
     var asset =
         store
             .portrait(campaign, character)
@@ -86,7 +86,7 @@ public class CharacterPortraits {
     return asset;
   }
 
-  private boolean isOwnerOrDm(UUID campaign, UUID actor, UUID character) {
+  private boolean requireVisible(UUID campaign, UUID actor, UUID character) {
     boolean dm = campaigns.requireMember(campaign, actor).role() == Role.DM;
     boolean owner =
         store

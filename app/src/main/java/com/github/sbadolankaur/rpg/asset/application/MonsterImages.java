@@ -89,7 +89,9 @@ public class MonsterImages {
         .find(campaign, assetId)
         .filter(
             asset ->
-                (dm && !"PORTRAIT".equals(asset.kind()))
+                (dm
+                        && (!"PORTRAIT".equals(asset.kind())
+                            || store.isMonsterImage(campaign, assetId)))
                     || store.visiblePortrait(campaign, user, dm, assetId))
         .map(asset -> new Served(asset.mediaType(), store.read(assetId)));
   }
