@@ -1,8 +1,4 @@
-/*
- * Components, written to the Material 3 specification (UX and API Specification 4.11).
- * No inline styles are used anywhere, because the content security policy forbids them.
- * Every pair of colours used for text meets 4.5:1, and every edge of a control meets 3:1 (UXD-9).
- */
+/* No inline styles: the content security policy forbids them. Text pairs meet 4.5:1 and control edges 3:1 (UXD-9). */
 
 *,
 *::before,
@@ -109,7 +105,6 @@ img {
     transform: none;
 }
 
-/* Text roles */
 .t-display-small { font: var(--type-display-small); letter-spacing: 0; }
 .t-headline-large { font: var(--type-headline-large); letter-spacing: 0; }
 .t-headline-medium { font: var(--type-headline-medium); letter-spacing: 0; }
@@ -124,7 +119,6 @@ img {
 .t-body-small { font: var(--type-body-small); letter-spacing: var(--track-body-small); }
 .muted { color: var(--md-sys-color-on-surface-variant); }
 
-/* Buttons: filled (the default), tonal, outlined, text, elevated; round shape; 56 px and 32 px sizes. */
 .btn {
     position: relative;
     display: inline-flex;
@@ -223,7 +217,6 @@ img {
     justify-content: flex-end;
 }
 
-/* Text fields: outlined, 56 px, with the label notched into the outline. */
 .field {
     position: relative;
     display: block;
@@ -322,7 +315,6 @@ img {
     gap: var(--space-5);
 }
 
-/* Checkboxes, radios and switches use the platform control, coloured by the theme, with a 44 px row. */
 .choice {
     display: flex;
     align-items: center;
@@ -355,13 +347,12 @@ fieldset.group > legend {
     letter-spacing: var(--track-label-large);
 }
 
-/* A fieldset that is also a card keeps the card padding. The plain group rule above would remove it
-   and leave the legend and the controls touching the edge of the tinted block. */
+/* The plain group rule would strip the card padding. */
 fieldset.group.card {
     padding: var(--space-5);
 }
 
-/* Floating the legend makes it an ordinary child inside the padding, instead of sitting on the border. */
+/* Keeps the legend inside the padding, not on the border. */
 fieldset.group.card > legend {
     float: left;
     width: 100%;
@@ -370,7 +361,6 @@ fieldset.group.card > legend {
     font: var(--type-title-small);
 }
 
-/* Long lists of checkboxes use as many columns as fit, instead of one long column. */
 .choice-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
@@ -382,7 +372,6 @@ fieldset.group.card > legend {
     overflow-wrap: anywhere;
 }
 
-/* Cards and sections */
 .card {
     --field-surface: var(--md-sys-color-surface-container-low);
     display: flex;
@@ -420,7 +409,6 @@ fieldset.group.card > legend {
     letter-spacing: var(--track-label-large);
 }
 
-/* Chips */
 .chips {
     display: flex;
     flex-wrap: wrap;
@@ -462,7 +450,6 @@ fieldset.group.card > legend {
     color: var(--md-sys-color-on-secondary-container);
 }
 
-/* Tags: a short status with text beside the colour. */
 .tag {
     display: inline-flex;
     align-items: center;
@@ -491,7 +478,6 @@ fieldset.group.card > legend {
     color: var(--md-sys-color-on-error-container);
 }
 
-/* Banners: info (neutral), attention (tertiary container) and danger (error container). */
 .banner {
     display: flex;
     align-items: flex-start;
@@ -502,6 +488,11 @@ fieldset.group.card > legend {
     color: var(--md-sys-color-on-surface);
     font: var(--type-body-medium);
     letter-spacing: var(--track-body-medium);
+}
+
+/* A running-text banner must not lay its words out as columns. */
+p.banner {
+    display: block;
 }
 
 .banner--attention {
@@ -523,7 +514,6 @@ fieldset.group.card > legend {
     font-weight: 500;
 }
 
-/* Lists and tables */
 .list {
     display: flex;
     flex-direction: column;
@@ -548,6 +538,23 @@ fieldset.group.card > legend {
 .list__main {
     flex: 1;
     min-width: 0;
+}
+
+/* Wraps so the item name keeps room beside its field. */
+.list > li:has(> .field) {
+    flex-wrap: wrap;
+}
+
+.list > li:has(> .field) > .list__main {
+    flex: 1 1 10rem;
+    min-width: 8rem;
+    overflow-wrap: anywhere;
+}
+
+.list > li > .field {
+    flex: 1 1 12rem;
+    min-width: 11rem;
+    max-inline-size: 100%;
 }
 
 .list__title {
@@ -609,7 +616,7 @@ fieldset.group.card > legend {
     font-variant-numeric: tabular-nums;
 }
 
-/* Avatars: a character is a circle and a monster is a rounded square (shape carries meaning with colour). */
+/* Shape and colour both tell a character from a monster. */
 .avatar {
     display: inline-flex;
     flex: none;
@@ -641,7 +648,163 @@ fieldset.group.card > legend {
     font: var(--type-title-large);
 }
 
-/* Hit point meter: the platform meter element, so no inline width is needed. */
+.creature-card__face {
+    --card-face: 2.5rem;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    width: var(--card-face);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font: var(--type-label-large);
+    font-size: calc(var(--card-face) * 0.36);
+    letter-spacing: var(--track-label-large);
+}
+
+.creature-card__face--monster {
+    border-radius: var(--shape-sm);
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+}
+
+.creature-card__face img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.creature-card__face[data-card-size="party-card"] {
+    --card-face: 4rem;
+}
+
+.creature-card__face[data-card-size="sheet-hero"],
+.creature-card__face[data-card-size="portrait"] {
+    --card-face: 7rem;
+}
+
+/* On a phone the hero is the pinned header, so its face is smaller. */
+@media (max-width: 40rem) {
+    .creature-card__face[data-card-size="sheet-hero"] {
+        --card-face: 4rem;
+    }
+}
+
+/* Muted, but the name and numbers beside it keep their contrast. */
+.creature-card__face[data-card-state] {
+    filter: grayscale(0.7);
+}
+
+.creature-card__face[data-card-state] img {
+    opacity: 0.55;
+}
+
+/* Fading initials would fail WCAG 1.4.3, so they lose their colour instead. */
+.creature-card__face[data-card-state]:not(:has(img)) {
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+}
+
+.creature-card__state {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--shape-sm);
+    color: var(--md-sys-color-on-surface);
+    font: var(--type-label-medium);
+    letter-spacing: var(--track-label-medium);
+    white-space: nowrap;
+}
+
+.creature-card--hero {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.creature-card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.creature-card__name {
+    overflow-wrap: anywhere;
+}
+
+.portrait-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.creature-card__hp {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    inline-size: min(100%, 22rem);
+}
+
+.creature-card__hp meter {
+    flex: 1;
+}
+
+.portrait-panel__actions {
+    min-width: 0;
+    max-inline-size: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4);
+}
+
+.portrait-panel__actions form,
+.portrait-panel__form {
+    min-width: 0;
+    max-inline-size: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.file-field {
+    min-width: 0;
+    max-inline-size: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font: var(--type-label-large);
+}
+
+.file-field input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--type-body-medium);
+}
+
+.file-field input[type="file"]::file-selector-button {
+    min-height: 2.5rem;
+    margin-right: var(--space-3);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--shape-full);
+    background: transparent;
+    color: var(--md-sys-color-primary);
+    font: var(--type-label-large);
+    cursor: pointer;
+}
+
+/* A meter element, so no inline width is needed. */
 meter.hp {
     display: block;
     width: 100%;
@@ -681,7 +844,6 @@ meter.hp--low::-moz-meter-bar {
     background: var(--md-sys-color-error);
 }
 
-/* Definition grids for stats */
 .stat-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
@@ -706,7 +868,6 @@ meter.hp--low::-moz-meter-bar {
     font: var(--type-headline-small);
 }
 
-/* Tabs and the step indicator */
 .tabs {
     display: flex;
     gap: var(--space-1);
@@ -764,7 +925,6 @@ meter.hp--low::-moz-meter-bar {
     border-top-color: var(--md-sys-color-primary-container);
 }
 
-/* A panel that opens beside the table: a side sheet on wide screens and a full-width sheet on narrow ones. */
 .sheet {
     display: flex;
     flex-direction: column;
@@ -787,7 +947,6 @@ dialog.dialog::backdrop {
     background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
 }
 
-/* Status messages */
 .snackbar {
     display: flex;
     align-items: center;
@@ -839,7 +998,6 @@ hr.divider {
     }
 }
 
-/* Choice cards (radio options) and choice chips (one setting value each). */
 .option {
     display: flex;
     align-items: flex-start;
@@ -931,7 +1089,6 @@ hr.divider {
     outline-offset: 2px;
 }
 
-/* Progress through a wizard */
 progress.progress {
     display: block;
     width: 100%;
@@ -957,7 +1114,6 @@ progress.progress::-moz-progress-bar {
     background: var(--md-sys-color-primary);
 }
 
-/* A code shown once, such as an invite code. */
 .code {
     display: inline-block;
     padding: var(--space-3) var(--space-4);
@@ -982,7 +1138,6 @@ progress.progress::-moz-progress-bar {
     font-weight: 400;
 }
 
-/* Ability tiles on a character sheet */
 .ability-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1051,10 +1206,221 @@ dl.pairs dd {
     flex: 1 1 12rem;
 }
 
-/* Abilities always read in the order of the rules, whatever order the data arrives in. */
+/* Rules order, whatever order the data arrives in. */
 .ability--str { order: 1; }
 .ability--dex { order: 2; }
 .ability--con { order: 3; }
 .ability--int { order: 4; }
 .ability--wis { order: 5; }
 .ability--cha { order: 6; }
+
+.step-nav {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-height: 2.75rem;
+}
+
+.step-nav__label {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.icon-btn {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+}
+
+.icon-btn svg {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    padding: 0.5rem;
+    border-radius: 50%;
+    background: var(--md-sys-color-surface-container-highest);
+    fill: currentColor;
+}
+
+.icon-btn:hover:not(:disabled) svg {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-highest));
+}
+
+.icon-btn:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 0;
+}
+
+.icon-btn:disabled {
+    cursor: default;
+    opacity: 0.38;
+}
+
+/* Needs a script: shown only once theme.js adds the js class. */
+[data-copy] {
+    display: none;
+}
+
+.js [data-copy] {
+    display: inline-flex;
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
+    gap: var(--space-2) var(--space-6);
+    font: var(--type-body-medium);
+}
+
+.facts dt {
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+    .facts {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .facts dd {
+        margin-bottom: var(--space-3);
+    }
+}
+
+/* An address or licence line would otherwise widen the page. */
+p,
+li,
+dd,
+.list__meta {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+    .table--stack thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .table--stack tr {
+        display: block;
+        padding: var(--space-3) 0;
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    .table--stack tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .table--stack th[scope="row"],
+    .table--stack td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-1) 0;
+        border: 0;
+        text-align: right;
+    }
+
+    .table--stack th[scope="row"] {
+        font: var(--type-title-medium);
+    }
+
+    .table--stack td::before {
+        content: attr(data-label);
+        color: var(--md-sys-color-on-surface-variant);
+        font: var(--type-label-large);
+        text-align: left;
+    }
+
+    .table--stack td.btn-row {
+        justify-content: flex-end;
+    }
+
+    .table--stack td.btn-row::before {
+        content: none;
+    }
+}
+
+/* Effects take no focus and ignore the pointer. The sign and the word carry what colour also shows. */
+.combat-effect {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 2;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 var(--space-2);
+    border-radius: var(--shape-sm);
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+    font: var(--type-title-medium);
+    pointer-events: none;
+    translate: -50% 0;
+    white-space: nowrap;
+    animation: effect-rise 1s ease-out both;
+}
+
+.combat-effect[data-effect-kind="damage"] {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+}
+
+.combat-effect[data-effect-kind="heal"] {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+}
+
+.combat-effect__critical {
+    font: var(--type-label-small);
+    letter-spacing: var(--track-label-medium);
+    text-transform: uppercase;
+}
+
+.combat-effect-hit {
+    animation: effect-hit 0.25s ease-out;
+}
+
+@keyframes effect-rise {
+    from { opacity: 1; transform: translateY(0); }
+    70% { opacity: 1; }
+    to { opacity: 0; transform: translateY(-1.5rem); }
+}
+
+@keyframes effect-fade {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes effect-hit {
+    from { outline: 2px solid var(--md-sys-color-error); }
+    to { outline-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .combat-effect {
+        animation-name: effect-fade;
+    }
+
+    .combat-effect-hit {
+        animation: none;
+    }
+}

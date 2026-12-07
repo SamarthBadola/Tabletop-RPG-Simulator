@@ -128,6 +128,12 @@ class EncounterController {
     return "demo-encounter";
   }
 
+  @GetMapping("/{id}/map")
+  String map(@PathVariable UUID campaign, @PathVariable UUID id, Principal principal, Model model) {
+    populate(campaign, id, dm(campaign, principal), model, Long.MAX_VALUE, 50);
+    return "fragments/battle-map :: map";
+  }
+
   @GetMapping("/{id}/{region:turn-order|acting-panel|log|clock|reaction}")
   String region(
       @PathVariable UUID campaign,
@@ -248,7 +254,7 @@ class EncounterController {
       Model model) {
     UUID actor = dm(campaign, principal);
     populate(campaign, id, actor, model, Long.MAX_VALUE, 50);
-    model.addAttribute("mapReach", commands.mapReach(campaign, id, actor, combatant));
+    model.addAttribute("mapReach", mapped.reachable(campaign, id, actor, combatant));
     return "fragments/battle-map :: map";
   }
 
@@ -1718,6 +1724,20 @@ class EncounterController {
               .orElse("Creature"));
     }
     model.addAttribute("fight", view);
+    model.addAttribute("effectsEnabled", accounts.effectsEnabled(actor));
+    model.addAttribute(
+        "names",
+        view.combatants().stream()
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    Encounters.Combatant::id,
+                    Encounters.Combatant::name,
+                    (first, second) -> first)));
+    // Starting a fight needs a running session, so the page says so before the DM is refused.
+    model.addAttribute(
+        "sessionActive",
+        campaigns.requireDm(campaign, actor).sessionState()
+            == com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState.ACTIVE);
     model.addAttribute(
         "automaticSight",
         view.table().mapId() != null

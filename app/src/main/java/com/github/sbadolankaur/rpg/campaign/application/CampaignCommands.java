@@ -151,6 +151,13 @@ public class CampaignCommands {
   }
 
   @Transactional(readOnly = true)
+  public List<CommandStore.LogEntry> logPage(
+      UUID campaign, UUID actor, long before, int limit, List<String> types) {
+    campaigns.requireDm(campaign, actor);
+    return store.logPage(campaign, before, limit + 1, String.join(",", types));
+  }
+
+  @Transactional(readOnly = true)
   public java.util.List<CommandStore.EventSummary> recentEvents(UUID campaign, UUID actor) {
     var member = campaigns.requireMember(campaign, actor);
     return store.recentEvents(campaign, actor, member.role() == CampaignView.Role.DM);
@@ -192,7 +199,9 @@ public class CampaignCommands {
     ENCOUNTER_CREATE,
     AMMUNITION_RECOVERY,
     MONSTER_IMAGE_SET,
-    MONSTER_IMAGE_REMOVE
+    MONSTER_IMAGE_REMOVE,
+    PORTRAIT_SET,
+    PORTRAIT_REMOVE
   }
 
   public enum Audience {

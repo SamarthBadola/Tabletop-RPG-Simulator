@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -92,6 +93,7 @@ class ApplicationFlowIT {
   @Autowired private EncounterCommands combatCommands;
 
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private com.github.sbadolankaur.rpg.identity.persistence.AppUserRepository users;
 
   @Autowired private com.github.sbadolankaur.rpg.rest.application.CampaignRests campaignRests;
 
@@ -131,6 +133,93 @@ class ApplicationFlowIT {
     jdbcTemplate.update("DELETE FROM campaign");
     jdbcTemplate.update("DELETE FROM app_user");
     jdbcTemplate.update("UPDATE instance_state SET initialized = FALSE WHERE id = 1");
+  }
+
+  @Test
+  void campaignLogAndContentReferenceGiveEachAudienceOnlyItsOwnView() throws Exception {
+    UUID dm = characterAccount("audit-keeper", true);
+    UUID player = characterAccount("audit-player", false);
+    UUID campaign = campaigns.create(dm, "Audit table").id();
+    joinFixture(campaign, player);
+    String base = "/campaigns/" + campaign;
+
+    play.start(campaign, dm, combatCampaignEnvelope(campaign, dm));
+    play.advance(
+        campaign,
+        dm,
+        combatCampaignEnvelope(campaign, dm),
+        1,
+        com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.ClockUnit.MINUTES);
+    long newest =
+        jdbcTemplate.queryForObject(
+            "SELECT max(log_sequence) FROM campaign_event WHERE campaign_id = ?",
+            Long.class,
+            campaign);
+    mockMvc
+        .perform(get(base + "/log").with(user("audit-keeper")).param("limit", "1"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-event=\"ClockAdvanced\"")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Older events")));
+    mockMvc
+        .perform(
+            get(base + "/log").with(user("audit-keeper")).param("before", Long.toString(newest)))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-event=\"SessionStarted\"")))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("data-event=\"ClockAdvanced\""))));
+    mockMvc
+        .perform(get(base + "/log").with(user("audit-player")))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            get(base + "/content/spells")
+                .with(user("audit-player"))
+                .param("q", "Fireball")
+                .param("level", "3"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("1 results")));
+    mockMvc
+        .perform(get(base + "/content/spells/srd-5.1:fireball").with(user("audit-player")))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("System Reference Document 5.1")));
+    mockMvc
+        .perform(get(base + "/content/monsters/srd-5.1:goblin").with(user("audit-player")))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(base + "/content/monsters/srd-5.1:goblin").with(user("audit-keeper")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Armor class")));
+
+    UUID pack =
+        jdbcTemplate.queryForObject(
+            "SELECT pack_id FROM campaign_pack WHERE campaign_id = ?", UUID.class, campaign);
+    mockMvc
+        .perform(
+            get(base + "/packs/" + pack).with(user("audit-keeper")).header("HX-Request", "true"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"pack-detail\"")));
+    for (String action : List.of("enable", "disable", "delete")) {
+      mockMvc
+          .perform(
+              post(base + "/packs/" + pack + "/reviews")
+                  .with(user("audit-keeper"))
+                  .with(csrf())
+                  .accept("application/problem+json")
+                  .param("action", action))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(
+              jsonPath("$.detail")
+                  .value("Enabling, disabling and deleting packs are available from version 1.5."));
+    }
   }
 
   @Test
@@ -5612,6 +5701,26 @@ class ApplicationFlowIT {
 
   private org.springframework.context.ConfigurableApplicationContext restartWithDice(
       EncounterDice dice, boolean mappedHazardsEnabled, boolean mappedLightingEnabled) {
+    return restartWithDice(dice, mappedHazardsEnabled, mappedLightingEnabled, List.of());
+  }
+
+  private org.springframework.context.ConfigurableApplicationContext restartWithDice(
+      EncounterDice dice,
+      boolean mappedHazardsEnabled,
+      boolean mappedLightingEnabled,
+      List<String> additionalArguments) {
+    var arguments =
+        new java.util.ArrayList<>(
+            List.of(
+                "--server.port=0",
+                "--app.jdbc-sessions=false",
+                "--app.mapped-hazards.enabled=" + mappedHazardsEnabled,
+                "--app.mapped-lighting.enabled=" + mappedLightingEnabled,
+                "--app.instance-key=" + INSTANCE_KEY,
+                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                "--spring.datasource.username=" + POSTGRES.getUsername(),
+                "--spring.datasource.password=" + POSTGRES.getPassword()));
+    arguments.addAll(additionalArguments);
     return new SpringApplicationBuilder(RpgApplication.class)
         .initializers(
             context -> {
@@ -5621,15 +5730,7 @@ class ApplicationFlowIT {
               ((BeanDefinitionRegistry) context.getBeanFactory())
                   .registerBeanDefinition("restartDice", fixedDice);
             })
-        .run(
-            "--server.port=0",
-            "--app.jdbc-sessions=false",
-            "--app.mapped-hazards.enabled=" + mappedHazardsEnabled,
-            "--app.mapped-lighting.enabled=" + mappedLightingEnabled,
-            "--app.instance-key=" + INSTANCE_KEY,
-            "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
-            "--spring.datasource.username=" + POSTGRES.getUsername(),
-            "--spring.datasource.password=" + POSTGRES.getPassword());
+        .run(arguments.toArray(String[]::new));
   }
 
   @Test
@@ -9520,6 +9621,374 @@ class ApplicationFlowIT {
             Long.toString(commands.readClock(bout.campaign(), bout.dm()).version()));
   }
 
+  private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder
+      portraitUpload(CombatFixture bout, String username, byte[] bytes) {
+    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+            portraitPath(bout))
+        .file(
+            new org.springframework.mock.web.MockMultipartFile(
+                "file", "portrait.png", "image/png", bytes))
+        .with(user(username))
+        .with(csrf())
+        .accept("application/problem+json")
+        .param("actionId", commands.newActionId().toString())
+        .param(
+            "expectedVersion",
+            Long.toString(commands.readClock(bout.campaign(), bout.dm()).version()));
+  }
+
+  private static String portraitPath(CombatFixture bout) {
+    return "/campaigns/" + bout.campaign() + "/characters/" + bout.left() + "/portraits";
+  }
+
+  private static String assetPath(CombatFixture bout, String assetId) {
+    return "/campaigns/" + bout.campaign() + "/assets/" + assetId;
+  }
+
+  @Test
+  void characterPortraitsAreVisibleOnlyToTheirAudienceAndRemovalReturnsToInitials()
+      throws Exception {
+    var bout = combatFixture(false);
+    byte[] photo = png(18, 19);
+    mockMvc.perform(portraitUpload(bout, "combat-two", photo)).andExpect(status().isForbidden());
+    mockMvc.perform(portraitUpload(bout, "combat-dm", photo)).andExpect(status().isForbidden());
+    var upload = portraitUpload(bout, "combat-one", photo).header("HX-Request", "true");
+    var response =
+        mockMvc
+            .perform(upload)
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"portrait\"")))
+            .andExpect(
+                content()
+                    .string(
+                        org.hamcrest.Matchers.containsString(
+                            "id=\"sheet-hero\" class=\"creature-card creature-card--hero card\" hx-swap-oob=\"true\"")))
+            .andReturn();
+    var sheet =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            response.getModelAndView().getModel().get("sheet");
+    String assetId = sheet.portraitAssetId();
+    assertThat(assetId).matches("[0-9a-f]{64}");
+    assertThat(combatant(bout, bout.first()).portraitAssetId()).isEqualTo(assetId);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT kind FROM asset WHERE campaign_id = ? AND content_hash = ?",
+                String.class,
+                bout.campaign(),
+                assetId))
+        .isEqualTo("PORTRAIT");
+
+    mockMvc.perform(upload).andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM campaign_action WHERE campaign_id = ? AND kind = 'PORTRAIT_SET'",
+                Integer.class,
+                bout.campaign()))
+        .isOne();
+    for (String viewer : List.of("combat-one", "combat-dm")) {
+      mockMvc
+          .perform(get(assetPath(bout, assetId)).with(user(viewer)))
+          .andExpect(status().isOk())
+          .andExpect(content().contentType("image/png"))
+          .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+    mockMvc
+        .perform(get(assetPath(bout, assetId)).with(user("combat-two")))
+        .andExpect(status().isNotFound());
+    var list =
+        mockMvc
+            .perform(get("/campaigns/" + bout.campaign() + "/characters").with(user("combat-one")))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(list.getModelAndView().getModel().get("characters").toString()).contains(assetId);
+
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", "srd-5.1:goblin", "shared.png", "image/png", photo))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(action(portraitPath(bout) + "/removals", "combat-two", bout.campaign(), bout.dm()))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(action(portraitPath(bout) + "/removals", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(assetId))));
+    mockMvc
+        .perform(get(assetPath(bout, assetId)).with(user("combat-one")))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(assetPath(bout, assetId)).with(user("combat-dm")))
+        .andExpect(status().isOk());
+    assertThat(combatant(bout, bout.first()).portraitAssetId()).isNull();
+  }
+
+  @Test
+  void portraitIsOptionalAndSavedInTheCharacterCreationCommand() throws Exception {
+    var bout = combatFixture(false);
+    UUID owner =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, bout.left());
+    String collection = "/campaigns/" + bout.campaign() + "/characters";
+    var fields =
+        fighterForm(collection, "combat-one", "review")
+            .buildRequest(new org.springframework.mock.web.MockServletContext())
+            .getParameterMap();
+    long version = commands.readClock(bout.campaign(), owner).version();
+    for (byte[] picture : List.of(new byte[] {0}, png(24, 24))) {
+      var request =
+          org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(collection)
+              .file(
+                  new org.springframework.mock.web.MockMultipartFile(
+                      "file", "portrait.png", "image/png", picture))
+              .with(user("combat-one"))
+              .with(csrf())
+              .accept("application/problem+json")
+              .param("actionId", commands.newActionId().toString())
+              .param("expectedVersion", Long.toString(version));
+      fields.forEach(request::param);
+      var response = mockMvc.perform(request);
+      if (picture.length == 1) {
+        response
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+        assertThat(commands.readClock(bout.campaign(), owner).version()).isEqualTo(version);
+      } else {
+        String location =
+            response.andExpect(status().isSeeOther()).andReturn().getResponse().getRedirectedUrl();
+        UUID character = UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
+        assertThat(
+                jdbcTemplate.queryForObject(
+                    "SELECT portrait_asset_id FROM player_character WHERE id = ?",
+                    String.class,
+                    character))
+            .matches("[0-9a-f]{64}");
+      }
+    }
+  }
+
+  /** Two fighters tie on initiative and a third rolls low. */
+  private record TieTable(UUID campaign, String url, UUID encounter, UUID[] entries) {}
+
+  private TieTable tiedTable(boolean deadFirst) throws Exception {
+    UUID dm = characterAccount("combat-dm", true);
+    UUID one = characterAccount("tie-one", false);
+    UUID two = characterAccount("tie-two", false);
+    UUID campaign = campaigns.create(dm, "Tie table").id();
+    joinFixture(campaign, one, two);
+    String characters = "/campaigns/" + campaign + "/characters";
+    UUID a = createCombatFighter(characters, campaign, one, "tie-one");
+    UUID b = createCombatFighter(characters, campaign, two, "tie-two");
+    UUID c = createCombatFighter(characters, campaign, one, "tie-one");
+    if (deadFirst) {
+      jdbcTemplate.update(
+          "UPDATE player_character SET hp_current = 0, death_failures = 3 WHERE id = ?", a);
+    }
+    play.start(campaign, dm, combatCampaignEnvelope(campaign, dm));
+    String url =
+        mockMvc
+            .perform(
+                action("/campaigns/" + campaign + "/encounters", "combat-dm", campaign, dm)
+                    .param("name", "Tie practice"))
+            .andExpect(status().isSeeOther())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    UUID encounter = UUID.fromString(url.substring(url.lastIndexOf('/') + 1));
+    UUID[] entries = new UUID[3];
+    int index = 0;
+    for (UUID character : java.util.List.of(a, b, c)) {
+      mockMvc
+          .perform(
+              combatAction(url + "/combatants", encounter)
+                  .param("characterId", character.toString()))
+          .andExpect(status().isSeeOther());
+      entries[index++] =
+          jdbcTemplate.queryForObject(
+              "SELECT id FROM combatant WHERE character_id = ?", UUID.class, character);
+    }
+    org.mockito.Mockito.when(combatDice.nextInt(20)).thenReturn(9, 9, 1);
+    mockMvc.perform(combatAction(url + "/start", encounter)).andExpect(status().isSeeOther());
+    return new TieTable(campaign, url, encounter, entries);
+  }
+
+  @Test
+  void removingATiedCombatantEndsTheTieAndStartsTheFirstTurn() throws Exception {
+    var table = tiedTable(false);
+    assertThat(jdbcTemplate.queryForObject("SELECT state FROM encounter", String.class))
+        .isEqualTo("INITIATIVE");
+    mockMvc
+        .perform(
+            combatAction(
+                table.url() + "/combatants/" + table.entries()[1] + "/removals", table.encounter()))
+        .andExpect(status().isSeeOther());
+    assertThat(jdbcTemplate.queryForObject("SELECT state FROM encounter", String.class))
+        .isEqualTo("ACTIVE");
+    assertThat(jdbcTemplate.queryForObject("SELECT acting_id FROM encounter", UUID.class))
+        .isEqualTo(table.entries()[0]);
+  }
+
+  @Test
+  void aDeadCombatantNeverNeedsATieBreakAndNeverTakesTheFirstTurn() throws Exception {
+    var table = tiedTable(true);
+    assertThat(jdbcTemplate.queryForObject("SELECT state FROM encounter", String.class))
+        .isEqualTo("ACTIVE");
+    assertThat(jdbcTemplate.queryForObject("SELECT acting_id FROM encounter", UUID.class))
+        .isEqualTo(table.entries()[1]);
+  }
+
+  @Test
+  void aCharacterWithHitPointsIsNeverDeadAndKeepsNoDeathSaves() throws Exception {
+    var bout = combatFixture(false);
+    String path = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    jdbcTemplate.update(
+        "UPDATE player_character SET hp_current = 0, death_successes = 1, death_failures = 3 WHERE id = ?",
+        bout.left());
+    var dead =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            mockMvc
+                .perform(get(path).with(user("combat-dm")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getModelAndView()
+                .getModel()
+                .get("sheet");
+    assertThat(dead.cardState()).isEqualTo("dead");
+
+    mockMvc
+        .perform(
+            action(path + "/edits", "combat-dm", bout.campaign(), bout.dm())
+                .param("section", "hit-points")
+                .param("currentHp", "5")
+                .param("temporaryHp", "0"))
+        .andExpect(status().isSeeOther());
+    var healed =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            mockMvc
+                .perform(get(path).with(user("combat-dm")))
+                .andReturn()
+                .getModelAndView()
+                .getModel()
+                .get("sheet");
+    assertThat(healed.cardState()).isNull();
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT death_successes, death_failures FROM player_character WHERE id = ?",
+                bout.left()))
+        .singleElement()
+        .satisfies(
+            row -> {
+              assertThat(((Number) row.get("death_successes")).intValue()).isZero();
+              assertThat(((Number) row.get("death_failures")).intValue()).isZero();
+            });
+    // Falling to 0 again starts the death saves over.
+    mockMvc
+        .perform(
+            action(path + "/edits", "combat-dm", bout.campaign(), bout.dm())
+                .param("section", "hit-points")
+                .param("currentHp", "0")
+                .param("temporaryHp", "0"))
+        .andExpect(status().isSeeOther());
+    var down =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            mockMvc
+                .perform(get(path).with(user("combat-dm")))
+                .andReturn()
+                .getModelAndView()
+                .getModel()
+                .get("sheet");
+    assertThat(down.cardState()).isEqualTo("down");
+  }
+
+  @Test
+  void theEncounterPageOffersStartSessionBeforeASessionRunsAndStillRenders() throws Exception {
+    UUID dm = characterAccount("setup-dm", true);
+    UUID campaign = campaigns.create(dm, "Setup table").id();
+    String url =
+        mockMvc
+            .perform(
+                action("/campaigns/" + campaign + "/encounters", "setup-dm", campaign, dm)
+                    .param("name", "Early fight")
+                    .param("inLair", "false"))
+            .andExpect(status().isSeeOther())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    mockMvc
+        .perform(get(url).with(user("setup-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("No session is running")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Start session")))
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("data-effects-enabled=\"true\"")));
+  }
+
+  @Test
+  void invalidPortraitUploadsUseTheSharedLimitWithoutChangingTheCharacter() throws Exception {
+    var bout = combatFixture(false);
+    for (byte[] invalid : List.of(new byte[] {1}, png(4097, 1), new byte[5 * 1024 * 1024 + 1])) {
+      mockMvc
+          .perform(portraitUpload(bout, "combat-one", invalid))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    }
+    for (int index = 0; index < 17; index++) {
+      mockMvc
+          .perform(portraitUpload(bout, "combat-one", new byte[] {1}))
+          .andExpect(status().isUnprocessableEntity());
+    }
+    mockMvc
+        .perform(portraitUpload(bout, "combat-one", png(1, 1)))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    assertThat(combatant(bout, bout.first()).portraitAssetId()).isNull();
+  }
+
+  @Test
+  void savedEffectsPreferenceIsUsedInCombatAndOtherPreferenceChangesKeepIt() throws Exception {
+    var bout = combatFixture(false);
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("effectsEnabled", true));
+    var principal =
+        new com.github.sbadolankaur.rpg.platform.security.AppUserPrincipal(
+            users.findById(bout.dm()).orElseThrow());
+    mockMvc
+        .perform(
+            post("/account/preferences")
+                .with(user(principal))
+                .with(csrf())
+                .param("theme", "dark")
+                .param("effects", "false"))
+        .andExpect(status().is3xxRedirection());
+    mockMvc
+        .perform(
+            post("/account/preferences").with(user(principal)).with(csrf()).param("theme", "light"))
+        .andExpect(status().is3xxRedirection());
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("effectsEnabled", false));
+  }
+
+  @Test
+  void creatureCardStatesFollowHealthAndDoNotGrantSheetAccess() throws Exception {
+    var bout = combatFixture(false);
+    assertThat(combatant(bout, bout.first()).cardState()).isNull();
+    jdbcTemplate.update("UPDATE player_character SET hp_current = 0 WHERE id = ?", bout.left());
+    assertThat(combatant(bout, bout.first()).cardState()).isEqualTo("down");
+    jdbcTemplate.update("UPDATE player_character SET death_failures = 3 WHERE id = ?", bout.left());
+    assertThat(combatant(bout, bout.first()).cardState()).isEqualTo("dead");
+    String sheet = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    mockMvc.perform(get(sheet).with(user("combat-two"))).andExpect(status().isForbidden());
+    jdbcTemplate.update(
+        "UPDATE player_character SET hp_current = 1, death_failures = 0 WHERE id = ?", bout.left());
+    assertThat(combatant(bout, bout.first()).cardState()).isNull();
+  }
+
   @Test
   void aDmUploadsAMonsterImageThatServesEveryCopyAndOthersCannotTouchIt() throws Exception {
     var bout = combatFixture(false);
@@ -10940,6 +11409,15 @@ class ApplicationFlowIT {
         .andExpect(status().isOk())
         .andExpect(view().name("fragments/battle-map :: map"));
     assignBattleMap(bout, grid);
+    mockMvc
+        .perform(get(bout.url() + "/map").with(user("combat-dm")).header("HX-Request", "true"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("fragments/battle-map :: map"))
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("data-map-id=\"" + grid + "\"")));
+    mockMvc
+        .perform(get(bout.url() + "/map").with(user("combat-two")))
+        .andExpect(status().isForbidden());
     placeBattleToken(bout, bout.first(), "0,0");
     mockMvc
         .perform(
@@ -11011,6 +11489,58 @@ class ApplicationFlowIT {
                 Long.class,
                 bout.id()))
         .isOne();
+  }
+
+  @Test
+  void mappedMovementUsesThePeerAndContinuesWhenItStops() throws Exception {
+    var bout = combatFixture(false);
+    assignBattleMap(bout, blankGrid(bout));
+    placeBattleToken(bout, bout.first(), "0,0");
+    placeBattleToken(bout, bout.second(), "8,8");
+    forceCombatDice(19, 12);
+    submitBout(bout, "/start");
+    var calls = new java.util.concurrent.atomic.AtomicInteger();
+    var peer =
+        com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    peer.createContext(
+        "/v1/path",
+        exchange -> {
+          try (exchange) {
+            calls.incrementAndGet();
+            exchange.getRequestBody().transferTo(java.io.OutputStream.nullOutputStream());
+            var body =
+                """
+            {"found":true,"path":[[0,0],[1,0],[2,0]],"cost":200,"expansions":3}
+            """
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+          }
+        });
+    peer.start();
+    try (var running =
+        restartWithDice(
+            new EncounterDice(),
+            false,
+            false,
+            List.of(
+                "--pathfinder.mode=auto",
+                "--pathfinder.url=http://127.0.0.1:" + peer.getAddress().getPort()))) {
+      var http = lightingMockMvc(running);
+      var first = mappedMove(bout, "2,0");
+      http.perform(first).andExpect(status().isOk());
+      assertThat(tokenPosition(bout.first())).containsExactly(2, 0);
+      assertThat(calls.get()).isOne();
+      peer.stop(0);
+      http.perform(first).andExpect(status().isOk());
+      http.perform(mappedMove(bout, "3,0")).andExpect(status().isOk());
+      assertThat(tokenPosition(bout.first())).containsExactly(3, 0);
+      var metrics = running.getBean(io.micrometer.core.instrument.MeterRegistry.class);
+      assertThat(metrics.get("pathfinder.fallback").counter().count()).isEqualTo(1);
+    } finally {
+      peer.stop(0);
+    }
   }
 
   @Test
@@ -14912,6 +15442,12 @@ class ApplicationFlowIT {
   @Test
   void readinessIsPublicAndReportsDatabaseHealth() throws Exception {
     mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/health"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .json("{\"status\":\"UP\"}", org.springframework.test.json.JsonCompareMode.STRICT));
   }
 
   @Test
@@ -14940,6 +15476,11 @@ class ApplicationFlowIT {
     String code = (String) issue.getModelAndView().getModel().get("inviteCode");
     assertThat(code.length()).isEqualTo(10);
     assertThat(issue.getResponse().getRedirectedUrl()).isNull();
+    // A plain post gets the whole page, with the shell and the code, not a bare fragment.
+    assertThat(issue.getResponse().getContentAsString())
+        .contains("<html")
+        .contains("<main")
+        .contains(code);
     assertThat(
             jdbcTemplate.queryForObject(
                 "SELECT octet_length(code_hash) FROM invite", Integer.class))
@@ -14957,6 +15498,21 @@ class ApplicationFlowIT {
         .andExpect(
             content()
                 .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(code))));
+    // The same post from htmx swaps only the section.
+    mockMvc
+        .perform(
+            post(base + "/invites")
+                .with(user("owner"))
+                .with(csrf())
+                .session(session)
+                .header("HX-Request", "true")
+                .param("formToken", token))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(org.hamcrest.Matchers.containsString("The code was shown once.")))
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("<html"))));
 
     var register =
         mockMvc
@@ -15173,8 +15729,8 @@ class ApplicationFlowIT {
             .getResponse()
             .getContentAsString();
     assertThat(playerPage)
-        .contains("Public scene", "SceneActivated")
-        .doesNotContain("DM secret notes", "SceneCreated");
+        .contains("Public scene", "Scene activated")
+        .doesNotContain("DM secret notes", "Scene created");
     mockMvc.perform(get(base + "/scenes").with(user("viewer"))).andExpect(status().isForbidden());
     mockMvc
         .perform(
@@ -15236,6 +15792,242 @@ class ApplicationFlowIT {
                 .exists("Retry-After"));
     assertThat(jdbcTemplate.queryForObject("SELECT uses_left FROM invite", Long.class))
         .isEqualTo(1);
+  }
+
+  @Test
+  void theSetupWizardHasSixStepsAndItsArrowsMoveWithoutLosingAnswers() throws Exception {
+    registerAndReadHash("owner");
+    UUID campaign = newCampaign("owner", "Setup arrows");
+    String base = "/campaigns/" + campaign;
+    String first =
+        mockMvc
+            .perform(get(base + "/setup").with(user("owner")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(first).contains("Step 1 of 6");
+    assertThat(arrowDisabled(first, "Previous step")).isTrue();
+    assertThat(arrowDisabled(first, "Next step")).isTrue();
+
+    String second = setupAnswer(base, campaign, 1, "ruleset", "SRD_5_1");
+    assertThat(second).contains("Step 2 of 6");
+    assertThat(arrowDisabled(second, "Previous step")).isFalse();
+    assertThat(arrowDisabled(second, "Next step")).isTrue();
+
+    // Forward is refused from a step that has no answer yet.
+    mockMvc
+        .perform(
+            command(base + "/setup", clockVersion(campaign))
+                .param("step", "2")
+                .param("nav", "next"))
+        .andExpect(status().isBadRequest());
+
+    String third = setupAnswer(base, campaign, 2, "distanceMetric", "TRUE_DIAGONAL");
+    assertThat(third).contains("Step 3 of 6");
+
+    String back =
+        mockMvc
+            .perform(
+                command(base + "/setup", clockVersion(campaign))
+                    .param("step", "3")
+                    .param("nav", "previous"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(back).contains("Step 2 of 6");
+    assertThat(back).containsPattern("<input[^>]*value=\"TRUE_DIAGONAL\"[^>]*checked[^>]*>");
+    assertThat(arrowDisabled(back, "Next step")).isFalse();
+
+    String forward =
+        mockMvc
+            .perform(
+                command(base + "/setup", clockVersion(campaign))
+                    .param("step", "2")
+                    .param("nav", "next"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(forward).contains("Step 3 of 6");
+
+    setupAnswer(base, campaign, 3, "restVariant", "STANDARD");
+    setupAnswer(base, campaign, 4, "advancement", "MILESTONE");
+    String last = setupAnswer(base, campaign, 5, "hitPointMethod", "PLAYER_CHOICE");
+    assertThat(last).contains("Step 6 of 6").contains("Finish setup");
+    mockMvc
+        .perform(
+            command(base + "/setup", clockVersion(campaign))
+                .param("step", "6")
+                .param("monsterHp", "AVERAGE"))
+        .andExpect(status().isOk())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("HX-Redirect", base + "/players"));
+  }
+
+  @Test
+  void theCharacterWizardArrowsMoveOnlyToStepsThatWereReached() throws Exception {
+    UUID dm = characterAccount("arrow-dm", true);
+    UUID owner = characterAccount("arrow-player", false);
+    UUID campaign = campaigns.create(dm, "Arrow table").id();
+    joinFixture(campaign, owner);
+    String collection = "/campaigns/" + campaign + "/characters";
+    var html = org.springframework.http.MediaType.TEXT_HTML;
+
+    String previous =
+        mockMvc
+            .perform(
+                classForm(
+                        collection,
+                        "arrow-player",
+                        "background",
+                        "fighter",
+                        "athletics",
+                        "perception")
+                    .param("fightingStyleKey", "srd-5.1:defense")
+                    .param("reached", "3")
+                    .param("nav", "previous")
+                    .accept(html))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(previous)
+        .contains("Step 3 of 6: Abilities")
+        .contains("name=\"reached\" value=\"3\"");
+    assertThat(arrowDisabled(previous, "Previous step")).isFalse();
+    assertThat(arrowDisabled(previous, "Next step")).isFalse();
+
+    // Next moves on to the step that was reached, and the first step has no Previous.
+    mockMvc
+        .perform(
+            classForm(collection, "arrow-player", "abilities", "fighter", "athletics", "perception")
+                .param("fightingStyleKey", "srd-5.1:defense")
+                .param("reached", "3")
+                .param("nav", "next")
+                .accept(html))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 4 of 6")));
+    String start =
+        mockMvc
+            .perform(get(collection + "/new").with(user("arrow-player")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(arrowDisabled(start, "Previous step")).isTrue();
+    assertThat(arrowDisabled(start, "Next step")).isTrue();
+
+    // Next does not skip ahead of the furthest step reached, or without a value for it.
+    for (String reached : new String[] {"2", null}) {
+      var skip =
+          classForm(collection, "arrow-player", "abilities", "fighter", "athletics", "perception")
+              .param("fightingStyleKey", "srd-5.1:defense")
+              .param("nav", "next")
+              .accept(html);
+      if (reached != null) skip.param("reached", reached);
+      mockMvc
+          .perform(skip)
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 3 of 6")));
+    }
+  }
+
+  @Test
+  void theLevelUpArrowsKeepEveryAnswerAndRetryAWrongChoice() throws Exception {
+    UUID dm = characterAccount("class-dm", true);
+    UUID owner = characterAccount("level-arrow-player", false);
+    UUID campaign = campaigns.create(dm, "Level arrows").id();
+    joinFixture(campaign, owner);
+    String base = "/campaigns/" + campaign + "/characters";
+    UUID paladin =
+        createClassCharacter(
+            base,
+            campaign,
+            owner,
+            "level-arrow-player",
+            "paladin",
+            new String[] {"athletics", "religion"});
+    String levelUps = base + "/" + paladin + "/level-ups";
+    grantClassLevel(base + "/" + paladin, campaign, dm);
+    var html = org.springframework.http.MediaType.TEXT_HTML;
+
+    String second =
+        mockMvc
+            .perform(
+                action(levelUps, "level-arrow-player", campaign, owner)
+                    .param("step", "class")
+                    .accept(html))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(second).contains("Step 2 of 4: Hit points").contains("name=\"reached\" value=\"1\"");
+    assertThat(arrowDisabled(second, "Previous step")).isFalse();
+    assertThat(arrowDisabled(second, "Next step")).isTrue();
+
+    // Back to the first step and forward again keeps the hit point method that was picked.
+    String back =
+        mockMvc
+            .perform(
+                action(levelUps, "level-arrow-player", campaign, owner)
+                    .param("step", "hit-points")
+                    .param("hitPointMethod", "average")
+                    .param("reached", "1")
+                    .param("nav", "previous")
+                    .accept(html))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(back).contains("Step 1 of 4");
+    assertThat(back).contains("name=\"hitPointMethod\" value=\"average\"");
+    assertThat(arrowDisabled(back, "Next step")).isFalse();
+
+    // A refused step comes back as the same step with a message, not a dead end.
+    mockMvc
+        .perform(
+            action(levelUps, "level-arrow-player", campaign, owner)
+                .param("step", "class")
+                .param("nav", "next")
+                .accept(html))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 1 of 4")))
+        .andExpect(
+            content()
+                .string(
+                    org.hamcrest.Matchers.containsString(
+                        "Your other choices are still filled in.")));
+  }
+
+  /** Posts the answer for one setup step and returns the page that comes back. */
+  private String setupAnswer(String base, UUID campaign, int step, String key, String value)
+      throws Exception {
+    return mockMvc
+        .perform(
+            command(base + "/setup", clockVersion(campaign))
+                .param("step", Integer.toString(step))
+                .param(key, value))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
+  private long clockVersion(UUID campaign) {
+    return jdbcTemplate.queryForObject(
+        "SELECT version FROM game_clock WHERE campaign_id = ?", Long.class, campaign);
+  }
+
+  /** Whether the step arrow with this accessible name is disabled in the page. */
+  private static boolean arrowDisabled(String html, String label) {
+    int at = html.indexOf("aria-label=\"" + label + "\"");
+    assertThat(at).as("the page has a " + label + " arrow").isPositive();
+    int open = html.lastIndexOf("<button", at);
+    int close = html.indexOf('>', at);
+    return html.substring(open, close).contains("disabled");
   }
 
   private static MockHttpServletRequestBuilder command(String path, long version) {

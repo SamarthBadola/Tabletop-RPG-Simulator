@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Requirements Specification (v1.21)
+# Tabletop RPG Simulator: Requirements Specification (v1.24)
 
 Enterprise Web Application (Java) course project. Draft 1, 11 October 2026. Ruleset: D&D System Reference Document 5.1 (2014 rules), CC-BY-4.0. Companion to `the Architecture document`.
 
@@ -88,7 +88,7 @@ Priority: **M** must, **S** should, **C** could. Milestone: **A** levels 1 to 5,
 | ID | Requirement | Pri | Ms |
 | --- | --- | --- | --- |
 | FR-CAM-001 | The system shall let an authenticated user create a campaign and become its DM. | M | A |
-| FR-CAM-002 | The system shall let a DM enable or disable content packs for a campaign. | S | A |
+| FR-CAM-002 | The system shall let a DM enable or disable content packs for a campaign. | S | B |
 | FR-CAM-003 | The system shall let a DM invite users to a campaign as players with a campaign invite code, which a signed-in user enters to join the campaign. | M | A |
 | FR-CAM-004 | The system shall let a DM archive a campaign without deleting its data. | C | B |
 
@@ -204,6 +204,7 @@ The rest, clock and recharge requirements of Ruleset Specification Part C are FR
 | FR-GRD-013 | The system shall let the DM place creatures on the map before an encounter starts, for each group of monsters: by hand, at random on any eligible square, or at random on eligible squares inside an area the DM draws. An eligible square is not an obstacle and not occupied, and for a creature larger than Medium every square of its footprint must be eligible. The server shall choose random positions, so every screen shows one layout, and a preview shall bind nothing until the encounter starts. An area with fewer eligible squares than creatures shall be refused. | S | B |
 | FR-GRD-014 | The system shall let the DM draw a start area for the player characters, inside which each player places their own token, and shall let the DM place any character by hand, with or without a start area. | S | B |
 | FR-GRD-015 | If the DM starts an encounter while a player character has no position, then the system shall warn the DM and name those characters. If the DM starts anyway, the system shall place each unplaced character on the nearest free eligible square inside the start area, or on the nearest eligible square when no area is drawn. | S | B |
+| FR-GRD-016 | The system shall let the DM mark cells of a map as triggers. When a token enters a trigger cell in a mapped encounter, the system shall show the DM a cue and offer to change the music or start an encounter. A trigger shall change no game state by itself, and players shall not see trigger cells. DEC-158. | S | B |
 
 ### 3.11 Content, packs and homebrew (FR-CNT)
 
@@ -456,8 +457,8 @@ v1 is the MVP (milestone A), v1.5 holds the achievable goals beyond it, and v2 h
 
 | Release | Scope |
 | --- | --- |
-| v1 (MVP, milestone A) | DM-driven play for Fighter, Rogue, Paladin, Bard and Wizard at levels 1 to 5; characters with a multiclass-ready schema; dice; combat with reactions; curated tier-2 spells; equipment with computed armor class, hands, attack options, currency and a curated list of magic items; the SRD 5.1 monsters as seed data, 18 of them fully automated, with per-encounter rosters and artwork upload; square grid with the distance-metric setting and movement; scene light, senses as data, cover chosen by the DM, fall damage, hazards with the SRD sample traps, breath and underwater rules, poisons, and the madness and disease tracker; rests; sessions, scenes, game clock and audience in the schema with basic UI; LAN accounts with invites; single-step Docker |
-| v1.5 (achievable goals) | Live player view with audience filtering; journal and quests; checkpoints; campaign export and import with the access data by username; map upload with grid and obstacle editing, the full-screen map and creature placement before an encounter; JSON content-pack import; custom monsters and homebrew spells; the encounter difficulty readout with the simulator; light sources and zones; line of sight and cover computed from the map; reach and opportunity attacks checked on every step; the fall event with its reaction window; hazards that trigger on movement; the optional flanking rule; levels 6 to 12 as data increments |
+| v1 (MVP, milestone A) | DM-driven play for Fighter, Rogue, Paladin, Bard and Wizard at levels 1 to 5; characters with a multiclass-ready schema; dice; combat with reactions; curated tier-2 spells; equipment with computed armor class, hands, attack options, currency and a curated list of magic items; the SRD 5.1 monsters as seed data, 18 of them fully automated, with per-encounter rosters and artwork upload; portraits for player characters, and floating hit, heal and miss numbers on the DM's screens; square grid with the distance-metric setting and movement; scene light, senses as data, cover chosen by the DM, fall damage, hazards with the SRD sample traps, breath and underwater rules, poisons, and the madness and disease tracker; rests; sessions, scenes, game clock and audience in the schema with basic UI; LAN accounts with invites; single-step Docker |
+| v1.5 (achievable goals) | Live player view with audience filtering; journal and quests; checkpoints; campaign export and import with the access data by username; map upload with grid and obstacle editing, the full-screen map and creature placement before an encounter; JSON content-pack import, with enabling, disabling and deleting packs; custom monsters and homebrew spells; scene and handout images, audio tracks for scenes and encounters played from the DM's device, and trigger cells on maps; the encounter difficulty readout with the simulator; light sources and zones; line of sight and cover computed from the map; reach and opportunity attacks checked on every step; the fall event with its reaction window; hazards that trigger on movement; the optional flanking rule; levels 6 to 12 as data increments |
 | v2 (stretch goals) | Vision phases (radius, then SRD light and senses); elevation, with the fall distance calculated from it; players submitting actions; homebrew editor UI; DM-created ability score generation methods; Sorcerer and Warlock; multiclass rules and UI; hex geometry; mounted combat; Polymorph and other stat block swaps |
 
 The 8-week window is sized for v1 plus the first items of v1.5. Proposed order inside v1.5, so unfinished items cut cleanly: live player view, journal, export and import, checkpoints, pack import, then levels 6 to 12.
@@ -492,9 +493,12 @@ The 8-week window is sized for v1 plus the first items of v1.5. Proposed order i
 | FR-AUD-001 | The system shall record an audience (DM only, all, or named players) on every event, note and message, and shall filter on it server-side. | M | v1 |
 | FR-AUD-002 | The system shall let the DM make a roll secret so its result is visible only to the DM. | S | v1 |
 | FR-AST-001 | The system shall let the DM upload an image for a monster; it shall validate type and size, re-encode, strip metadata, and store the file on the data volume. | M | v1 |
-| FR-AST-002 | The system shall extend image upload to characters, scenes and handouts. | S | v1.5 |
+| FR-AST-002 | The system shall extend image upload to scenes and handouts. | S | v1.5 |
 | FR-AST-003 | The system shall ship generic placeholder silhouettes by creature type and no official artwork. | M | v1 |
 | FR-AST-004 | The system shall let the DM map an uploaded image to a monster of any enabled pack, so that one image serves every copy of that monster, and the map token shall show the creature's initials until an image is mapped. | S | v1 |
+| FR-AST-005 | The system shall let a character's player upload one portrait for that character only, with the checks of FR-AST-001, and shall let the DM remove any portrait. A character without a portrait shall show its initials on the same card, and no feature shall need a portrait. A card shall show a character or a monster that is unconscious or dead in a muted form, with the state in words, and only to a viewer who may see that state (FR-LIV-002). DEC-158, DEC-159. | S | v1 |
+| FR-AST-006 | The system shall let the DM upload audio tracks for a campaign, with type and size checks, and choose one track, or silence, for a scene, for the start of an encounter and for the end of an encounter. The system shall ship no music. DEC-158, DEC-159. | S | v1.5 |
+| FR-AST-007 | The system shall change the playing track by a crossfade and give music and effects separate volumes, a mute, a pause and a visible track name. Sound shall stay off on every device until its user presses Enable sound on that device, and a quiet DM correction shall make no sound. DEC-158. | S | v1.5 |
 | FR-MON-015 | The DM shall choose the monsters available in each encounter from the enabled packs. | M | v1 |
 | FR-MON-016 | The system shall let the DM create custom monsters from a stat-block form, validated like imported content. | S | v1.5 |
 | FR-SPL-015 | The system shall let the DM add homebrew spells that follow the same schema and caps as built-in spells, with caps derived from SRD spells of the same level. | S | v1.5 |
@@ -533,7 +537,7 @@ The 8-week window is sized for v1 plus the first items of v1.5. Proposed order i
 | FR-RST-008 | Players shall be able to complete their part of a rest (spending Hit Dice) on their own screens. | C | v1.5 |
 | FR-SET-001 | Every campaign setting shall be defined once in a registry with a key, type, allowed values, default, tier and a plain-language explanation of each option; a setting the DM has not decided shall use its default. | M | v1 |
 | FR-SET-002 | A House rules panel shall list every setting with its state (default or decided), who decided it and when, and let the DM change it or return it to the default. | M | v1 |
-| FR-SET-003 | Creating a campaign shall offer a short setup wizard with presets for the structural settings (ruleset and packs, distance metric, rest variant, advancement, hit point method). | S | v1 |
+| FR-SET-003 | Creating a campaign shall offer a short setup wizard with presets for the structural settings (ruleset and packs, distance metric, rest variant, advancement, hit point method, starting monster hit points), one step each, with a way back to change an earlier answer. | S | v1 |
 | FR-SET-004 | Every setting decision shall be recorded in the campaign event log (key, old and new value, who, when, how it was decided); a change never alters earlier events, and every action shall record the settings it used. | M | v1 |
 | FR-SET-005 | Only the DM of a campaign shall be able to decide or change its settings; values shall be validated against the registry. | M | v1 |
 | FR-SET-006 | Each campaign shall have a settings mode: configure now, ask as needed, or defaults only (version 1 offers configure now and defaults only). | S | v1 |
@@ -541,6 +545,7 @@ The 8-week window is sized for v1 plus the first items of v1.5. Proposed order i
 | FR-SET-008 | Players shall be able to see the campaign's house rules. | S | v1.5 |
 | FR-ENC-016 | A campaign setting shall choose how critical hits roll damage dice that have keep or drop modifiers: roll the group again and add (default), add one extra die only, or reject such groups when content is defined. | S | v1 |
 | FR-ENC-017 | The system shall support features that let a weapon's damage dice be rolled again with either total used (for example the Savage Attacker feat), with campaign settings for whether extra damage dice are included and how critical dice are handled. | S | v1.5 |
+| FR-ENC-018 | The system shall show a floating number and a short flash on the DM's encounter screen and on the full-screen map when a creature takes damage, is healed or is missed. The numbers shall follow the audience rules of FR-LIV-002, shall not appear for a quiet DM correction, and shall never block input or delay the next command. DEC-158. | S | v1 |
 | FR-RXN-001 | When an action reaches a point where a creature has an eligible reaction or feature option (when a creature leaves reach, when it is attacked, after a roll, after a hit, after damage is rolled, after a failed save, when a spell is cast), the system shall pause the action, offer the option to whoever decides (the DM in version 1), and then resume it. If nothing is eligible there shall be no pause. | M | v1 |
 | FR-RXN-002 | Options shall respect the reaction economy: a creature that has used its reaction (or cannot act) is offered only options that cost no reaction, and taking a reaction option withdraws that creature's other reaction options. | M | v1 |
 | FR-RXN-003 | Options shall be offered in a fixed order (the acting side first, then the defending side, then damage-changing options), and the roll and its outcome shall be recomputed after each option. | M | v1 |
@@ -563,12 +568,13 @@ The 8-week window is sized for v1 plus the first items of v1.5. Proposed order i
 | NFR-SEC-006 | Plain HTTP on the LAN is documented as unsuitable for internet exposure without a reverse proxy; invite codes are hashed, expiring and rate-limited. |
 | NFR-SEC-007 | Exports and checkpoints contain every campaign secret; only the DM can create, download or restore them. |
 | NFR-USA-003 | The layout is responsive so players can use phones or tablets on the local network. |
+| NFR-USA-004 | Motion and sound are never needed to use the application. Effects follow the reduced-motion setting of the device and have an off setting. Sound is off until a person turns it on for that device. Audio longer than three seconds has a pause and a volume apart from the system's (WCAG 1.4.2). No information is carried by an effect or a sound alone. |
 
 The seams register is maintained in the Architecture document, section 15.
 
 ## 13. Version and revision history
 
-Current version: **1.21**.
+Current version: **1.24**.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -596,3 +602,6 @@ Current version: **1.21**.
 | 1.19 | 2026-11-22 | Duplicate requirement identifiers removed after a review. The monster, spell and rest requirements that predate the rules parts kept the numbers that the new sections then reused. The older FR-MON-001 (the DM chooses the monsters of an encounter from the enabled packs) and FR-MON-002 (custom monsters from a stat-block form) in section 12.2 are now FR-MON-015 and FR-MON-016; the older FR-SPL-009 (homebrew spells) in section 12.2 is now FR-SPL-015. FR-MON-001 to FR-MON-014 in section 3.16 and FR-SPL-009 to FR-SPL-014 in section 3.6 are unchanged. In section 3.9 the original FR-RST-001 and FR-RST-002 are removed because the fuller FR-RST-001 to FR-RST-008 in section 12.2 replace them, and the original FR-RST-003 (refresh at dawn and by turn) is now FR-RST-009 and keeps only the turn-based part, since FR-RST-005 already covers dawn. Priorities and milestones are unchanged. Every identifier is now defined once. |
 | 1.20 | 2026-11-22 | FR-ENC-010 now says how an override is shown: the players who may see the changed value read it as one standard sentence without the old value or the reason, and the DM may make an override quiet only when no player can see that value. Applies UXD-11 and UXQ-24, accepted by the owner. No other requirement changed. |
 | 1.21 | 2026-11-24 | The affliction requirement now lists a lasting poison among the kinds, so that a cure can name a poison by its id (Ruleset E-158, Decision Log DEC-115). No other requirement changed. |
+| 1.22 | 2026-12-05 | FR-CAM-002 (a DM enables or disables content packs for a campaign) moves from milestone A to B, and the version 1.5 release scope now lists enabling, disabling and deleting packs. In version 1 the SRD pack is enabled when a campaign is created (FR-OPS-002). Applies DEC-157. No other requirement changed. |
+| 1.23 | 2026-12-06 | Applies DEC-155 to DEC-158. FR-SET-003 lists the sixth structural choice and the way back (DEC-155). The pack change of 1.22 now cites DEC-157, its new number. FR-AST-002 covers scenes and handouts only. New FR-AST-005 (character portraits, v1), FR-AST-006 and FR-AST-007 (audio, v1.5), FR-ENC-018 (hit, heal and miss numbers, v1), FR-GRD-016 (trigger cells, B) and NFR-USA-004 (motion and sound). The release scope lists them. No other requirement changed. |
+| 1.24 | 2026-12-07 | Applies DEC-159. FR-AST-005 adds the muted card for an unconscious or dead creature, shown only to a viewer who may see the state. FR-AST-006 adds a track, or silence, for the end of an encounter. No other requirement changed. |

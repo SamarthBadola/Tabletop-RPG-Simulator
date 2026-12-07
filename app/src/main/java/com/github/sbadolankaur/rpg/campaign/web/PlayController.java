@@ -11,6 +11,7 @@ import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.stereotype.Controller;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 @RequestMapping("/campaigns/{id}")
@@ -47,6 +49,37 @@ class PlayController {
     workspace(id, actor, model);
     model.addAttribute("hasRulesContent", !campaigns.contentFor(id, actor).packHashes().isEmpty());
     return "demo-campaign";
+  }
+
+  @GetMapping("/log")
+  String log(
+      @PathVariable UUID id,
+      Principal principal,
+      Model model,
+      @RequestParam(defaultValue = "events") String area,
+      @RequestParam(defaultValue = "9223372036854775807") long before,
+      @RequestParam(defaultValue = "50") int limit,
+      @RequestParam(name = "type", defaultValue = "") List<String> types) {
+    UUID actor = dm(id, principal);
+    if (!"events".equals(area)) {
+      throw new CampaignException(new CampaignException.FieldError("area", "UNKNOWN_VALUE"));
+    }
+    if (before < 1
+        || limit < 1
+        || limit > 200
+        || types.size() > 30
+        || types.stream().anyMatch(type -> !type.matches("[A-Za-z][A-Za-z0-9_]{0,63}"))) {
+      throw invalid();
+    }
+    var events = commands.logPage(id, actor, before, limit, types);
+    var currentPage = events.subList(0, Math.min(limit, events.size()));
+    model.addAttribute("campaign", campaigns.requireDm(id, actor));
+    model.addAttribute("events", currentPage);
+    model.addAttribute(
+        "nextCursor", events.size() > limit ? currentPage.getLast().sequence() : null);
+    model.addAttribute("limit", limit);
+    model.addAttribute("types", types);
+    return "campaign-log";
   }
 
   @PostMapping("/sessions")

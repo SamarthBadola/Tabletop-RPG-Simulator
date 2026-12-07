@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<!-- A portrait command answers with `update`: the panel plus the hero swapped out of band, so every card on the page changes at once. -->
+<body>
+<section th:fragment="hero(oob)" id="sheet-hero" class="creature-card creature-card--hero card"
+         th:attr="hx-swap-oob=${oob ? 'true' : null}">
+    <th:block th:replace="~{fragments/card :: face(${campaignId}, ${sheet.name}, ${sheet.portraitAssetId}, ${sheet.cardState}, false, 'sheet-hero', true)}"></th:block>
+    <div class="creature-card__body">
+        <p class="creature-card__name t-headline-small" th:text="${sheet.name}">Mira Thornwood</p>
+        <th:block th:replace="~{fragments/card :: state(${sheet.cardState})}"></th:block>
+        <p class="t-body-medium muted">
+            <span th:each="classLine, stat : ${sheet.classes}" th:text="|${stat.first ? 'Level ' : ' / '}${classLine.level} ${classLine.name}${#strings.isEmpty(classLine.subclass) ? '' : ' (' + classLine.subclass + ')'}|">Level 5 Wizard</span><span th:text="|, ${sheet.species}|">, Human</span><span th:unless="${sheet.background.isEmpty()}" th:text="|, ${sheet.background}|">, Sage</span>
+        </p>
+        <div class="creature-card__hp">
+            <meter class="hp" min="0" th:max="${sheet.maximumHp}" th:value="${sheet.currentHp}"
+                   th:classappend="${sheet.currentHp * 4 <= sheet.maximumHp} ? 'hp--low'" aria-hidden="true"></meter>
+            <span class="t-label-large num" th:text="|${sheet.currentHp} / ${sheet.maximumHp} HP|">27 / 31 HP</span>
+        </div>
+    </div>
+</section>
+
+<section th:fragment="portrait" id="portrait" class="card stack" aria-labelledby="portrait-title"
+         th:if="${portrait.canUpload or portrait.canRemove}"
+         th:attr="data-asset-id=${portrait.image?.assetId},data-width-px=${portrait.image?.widthPx},data-height-px=${portrait.image?.heightPx}"
+         th:with="base=|/campaigns/${campaignId}/characters/${sheet.id}|">
+    <h2 id="portrait-title" class="t-title-medium">Portrait</h2>
+    <div class="portrait-panel">
+        <span class="creature-card__face portrait-panel__face" data-card-size="portrait">
+            <img th:if="${sheet.portraitAssetId != null}"
+                 th:src="@{/campaigns/{campaign}/assets/{asset}(campaign=${campaignId},asset=${sheet.portraitAssetId})}"
+                 alt="" width="96" height="96" decoding="async">
+            <span th:unless="${sheet.portraitAssetId != null}" th:text="${@words.initials(sheet.name)}" aria-hidden="true">MT</span>
+        </span>
+        <div class="portrait-panel__actions grow">
+            <form th:if="${portrait.canUpload}" class="portrait-panel__form" method="post" enctype="multipart/form-data"
+                  th:action="@{${base + '/portraits'}}"
+                  th:attr="hx-post=@{${base + '/portraits'}},hx-encoding='multipart/form-data',hx-target='#portrait',hx-swap='outerHTML'">
+                <th:block th:replace="~{fragments/command :: fields}"></th:block>
+                <div class="file-field">
+                    <label for="portrait-file">Portrait image</label>
+                    <input id="portrait-file" name="file" type="file" required accept="image/png,image/jpeg,image/webp"
+                           aria-describedby="portrait-help">
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn--tonal" type="submit"
+                            th:text="${sheet.portraitAssetId != null ? 'Replace portrait' : 'Save portrait'}">Save portrait</button>
+                </div>
+            </form>
+            <form th:if="${portrait.canRemove and sheet.portraitAssetId != null}" method="post"
+                  th:action="@{${base + '/portraits/removals'}}"
+                  th:attr="hx-post=@{${base + '/portraits/removals'}},hx-target='#portrait',hx-swap='outerHTML'">
+                <th:block th:replace="~{fragments/command :: fields}"></th:block>
+                <div class="btn-row"><button class="btn btn--outlined" type="submit">Remove portrait</button></div>
+            </form>
+        </div>
+    </div>
+    <p id="portrait-help" class="t-body-small muted" th:if="${portrait.canUpload}">PNG, JPEG or WebP, up to 5 MB. The card centres the picture and crops it to its shape. It is shown on your sheet, the party list and the map.</p>
+    <p class="banner banner--danger" role="alert" th:if="${portraitError != null}" th:text="${portraitError}">Use a PNG, JPEG or WebP image under 5 MB.</p>
+    <p class="banner banner--success" role="status" th:if="${portraitNotice != null}" th:text="${portraitNotice}">Portrait saved.</p>
+</section>
+
+<th:block th:fragment="update">
+    <th:block th:replace="~{fragments/portrait :: portrait}"></th:block>
+    <th:block th:replace="~{fragments/portrait :: hero(true)}"></th:block>
+</th:block>
+</body>
+</html>

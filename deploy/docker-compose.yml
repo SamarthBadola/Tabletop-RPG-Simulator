@@ -25,12 +25,25 @@ services:
       SPRING_DATASOURCE_USERNAME: rpg
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?run deploy/scripts/init-env.sh first}
       APP_COOKIE_SECURE: ${APP_COOKIE_SECURE:-false}
+      RPG_VERSION: ${RPG_VERSION:?set RPG_VERSION}
       APP_INSTANCE_KEY: ${APP_INSTANCE_KEY:?run deploy/scripts/init-env.sh first}
-      PATHFINDER_MODE: ${PATHFINDER_MODE:-java}
+      PATHFINDER_MODE: ${PATHFINDER_MODE:-auto}
+      PATHFINDER_URL: ${PATHFINDER_URL:-http://pathfinder:9000}
+      PATHFINDER_TOKEN: ${PATHFINDER_TOKEN:-}
     volumes:
       - assets:/data/assets
     ports:
       - "8080:8080"
+    restart: unless-stopped
+
+  pathfinder:
+    image: ghcr.io/samarthbadola/rpg-pathfinder:${RPG_VERSION:?set RPG_VERSION}
+    profiles: ["cpp"]
+    environment:
+      PATHFINDER_TOKEN: ${PATHFINDER_TOKEN:-}
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
 volumes:

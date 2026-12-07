@@ -139,6 +139,58 @@ public class CommandStore {
         .list();
   }
 
+  public List<LogEntry> logPage(UUID campaign, long before, int limit, String types) {
+    return jdbc.sql(
+            """
+        SELECT sequence, entry_id, type, summary, game_time_seconds, username, roll_total
+        FROM (
+          SELECT event.log_sequence AS sequence, CAST(event.id AS text) AS entry_id, event.type,
+                 COALESCE(event.payload->'data'->>'text', event.payload->>'material') AS summary,
+                 event.game_time_seconds, member.username,
+                 event.payload->'data'->'roll'->>'total' AS roll_total
+          FROM campaign_event AS event
+          JOIN campaign_action AS action USING (campaign_id, action_id)
+          JOIN app_user AS member ON member.id = action.actor_user_id
+          WHERE event.campaign_id = :campaign AND event.log_sequence < :before
+          UNION ALL
+          SELECT event.log_sequence, CAST(event.id AS text), event.type,
+                 COALESCE(event.payload->>'purpose', event.payload->>'text', event.payload->>'material'),
+                 event.game_time_seconds, member.username, event.payload->'roll'->>'total'
+          FROM combat_event AS event
+          JOIN encounter_action AS action USING (encounter_id, action_id)
+          JOIN encounter AS encounter ON encounter.id = event.encounter_id
+          JOIN app_user AS member ON member.id = action.actor_id
+          WHERE encounter.campaign_id = :campaign AND event.log_sequence < :before
+        ) AS log
+        WHERE :types = '' OR type = ANY(string_to_array(:types, ','))
+        ORDER BY sequence DESC LIMIT :limit
+        """)
+        .param("campaign", campaign)
+        .param("before", before)
+        .param("types", types)
+        .param("limit", limit)
+        .query(
+            (row, index) ->
+                new LogEntry(
+                    row.getLong(1),
+                    row.getString(2),
+                    row.getString(3),
+                    row.getString(4),
+                    row.getLong(5),
+                    row.getString(6),
+                    row.getString(7)))
+        .list();
+  }
+
+  public record LogEntry(
+      long sequence,
+      String id,
+      String type,
+      String summary,
+      long gameSeconds,
+      String username,
+      String rollTotal) {}
+
   public List<String> sceneSpellResults(UUID campaign, UUID scene) {
     return jdbc.sql(
             """

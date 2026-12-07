@@ -9,16 +9,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.ModelAndView;
 
-@ControllerAdvice(
-    basePackages = {
-      "com.github.sbadolankaur.rpg.asset.web",
-      "com.github.sbadolankaur.rpg.campaign.web",
-      "com.github.sbadolankaur.rpg.character.web",
-      "com.github.sbadolankaur.rpg.encounter.web",
-      "com.github.sbadolankaur.rpg.rest.web"
-    })
+@ControllerAdvice
 class CampaignErrorAdvice {
   @ExceptionHandler(exception = CampaignException.class, produces = "text/html")
   ModelAndView browserError(
@@ -39,6 +33,20 @@ class CampaignErrorAdvice {
   ProblemDetail campaignError(CampaignException failure, HttpServletResponse response) {
     retryHeader(failure, response);
     return asProblem(failure);
+  }
+
+  @ExceptionHandler(exception = MaxUploadSizeExceededException.class, produces = "text/html")
+  ModelAndView browserUploadTooLarge(HttpServletResponse response, Principal principal) {
+    return browserError(
+        new CampaignException(CampaignException.Code.ASSET_INVALID), response, principal);
+  }
+
+  @ExceptionHandler(
+      exception = MaxUploadSizeExceededException.class,
+      produces = "application/problem+json")
+  @ResponseBody
+  ProblemDetail uploadTooLarge(HttpServletResponse response) {
+    return campaignError(new CampaignException(CampaignException.Code.ASSET_INVALID), response);
   }
 
   private static void retryHeader(CampaignException failure, HttpServletResponse response) {
@@ -64,7 +72,8 @@ class CampaignErrorAdvice {
               ENCOUNTER_VERSION_CONFLICT,
               MANUAL_MOVE_NOT_ALLOWED,
               REACTION_PENDING,
-              SETTING_DECISION_REQUIRED ->
+              SETTING_DECISION_REQUIRED,
+              LAST_ADMINISTRATOR ->
               HttpStatus.CONFLICT;
           case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
           case SETTING_INVALID,
@@ -96,11 +105,16 @@ class CampaignErrorAdvice {
     String detail =
         switch (failure.code()) {
           case NOT_FOUND -> "This page could not be found.";
+          case LAST_ADMINISTRATOR ->
+              "This is the only administrator account. Keep it active. The installation needs one administrator.";
           case INVALID_PATH -> "Choose a square the creature can move to.";
           case PLACEMENT_INVALID -> "Choose an unoccupied space that fits the creature.";
           case FORBIDDEN -> "You do not have permission to perform this action.";
           case CSRF_INVALID -> "Reload the page before submitting the form.";
-          case VALIDATION_FAILED -> "Check the form and send it again.";
+          case VALIDATION_FAILED ->
+              "PACK_LIFECYCLE_IN_V1_5".equals(failure.details().get("reason"))
+                  ? "Enabling, disabling and deleting packs are available from version 1.5."
+                  : "Check the form and send it again.";
           case IDEMPOTENCY_KEY_CONFLICT -> "Open a new form before making another change.";
           case INVITE_INVALID -> "That code could not be used. Ask the DM for a new one.";
           case RATE_LIMITED -> "Too many attempts. Wait before trying again.";

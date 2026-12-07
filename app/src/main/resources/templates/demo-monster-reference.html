@@ -15,7 +15,7 @@
         <th:block th:replace="~{fragments/reference :: search (searchAction=@{/campaigns/{campaign}/rules/monsters(campaign=${campaignId})}, searchLabel='Find a monster')}"></th:block>
         <p class="banner" th:if="${monsters.isEmpty()}">No monsters found.</p>
         <div class="stack stack--tight">
-            <details class="card disclosure" th:each="monster : ${monsters}" th:with="challenge=${monster.fields.get('challenge')},scores=${monster.fields.get('abilities')}">
+            <details class="card disclosure" th:open="${referenceDetail == true}" th:each="monster : ${monsters}" th:with="challenge=${monster.fields.get('challenge')},scores=${monster.fields.get('abilities')}">
                 <summary class="t-title-medium" th:text="${monster.name}">Wolf</summary>
                 <div class="cols cols--even">
                     <div class="stack">

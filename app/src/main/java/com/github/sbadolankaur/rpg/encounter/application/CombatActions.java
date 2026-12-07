@@ -515,6 +515,8 @@ public class CombatActions {
               applied,
               "absorbed",
               after.absorbed(),
+              "critical",
+              attack.critical(),
               "hitPointsLost",
               after.hitPointsLost(),
               "state",

@@ -31,6 +31,12 @@ public class CampaignPackUpgrades {
     return packs.bundledVersions(campaign);
   }
 
+  @Transactional(readOnly = true)
+  public ContentPacks.PackDetail detail(UUID campaign, UUID actor, UUID pack) {
+    campaigns.requireDm(campaign, actor);
+    return packs.bundledDetail(pack).orElseThrow(() -> new CampaignException(Code.NOT_FOUND));
+  }
+
   public String currentVersion() {
     return packs.currentBundledVersion();
   }

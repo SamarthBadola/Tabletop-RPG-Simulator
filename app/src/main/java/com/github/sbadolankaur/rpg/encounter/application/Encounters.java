@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.encounter.application;
 
+import com.github.sbadolankaur.rpg.asset.persistence.AssetStore;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
@@ -34,6 +35,7 @@ import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner;
 import com.github.sbadolankaur.rpg.engine.monster.MonsterSpawner.HitPointMethod;
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Point;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
+import com.github.sbadolankaur.rpg.platform.web.CreatureCards;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -62,6 +64,7 @@ public class Encounters {
   private final CombatRoster roster;
   private final AfflictionStore afflictions;
   private final HazardStore hazards;
+  private final AssetStore assets;
 
   Encounters(
       Campaigns campaigns,
@@ -70,7 +73,8 @@ public class Encounters {
       EncounterStore store,
       CombatRoster roster,
       AfflictionStore afflictions,
-      HazardStore hazards) {
+      HazardStore hazards,
+      AssetStore assets) {
     this.campaigns = campaigns;
     this.characters = characters;
     this.commands = commands;
@@ -78,6 +82,7 @@ public class Encounters {
     this.roster = roster;
     this.afflictions = afflictions;
     this.hazards = hazards;
+    this.assets = assets;
   }
 
   public List<Table> list(UUID campaign, UUID actor) {
@@ -91,6 +96,7 @@ public class Encounters {
     Table table = commands.require(campaign, id, false);
     var content = roster.content(campaign, actor);
     var entries = store.entries(id);
+    var images = assets.encounterImages(campaign, id);
     var rows =
         entries.stream()
             .filter(Encounters::present)
@@ -178,7 +184,12 @@ public class Encounters {
                       entry.state().legendaryPoints(),
                       !MonsterTraits.effects(content, entry, "sunlight_sensitivity").isEmpty(),
                       entry.state().inSunlight(),
-                      entry.monster() != null);
+                      entry.monster() != null,
+                      images.get(entry.id()),
+                      CreatureCards.state(
+                          creature.vitals().health().current(),
+                          creature.vitals().health().state() == CombatHealth.State.DEAD,
+                          creature.conditions().contains("srd-5.1:unconscious")));
                 })
             .toList();
     var players =
@@ -216,7 +227,15 @@ public class Encounters {
         monsters,
         events,
         ties(
-            entries,
+            entries.stream()
+                .filter(
+                    entry ->
+                        rows.stream()
+                            .noneMatch(
+                                row ->
+                                    row.id().equals(entry.id())
+                                        && row.health().state() == State.DEAD))
+                .toList(),
             table.mapId() == null || table.phase() == Phase.SETUP || table.phase() == Phase.FINISHED
                 ? List.of()
                 : MovingTraps.onMap(commands.mapContext(campaign, id, actor))),
@@ -471,7 +490,9 @@ public class Encounters {
       context.update(leaving.removed());
     }
     context.dm("CombatantRemoved", Map.of("combatantId", combatant));
-    if (combatant.equals(context.table.acting())) nextTurn(context);
+    // Nobody acts before the first turn, so a removal may be what ends the tie.
+    if (context.table.phase() == Phase.INITIATIVE && ties(context).isEmpty()) nextTurn(context);
+    else if (combatant.equals(context.table.acting())) nextTurn(context);
   }
 
   public Reply start(UUID cp, UUID id, UUID actor, Envelope envelope, Set<UUID> surprised) {
@@ -1020,8 +1041,14 @@ public class Encounters {
 
   private record InitiativeTie(UUID id, Integer index) {}
 
+  /** A dead creature takes no turn, so it needs no place in the order. */
   static List<UUID> ties(Context context) {
-    return ties(context.entries.values(), MovingTraps.onMap(context));
+    var alive =
+        context.entries.values().stream()
+            .filter(Encounters::present)
+            .filter(entry -> context.creature(entry.id()).vitals().health().state() != State.DEAD)
+            .toList();
+    return ties(alive, MovingTraps.onMap(context));
   }
 
   private static List<UUID> ties(Iterable<Entry> roster, List<HazardStore.Trap> traps) {
@@ -1283,7 +1310,9 @@ public class Encounters {
       int legendaryPoints,
       boolean sunlightSensitive,
       boolean inSunlight,
-      boolean monster) {}
+      boolean monster,
+      String portraitAssetId,
+      String cardState) {}
 
   public record PlayerEvent(String type, String text, long gameSeconds, int round) {}
 }

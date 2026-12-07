@@ -30,8 +30,8 @@
                             <p class="t-headline-small"
                                th:if="${sessionResult == null && gameSession != null}" th:text="${gameSession.state.name() == 'ACTIVE' ? 'Running' : (gameSession.state.name() == 'PAUSED' ? 'Paused' : 'Ended')}">Running</p>
                             <p class="t-headline-small" th:if="${sessionResult == null && gameSession == null}">No session has started.</p>
-                            <p class="t-body-medium muted" th:if="${sessionResult != null}">Started <time th:text="${sessionResult.path('startedAt').asString()}">19:40</time></p>
-                            <p class="t-body-medium muted" th:if="${sessionResult == null && gameSession != null}">Started <time th:text="${gameSession.startedAt}">19:40</time></p>
+                            <p class="t-body-medium muted" th:if="${sessionResult != null}">Started <time th:text="${@when.dateTime(sessionResult.path('startedAt').asString())}">19:40</time></p>
+                            <p class="t-body-medium muted" th:if="${sessionResult == null && gameSession != null}">Started <time th:text="${@when.dateTime(gameSession.startedAt)}">19:40</time></p>
                         </div>
                         <div class="btn-row">
                             <form th:if="${isDm && (gameSession == null || gameSession.state.name() == 'ENDED')}"
@@ -76,8 +76,8 @@
                     <p class="t-body-medium muted" th:if="${isDm && scene != null}" th:text="${scene.notes}">Notes</p>
                     <div role="log" aria-live="polite" aria-label="Recent events"><ul class="list" id="event-log">
                         <li th:each="event : ${events}">
-                            <span class="list__main t-body-medium" th:text="${event.text != null ? event.text : event.type}">Event</span>
-                            <span class="t-label-medium muted num" th:text="|${event.gameSeconds} s|">0 s</span>
+                            <span class="list__main t-body-medium" th:text="${event.text != null ? event.text : @words.sentence(event.type)}">Event</span>
+                            <span class="t-label-medium muted num" th:text="${@words.gameTime(event.gameSeconds)}">0 s</span>
                         </li>
                     </ul></div>
                 </section>
@@ -126,9 +126,10 @@
                     <ul class="list">
                         <li th:each="character : ${recap.party}">
                             <div class="list__main stack stack--tight">
-                                <div class="row row--nowrap">
-                                    <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(character.name, 0, 1))}">M</span>
+                                <div class="row row--nowrap creature-card">
+                                    <th:block th:replace="~{fragments/card :: face(${campaign.id}, ${character.name}, ${character.portraitAssetId}, ${character.cardState}, false, 'list-row', true)}"></th:block>
                                     <span class="list__main list__title" th:text="${character.name}">Mira</span>
+                                    <th:block th:replace="~{fragments/card :: state(${character.cardState})}"></th:block>
                                     <span class="t-label-medium num" th:text="|${character.hp} / ${character.maximumHp} HP|">27 / 31 HP</span>
                                 </div>
                                 <meter class="hp" min="0" th:max="${character.maximumHp}" th:value="${character.hp}"

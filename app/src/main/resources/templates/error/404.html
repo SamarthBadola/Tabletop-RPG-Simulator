@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Page not found')}"></head>
+<body>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Page not found')}"></header>
+<main id="main" class="page page--narrow page--stack">
+    <p class="banner banner--danger" role="alert">That page does not exist, or you cannot open it. Check the address, or go back to your campaigns.</p>
+    <div class="btn-row">
+        <button class="btn" type="button" data-history-back hidden>Go back</button>
+        <a class="btn btn--tonal" th:href="@{/campaigns}">Back to campaigns</a>
+    </div>
+</main>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
+</body>
+</html>

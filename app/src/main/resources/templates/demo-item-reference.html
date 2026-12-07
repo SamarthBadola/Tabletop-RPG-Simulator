@@ -15,7 +15,7 @@
         <th:block th:replace="~{fragments/reference :: search (searchAction=@{/campaigns/{campaign}/rules/items(campaign=${campaignId})}, searchLabel='Find an item')}"></th:block>
         <p class="banner" th:if="${items.isEmpty()}">No items found.</p>
         <div class="stack stack--tight">
-            <details class="card disclosure" th:each="item : ${items}" th:with="armor=${item.fields.get('armorData')},weapon=${item.fields.get('weaponData')}">
+            <details class="card disclosure" th:open="${referenceDetail == true}" th:each="item : ${items}" th:with="armor=${item.fields.get('armorData')},weapon=${item.fields.get('weaponData')}">
                 <summary class="t-title-medium" th:text="${item.name}">Longsword</summary>
                 <dl class="pairs">
                     <div><dt>Category</dt><dd th:text="${item.fields.get('category')}">weapon</dd></div>

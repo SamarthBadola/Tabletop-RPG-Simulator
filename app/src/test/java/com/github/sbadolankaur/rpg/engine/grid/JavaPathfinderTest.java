@@ -138,6 +138,8 @@ class JavaPathfinderTest {
 
     if ("/v1/reach".equals(fixture.path("endpoint").asString())) {
       var result = JavaPathfinder.reach(query);
+      assertThat(result.width()).isEqualTo(expected.path("width").asInt());
+      assertThat(result.height()).isEqualTo(expected.path("height").asInt());
       assertThat(result.costs())
           .containsExactlyElementsOf(
               expected.path("costs").values().stream().map(JsonNode::asInt).toList());

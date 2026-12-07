@@ -1,8 +1,7 @@
 <!doctype html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
 <body>
-<!-- Cantrip and spell choices for character creation and level up. -->
-<th:block th:fragment="choices(options, selected)">
+<th:block th:fragment="choices(options, selected, preparedLimit)">
     <fieldset class="group card card--filled" th:if="${options.cantripCount > 0}">
         <legend class="t-title-small" th:text="|Choose ${options.cantripCount} cantrips|">Choose cantrips</legend>
         <div class="choice-grid">
@@ -15,7 +14,8 @@
     </fieldset>
     <fieldset class="group card card--filled" th:if="${options.learnedCount > 0}">
         <legend class="t-title-small" th:text="|Choose ${options.learnedCount} spells|">Choose spells</legend>
-        <p class="muted t-body-medium" th:if="${options.initialPreparation}">You can prepare spells you add to the spellbook.</p>
+        <p class="muted t-body-medium" th:if="${options.initialPreparation}"
+           th:text="${preparedLimit > 0} ? |Add them to the spellbook, then prepare up to ${preparedLimit} of them. You can change what is prepared after a long rest.| : 'Add them to the spellbook, then prepare some of them.'">Add them to the spellbook.</p>
         <div class="row" th:each="spell : ${options.leveled}">
             <label class="choice grow"><input type="checkbox" name="learnedSpellKeys" th:value="${spell.key}"
                        th:checked="${selected != null and selected.learnedSpellKeys.contains(spell.key)}">
@@ -24,7 +24,7 @@
             <label class="choice" th:if="${options.initialPreparation}">
                 <input type="checkbox" name="preparedSpellKeys" th:value="${spell.key}"
                        th:checked="${selected != null and selected.preparedSpellKeys.contains(spell.key)}">
-                <span th:text="|Prepare ${spell.name}|">Prepare</span>
+                <span aria-hidden="true">Prepare</span><span class="visually-hidden" th:text="|Prepare ${spell.name}|">Prepare</span>
             </label>
         </div>
     </fieldset>

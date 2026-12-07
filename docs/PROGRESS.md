@@ -26,7 +26,7 @@ Step 1 was accepted on 2026-10-12 after the project owner reported that the sour
 - [x] Record live ruleset configuration and remaining cleanup in \`docs/REPOSITORY-GOVERNANCE.md\`.
 - [x] Remove the deletion and non-fast-forward rules from \`main-review-policy\`; the live ruleset now contains only the pull-request/review policy.
 - [ ] Behaviorally verify direct-push rejection, normal-contributor review enforcement, and that an administrator cannot bypass the quality gates.
-- [ ] Resolve the build brief/architecture image-publishing discrepancy (ADR-009) before implementing release automation.
+- [x] Close ADR-009 as promote under DEC-154. Release tags promote the SHA-tagged images verified on main.
 
 ### Step 1 — walking skeleton
 
@@ -194,6 +194,67 @@ The PostgreSQL acceptance tests exercise the scene and encounter commands, idemp
 With automatic sight enabled, thin fog lightly obscures and dense fog blocks sight without granting cover. The DM can persist a directional sight ruling until the scene changes, and can confirm that tremorsense locates a target within range. Location does not satisfy a sight requirement. Hide uses the named observers and keeps its state private.
 
 The full-screen map and image import are Step 18. T-98's live update and export checks follow their respective surfaces.
+
+## Step 15 pathfinder and version 1 release
+
+The application can use the C++ service for mapped moves and reach. A pathfinder call runs outside the encounter write transaction. The write command checks the version and revalidates the route. A paused move stores its path for reaction replay. The Java engine handles outages and movement rules the v1 wire format cannot represent.
+
+The optional Compose profile keeps the C++ service on the internal network. The public /health route reports readiness without installation details and is used by the deployment smoke test. The Java client records call duration, fallback, contract violations and circuit state. The shared corpus runs against the Java reference and the built C++ service in pull requests.
+
+DEC-154 publishes both GHCR images for each verified push to main, then smokes the pushed commit images. Publication and its pathfinder verification run independently for each main SHA. The pathfinder compile uses the last commit that changed its source, so app-only pushes reuse the C++ build layers and publish both image tags with the new main SHA. Release dry runs cover the app-only case, missing images, off-main commits, red CI, and digest and platform checks.
+
+The account and administrator screens cover sign-in sessions, password changes, temporary resets and installation status. The deployment guide covers first installation, LAN access, backups, restoring named volumes, administrator recovery and rollback. The rules reference, campaign log, pack detail and encounter map read fill the gaps found in the Milestone A route audit. Pack review and upgrade in Milestone A apply to the bundled SRD. Upload and pack enable, disable and delete arrive in Milestone B.
+
+The Compose smoke test starts with a fresh database, registers an administrator, plays through character setup and rests, and checks mapped movement using both engines. It checks the C++ request trace, stops the C++ container, and confirms that another move and application readiness succeed during the outage. The first versioned GitHub Release follows successful CI and image publication on main.
+
+### Milestone A immersion backend (DEC-158 and DEC-159)
+
+- Portraits use the existing image inspector, shared upload counter and asset route. The owner can save or replace one portrait. The owner or DM can remove it. The creation review accepts an optional multipart `file` in the existing create command. The same transaction creates the character and sets its portrait.
+- The portrait routes return `#portrait`. The model is `portrait.image` (assetId, widthPx and heightPx), `portrait.canUpload` and `portrait.canRemove` on an authorized sheet. Character sheets, lists, party summaries, encounter rows and map tokens project `portraitAssetId` and `cardState` for the existing viewer. A null state means an ordinary card.
+- `@combatLog.effect(event)` reads the existing audience-filtered log entry and returns kind, amount, target and critical. The encounter model exposes `effectsEnabled`. The existing account preferences route accepts `effects=true|false`; omission leaves the saved choice.
+- The demo wiring examples (`templates-demo`, `static-demo`) were replaced by the real frontend, described below. The closing screens are design work, and the full-screen map, audio and trigger cells come in Milestone B.
+- From the repository root, `node app/src/test/browser/immersion-effects.mjs <chromium-executable>` checks the effects script with the production content security policy, preferences and reduced motion.
+
+### Milestone A immersion frontend (DEC-158 and DEC-159, on `feat/immersion-frontend`)
+
+Figma first: the frames SCR-IMM-001 to 003 (the card in five sizes, unconscious and dead), the sheet with its portrait field and refusal, the combat effects frames and the account Effects setting were the target.
+
+- **One card.** `fragments/card` draws the face (portrait, or the initials) and the outlined Unconscious or Dead word. It is used by the party cards and My characters, the party on the campaign home, the turn order, the sheet hero (which becomes the pinned header on a phone) and the level-up header. A card that is down loses its picture strength, but initials lose their colour instead, so the contrast stays above 4.5:1. The name and numbers beside it are not touched.
+- **Map tokens** are drawn on the canvas, so `battle-map.js` draws the portrait or the initials (two tokens with the same initials read G1 and G2), muted when down, and the list under the map says the state in words. A layer of anchors over the canvas is placed with the style property, never a style attribute.
+- **Portraits.** The sheet has a Portrait panel for the owner (Save or Replace, Remove) and a Remove button for the DM. The routes answer with the panel and swap the hero out of band, so every card on the page changes at once. A refusal is said beside the field, for a script and for a plain post. The creation review has an optional file field and the same refusal, with the other choices kept.
+- **Effects.** `effects.js` draws one effect for each new log entry: a number rising from the target's row and map token, Critical beside a critical hit, Miss for a miss. A command is a plain post that comes back as a new page, so the tab remembers the last sequence it drew for each encounter and draws what is newer, for two minutes at most. Replaced effects for one target, at most five targets at once, reduced motion fades in place. The account page has the Effects choice.
+- Found on the way and fixed: the encounter page returned 500 before a session started (the Start session notice needed a model value only other pages have, now with an integration test), and the result line under a command could show "Cover applied" instead of who was hit (`CombatLogText.latest` now keeps the sentences first).
+
+Two back-end edge cases found in the same walkthrough are fixed on `fix/initiative-and-dead-state`:
+
+- **Stuck Initiative phase.** Removing a creature that was in an unresolved tie never started the first turn, because nobody is acting before it. The encounter stayed in the Initiative phase with no turn and no End encounter button. Removing a combatant now starts the first turn once no tie is left. A dead creature also no longer takes part in a tie or the first turn.
+- **Dead with hit points.** The DM's hit point edit left the old death saves on the character, so three old failures showed Dead beside 5 hit points, and the next drop to 0 killed the character at once. Setting hit points above 0 now clears the death saves and the stable recovery clock, and a card says Dead only at 0 hit points. A character can still be Unconscious while they have hit points.
+
+## Frontend v1 completion (on `feat/frontend-v1-ui`, from `feat/step15-release`)
+
+Figma first, then the code. The file "TTRPG DM Tool: UX screens (draft)" already had a frame for each of the 39 screens, in the dark and Sky themes. The audit found these gaps against the product, and the file now has them: the Step navigation button component (Teal and Sky) placed on every step of the setup wizard, character creation and level up (24 frames); setup steps 2, 4, 5 and 6, because only steps 1 and 3 were drawn; the creation step with a refused choice and the same step reached by going back, with Next enabled; and the Request not completed page. The Index page lists every new frame and explains the arrows.
+
+Code:
+
+- **Step arrows** in the three wizards, one fragment (`fragments/shell :: step-nav`). Creation and level up track the furthest step reached in a hidden field, and keep every answer in hidden fields, so Previous, Next and Back lose nothing. Level up also gets the retry of the creation wizard (a refused step returns as the same step with a message), and its hit point, ability and acknowledgement answers are now kept. Enter presses a hidden Next, not the first arrow.
+- **Setup wizard**: Back, the arrows, six steps (the page said five while the server ran six, so the last step read `Step 6 of 5`), plain-question titles from the Figma frames, and Finish setup on the last step. Moving is a version-checked command, `CampaignSettings.setupMove`.
+- **Battle map** (Step 14): the map was still the demo form. The grid now follows the theme tokens (it was always light), characters are circles and monsters rounded squares (`Token.monster`), the grid lines draw (a script error on `reach` stopped them), clicking a square fills the coordinate field used last, and the controls are outlined fields in tonal panels with a key.
+- **Smaller gaps**: Copy buttons for the join address and invite code, which fall back to selecting the text over plain HTTP; the inventory rows on the sheet that squeezed item names.
+
+## Milestone A walkthrough (DEC-156)
+
+A fresh installation was driven as a DM, in a browser, from the first registration to a finished encounter and a rest, then every page was crawled on a phone and a desktop in both themes with an accessibility scan and checks for overflow, squeezed text, clipped text and small targets. The walkthrough found these, and they are fixed.
+
+- **Invite creation** returned a bare fragment as a whole page: no styles, no navigation. A plain post now gets the full page, and the form swaps the section in place when htmx runs.
+- **Raw values**: timestamps (six screens), event type names and game seconds (the log, Since last time, the combat log), content keys such as `srd-5.1:prone`, and a double-encoded middle dot on four pages. `When` and `Words` write them as words, with tests.
+- **House rules** were one 6,600 px page. They sit under seven headings with a jump bar that shows how many settings still need a decision (`SettingGroups`, with a test that every setting has a heading).
+- **Combat workspace**: two columns until the screen has room for three; commands as chips that open in place (this closes the compact action chips item); the rare environment tools folded away; the Encounters rail item highlighted; a plain-word combat log; a status line that reads the result of the last command (`CombatLogText`, tested); a dying creature's turn says so and puts Death save first; target distance and cover appear only for a ticked target; a notice with Start session when no session is running.
+- **Wizard review**: says how many spells may be prepared (the refusal asked for a count the page never showed).
+- **Account and administration pages** were unstyled browser controls. They use the design system, a user agent reads as `Chrome on Linux`, and the users table becomes one block per row on a phone.
+- **Smaller**: two `h1` elements on the setup page, a Spells tab that gave a player a 403, long unbroken text widening the help page, link targets 16 to 20 px high, friendly 404 and 500 pages.
+- **The scheduled-task error in the integration logs** was Spring Session's cleanup job in a cached test context whose database container had already stopped. It never happened in a running application. Those contexts now close with their container.
+
+Not done, so the owner can decide: the Confirm password field (the registration form has none, the specification wins, and WCAG 3.3.7 argues against re-entry); the Rogue expertise list still shows every skill; the 400 and 405 pages are still Spring's fallback (404 and 500 are ours); a refused combat command shows a full page, not a message beside the command; the creature picker is a 300-entry list; milestone B screens; the Figma file does not yet show the House rules groups, the chip layout, the result line or the account page as built.
 
 ## CI status
 

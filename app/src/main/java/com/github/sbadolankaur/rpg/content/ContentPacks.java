@@ -160,6 +160,44 @@ public class ContentPacks {
         .list();
   }
 
+  public java.util.Optional<PackDetail> bundledDetail(UUID pack) {
+    return jdbc.sql(
+            """
+        SELECT p.version, p.manifest->>'name', p.manifest->>'description', p.notice, p.warnings::text,
+               count(*) FILTER (WHERE d.kind = 'monster'), count(*) FILTER (WHERE d.kind = 'spell'),
+               count(*) FILTER (WHERE d.kind = 'item')
+        FROM content_pack AS p LEFT JOIN content_definition AS d ON d.pack_id = p.id
+        WHERE p.id = ? AND p.pack_key = ?
+        GROUP BY p.id
+        """)
+        .params(pack, BundledContent.PACK_KEY)
+        .query(
+            (row, index) ->
+                new PackDetail(
+                    row.getString(1),
+                    row.getString(2),
+                    row.getString(3),
+                    row.getString(4),
+                    PackJson.parse(row.getString(5))
+                        .valueStream()
+                        .map(warning -> warning.path("message").asString())
+                        .toList(),
+                    row.getLong(6),
+                    row.getLong(7),
+                    row.getLong(8)))
+        .optional();
+  }
+
+  public record PackDetail(
+      String version,
+      String name,
+      String description,
+      String attribution,
+      List<String> warnings,
+      long monsters,
+      long spells,
+      long items) {}
+
   public String currentBundledVersion() {
     return BundledContent.VERSION;
   }

@@ -61,8 +61,16 @@ class SettingsController {
     }
     String key = SettingsRegistry.WIZARD_KEYS.get(form.step() - 1);
     boolean skip = Boolean.TRUE.equals(form.skip());
-    settings.setup(
-        id, actor, form.envelope(), form.step(), skip, skip ? null : request.getParameter(key));
+    if (form.nav() != null) {
+      // The arrows and Back move between steps and keep every answer.
+      if (!"previous".equals(form.nav()) && !"next".equals(form.nav())) {
+        throw new CampaignException(CampaignException.Code.VALIDATION_FAILED);
+      }
+      settings.setupMove(id, actor, form.envelope(), form.step(), "next".equals(form.nav()));
+    } else {
+      settings.setup(
+          id, actor, form.envelope(), form.step(), skip, skip ? null : request.getParameter(key));
+    }
     var panel = populate(id, actor, model);
     if (panel.setupStep() > SettingsRegistry.WIZARD_KEYS.size()) {
       return CampaignWeb.go(request, "/campaigns/" + id + "/players");
@@ -74,7 +82,8 @@ class SettingsController {
 
   @GetMapping("/settings")
   String settings(@PathVariable UUID id, Principal principal, Model model) {
-    populate(id, CampaignWeb.actor(accounts, principal), model);
+    var panel = populate(id, CampaignWeb.actor(accounts, principal), model);
+    model.addAttribute("groups", SettingGroups.of(panel.rows()));
     return "demo-settings";
   }
 
@@ -138,12 +147,16 @@ class SettingsController {
       return CampaignWeb.seeOther("/campaigns/" + id + "/players");
     }
     String key = SettingsRegistry.WIZARD_KEYS.get(panel.setupStep() - 1);
-    model.addAttribute(
-        "row",
+    var row =
         panel.rows().stream()
             .filter(item -> item.definition().key().equals(key))
             .findFirst()
-            .orElseThrow());
+            .orElseThrow();
+    int total = SettingsRegistry.WIZARD_KEYS.size();
+    model.addAttribute("row", row);
+    model.addAttribute("setupTotal", total);
+    // Next is enabled only from a step that already has an answer: the person has been past it.
+    model.addAttribute("setupCanNext", panel.setupStep() < total && row.decidedBy() != null);
     return "demo-campaign-setup";
   }
 
@@ -152,7 +165,13 @@ class SettingsController {
   }
 
   record SettingsForm(
-      UUID actionId, Long expectedVersion, String value, String mode, Integer step, Boolean skip) {
+      UUID actionId,
+      Long expectedVersion,
+      String value,
+      String mode,
+      Integer step,
+      Boolean skip,
+      String nav) {
     CampaignCommands.Envelope envelope() {
       return new CommandForm(actionId, expectedVersion).envelope();
     }

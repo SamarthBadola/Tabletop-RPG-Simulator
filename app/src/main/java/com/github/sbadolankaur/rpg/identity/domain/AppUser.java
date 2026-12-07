@@ -30,6 +30,27 @@ public class AppUser {
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
+  @Column(nullable = false)
+  private boolean active = true;
+
+  @Column(name = "must_change_password", nullable = false)
+  private boolean mustChangePassword;
+
+  @Column(name = "credential_version", nullable = false)
+  private long credentialVersion;
+
+  @Column(name = "last_sign_in_at")
+  private Instant lastSignInAt;
+
+  @Column(nullable = false)
+  private boolean shortcuts;
+
+  @Column(nullable = false)
+  private boolean effects = true;
+
+  @Column(nullable = false)
+  private String theme = "system";
+
   protected AppUser() {}
 
   public AppUser(
@@ -64,6 +85,51 @@ public class AppUser {
 
   public boolean isInstanceAdmin() {
     return instanceAdmin;
+  }
+
+  public boolean isActive() {
+    return active;
+  }
+
+  public boolean mustChangePassword() {
+    return mustChangePassword;
+  }
+
+  public long getCredentialVersion() {
+    return credentialVersion;
+  }
+
+  public Instant getLastSignInAt() {
+    return lastSignInAt;
+  }
+
+  public boolean isShortcuts() {
+    return shortcuts;
+  }
+
+  public boolean isEffects() {
+    return effects;
+  }
+
+  public String getTheme() {
+    return theme;
+  }
+
+  public void deactivate() {
+    active = false;
+    credentialVersion++;
+  }
+
+  public void changePassword(String hash, boolean temporary) {
+    passwordHash = hash;
+    mustChangePassword = temporary;
+    credentialVersion++;
+  }
+
+  public void setPreferences(boolean shortcuts, String theme, Boolean effects) {
+    this.shortcuts = shortcuts;
+    if (effects != null) this.effects = effects;
+    this.theme = theme;
   }
 
   public Instant getCreatedAt() {

@@ -2,7 +2,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-DEPLOY_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+if [[ -f "$SCRIPT_DIR/docker-compose.yml" ]]; then
+    DEPLOY_DIR="$SCRIPT_DIR"
+else
+    DEPLOY_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+fi
 ENV_FILE="$DEPLOY_DIR/.env"
 
 if ! command -v openssl >/dev/null 2>&1; then
@@ -35,7 +39,7 @@ RPG_VERSION=0.1.0
 DB_PASSWORD=$DB_PASSWORD
 APP_INSTANCE_KEY=$APP_INSTANCE_KEY
 APP_COOKIE_SECURE=false
-PATHFINDER_MODE=java
+PATHFINDER_MODE=auto
 EOF
 
 chmod 600 "$TEMP_FILE"

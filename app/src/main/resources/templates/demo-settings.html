@@ -31,11 +31,27 @@
         <p class="banner" th:with="asks=${#lists.size(panel.rows.?[definition.tier.name() == 'ASK_ON_FIRST_USE' and isDefault])}" th:if="${asks > 0}"
            th:text="${asks == 1} ? '1 setting will ask you the first time it comes up.' : |${asks} settings will ask you the first time they come up.|">1 setting will ask you first.</p>
 
-        <div class="settings-grid">
-            <th:block th:each="row : ${panel.rows}">
-                <div th:replace="~{demo-setting-row :: row}"></div>
-            </th:block>
-        </div>
+        <nav class="jump-nav" aria-label="Rule groups">
+            <ul class="chips">
+                <li th:each="group : ${groups}">
+                    <a class="chip" th:href="|#group-${group.id}|">
+                        <span th:text="${group.title}">Combat</span>
+                        <span class="chip__count" th:if="${group.pending() > 0}" th:text="${group.pending()}"
+                              th:attr="aria-label=|${group.pending()} to decide|">2</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <section class="rule-group stack" th:each="group : ${groups}" th:id="|group-${group.id}|"
+                 th:attr="aria-labelledby=|group-${group.id}-title|">
+            <h3 class="t-title-large" th:id="|group-${group.id}-title|" th:text="${group.title}">Combat</h3>
+            <div class="settings-grid">
+                <th:block th:each="row : ${group.rows}">
+                    <div th:replace="~{demo-setting-row :: row}"></div>
+                </th:block>
+            </div>
+        </section>
     </main>
 </div>
 <footer th:replace="~{fragments/shell :: footer}"></footer>

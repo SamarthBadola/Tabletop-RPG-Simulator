@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<!-- face: state is null, "down" or "dead" for this viewer's audience. named is true when the name is written beside the face, so the picture gets an empty alt. -->
+<body>
+<span th:fragment="face(campaignId, name, portraitAssetId, state, monster, size, named)"
+      class="creature-card__face" th:classappend="${monster} ? 'creature-card__face--monster'"
+      th:attr="data-card-size=${size},data-card-state=${state}">
+    <img th:if="${portraitAssetId != null}"
+         th:src="@{/campaigns/{campaign}/assets/{asset}(campaign=${campaignId},asset=${portraitAssetId})}"
+         th:alt="${named ? '' : name}" width="96" height="96" loading="lazy" decoding="async">
+    <span th:unless="${portraitAssetId != null}" th:text="${@words.initials(name)}" aria-hidden="true"></span>
+</span>
+<span th:fragment="state(state)" th:if="${state != null}" class="creature-card__state"
+      th:text="${state == 'dead' ? 'Dead' : 'Unconscious'}">Unconscious</span>
+</body>
+</html>

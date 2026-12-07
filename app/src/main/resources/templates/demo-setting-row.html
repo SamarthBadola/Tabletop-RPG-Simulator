@@ -1,4 +1,4 @@
-<!-- One house rule: its label, what it does, and its values as choices. Returned alone for htmx. -->
+<!-- Returned alone for htmx. -->
 <section xmlns:th="https://www.thymeleaf.org" class="card" th:id="${singleRow == true ? 'setting-row' : 'setting-' + row.definition.key}" th:fragment="row">
     <div class="row row--between row--nowrap">
         <h3 class="t-title-medium" th:text="${row.definition.label}">Setting</h3>
@@ -25,7 +25,7 @@
         </div>
         <div class="row">
             <button class="btn btn--tonal btn--sm" type="submit">Save setting</button>
-            <span class="t-label-medium muted" th:text="${row.isDefault} ? 'Default' : |Decided by ${row.decidedBy} · ${row.decidedAt}|">Default</span>
+            <span class="t-label-medium muted" th:text="${row.isDefault} ? 'Default' : |Decided by ${row.decidedBy} · ${@when.date(row.decidedAt)}|">Default</span>
         </div>
     </form>
     <form th:unless="${row.isDefault}"

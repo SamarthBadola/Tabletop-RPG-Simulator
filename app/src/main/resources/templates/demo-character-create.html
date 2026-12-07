@@ -8,21 +8,29 @@
                    stepName=${creationStep == 'species' ? 'Species' : (creationStep == 'class' ? 'Class' : (creationStep == 'abilities' ? 'Abilities' : (creationStep == 'background' ? 'Background and skills' : (creationStep == 'equipment' ? 'Equipment' : 'Review'))))}">
 <main id="character-wizard" class="player-page stack" th:fragment="wizard">
     <a class="t-label-large" th:href="@{/campaigns/{id}/characters(id=${campaignId})}">Back to characters</a>
-    <div class="stack stack--tight">
-        <p class="t-title-small" th:text="|Step ${stepNo} of 6: ${stepName}|">Step 1 of 6: Species</p>
-        <progress class="progress" max="6" th:value="${stepNo}" th:attr="aria-label=|Step ${stepNo} of 6|"></progress>
-    </div>
     <p class="banner banner--attention" th:if="${wizard.classes.isEmpty()}">Ask your DM to enable the Fighter content pack.</p>
-    <p id="form-error" class="banner banner--danger" role="alert" th:if="${formError != null}">
-        <span th:text="${formError}">Choose exactly 2 class skills.</span>
-        Your other choices are still filled in.
-    </p>
-    <form class="stack" th:unless="${wizard.classes.isEmpty()}" th:action="@{/campaigns/{id}/characters(id=${campaignId})}" method="post">
+    <form class="stack" th:unless="${wizard.classes.isEmpty()}" th:action="@{/campaigns/{id}/characters(id=${campaignId})}" method="post"
+          th:attr="enctype=${creationStep == 'review' ? 'multipart/form-data' : null}">
+        <!-- Enter presses the first submit button, so this hidden one is Next. -->
+        <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true"
+                th:unless="${creationStep == 'abilities' and wizard.method.rolled() and rolls.isEmpty()}"
+                th:text="${creationStep == 'review' ? 'Create character' : 'Next'}">Next</button>
+        <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true" name="rollSet" value="true" formnovalidate
+                th:if="${creationStep == 'abilities' and wizard.method.rolled() and rolls.isEmpty()}">Roll abilities</button>
+        <div class="stack stack--tight">
+            <div th:replace="~{fragments/shell :: step-nav(label=${'Step ' + stepNo + ' of 6: ' + stepName}, canPrev=${stepNo > 1}, canNext=${stepNo - 1 < reached})}"></div>
+            <progress class="progress" max="6" th:value="${stepNo}" th:attr="aria-label=|Step ${stepNo} of 6|"></progress>
+        </div>
+        <p id="form-error" class="banner banner--danger" role="alert" th:if="${formError != null}">
+            <span th:text="${formError}">Choose exactly 2 class skills.</span>
+            Your other choices are still filled in.
+        </p>
+        <input type="hidden" name="reached" th:value="${reached}">
         <input type="hidden" name="step" th:value="${creationStep}">
         <input type="hidden" name="actionId" th:value="${actionId}">
         <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
 
-        <!-- Choices from the other steps travel in hidden fields, so Back and a retry lose nothing. -->
+        <!-- Hidden fields carry the other steps' answers, so Back and a retry lose nothing. -->
         <input th:unless="${creationStep == 'species'}" type="hidden" name="speciesKey" th:value="${form.speciesKey}">
         <th:block th:unless="${creationStep == 'class'}">
             <input type="hidden" name="classKey" th:value="${form.classKey}">
@@ -153,17 +161,22 @@
                 <div th:unless="${form.backgroundKey == null}"><dt>Background</dt><dd><th:block th:each="choice : ${wizard.backgrounds}"><span th:if="${choice.key == form.backgroundKey}" th:text="${choice.label}">Acolyte</span></th:block></dd></div>
                 <div><dt>Abilities</dt><dd class="num"><span th:each="ability, stat : ${abilityNames}" th:if="${stat.index < form.abilityScores.size()}" th:text="|${ability} ${form.abilityScores.get(stat.index)}${stat.last ? '' : ' · '}|">STR 15 · </span></dd></div>
             </dl>
-            <th:block th:replace="~{demo-spell-choices :: choices(${wizard.spells}, ${form.spells})}"></th:block>
+            <th:block th:replace="~{demo-spell-choices :: choices(${wizard.spells}, ${form.spells}, ${wizard.preparedLimit})}"></th:block>
             <div class="field">
                 <input id="name" name="name" maxlength="80" required th:value="${form.name}">
                 <label for="name">Character name</label>
+            </div>
+            <div class="file-field">
+                <label for="portrait-file">Portrait image (optional)</label>
+                <input id="portrait-file" name="file" type="file" accept="image/png,image/jpeg,image/webp"
+                       aria-describedby="portrait-help" th:attr="aria-invalid=${formErrorField == 'file'} ? 'true'">
+                <p id="portrait-help" class="t-body-small muted">PNG, JPEG or WebP, up to 5 MB. Skip it to use your initials, and add a picture later on your sheet. The card centres the picture and crops it to its shape.</p>
             </div>
         </fieldset>
 
         <div class="row row--between">
             <a class="btn btn--text" th:href="@{/campaigns/{id}/characters(id=${campaignId})}">Cancel</a>
             <div class="row wizard-actions">
-                <!-- Next comes first in the markup so Enter submits it. CSS shows Back on its left. -->
                 <button class="btn" th:unless="${creationStep == 'abilities' and wizard.method.rolled() and rolls.isEmpty()}"
                         type="submit" th:text="${creationStep == 'review' ? 'Create character' : 'Next'}">Next</button>
                 <button class="btn btn--outlined wizard-back" th:unless="${creationStep == 'species'}"

@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.character.application;
 
+import com.github.sbadolankaur.rpg.asset.application.CharacterPortraits;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Audience;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Change;
@@ -35,6 +36,7 @@ import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AbilityScores;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
+import com.github.sbadolankaur.rpg.engine.spell.SpellBook;
 import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.security.SecureRandom;
@@ -64,6 +66,7 @@ public class Characters {
   private final ReactionStore reactions;
   private final CampaignTimeEffects time;
   private final CharacterAfflictions afflictions;
+  private final CharacterPortraits portraits;
   private final SecureRandom random = new SecureRandom();
 
   Characters(
@@ -74,6 +77,7 @@ public class Characters {
       ReactionStore reactions,
       SpellBooks books,
       CharacterAfflictions afflictions,
+      CharacterPortraits portraits,
       @org.springframework.context.annotation.Lazy CampaignTimeEffects time) {
     this.campaigns = campaigns;
     this.commands = commands;
@@ -83,6 +87,7 @@ public class Characters {
     this.reactions = reactions;
     this.time = time;
     this.afflictions = afflictions;
+    this.portraits = portraits;
   }
 
   @Transactional(readOnly = true)
@@ -190,7 +195,31 @@ public class Characters {
                 .number("count"),
         form.speciesKey() == null ? 0 : speciesLanguages(catalog, form.speciesKey()),
         backgroundLanguages(catalog),
-        styledClasses(catalog));
+        styledClasses(catalog),
+        preparedLimit(catalog, form));
+  }
+
+  /**
+   * How many of the first spells may be prepared, so the page can say it before the person picks.
+   */
+  private static int preparedLimit(CharacterCatalog catalog, Creation form) {
+    try {
+      var options = CharacterSpellChoices.options(catalog.content(), form.classKey(), 1, List.of());
+      if (!options.initialPreparation()) return 0;
+      var scores =
+          CharacterRules.scores(
+              CharacterCreation.allocate(form.abilityScores()),
+              catalog.speciesBonuses(form.speciesKey()),
+              Map.of(),
+              30);
+      int modifier =
+          SpellDefinition.profile(catalog.content(), form.classKey())
+              .map(profile -> Math.floorDiv(scores.score(profile.ability()) - 10, 2))
+              .orElse(0);
+      return SpellBook.preparationLimit(1, modifier, false);
+    } catch (RuntimeException notChosenYet) {
+      return 0;
+    }
   }
 
   private static int speciesLanguages(CharacterCatalog catalog, String species) {
@@ -274,12 +303,21 @@ public class Characters {
   }
 
   public Reply create(UUID campaign, UUID actor, Envelope envelope, Creation form) {
+    return create(campaign, actor, envelope, form, null);
+  }
+
+  public Reply create(
+      UUID campaign, UUID actor, Envelope envelope, Creation form, byte[] portrait) {
+    Object body =
+        portrait == null
+            ? form
+            : Map.of("choices", form, "portraitHash", CharacterPortraits.requestHash(portrait));
     return commands.runForMember(
         campaign,
         actor,
         envelope,
         Kind.CHARACTER_CREATE,
-        form,
+        body,
         clock -> {
           var role = campaigns.requireMember(campaign, actor).role();
           var catalog = catalog(campaign, actor);
@@ -316,7 +354,8 @@ public class Characters {
                   hp,
                   0,
                   CharacterStore.Coins.fromCopper(copper),
-                  0);
+                  0,
+                  null);
           store.create(
               header,
               form.classKey(),
@@ -334,6 +373,7 @@ public class Characters {
           for (var spell :
               CharacterSpellChoices.validate(
                   form.classKey(), options, form.spells(), castingModifier)) books.add(id, spell);
+          if (portrait != null) portraits.attachNew(campaign, actor, id, portrait);
           if (form.abilityMethod().rolled()) store.consumeRoll(campaign, actor);
           return Change.at(
                   clock,
@@ -1150,7 +1190,8 @@ public class Characters {
       int skillCount,
       int speciesLanguages,
       Map<String, Integer> backgroundLanguages,
-      Set<String> styledClasses) {}
+      Set<String> styledClasses,
+      int preparedLimit) {}
 
   public record Advancement(
       String classKey,

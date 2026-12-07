@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Rules reference')}"></head>
+<body>
+<a th:replace="~{fragments/shell :: skip}"></a>
+<header th:replace="~{fragments/shell :: header (heading='Rules reference')}"></header>
+<main id="main" class="page page--narrow page--stack">
+    <a th:href="@{/campaigns/{id}(id=${campaignId})}">Back to campaign</a>
+    <section class="card" th:if="${entry != null}">
+        <a th:href="@{/campaigns/{id}/content/{type}(id=${campaignId},type=${type})}">Back to results</a>
+        <h2 th:text="${entry.name}">Entry</h2>
+        <p class="tag" th:text="${entry.source}">Source</p>
+        <p th:if="${entry.fields.get('level') != null}"
+           th:text="|${entry.fields.get('school')} · Level ${entry.fields.get('level')}|"></p>
+        <p th:if="${!entry.text.isEmpty()}" th:text="${entry.text}"></p>
+        <p th:if="${entry.fields.get('higherLevel') != null}" th:text="${entry.fields.get('higherLevel')}"></p>
+    </section>
+    <th:block th:if="${entry == null}">
+        <form method="get" th:action="@{/campaigns/{id}/content/{type}(id=${campaignId},type=${type})}">
+            <label for="q">Search</label>
+            <input type="search" id="q" name="q" maxlength="100" th:value="${query}">
+            <button type="submit">Find</button>
+        </form>
+        <p th:text="|${total} results|">0 results</p>
+        <ul class="list">
+            <li th:each="entry : ${rows}">
+                <a th:href="@{/campaigns/{id}/content/{type}/{key}(id=${campaignId},type=${type},key=${entry.key})}"
+                   th:text="${entry.name}">Entry</a>
+                <p class="muted" th:text="${entry.source}">Source</p>
+                <p th:unless="${entry.summary.isEmpty()}" th:text="${entry.summary}"></p>
+            </li>
+        </ul>
+        <nav class="btn-row" aria-label="Results pages">
+            <a th:if="${page > 1}"
+               th:href="@{/campaigns/{id}/content/{type}(id=${campaignId},type=${type},q=${query},source=${source},page=${page - 1},size=${size},level=${level},school=${school},crMin=${crMin},crMax=${crMax},category=${category})}">Previous</a>
+            <a th:if="${page * 1L * size < total}"
+               th:href="@{/campaigns/{id}/content/{type}(id=${campaignId},type=${type},q=${query},source=${source},page=${page + 1},size=${size},level=${level},school=${school},crMin=${crMin},crMax=${crMax},category=${category})}">Next</a>
+        </nav>
+    </th:block>
+</main>
+</body>
+</html>

@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en" xmlns:th="https://www.thymeleaf.org">
 <body>
-<!-- The monster's token image, or a note that the token shows initials (UX-032). -->
 <div id="monster-image" class="stack" th:fragment="monster-image">
     <img th:if="${result != null}" th:src="@{/campaigns/{campaign}/assets/{asset}(campaign=${campaignId},asset=${result.path('assetId').asString()})}"
          th:width="${result.path('widthPx').asInt()}" th:height="${result.path('heightPx').asInt()}" th:alt="|Image of ${monsterKey}|">

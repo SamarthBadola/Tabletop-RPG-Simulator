@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.25)
+# Tabletop RPG Simulator: UX and API Specification (v1.29)
 
 Nov 21, 2026 · @Samarth
 
-**Status:** **version 1.24.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4).
+**Status:** **version 1.29.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4).
 
 This document specifies what the people at the table see and do (the screens and how they behave) and what the browser may ask of the server (the routes, their checks and their failures). It also holds the threat model of the web layer. It does not restate rules, content or engine contracts. It names them by id and says how a screen or a route reaches them.
 
@@ -39,6 +39,8 @@ This document specifies what the people at the table see and do (the screens and
 | UXD-10 | Four error codes are added for the web layer: UNAUTHENTICATED (401), FORBIDDEN (403), CSRF\_INVALID (403) and RATE\_LIMITED (429, with Retry-After). | The Architecture table has no code for them. They join it in the Architecture (7.4). | Accepted |
 | UXD-11 | The server sets the audience of a DM override. The DM chooses players or quiet. Quiet is accepted only when no player can see the changed value; otherwise the request is refused with VALIDATION\_FAILED and the field visibility INCORRECT. A player never receives the old value or the reason. | A correction must not change what a player sees without a trace, and a secret correction must not tip the table off. Both follow from FR-LIV-002 and SEC-012, so neither can be left to the form. | Accepted |
 | UXD-12 | Setup issues no invite code. The wizard ends on SCR-DM-004 with the join address and an empty invite list with a Create invite button. Create invite (POST \~/invites) takes the number of uses and the expiry, and the code appears once, in that response, with a copy button. A repeated request lists the invite without the code. A lost code is revoked and replaced. | Only a keyed hash of a code is stored (SEC-016), so a code cannot be shown on a later page. Showing one at the end of setup would need a second way to issue a code, and the wizard cannot know how many players will join, so any limits it chose would be a guess. One command issues codes, and the DM chooses its limits. | Accepted |
+| UXD-13 | Immersion (DEC-158): one card in five sizes with the initials as the fallback, character portraits and an effects layer in version 1, audio and trigger cells in version 1.5, no music or art shipped, effects that never block input, and sound that is off until a person turns it on for that device. | Play is in person around one shared screen, so faces, feedback and sound make the table feel alive without taking attention from it (4.13). WCAG 1.4.2 and the browsers' autoplay rules make sound opt-in. | Accepted |
+| UXD-14 | Immersion refinements (DEC-159): a card for an unconscious or dead creature is muted and says the state in words, rendered for the viewer's audience, and the encounter has a second Music choice for when the fight ends. | A creature that is down should look it at a glance without anyone reading, and music marks the end of a fight as it marks the start. The state is also said in text (WCAG 1.4.1), and the end track reuses the sound state of API-SND-003 (4.13). | Accepted |
 
 **Outside this document**. Player-submitted actions (FR-LIV-004, priority C) and the homebrew editor (post-MVP) are outside version 1. The owner has set player-submitted actions for version 2, not version 1.5. Rules, content and engine contracts belong to their own documents, and this one only points at them.
 
@@ -211,6 +213,9 @@ The check order is fixed: signed in (SEC-001), member of the campaign (SEC-002),
 | Settings: read, decide, change | 401 | 404 | 403 (read-only list from v1.5) | ✓ | 404 |
 | Invite codes: create, revoke | 401 | 404 | 403 | ✓ | 404 |
 | Assets: upload | 401 | 404 | 403 | ✓ | 404 |
+| Character portrait: upload, replace | 401 | 404 | ✓ own, 403 others' | ✓ own, 403 others' | 404 |
+| Character portrait: remove | 401 | 404 | ✓ own, 403 others' | ✓ any | 404 |
+| Sound library and playback (v1.5) | 401 | 404 | 403 | ✓ | 404 |
 | Assets: view | 401 | 404 | ✓ if the audience allows | ✓ | 404 |
 | Maps: upload, set the grid, detect, edit, delete (v1.5) | 401 | 404 | 403 | ✓ | 404 |
 | Placement before an encounter starts (v1.5) | 401 | 404 | ✓ own character, inside the start area, if the DM did not place it; 403 for the rest | ✓ | 404 |
@@ -271,14 +276,14 @@ A screen used by two roles has one id. The role differences are in the row. The 
 | --- | --- | --- | --- | --- |
 | SCR-ACC-001 | Sign in | Anyone | FR-ACC-004, FR-ACC-007 | A |
 | SCR-ACC-002 | Register (first account, or with an invite code) | Anyone | FR-ACC-001, FR-ACC-003 | A |
-| SCR-ACC-003 | Account: password, active sessions, shortcut setting, sign out | Signed in | FR-ACC-002, FR-ACC-007 | A |
+| SCR-ACC-003 | Account: password, active sessions, shortcut setting, effects setting, sign out | Signed in | FR-ACC-002, FR-ACC-007, FR-ENC-018 | A |
 | SCR-ACC-004 | Join a campaign with a code | Signed in | FR-CAM-003 (UXQ-5) | A |
 | SCR-ACC-005 | Help, keyboard shortcuts and rules attribution | Signed in | CS-SRD-010 | A |
 | SCR-DM-001 | Campaigns: list and create | DM | UC-01, FR-CAM-001, FR-CAM-004 | A |
 | SCR-DM-002 | Campaign setup wizard | DM | UC-01, FR-SET-003 | A |
 | SCR-DM-003 | Campaign home: recap, session controls, clock | DM | FR-SES-001 to FR-SES-003, FR-CLK-001, FR-CLK-003 | A |
 | SCR-DM-004 | Players and invites, with the join address and the invite list, and the held characters of an import (B) | DM | FR-NET-001, FR-NET-002, FR-ACC-003, FR-CAM-003, FR-CHR-017 (held characters, UXQ-23) | A |
-| SCR-DM-005 | Content packs: list, enable, disable, warnings; upload from B | DM | UC-01, UC-08, FR-CAM-002, FR-MON-015, CS-HBR-003, CS-HBR-008 | A |
+| SCR-DM-005 | Content packs: list, detail, warnings, upgrade; enable, disable, delete and upload from B | DM | UC-01, UC-08, FR-CAM-002, FR-MON-015, CS-HBR-003, CS-HBR-008 | A |
 | SCR-DM-006 | House rules | DM | FR-SET-001 to FR-SET-006 | A |
 | SCR-DM-007 | Party: all characters of the campaign | DM | UC-02 | A |
 | SCR-DM-008 | Encounters: list | DM | UC-04 | A |
@@ -287,17 +292,17 @@ A screen used by two roles has one id. The role differences are in the row. The 
 | SCR-DM-011 | Reaction window | DM | UC-06, FR-ACT-005, FR-RXN-001 to FR-RXN-007, FR-RXN-009, FR-RXN-010 | A |
 | SCR-DM-012 | Add or remove a combatant, with join options | DM | FR-ENC-009, FR-ENC-012 | A |
 | SCR-DM-013 | Rest | DM | UC-07, FR-RST-001 to FR-RST-007 | A |
-| SCR-DM-014 | Scenes and light | DM | FR-SCN-001, FR-SCN-002 | A |
+| SCR-DM-014 | Scenes and light, with the Music panel (B) | DM | FR-SCN-001, FR-SCN-002, FR-AST-006, FR-AST-007 | A |
 | SCR-DM-015 | Campaign event log | DM | FR-RST-007, FR-SET-004, FR-AUD-001 | A |
 | SCR-DM-016 | Rules reference: monsters, spells, items and conditions, with stat blocks and images | DM | FR-AST-001, FR-AST-003, FR-MON, FR-SPL | A |
 | SCR-DM-017 | Setting decision | DM | FR-SET-007 | B |
 | SCR-DM-018 | Journal and quests | DM | FR-JRN-001, FR-JRN-002 | B |
 | SCR-DM-019 | Checkpoints, export and import | DM | FR-CHK-001, FR-CHK-002, FR-EXP-001 | B |
-| SCR-DM-020 | Map import: upload an image, set the grid, review obstacles | DM | FR-GRD-010 to FR-GRD-012, UXQ-10, UXQ-11 | B |
+| SCR-DM-020 | Map import: upload an image, set the grid, review obstacles | DM | FR-GRD-010 to FR-GRD-012, FR-GRD-016, UXQ-10, UXQ-11 | B |
 | SCR-DM-021 | Place creatures: by hand, at random, or at random inside an area, with monster images | DM | FR-GRD-013 to FR-GRD-015, FR-AST-004, UXQ-13 | B |
 | SCR-PLY-001 | My campaigns | Player | FR-ACC-005 | A |
 | SCR-PLY-002 | My characters | Player | UC-02 | A |
-| SCR-PLY-003 | Character sheet. The DM sees every character and can edit; a player sees and edits their own. | Player, DM | UC-02, FR-CHR-010 to FR-CHR-016 | A |
+| SCR-PLY-003 | Character sheet. The DM sees every character and can edit; a player sees and edits their own. The header shows the character's portrait, or its initials (4.13). | Player, DM | UC-02, FR-CHR-010 to FR-CHR-016 | A |
 | SCR-PLY-004 | Create a character: six steps (species, class, abilities, background and skills, equipment, review) | Player, DM | UC-02, FR-CHR-016 | A |
 | SCR-PLY-005 | Level up: four steps (class and features, hit points, ability scores, review with the lost-points warning) | Player, DM | UC-03, FR-CHR-012 to FR-CHR-015 | A |
 | SCR-PLY-006 | Table: the live encounter, filtered, with a full-screen map mode (UXQ-12) | Player | UC-09, FR-LIV-001 to FR-LIV-003 | B |
@@ -311,7 +316,7 @@ A screen used by two roles has one id. The role differences are in the row. The 
 
 ### 4.4 Key flows
 
-**First run.** An empty installation sends every visit to SCR-ACC-002. The first account becomes the administrator (FR-ACC-003) and lands on SCR-DM-001 with one action: create a campaign. The setup wizard (SCR-DM-002) asks the five structural choices from FR-SET-003 with a preset for each, and a "Use the defaults and decide later" link on the first step that skips the rest. It ends on SCR-DM-004 with the join address and an empty invite list and a Create invite button. Setup issues no code (UXD-12).
+**First run.** An empty installation sends every visit to SCR-ACC-002. The first account becomes the administrator (FR-ACC-003) and lands on SCR-DM-001 with one action: create a campaign. The setup wizard (SCR-DM-002) asks the six structural choices (the five of FR-SET-003 and the monster hit point method, Ruleset RS-MON-012) with a preset for each, and a "Use the defaults and decide later" link on the first step that skips the rest. It ends on SCR-DM-004 with the join address and an empty invite list and a Create invite button. Setup issues no code (UXD-12).
 
 **Players join.** The DM shows the address on SCR-DM-004. The address comes from the DM's browser URL, and the screen warns when it is `localhost`, because other devices cannot reach that (FR-NET-002). The screen also shows the address as a QR code, so nobody types it on a phone. The QR code holds the address only, never the code (3.1). The DM creates an invite on the same screen with Create invite, choosing the uses and the expiry; a new campaign has none. The code appears once, in the response to that request, with a copy button and a line that it will not be shown again. If it is lost, the DM revokes it and creates another (UXD-12). A player opens the address, registers with the code on SCR-ACC-002, and lands on SCR-PLY-001 inside the campaign. A signed-in user enters a code on SCR-ACC-004 instead. The code is single use or limited, expires, and is rate limited (SEC-008, SEC-016).
 
@@ -364,7 +369,7 @@ A correction to a log entry (a wrong damage figure, a missed condition) is a DM 
 
 **Resting (SCR-DM-013).** The DM picks short or long, selects who takes part, and sees for each person what will happen before applying: hit dice to spend (a count, or until a target), the hit dice that will return on a long rest, Arcane Recovery, Song of Rest and the outcome of an interruption, each where it applies (FR-RST-006, E-160), and warnings (a second long rest inside the interval, a creature at 0 hit points that is not stable). The server returns the whole result at once. The rest is one command with one action id, so a second submit changes nothing (FR-RST-003). Players spend their own hit dice from B (SCR-PLY-008). Step 9 inputs (E-160, DEC-117): the page asks only for what applies. An Interrupted switch is always there, and the duration then means the time that passed. For a long rest, Ate and drank is asked for each person who has exhaustion (yes or no, default yes), and the hit dice that return are asked only for a character with more than one die size and fewer dice returning than were spent (a count for each size; left alone, the largest dice return first). For a short rest, Arcane Recovery is asked for each wizard who has it unspent (a count for each slot level, with the budget shown), and Song of Rest asks which bards performed, with an optional list of creatures who did not hear it; every other participant who is not deafened counts as hearing it. The preview takes the same fields as the submit and shows what each one does. From B a player can propose their own spend plan, hit dice sizes and Arcane Recovery; the interruption, Ate and drank and Song of Rest are stated by the DM alone. Study (E-170): on a short rest the page offers each participant a choice of one unidentified item they carry (none by default), and the preview says that an interrupted rest reveals nothing. A long rest does not offer it, because it does not count as a short rest. A player can choose it for their own character from B. The character edit form does not reveal items.
 
-**Content pack changes (SCR-DM-005).** Enabling, upgrading or disabling a pack opens a review in the same screen. The review lists what the change does, in groups: keys a pack overrides, keys it shadows, same-name warnings, and what disabling removes from characters and monsters already in use (CS-HBR-008). The DM confirms each group with its own checkbox before the button works. The review carries a hash of what the server computed. If the warnings changed before the confirmation arrives, the server answers PACK\_REVIEW\_STALE (409) and shows the review again.
+**Content pack changes (SCR-DM-005).** Enabling, upgrading or disabling a pack opens a review in the same screen. In milestone A only an upgrade does: the SRD pack is enabled when a campaign is created, and enabling, disabling and deleting a pack come with pack upload in B (DEC-157). The review lists what the change does, in groups: keys a pack overrides, keys it shadows, same-name warnings, and what disabling removes from characters and monsters already in use (CS-HBR-008). The DM confirms each group with its own checkbox before the button works. The review carries a hash of what the server computed. If the warnings changed before the confirmation arrives, the server answers PACK\_REVIEW\_STALE (409) and shows the review again.
 
 **Screens by role.** The rules below describe the screens as drawn in the Figma file (4.12). Each screen keeps to one task and reuses the patterns above. They hold in both themes.
 
@@ -389,7 +394,7 @@ A correction to a log entry (a wrong damage figure, a missed condition) is a DM 
 | ID | Behaviour |
 | --- | --- |
 | UX-042 | My campaigns lists every campaign the person belongs to, with their role in text (DM or player) and the session state. The empty state offers Join with a code. |
-| UX-043 | My characters lists each character with level, class and hit points as text ("21 of 28 hit points"). Create a character starts the six-step wizard and Level up starts the four-step one, where the Requirements allow it (UXQ-9). A stepper names the current step in text, and going back keeps every answer (WCAG 3.3.7). On the abilities step, a rolled method shows a Roll control. The server rolls, and the six values appear as one set that the player assigns to the abilities in any order. Leaving the wizard and coming back shows the same set, so leaving gives no new roll (UXQ-21, RS-ABL-007). |
+| UX-043 | My characters lists each character with level, class and hit points as text ("21 of 28 hit points"). Create a character starts the six-step wizard and Level up starts the four-step one, where the Requirements allow it (UXQ-9). A stepper names the current step in text, with two small arrows beside it, Previous and Next (DEC-155). Previous is disabled on the first step, and Next is enabled only when a later step was already reached. Going back or forward keeps every answer (WCAG 3.3.7). On the abilities step, a rolled method shows a Roll control. The server rolls, and the six values appear as one set that the player assigns to the abilities in any order. Leaving the wizard and coming back shows the same set, so leaving gives no new roll (UXQ-21, RS-ABL-007). |
 | UX-044 | Table (SCR-PLY-006, B) shows the live encounter filtered to what the character can know (FR-LIV-002). The player's own turn is stated in words ("It is your turn") as well as marked. The map has the full-screen mode of UX-024 to UX-026. On a phone the map and the turn order are tabs (4.9). |
 | UX-045 | My rest (SCR-PLY-008, B) shows the player's hit dice and lets them choose how many to spend. The result lists each die and the hit points regained. When no rest is under way the screen says so. |
 | UX-046 | Submit an action (SCR-PLY-011, V2, Could) lets the player pick an action and a target from their own character's options and send it. It is a request: nothing is rolled until the DM approves (FR-LIV-004). The screen says Waiting for the DM, Approved or Declined, in text. |
@@ -542,6 +547,7 @@ The bar is WCAG 2.2 level AA on every screen in 4.3 (UXD-9), which tightens NFR-
 | 3.3.8 Accessible authentication | No puzzle, no recall test. Paste into the password field is allowed and autocomplete is set. |
 | 4.1.3 Status messages | The log is `role="log"`, polite. A reaction window moves focus to its heading and adds no second alert. A change of turn is announced politely. Updates caused by other people are batched for one second and are not read out for every roll. |
 | Motion | Dice and transitions are short and stop under `prefers-reduced-motion`. |
+| 1.4.2 Audio control (v1.5) | Nothing plays on page load. Sound is off on every device until its user presses Enable sound. Music has a pause, a mute and a volume slider apart from the system volume, and the sound bar is reachable by keyboard from every DM page that has it (4.13). |
 
 **Testing.** An automated scan (axe) runs in CI on every screen in 4.3 and on each state in 4.6 that has its own markup. A keyboard-only pass of the flows in 4.4 and one screen-reader pass (NVDA with Firefox, VoiceOver with Safari on a phone) run before each release. A failure of the scan blocks the build. The tests are listed in section 7.
 
@@ -608,12 +614,82 @@ View model additions for the real templates (Step 12 frontend). Every view model
 
 | Item | What the frames show |
 | --- | --- |
-| Coverage | All 39 screens in 4.3 are drawn. Several have more than one frame for a state that matters: first run, empty list, invite code expired, localhost warning, a long and a short rest, and the prompt and sent forms of a player reaction. |
+| Coverage | All 39 screens in 4.3 are drawn. Added with DEC-155: the Step navigation button (Teal and Sky) on every step of SCR-DM-002, SCR-PLY-004 and SCR-PLY-005; setup steps 2, 4, 5 and 6; the creation step with a refused choice and the same step reached by going back; and the Request not completed page with a way back. Several have more than one frame for a state that matters: first run, empty list, invite code expired, localhost warning, a long and a short rest, and the prompt and sent forms of a player reaction. |
 | Sizes | DM screens 1660 by 900. Account screens 1280 by 800 (the account page is 1280 by 1000). Player screens on a phone are 390 by 844, except SCR-PLY-006. |
 | Not drawn | SCR-PLY-006 is drawn at 1280 wide only, and its phone layout follows 4.9. The DM console at widths under 1024 px follows 4.9 and is not drawn. Loading skeletons, connection lost and stream lost (4.6) are specified in text only. |
 | Partial | SCR-DM-016 shows the list and one monster entry. Spell, item and condition entries use the same layout with their own fields. SCR-DM-017 is a side sheet over the combat screen, not a page. |
 | Placeholders | Navigation icons are generic. The build chooses the icon set. Names, numbers and rules text on the frames are example data. The attribution wording on SCR-ACC-005 is the usual SRD 5.1 statement. The Content Schema defines the real text (CS-SRD-010). |
 | Components | The frames use the Material 3 kit. How the build implements them is open (4.11). |
+
+**Walkthrough rules (DEC-156).** These came out of driving a fresh installation as a DM and are now part of the screens.
+
+- A moment is shown as a date, such as `6 Dec 2026`, or with a time and the zone, such as `6 Dec 2026, 06:57 UTC`. A raw timestamp is never shown. Event types are written as sentences, and game seconds as the largest useful unit, such as `1 h 10 min`.
+- SCR-DM-006 (House rules) sits under seven headings, with a row of links that stays in view and shows how many settings in each group still need a decision.
+- SCR-DM-010 (the combat workspace) has two columns below 1600 px and three above. The acting panel offers its commands as chips that open in place across the full row. Afflictions, poison, light, water, breath and falls are folded under Environment and hazards. After a command, a status line reads what happened in a sentence with the names of the creatures. A dying creature's turn names that and puts Death save first.
+- Before an encounter starts, SCR-DM-010 says when no session is running and offers Start session.
+- Wizard review (SCR-PLY-004, step 6) says how many of the first spells may be prepared before the person chooses, and a refusal names the same number.
+- A player is not offered the Spells tab of the sheet, because the spellbook is a DM command in version 1.
+- On a phone a table with row actions shows one block per row with each value labelled. A link that stands alone is at least 44 px high.
+
+### 4.13 Immersion: faces, feedback and sound (DEC-158)
+
+Immersion belongs to every screen, not to a mode. A player who opens their sheet sees their own character, and the DM sees every hit land. Faces and feedback are version 1 (milestone A). Sound and trigger cells are version 1.5 (milestone B). The application ships no music and no art, so every face is one the table uploaded and every sound is one the DM chose. The Figma frames are examples of these rules.
+
+**One card, five sizes.** A character or a monster is drawn by one card component, so a portrait looks the same everywhere. With a portrait, the card crops it to the card's shape: a circle for a character and a rounded square for a monster, as the map token is drawn now. Without one, it shows the initials. Every player character gets the same card, with the same weight and the same place in every list, and a portrait never changes the order or the emphasis of a row. A portrait has the character's name as its text alternative where no name stands beside it, and an empty alternative where one does (WCAG 1.1.1).
+
+| Size | Where |
+| --- | --- |
+| Map token | The map on SCR-DM-010 and SCR-DM-021, and the full-screen map |
+| List row | My characters (SCR-PLY-002), and the turn order and roster on SCR-DM-009 and SCR-DM-010 |
+| Party card | Party (SCR-DM-007) |
+| Sheet hero | The character sheet (SCR-PLY-003) on a desktop, beside the name, class and level |
+| Phone header | The sheet, the creation wizard (SCR-PLY-004) and the level up (SCR-PLY-005) on a phone, in the page header. On a desktop the two wizards show the list row size beside the step label |
+
+**Portraits (version 1, FR-AST-005).**
+
+- The owner of a character adds, changes or removes its portrait on the sheet with a file field and two buttons, Save portrait and Remove portrait. The DM sees Remove portrait on every sheet. The review step of character creation (SCR-PLY-004, step 6) offers the same field, marked optional, and skipping it is the default.
+- SEC-013 applies: PNG, JPEG or WebP read by their leading bytes, at most 5 MB and 4096 pixels on a side, re-encoded with the metadata dropped. A refusal is ASSET\_INVALID, said in words beside the field ("Use a PNG, JPEG or WebP image under 5 MB."). The 20 uploads an hour for each person (3.8) are shared with maps and monster images.
+- Version 1 has no crop tool, because a crop by dragging would break WCAG 2.5.7. The card centres the image and crops it to the shape, and the sheet says so under the field.
+- A portrait is shown wherever its character is shown to the viewer, by the audience rule of API-AST-003. Removing it returns every card to the initials at once.
+- A character without a portrait is never worse off than another: no empty frame, no prompt to add one on any screen but the sheet and the creation review.
+
+**Down and dead (version 1, FR-AST-005).** A card whose creature is unconscious, which includes dying and stable at 0 hit points, or dead is drawn muted. The picture or the initials lose strength, and the name and the numbers keep their colour and contrast. The state is also said in words: Unconscious or Dead in a small outlined label next to the name (the list row and the phone header) or on the line under it (the party card and the sheet hero), and in the text alternative at the map token size, which has no room (WCAG 1.4.1, 4.8). A card with initials is muted in the same way as one with a portrait. The rule above stands: a portrait changes nothing about a row, and only the creature's own state changes how a card looks, never its order, size or place. The server renders the state for the viewer's audience as data-card-state (down or dead), so a viewer who may not see that state (FR-LIV-002) gets an ordinary card. In version 1 every viewer of a card may see its state: the DM sees every creature, and a player sees their own characters. On the player table (version 1.5) a monster's card is muted only when the health descriptor that the player already reads says it is down or dead. FR-LIV-002 names health descriptors but no document lists them, so a monster is never muted there until the list exists (UXQ-26). The stylesheet draws the muted form from the attribute with no style attribute (SEC-007). It ends when the creature is conscious or alive again. No new route, table or event.
+
+**Effects layer (version 1, FR-ENC-018).** When a command lands, the DM sees it land, on the combat screen (SCR-DM-010) and on the full-screen map.
+
+| Result | What is drawn | Not by colour alone |
+| --- | --- | --- |
+| Damage | A number rises from the target's token and row, and the card edge flashes once | A minus sign, and the word Critical beside the number for a critical hit |
+| Healing | A number rises from the target in the same way, without the flash | A plus sign |
+| Miss | The word Miss rises from the target | The word itself |
+
+1. **Data.** A log entry that has an effect carries data-effect-kind (damage, heal or miss), data-effect-amount (a whole number, absent for a miss) and data-effect-target (the combatant id). The page script draws one effect for each new entry it receives. There is no new route, table or event. An entry is rendered for the viewer's audience, so a viewer gets an effect only for an entry they may see (FR-LIV-002, SEC-012), and a quiet correction (UXD-11) carries no effect data.
+2. **Never in the way.** An effect is drawn after the result is on the page. It takes no focus, ignores the pointer and never delays the next command: a command can be sent while an effect plays, and a new result replaces the effects still playing for the same target.
+3. **Few, and fewer when repeated.** A result with several parts, such as a Multiattack or an area spell, draws its numbers one after another with a short stagger. At most five effects are on screen at once, and the rest are in the log only.
+4. **Motion.** Under `prefers-reduced-motion` a number appears in place and fades, with no movement and no flash. The account page (SCR-ACC-003) has an Effects setting, on by default, next to the shortcut setting. Off draws nothing.
+5. **Screen readers.** Effects are hidden from assistive technology. The status line and the log say the same thing in a sentence (4.12), so nothing is lost and nothing is read twice.
+6. **Position.** The script places an effect through the element's style property and animates it with a class from the stylesheet. It writes no style attribute into the markup, because SEC-007 forbids inline styles. The build checks this under the policy before milestone A is closed (DEC-156).
+
+In version 1.5 the same layer runs on the player table (SCR-PLY-006), by the same audience rule.
+
+**Moments (version 1, design only).** People remember the peak and the end of a visit, so three moments get one deliberate closing screen: the end of character creation (the finished card, with name, class and level, and one button, Open your sheet), a level up (what changed, on the same card, and Open your sheet) and the end of an encounter (the summary of UXQ-9 with the card of each character that took part, and Back to the campaign). They are the pages the flows already end on, drawn with care. No new route or data.
+
+**Sound (version 1.5, FR-AST-006 and FR-AST-007).**
+
+- Music plays from one device, the DM's, usually the one showing the full-screen map to the table. Phones stay silent. Browsers start sound only after a person acts on the page, so every device starts silent, and the sound bar says Sound is off on this device and offers Enable sound. Its other controls are disabled until it is pressed, and it must be pressed again after a reload.
+- The sound bar sits in the DM console footer and on the full-screen map. It shows Enable sound, the name of the track playing or Silence, Pause and Play, Mute, and two sliders, Music and Effects, each with its value as text. Everything works by keyboard. Audio longer than three seconds can always be paused and set apart from the system volume (WCAG 1.4.2).
+- The library is a Music panel on the scenes screen (SCR-DM-014): each track has a name, a kind (Music or Effect), a length and a size, with Upload track, Remove and a preview that plays only after Enable sound. A track of kind Effect has a Plays on field (hit, heal or miss), one track for each, and plays on the Effects slider when that result lands. None is shipped, so the Effects slider is silent until the DM uploads one.
+- Choosing: the scene form (SCR-DM-014) and the encounter builder (SCR-DM-009) have a Music field with three choices: Keep what is playing (the default), Silence, or a track. Activating the scene or starting the encounter crossfades to the choice over 3 seconds. Removing the playing track fades it out, and a scene or an encounter that pointed at it, for its start or its end, falls back to Keep what is playing. The encounter builder has a second field, When the fight ends, with the same three choices. Ending the encounter crossfades to the choice over 3 seconds, and Keep what is playing is its default, so an encounter that makes no choice sounds as it did before.
+- A quiet DM correction makes no sound, as it shows no dialog, toast or number.
+
+**Trigger cells (version 1.5, FR-GRD-016).**
+
+- In the map editor (SCR-DM-020) a cell mark joins Wall and Difficult terrain: Trigger. The DM selects one or more cells (arrow keys and Enter, as for the other marks), chooses Trigger and fills a small form: a name (up to 40 characters), an optional track, an optional prepared encounter and an optional note for the DM. There is no dragging (UX-011, WCAG 2.5.7).
+- On the DM's map a trigger is a flag icon and a dashed outline with its name, and the grid describes it in words. A player's map never shows it.
+- When a token enters a trigger cell in a mapped encounter, the DM sees a cue above the combat screen, polite and without moving focus: "Aria stepped on Ambush." with up to three buttons, Play the linked track, Open the linked encounter (in the builder, where the DM still presses Start) and Dismiss. A trigger fires once for each encounter.
+- A trigger never moves, damages, starts or ends anything by itself, and players never see it, its name, its note or the cue (SEC-028). In the current build tokens exist only in encounters, so a trigger cannot fire while the party explores a scene (UXQ-25).
+
+**Frames to draw.** The card in five sizes with and without a portrait, and in its unconscious and dead forms, the sheet with its portrait field and its refusal, damage, heal, miss and critical effects (and the reduced-motion form), a token with a portrait, the sound bar (off, playing, paused), the Music panel, the encounter builder with its two Music fields, the Trigger mark with its form and the trigger cue.
 
 ## 5. Part C: API
 
@@ -631,6 +707,7 @@ Sections 5.1 to 5.12 list the routes, and 5.18 and 5.19 add the routes for the m
 - **Errors** lists only the codes specific to the route. Every route can also return UNAUTHENTICATED, NOT\_FOUND (campaign routes), FORBIDDEN (wrong role), INTERNAL\_ERROR, and, where the route takes a body, VALIDATION\_FAILED and CSRF\_INVALID. Rate-limited routes (3.8) can return RATE\_LIMITED. Codes are in the Architecture, section 9, and in 3.3.
 - **Rel** is the first release (A is version 1, B is version 1.5, V2 is version 2).
 
+
 ### 5.1 Identity and account (IDN)
 
 | ID | Request | Who | Key | Success | Errors | Rel |
@@ -643,7 +720,7 @@ Sections 5.1 to 5.12 list the routes, and 5.18 and 5.19 add the routes for the m
 | API-IDN-006 | GET `/account` | SI |  | Page SCR-ACC-003 |  | A |
 | API-IDN-007 | POST `/account/password` | SI | N | Fragment `#account-password`; the other sessions end | RATE\_LIMITED | A |
 | API-IDN-008 | POST `/account/sessions/{sessionId}/revocations` | SI | N | Fragment `#sessions` | NOT\_FOUND for another person's session | A |
-| API-IDN-009 | POST `/account/preferences` | SI | N | Fragment `#preferences` (shortcuts, theme) |  | A |
+| API-IDN-009 | POST `/account/preferences` | SI | N | Fragment `#preferences` (shortcuts, theme, effects) |  | A |
 | API-IDN-010 | GET and POST `/join` | SI | T | Page SCR-ACC-004; 303 into the campaign | INVITE\_INVALID, RATE\_LIMITED | A |
 | API-IDN-011 | GET `/about` | SI |  | Page SCR-ACC-005 |  | A |
 
@@ -694,7 +771,7 @@ Sections 5.1 to 5.12 list the routes, and 5.18 and 5.19 add the routes for the m
 | API-ENC-008 | POST `~/encounters/{encounterId}/{command}` (5.4.1) | DM; P for the acting creature they own from B | E | Fragments `#result`, `#turn-order`, `#acting-panel`, `#log`, `#map`, or the reaction panel when a window opens | NOT\_YOUR\_TURN, NO\_ACTIONS\_LEFT, TARGET\_OUT\_OF\_RANGE, INVALID\_TARGET, INVALID\_PATH, MANUAL\_MOVE\_NOT\_ALLOWED, FEATURE\_INPUT\_INVALID, FEATURE\_NOT\_AVAILABLE, FEATURE\_USES\_EXHAUSTED, REACTION\_PENDING, SESSION\_NOT\_ACTIVE, SETTING\_DECISION\_REQUIRED, ENCOUNTER\_VERSION\_CONFLICT, IDEMPOTENCY\_KEY\_CONFLICT | A |
 | API-ENC-009 | POST `~/encounters/{encounterId}/end-turn` | DM; P from B | E | Fragments `#turn-order`, `#acting-panel`, `#clock` | NOT\_YOUR\_TURN, REACTION\_PENDING, ENCOUNTER\_VERSION\_CONFLICT | A |
 | API-ENC-010 | POST `~/encounters/{encounterId}/overrides` | DM | E | Fragments `#log` and the changed region | REACTION\_PENDING, ENCOUNTER\_VERSION\_CONFLICT | A |
-| API-ENC-011 | POST `~/encounters/{encounterId}/end` | DM | E | The page without the combat regions; survivors' state written back (FR-ENC-008) | REACTION\_PENDING, ENCOUNTER\_VERSION\_CONFLICT | A |
+| API-ENC-011 | POST `~/encounters/{encounterId}/end` | DM | E | The page without the combat regions; survivors' state written back (FR-ENC-008); in B also the fragment #sound-state when the encounter has an endSoundId (API-SND-003) | REACTION\_PENDING, ENCOUNTER\_VERSION\_CONFLICT | A |
 | API-ENC-012 | GET `~/encounters/{encounterId}/{region}`, region one of `turn-order`, `acting-panel`, `map`, `log`, `reaction` | DM; P from B, filtered |  | The one region. `log` takes `before` and `limit`. |  | A |
 | API-ENC-013 | GET `~/encounters/{encounterId}/reach?combatant={combatantId}` | DM |  | Fragment `#map` with the reachable cells. The application asks the pathfinder; the browser never does. A pathfinder failure only makes the answer slower (NFR-REL-001). | Common errors only (section 3.3) | A |
 | API-ENC-016 | POST `~/encounters/{encounterId}/ammunition-recoveries` | DM; P for their own character from B | K (the campaign's key and version) | The ended encounter's summary with the count recovered and the new size of the stack | ENCOUNTER\_ACTIVE, CAMPAIGN\_VERSION\_CONFLICT, and the refusals in the paragraph below the table | A |
@@ -760,13 +837,15 @@ All pack routes are DM only (CS-HBR-003). A player has no pack route.
 | --- | --- | --- | --- | --- | --- | --- |
 | API-CNT-001 | GET `~/packs` | DM |  | Page SCR-DM-005 |  | A |
 | API-CNT-002 | GET `~/packs/{packId}` | DM |  | Fragment `#pack-detail` |  | A |
-| API-CNT-003 | POST `~/packs/{packId}/reviews` (for an enable, an upgrade or a disable) | DM |  | Fragment `#pack-review` with the warnings in groups and a review hash. Nothing is stored. | CONTENT\_INVALID | A |
-| API-CNT-004 | POST `~/packs/{packId}/enablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CONTENT\_INVALID, CAMPAIGN\_VERSION\_CONFLICT | A |
-| API-CNT-005 | POST `~/packs/{packId}/disablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | A |
+| API-CNT-003 | POST `~/packs/{packId}/reviews` (upgrade in A. Enable, disable and delete in B) | DM |  | Fragment `#pack-review` with the warnings in groups and a review hash. Nothing is stored. | CONTENT\_INVALID | A |
+| API-CNT-004 | POST `~/packs/{packId}/enablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CONTENT\_INVALID, CAMPAIGN\_VERSION\_CONFLICT | B |
+| API-CNT-005 | POST `~/packs/{packId}/disablements` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | B |
 | API-CNT-006 | POST `~/packs/{packId}/upgrades` | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CONTENT\_INVALID, CAMPAIGN\_VERSION\_CONFLICT | A |
-| API-CNT-007 | POST `~/packs/{packId}/deletions` (the pack's name typed) | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | A |
+| API-CNT-007 | POST `~/packs/{packId}/deletions` (the pack's name typed) | DM | K | Fragment `#pack-list` | PACK\_REVIEW\_STALE, CAMPAIGN\_VERSION\_CONFLICT | B |
 | API-CNT-008 | POST `~/packs` (multipart pack file) | DM | T | Fragment `#pack-review`. Size and entry limits are the Content Schema's. | CONTENT\_INVALID, RATE\_LIMITED | B |
 | API-CNT-009 | GET `~/content/{type}`, GET `~/content/{type}/{contentKey}` | Mem, by type and audience |  | Browser page with search and paging; stat block, spell or item detail with its source label (4.10). Monster stat blocks are DM only. | NOT\_FOUND | A |
+
+In Milestone A the pack screen lists the SRD versions, shows pack details and warnings, and reviews and applies SRD upgrades. Campaign creation enables the bundled SRD. Pack upload and the enable, disable and delete routes and controls arrive in Step 17 (Milestone B). In A, asking for an enable, disable or delete review returns VALIDATION\_FAILED with a message that the action is available from version 1.5.
 
 `PACK_REVIEW_STALE` (409) is a new code. The confirmation carries the hash of the review the DM saw. If the warnings the server now computes differ, nothing is applied and the review is shown again (4.4).
 
@@ -777,6 +856,8 @@ All pack routes are DM only (CS-HBR-003). A player has no pack route.
 | API-AST-001 | POST `~/monsters/{contentKey}/images` (multipart image) | DM | K | Fragment `#monster-image`. Part D has the file rules. | ASSET\_INVALID, RATE\_LIMITED, CAMPAIGN\_VERSION\_CONFLICT | A |
 | API-AST-002 | POST `~/monsters/{contentKey}/images/removals` | DM | K | Fragment `#monster-image` showing the placeholder silhouette | CAMPAIGN\_VERSION\_CONFLICT | A |
 | API-AST-003 | GET `~/assets/{assetId}` | Mem if the audience allows |  | The image bytes with `X-Content-Type-Options: nosniff`, `private` caching and a content-hash name | NOT\_FOUND | A |
+| API-AST-004 | POST \`\~/characters/{characterId}/portraits\` (multipart image) | Owner | K | Fragment \`#portrait\`, and the cards of the page that show the character. Part D has the file rules. | ASSET\_INVALID, RATE\_LIMITED, FORBIDDEN, CAMPAIGN\_VERSION\_CONFLICT | A |
+| API-AST-005 | POST \`\~/characters/{characterId}/portraits/removals\` | Owner, DM | K | Fragment \`#portrait\` showing the initials | FORBIDDEN, CAMPAIGN\_VERSION\_CONFLICT | A |
 
 ### 5.10 Logs and live updates (LOG)
 
@@ -813,6 +894,9 @@ The client maps each scope to the regions it refetches: `encounter` to the turn 
 | API-EXP-001 | POST `~/exports` | DM | N | A file download with `Content-Disposition: attachment`. The file carries its own format version (UXD-2) and the campaign's access data (UXQ-23). | B |
 | API-EXP-002 | POST `/imports` (multipart) | SI | T | A new campaign owned by the importer. Schema, size and version checks as in FR-EXP-001; errors CONTENT\_INVALID and RATE\_LIMITED. | B |
 | API-LIV-001 | POST `~/encounters/{encounterId}/proposals`; POST `~/encounters/{encounterId}/proposals/{proposalId}/decisions` | P proposes for own creature, DM decides | E | SCR-PLY-011 (FR-LIV-004, Could) | V2 |
+| API-SND-001 | GET \`\~/sounds\`; POST \`\~/sounds\` (multipart file, name, kind: music or effect, playsOn: hit, heal or miss for an effect); POST \`\~/sounds/{soundId}/removals\` | DM | K for the POSTs | The Music panel of SCR-DM-014 with each track's name, kind, length and size. An effect for a result that already has one replaces it. Errors: ASSET\_INVALID, RATE\_LIMITED, CAMPAIGN\_VERSION\_CONFLICT (SEC-027). | B |
+| API-SND-002 | GET \`\~/sounds/{soundId}\` | DM | None | The audio bytes, with Range requests answered 206, \`X-Content-Type-Options: nosniff\`, \`private\` caching and a content-hash name | B |
+| API-SND-003 | New field on the scene form (API-CMP-012) and the encounter form (API-ENC-002): soundId (uuid, optional); the encounter form also takes endSoundId (uuid, optional), for the end of the encounter | DM | K | Absent keeps what is playing, the value none is silence, and a track is a Music track of the campaign, otherwise VALIDATION\_FAILED with soundId INCORRECT (endSoundId INCORRECT for the end track). Activating the scene or starting the encounter returns the fragment #sound-state, which the sound bar reads to crossfade. Ending the encounter (API-ENC-011) returns it too when endSoundId is set, and not otherwise. | B |
 
 ### 5.13 Field types and binding rules
 
@@ -993,7 +1077,7 @@ In 5.17 to 5.20, Request lists the fields of the form object, with path and quer
 | API-IDN-005 | None | 303 to /login. The session row is deleted and the cookie expired. Sent with no session it answers 401, which the page treats as signed out |
 | API-IDN-007 | currentPassword (text, required, 1 to 128); newPassword (text, required, 10 to 128, not on the common list) | Fragment #account-password with sessionsEnded (int, the other sessions removed, SEC-004). A wrong current password is VALIDATION\_FAILED with currentPassword INCORRECT. Every attempt counts toward the 5 per hour in 3.8 |
 | API-IDN-008 | Path: sessionId (uuid), a public handle for the session row and never the value in the cookie | Fragment #sessions. Each row has sessionId, device (the browser and system as text, from the User-Agent), createdAt, lastActiveAt and current (flag). Revoking the current session answers as a sign-out |
-| API-IDN-009 | shortcuts (flag); theme (choice: system, dark, light) | Fragment #preferences with the saved values. They belong to the person, not to a campaign |
+| API-IDN-009 | shortcuts (flag); theme (choice: system, dark, light); effects (boolean, optional, defaults on for new accounts; omission leaves the saved value) | Fragment #preferences with the saved values. They belong to the person, not to a campaign |
 | API-IDN-010 | POST: inviteCode (text, required); formToken | 303 into the campaign as a player. A person who is already a member is taken there and the code keeps its use |
 | API-CMP-001 | Query: page and size, only above 100 rows (3.5) | Rows with campaignId, name, role (dm or player) and sessionState (none, active, paused or ended) |
 | API-CMP-002 | name (text, required, 1 to 80); formToken | 303, or HX-Redirect from htmx, to \~/setup. The creator becomes DM (FR-CAM-001) |
@@ -1157,6 +1241,8 @@ The accepted questions UXQ-10, UXQ-11, UXQ-13, UXQ-14 and UXQ-15 need routes tha
 | API-MAP-007 | POST \~/maps/{mapId}/squares | DM | K | Fragment #map-editor with the counts | VALIDATION\_FAILED, CAMPAIGN\_VERSION\_CONFLICT | A |
 | API-MAP-008 | POST \~/maps/{mapId}/deletions | DM | K | Fragment #map-list | MAP\_IN\_USE, CAMPAIGN\_VERSION\_CONFLICT | B |
 | API-MAP-009 | POST \~/maps/blank-grids | DM | K | Fragment #map of SCR-DM-010 with the empty grid | VALIDATION\_FAILED, CAMPAIGN\_VERSION\_CONFLICT | A |
+| API-MAP-010 | POST \`\~/maps/{mapId}/triggers\` | DM | K | Fragment #map-editor with the trigger count. Marks the chosen cells as one trigger (DEC-158). | VALIDATION\_FAILED, CAMPAIGN\_VERSION\_CONFLICT | B |
+| API-MAP-011 | POST \`\~/maps/{mapId}/triggers/removals\` | DM | K | Fragment #map-editor without that trigger | VALIDATION\_FAILED, CAMPAIGN\_VERSION\_CONFLICT | B |
 | API-ENC-015 | POST \~/encounters/{encounterId}/map-assignments | DM | E | Fragment #placement. Placements already made are cleared | ENCOUNTER\_STARTED, ENCOUNTER\_VERSION\_CONFLICT | A |
 | API-PLC-001 | GET \~/encounters/{encounterId}/placement | DM | None | Page SCR-DM-021 | None beyond the common ones | B |
 | API-PLC-002 | POST \~/encounters/{encounterId}/placement/groups/{groupId}/choices | DM | E | Fragment #placement | ENCOUNTER\_STARTED, ENCOUNTER\_VERSION\_CONFLICT, PLACEMENT\_INVALID | B |
@@ -1171,20 +1257,24 @@ A roster group is the set of creatures one API-ENC-004 request adds for one mons
 | --- | --- | --- |
 | API-CNT-001 | None | Rows with packId, name, source (built in or imported), enabled (flag), and counts of monsters, spells and items |
 | API-CNT-002 | None | Fragment #pack-detail: description, attribution text, counts, and the warnings the pack has now |
-| API-CNT-003 | action (choice: enable, upgrade, disable, delete); targetVersion (text, only for upgrade) | Fragment #pack-review: groups (overrides, shadows, same-name, removals), each with key and items (content keys, at most 100, and truncated); reviewHash (string, the hash of the warnings computed now). Nothing is stored. CONTENT\_INVALID for an upgrade whose file fails the schema |
+| API-CNT-003 | action (choice: upgrade in A; enable and disable from B); targetVersion (text, only for upgrade) | Fragment #pack-review: groups (overrides, shadows, same-name, removals), each with key and items (content keys, at most 100, and truncated); reviewHash (string, the hash of the warnings computed now). Nothing is stored. CONTENT\_INVALID for an upgrade whose file fails the schema |
 | API-CNT-004, API-CNT-005, API-CNT-006 | reviewHash (string, required); confirmGroups (choice, multi-valued, must hold every group of the review, so each checkbox counts); targetVersion (text, for upgrade) | Fragment #pack-list. If the warnings now differ from the review the person saw, PACK\_REVIEW\_STALE, nothing is applied, and the review is shown again with its new hash |
 | API-CNT-007 | reviewHash (string, required); confirmGroups as above; confirmName (text, must equal the pack's name) | Fragment #pack-list |
 | API-CNT-008 | file (file, required, parsed in memory, SEC-014). The format, size and entry limits are the Content Schema's; formToken | Fragment #pack-review for the new pack, in the same form as API-CNT-003. The pack stays disabled until it is enabled |
 | API-CNT-009 | Path: type (choice: monsters, spells, items, conditions, and the other content types of the Content Schema); contentKey for one entry. Query: q (text, 1 to 100); source (a pack key); page (int, from 1); size (int, 1 to 100, default 25); and the filters of the type: level and school for spells, crMin and crMax for monsters (DM only), category for items | Rows with contentKey, name, source label (4.10) and a one-line summary, with total (int), page and size. One entry: the stat block, spell or item with its source label. A player asking for monsters gets NOT\_FOUND |
 | API-AST-001 | Path: contentKey (a monster). file (file, required, PNG, JPEG or WebP, SEC-013) | Fragment #monster-image: assetId, widthPx, heightPx. The image replaces the one the monster had and serves every copy of it (UX-032). The same bytes sent twice give the same assetId |
 | API-AST-002 | Path: contentKey | Fragment #monster-image showing the placeholder silhouette |
-| API-AST-003 | Path: assetId (the SHA-256 of the stored bytes in lower-case hex, 64 characters, the name SEC-013 gives the file). This is the one id in a path that is not a UUID (7.4) | The bytes, as 5.14 says. A player gets a monster image only where the audience allows, and otherwise NOT\_FOUND |
+| API-AST-003 | Path: assetId (the SHA-256 of the stored bytes in lower-case hex, 64 characters, the name SEC-013 gives the file). This is the one id in a path that is not a UUID (7.4) | The bytes, as 5.14 says. A player gets a monster image or a character portrait only where the audience allows, and otherwise NOT\_FOUND |
+| API-AST-004 | Path: characterId. file (file, required, PNG, JPEG or WebP, SEC-013) | Fragment #portrait: assetId, widthPx, heightPx. The image replaces the character's portrait. The same bytes sent twice give the same assetId. Only the character's owner may send it, so any other person gets FORBIDDEN |
+| API-AST-005 | Path: characterId | Fragment #portrait showing the initials. The owner and the DM may send it. The file stays on the volume while another record uses it, as for a monster image |
 | API-MAP-002 | name (text, required, 1 to 80); file (file, required, PNG, JPEG or WebP, at most 20 MB, UXQ-10) | Step 2: mapId, state (draft), backgroundAssetId, widthPx, heightPx. The header dimensions are read before the image is decoded, so an oversized image is refused without being loaded (5.21) |
 | API-MAP-004 | squareSizePx (int, required, 8 to 512); offsetX (int, 0 up to squareSizePx minus 1); offsetY (int, as offsetX); name (text, optional, renames the map) | Fragment #map-grid with columns and rows. The browser draws the grid from the image size and these numbers, and the server computes them again. More than 200 columns or 200 rows is VALIDATION\_FAILED with squareSizePx OUT\_OF\_RANGE (the 200 by 200 limit, FR-GRD-001) |
 | API-MAP-005 | None. The saved grid is used | Fragment #map-editor with suggestedCount (int) and the suggested squares marked. Detection runs inside this request. It is limited to 30 seconds, and the instance runs at most 3 detections at once (a fourth request answers RATE\_LIMITED with Retry-After). A run that is not finished by then, or an image that cannot be read, ends with failureReason (choice: timeout, unreadable) in the fragment and the answer is still 200, because a failure never blocks saving (UX-023). Nothing is stored until the run ends, so cancelling the request (the Cancel that a wait over 10 seconds offers) leaves the map as it was. Sending it again replaces the earlier suggestions with a new run |
 | API-MAP-007 | obstacle, difficult, erase (text, each multi-valued, a square as column,row, at most 40000 values in all); acceptSuggestions (flag); clearSuggestions (flag); finish (flag) | Fragment #map-editor with suggestedCount, obstacleCount and difficultCount. Erase is applied first, then obstacle and difficult, then the two flags. With finish the map becomes ready and each suggestion still standing becomes an obstacle marked detected. A square the DM marked is marked confirmed (7.4, Grid and Pathfinder Specification) |
 | API-MAP-008 | None | Fragment #map-list. The image file is removed when nothing else uses it |
 | API-MAP-009 | name (text, required, 1 to 80); columns (int, required, 1 to 200); rows (int, required, 1 to 200) | Milestone A. A map with no background image, ready at once: mapId, state (ready), columns and rows. More than 200 columns or 200 rows is VALIDATION\_FAILED with columns or rows OUT\_OF\_RANGE (the 200 by 200 limit, FR-GRD-001). The map has no square size in feet, because a square is always 5 feet. |
+| API-MAP-010 | cells (cell, multi-valued, at least 1, each inside the map, none repeated); name (text, required, 1 to 40); soundId (uuid, optional, a Music track of the campaign); encounterId (uuid, optional, an encounter of the campaign that has not started); note (text, optional, at most 300, DM only). A trigger does not share a cell with a wall | Fragment #map-editor with triggerCount (int). A cell already in another trigger moves to this one. The trigger is never in a player's map region or stream (SEC-028). When a token enters a trigger cell, the move response for the DM carries the fragment #trigger-cue with the name, the token's name and the linked track and encounter, once for each encounter |
+| API-MAP-011 | Path: mapId. triggerId (uuid, required) | Fragment #map-editor. An unknown triggerId is VALIDATION\_FAILED with triggerId INCORRECT |
 | API-ENC-015 | mapId (uuid, a ready map of the campaign; empty removes the map) | Fragment #placement with placementsCleared (int) |
 | API-PLC-001 | None | The page: the map, eligibleCount (int), the groups with their choice, the start area, the preview layout, and for each player character its state (placed by the DM, placed by the player, or not placed) |
 | API-PLC-002 | Path: groupId (uuid). choice (choice: anywhere-eligible, inside-area, by-hand, default anywhere-eligible); area (area, required for inside-area) | Fragment #placement. For inside-area it carries areaEligibleCount (int) and fits (flag, false when the area has fewer eligible squares than creatures, UX-029) |
@@ -1317,7 +1407,7 @@ SEC-012 guards the line between one browser and another. SEC-013 and SEC-014 gua
 | ID | Control |
 | --- | --- |
 | SEC-012 | **Audience filtering.** The server builds separate view models for the DM and for players, and a player model is an allowlist (`PlayerViewFilter`). A player response never holds DM data that is then hidden (UX-010). The reaction prompt is built the same way and never carries hidden information (FR-RXN-006). A player's log pages show no `seq` value, no count of rows and no gap: their cursor is the last visible row. A signal that carries nothing a player may know goes to no player (3.6). |
-| SEC-013 | **Images.** Accept PNG, JPEG and WebP, decided by the file's leading bytes and not by its name or declared type. Reject anything else, SVG included. A monster image is at most 5 MB and 4096 pixels on a side. A map image is at most 20 MB, 8192 pixels on a side and 40 million pixels in all. The header dimensions are read before any decode, so an oversized image is refused without being loaded, and an animated image is refused. Decode, then re-encode to a new file, which drops metadata (FR-AST-001). Name the file by the hash of the re-encoded bytes, and ignore the uploaded name. Store it on the data volume, outside the web root. Serve it only through API-AST-003, with `nosniff`, a fixed content type and the audience check. |
+| SEC-013 | **Images.** Accept PNG, JPEG and WebP, decided by the file's leading bytes and not by its name or declared type. Reject anything else, SVG included. A monster image or a character portrait is at most 5 MB and 4096 pixels on a side. A map image is at most 20 MB, 8192 pixels on a side and 40 million pixels in all. The header dimensions are read before any decode, so an oversized image is refused without being loaded, and an animated image is refused. Decode, then re-encode to a new file, which drops metadata (FR-AST-001). Name the file by the hash of the re-encoded bytes, and ignore the uploaded name. Store it on the data volume, outside the web root. Serve it only through API-AST-003, with `nosniff`, a fixed content type and the audience check. |
 | SEC-014 | **Pack content is data.** Pack text is rendered as text, never as markup. The pack file is parsed in memory and no entry is written to the file system under a name taken from the file. The size, entry count, nesting depth and value caps are the Content Schema's. Only the DM can load, enable, upgrade, disable or delete a pack (CS-HBR-003, SEC-017). An import file (API-EXP-002) is handled the same way: read as a stream, at most 256 MB and 5000 entries, checked against the schema before anything is written, every id regenerated, and no entry written under a name taken from the file. |
 | SEC-015 | **Injection and redirects.** Queries use bound parameters only. Thymeleaf's default escaping is on and `th:utext` is not used for user or pack text, and a build check fails on it. The sign-in return address must be a relative path on this site, so an absolute address or one starting `//` is dropped. |
 | SEC-016 | **Invite codes.** A code has 10 characters from an alphabet without look-alike letters (about 50 bits). It is single use or has a use limit, and it expires (default 7 days). Only a keyed hash (HMAC with an instance secret) is stored, and the code is shown once. Redemption is rate limited (3.8) and compared in constant time. |
@@ -1331,6 +1421,8 @@ SEC-012 guards the line between one browser and another. SEC-013 and SEC-014 gua
 | SEC-024 | Bounded work. Work that one request can start has a limit. An upload is read in the order type, header dimensions, decode, with the pixel limits of SEC-013, and an import is read as a stream with the limits of SEC-014. Obstacle detection stops after 30 seconds, the instance runs at most 3 at once, and a user starts 30 an hour (3.8). A read or a command has a deadline of 10 seconds, and an upload, import, export or detection request has 60 seconds (5.21). A request past its deadline is cancelled and its transaction rolls back. |
 | SEC-025 | Import and held characters. An import never trusts what the file says about people. The importer becomes the DM of the new campaign, whatever the file says. Members are matched by exact username to accounts on this instance. A role from the file applies only to a matched member, and it never makes anyone but the importer a DM. A username with no account is held, and its characters take no part in play. They pass to a person only when that person joins with that username, and the DM can discard them (API-CHR-008). Every invite in the file comes back as a record that cannot be redeemed. An import is limited by the counter in 3.8. |
 | SEC-026 | Server-owned results. The server draws every die, including the six values of a rolled ability set, and keeps the set as a record that a request can read or use up but never write. A player cannot roll again while a set is unused, and the scores sent with a character are checked against the set (RS-ABL-007, UXQ-21). |
+| SEC-027 | Audio (B). A track is MP3 or Ogg, decided by its leading bytes and not by its name or declared type, and anything else is refused. A track is at most 25 MB, and a campaign holds at most 100 tracks (proposed values, confirmed in Step 17). Audio is not decoded or re-encoded, and the tags inside the file are never shown: the name is the DM's. The file is named by the hash of its bytes, kept on the data volume outside the web root, counted in the 20 uploads an hour, and served only to the DM through API-SND-002 with nosniff, a fixed content type and Range support. The CSP of SEC-007 already allows it from the same origin. |
+| SEC-028 | Trigger cells (B). A trigger, its name, its note, its track and its cue are DM data. A player's map region, the stream and every player fragment leave them out, and the cue goes to the DM audience only (SEC-012). A test compares a player's projection of a map with triggers against the same map without them. |
 
 ### 6.5 Threats
 
@@ -1434,6 +1526,7 @@ This part ties the requirements to the screens, routes and controls in Parts A t
 | FR-LIV-001 to FR-LIV-003, and FR-LIV-004 (V2) | SCR-PLY-006, SCR-PLY-011 | API-LIV and the stream in 3.6 | SEC-012, SEC-018 | T-130, T-132, T-155 |
 | FR-JRN, FR-CHK, FR-EXP, FR-VIS | SCR-DM-018, 019, SCR-PLY-010 | API-JRN, API-CHK, API-EXP | SEC-012, SEC-014 | T-130, T-136 |
 | FR-GRD-010 to FR-GRD-015, FR-AST-004 | SCR-DM-020, SCR-DM-021, SCR-DM-016 | API-MAP, API-PLC, API-AST | SEC-012, SEC-013, SEC-024 | T-166, T-167, T-172, T-174 |
+| FR-AST-005 to FR-AST-007, FR-ENC-018, FR-GRD-016, NFR-USA-004 | SCR-PLY-002 to SCR-PLY-005, SCR-DM-007, SCR-DM-009, SCR-DM-010, SCR-DM-014, SCR-DM-020 (4.13) | API-AST-004, API-AST-005, API-SND, API-MAP-010, API-MAP-011 | SEC-007, SEC-012, SEC-013, SEC-027, SEC-028 | T-176 to T-181 |
 | FR-CHR-002, FR-CHR-017, FR-EXP-001 | SCR-PLY-004, SCR-DM-004, SCR-DM-019 | API-CHR, API-EXP | SEC-021, SEC-022, SEC-025, SEC-026 | T-170, T-171, T-173 |
 
 | Use case | Screens | Flow in 4.4 |
@@ -1522,13 +1615,19 @@ Ids continue after the last test in the Architecture. A test marked B ships with
 | T-173 | Hostile import file. A truncated file, a file over 256 MB or 5000 entries, an entry named with a path outside its folder, a newer formatVersion, and a file that gives a role to someone it should not are each refused or limited as 5.20, 5.21 and SEC-025 say. The importer is the only DM, a file's DM who is not the importer joins as a player, every id is regenerated, every invite is unusable, and a pack upload and an import share the counter of 5 an hour | SEC-014, SEC-025 | B |
 | T-174 | Map visibility. A player's map region leaves out the obstacle and difficult flags of squares the player may not see, and SCR-DM-020 says in words that players see the whole image | SEC-012, UXQ-22 | B |
 | T-175 | Override audience. A correction of a value a player can see appears in that player's log as the standard sentence, without the old value or the reason, and the earlier entry is marked Corrected. The same correction sent as quiet is refused with VALIDATION\_FAILED and visibility INCORRECT. A quiet correction of a value no player can see sends a signal to the DM only, and appears in no player's log, region or stream. An undo of an entry no player saw is quiet, and an undo of an entry a player saw is announced. The panel route gives quietAllowed false for a value a player can see | UXD-11, UX-060, SEC-012 | B |
+| T-176 | Portrait upload. The owner of a character saves a PNG as its portrait, and the sheet, My characters, the party screen and the turn order show it. Another player's upload for that character is FORBIDDEN. The DM removes it and every card shows the initials. A file of another type, over 5 MB or over 4096 pixels is ASSET\_INVALID, and each upload counts in the 20 an hour. | FR-AST-005, SEC-013 | A |
+| T-177 | Effect data and behaviour. A hit, a heal and a miss each leave a log entry with data-effect-kind, data-effect-amount (not for a miss) and data-effect-target, and a quiet correction leaves none. In a browser test the next command can be sent while an effect plays, the Effects setting off draws nothing, reduced motion draws no movement, and no style attribute is written under the policy of SEC-007. | FR-ENC-018, NFR-USA-004, SEC-007, SEC-012 | A |
+| T-178 | Sound. Nothing plays until Enable sound is pressed. A scene's track crossfades in, Pause and Mute work by keyboard, a track is served in ranges to the DM only, and a file that is not MP3 or Ogg is refused. | FR-AST-006, FR-AST-007, SEC-027 | B |
+| T-179 | Trigger cells. A token that enters a trigger cell in a mapped encounter shows the DM the cue once for that encounter and changes nothing in the game. A player's map region and stream hold no trigger. | FR-GRD-016, SEC-028 | B |
+| T-180 | Card states. A card for a character that is unconscious (at 0 hit points or by a condition) and one for a character that is dead are drawn muted and say Unconscious or Dead in text, with a portrait and with initials, and the name keeps its contrast. A viewer who may not see the state is sent a card with no data-card-state. The state ends when the creature recovers. No style attribute is written (SEC-007). | FR-AST-005, FR-LIV-002, SEC-007 | A |
+| T-181 | End of encounter music. Ending an encounter whose endSoundId is a track crossfades to it over 3 seconds, none gives silence, and absent keeps what is playing. Removing the track clears the pointer. An endSoundId that is not a Music track of the campaign is VALIDATION\_FAILED with endSoundId INCORRECT. | FR-AST-006, FR-AST-007, SEC-027 | B |
 
 ### 7.3 Release mapping
 
 | Release | Contents |
 | --- | --- |
-| A | All of Part A except 3.6. Screens SCR-ACC-001 to 005, SCR-DM-001 to 016, SCR-PLY-001 to 005, SCR-ADM-001 and 002. Parts C and D for those routes |
-| B | The stream and live updates (3.6, FR-LIV), SCR-PLY-006 to 011, SCR-DM-017 to 019, pack upload on SCR-DM-005, SCR-DM-020 and SCR-DM-021 (maps, obstacle detection, placement, start areas and the full-screen map), export and import with the campaign's access data and the held characters on SCR-DM-019 and SCR-DM-004, the player side of reactions and rests, the setting decision flow. Tests T-132, T-136, T-151, T-155, T-166 (for maps), T-167, T-169, T-171 to T-174 and the player side of T-133 |
+| A | All of Part A except 3.6. Screens SCR-ACC-001 to 005, SCR-DM-001 to 016, SCR-PLY-001 to 005, SCR-ADM-001 and 002. Parts C and D for those routes. Immersion acceptance: T-176, T-177 and T-180. |
+| B | The stream and live updates (3.6, FR-LIV), SCR-PLY-006 to 011, SCR-DM-017 to 019, pack upload and the enable, disable and delete controls on SCR-DM-005, SCR-DM-020 and SCR-DM-021 (maps, obstacle detection, placement, start areas and the full-screen map), export and import with the campaign's access data and the held characters on SCR-DM-019 and SCR-DM-004, the player side of reactions and rests, the setting decision flow. Tests T-132, T-136, T-151, T-155, T-166 (for maps), T-167, T-169, T-171 to T-174 and the player side of T-133 |
 
 SCR-ACC-004 and FR-CAM-003 are both milestone A (UXQ-5, settled in the Requirements Specification).
 
@@ -1573,6 +1672,9 @@ All of these are applied. Each changed document has its own version and a histor
 | Requirements, FR-ENC-010 | Add that an override is shown to the players who may see the changed value, as a standard sentence without the old value or the reason, and that the DM may make it quiet only when no player can see that value | UXQ-24, UXD-11 |
 | Architecture, events and audience | State that an override event takes its audience from the value it changes, computed by the server, and that its stream signal goes to that audience only | UXQ-24, UXD-11, API-ENC-010 and API-ENC-015 |
 | AI Build Brief, open items | Remove the open item on how DM overrides are shown to players and point to this specification | UXQ-24 |
+| Requirements, FR-AST-002 and new FR-AST-005 to FR-AST-007, FR-ENC-018, FR-GRD-016, NFR-USA-004 | Character portraits move to version 1, audio and trigger cells are added for version 1.5, and the effects layer and a motion and sound rule are added | DEC-158, UXD-13 |
+| Architecture, assets and the web layer | State where a portrait is stored and how it is served, the audio storage and Range streaming, the effects script and its CSP check, and that a trigger is DM-only map data | DEC-158, SEC-013, SEC-027, SEC-028 |
+| AI Build Brief, Steps 15 and 17 | Step 15 adds portrait upload and the effects layer to Milestone A. Step 17 adds audio and trigger cells | DEC-158 |
 
 ### 7.5 Questions and answers
 
@@ -1602,6 +1704,8 @@ All of these are applied. Each changed document has its own version and a histor
 | UXQ-22 | The map background image shows the whole map to players, including areas their characters have not seen. Accept this for version 1? | Yes. SCR-DM-020 tells the DM in words that players see the whole image. A vision model that crops the image is a later change (5.19, 6.8) |
 | UXQ-23 | Who owns the characters in an imported campaign? | The owner decided that the export holds the access data (members by username with their roles, character ownership by username, and invite state), so an import has nothing to assume. The importing DM owns the campaign. Members are matched by username to the accounts on this instance and take their roles and characters. A username with no account here is shown to the DM as account missing. Its characters are held, so a session is not stopped by a player who cannot attend, and they pass to that person when they join with that username. The DM can instead discard a held character (API-CHR-008). Decided by the owner on 2026-11-21 |
 | UXQ-24 | How are DM overrides shown to players? (Decision Log OQ-04) | Accepted on 2026-11-22: a player sees a correction in the log for any value they can see, as one standard sentence, and never sees the old value, the reason or a quiet correction. The DM chooses players or quiet, and the server decides whether quiet is allowed (UXD-11, UX-059 to UX-061, API-ENC-010 and API-ENC-015) |
+| UXQ-25 | Can a trigger cell fire while the party explores a scene, outside an encounter? | Open. In the current build tokens exist only in encounters, so a trigger can fire only when a token moves in a mapped encounter. Tokens that move on a scene map outside combat would be new scope and are not part of DEC-158. The owner decides before Step 17. |
+| UXQ-26 | Which health descriptors does a player see for a monster? | Open. FR-LIV-002 says player views show health descriptors instead of monster hit points, but no document lists the words. Until the list exists, a monster's card is never muted on the player table (4.13). The owner decides with SCR-PLY-006, before Step 17. |
 
 ### Revision history
 
@@ -1647,3 +1751,7 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.23 | 2026-12-04 | DEC-150 applies footprint validation, trap display and the DM controls for ending a trap. |
 | 1.24 | 2026-12-05 | Document DEC-151 through DEC-153, including complete hazard lists, Hide observers and rulings, and the existing sight fields. |
 | 1.25 | 2026-12-05 | Document mapped fog, directional sight and tremorsense rulings, and per-target mapped spell-cover rulings. |
+| 1.26 | 2026-12-06 | DEC-155: step arrows on the multi-step flows, a six-step setup wizard, and the added frames listed in 4.12. |
+| 1.27 | 2026-12-06 | DEC-156: the walkthrough rules of 4.12 (dates, plain event words, grouped House rules, the combat workspace layout and result line, the session notice, spell preparation count, no Spells tab for players, stacked tables on phones). |
+| 1.28 | 2026-12-06 | DEC-155 and DEC-156 applied as they stand on main: a six-step setup wizard, Previous and Next arrows on the steppers, and the walkthrough rules of 4.12 (House rules is SCR-DM-006, where main's text says SCR-DM-014). The pack decision of 1.27 now cites DEC-157, its new number. DEC-158 applied: 4.13 Immersion, routes API-AST-004 and API-AST-005 (A) and API-SND-001 to API-SND-003, API-MAP-010 and API-MAP-011 (B), SEC-027 and SEC-028, tests T-176 to T-179, UXD-13 and UXQ-25. No new error code. |
+| 1.29 | 2026-12-07 | DEC-159 applied: 4.13 gains the card states (unconscious and dead, as data-card-state) and a second Music choice, When the fight ends. API-SND-003 gains endSoundId, and API-ENC-011 returns #sound-state when it is set. Tests T-180 and T-181, decision UXD-14, question UXQ-26, and the frame list adds the card states and the encounter builder's two Music fields. No new error code. |

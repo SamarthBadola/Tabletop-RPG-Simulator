@@ -19,7 +19,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 5MB
-      max-request-size: 5MB
+      max-request-size: 6MB
   thymeleaf:
     cache: true
     check-template: true
@@ -35,6 +35,11 @@ app:
   instance-key: ${APP_INSTANCE_KEY}
   asset-dir: ${APP_ASSET_DIR:/data/assets}
 
+pathfinder:
+  mode: ${PATHFINDER_MODE:auto}
+  url: ${PATHFINDER_URL:}
+  token: ${PATHFINDER_TOKEN:}
+
 server:
   shutdown: graceful
   tomcat:
@@ -49,11 +54,16 @@ server:
         same-site: lax
         secure: ${APP_COOKIE_SECURE:false}
 
+logging:
+  structured:
+    format:
+      console: logstash
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:

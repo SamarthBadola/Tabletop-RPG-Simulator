@@ -1,21 +1,14 @@
 name: Pathfinder CI
 
 on:
-  pull_request:
-    paths:
-      - pathfinder/**
-      - .github/workflows/pathfinder-ci.yml
-  push:
-    branches: [main]
-    paths:
-      - pathfinder/**
-      - .github/workflows/pathfinder-ci.yml
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pathfinder-ci-${{ github.ref }}
+  group: pathfinder-ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:

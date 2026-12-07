@@ -4,3 +4,9 @@ services:
       context: ../app
       dockerfile: Dockerfile
     pull_policy: build
+
+  pathfinder:
+    build:
+      context: ../pathfinder
+      dockerfile: Dockerfile
+    pull_policy: build
