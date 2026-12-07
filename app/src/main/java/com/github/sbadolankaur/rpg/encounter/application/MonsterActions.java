@@ -326,7 +326,7 @@ public final class MonsterActions {
               CombatSpellcasting.formula(context, name, actor, text(effect, "amount"), variables);
           for (UUID target : targets) {
             var creature = context.creature(target);
-            context.health(creature, creature.vitals().health().heal(Math.max(0, amount)));
+            CombatSpellcasting.heal(context, creature, Math.max(0, amount));
           }
         }
         default ->

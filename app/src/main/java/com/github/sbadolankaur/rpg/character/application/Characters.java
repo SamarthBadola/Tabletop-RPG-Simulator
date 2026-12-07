@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.character.application;
 
+import com.github.sbadolankaur.rpg.asset.application.CharacterPortraits;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Audience;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Change;
@@ -65,6 +66,7 @@ public class Characters {
   private final ReactionStore reactions;
   private final CampaignTimeEffects time;
   private final CharacterAfflictions afflictions;
+  private final CharacterPortraits portraits;
   private final SecureRandom random = new SecureRandom();
 
   Characters(
@@ -75,6 +77,7 @@ public class Characters {
       ReactionStore reactions,
       SpellBooks books,
       CharacterAfflictions afflictions,
+      CharacterPortraits portraits,
       @org.springframework.context.annotation.Lazy CampaignTimeEffects time) {
     this.campaigns = campaigns;
     this.commands = commands;
@@ -84,6 +87,7 @@ public class Characters {
     this.reactions = reactions;
     this.time = time;
     this.afflictions = afflictions;
+    this.portraits = portraits;
   }
 
   @Transactional(readOnly = true)
@@ -299,12 +303,21 @@ public class Characters {
   }
 
   public Reply create(UUID campaign, UUID actor, Envelope envelope, Creation form) {
+    return create(campaign, actor, envelope, form, null);
+  }
+
+  public Reply create(
+      UUID campaign, UUID actor, Envelope envelope, Creation form, byte[] portrait) {
+    Object body =
+        portrait == null
+            ? form
+            : Map.of("choices", form, "portraitHash", CharacterPortraits.requestHash(portrait));
     return commands.runForMember(
         campaign,
         actor,
         envelope,
         Kind.CHARACTER_CREATE,
-        form,
+        body,
         clock -> {
           var role = campaigns.requireMember(campaign, actor).role();
           var catalog = catalog(campaign, actor);
@@ -341,7 +354,8 @@ public class Characters {
                   hp,
                   0,
                   CharacterStore.Coins.fromCopper(copper),
-                  0);
+                  0,
+                  null);
           store.create(
               header,
               form.classKey(),
@@ -359,6 +373,7 @@ public class Characters {
           for (var spell :
               CharacterSpellChoices.validate(
                   form.classKey(), options, form.spells(), castingModifier)) books.add(id, spell);
+          if (portrait != null) portraits.attachNew(campaign, actor, id, portrait);
           if (form.abilityMethod().rolled()) store.consumeRoll(campaign, actor);
           return Change.at(
                   clock,

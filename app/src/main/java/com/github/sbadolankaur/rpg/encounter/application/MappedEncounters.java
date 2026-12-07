@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.encounter.application;
 
+import com.github.sbadolankaur.rpg.asset.persistence.AssetStore;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
@@ -21,6 +22,7 @@ import com.github.sbadolankaur.rpg.engine.grid.geometry.CoverCalculator;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.Lattice;
 import com.github.sbadolankaur.rpg.engine.grid.geometry.LineOfSight;
 import com.github.sbadolankaur.rpg.engine.vision.SightState;
+import com.github.sbadolankaur.rpg.platform.web.CreatureCards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -40,16 +42,19 @@ public class MappedEncounters {
   private final BattleMapStore maps;
   private final BattleMaps battleMaps;
   private final CppPathfinderClient pathfinder;
+  private final AssetStore assets;
 
   MappedEncounters(
       EncounterCommands commands,
       BattleMapStore maps,
       BattleMaps battleMaps,
-      CppPathfinderClient pathfinder) {
+      CppPathfinderClient pathfinder,
+      AssetStore assets) {
     this.commands = commands;
     this.maps = maps;
     this.battleMaps = battleMaps;
     this.pathfinder = pathfinder;
+    this.assets = assets;
   }
 
   public record Assignment(UUID mapId) {}
@@ -67,7 +72,14 @@ public class MappedEncounters {
     }
   }
 
-  public record Token(UUID combatantId, String name, Cell position, int span, boolean monster) {}
+  public record Token(
+      UUID combatantId,
+      String name,
+      Cell position,
+      int span,
+      boolean monster,
+      String portraitAssetId,
+      String cardState) {}
 
   public record GroundToken(UUID itemId, String name, Cell position, boolean lightSource) {}
 
@@ -186,11 +198,12 @@ public class MappedEncounters {
   public MapView view(UUID campaign, UUID encounter, UUID actor) {
     var context = commands.mapContext(campaign, encounter, actor);
     if (context.table.mapId() == null) return null;
+    var images = assets.encounterImages(campaign, encounter);
     return new MapView(
         battleMaps.view(campaign, actor, context.table.mapId()),
         context.entries.values().stream()
             .filter(entry -> entry.present() && entry.position() != null)
-            .map(entry -> token(context.creature(entry.id())))
+            .map(entry -> token(context.creature(entry.id()), images.get(entry.id())))
             .toList(),
         context.mappedGroundItems().stream()
             .map(
@@ -672,12 +685,22 @@ public class MappedEncounters {
   }
 
   private static Token token(Creature creature) {
+    return token(creature, null);
+  }
+
+  private static Token token(Creature creature, String portraitAssetId) {
+    var health = creature.vitals().health();
     return new Token(
         creature.entry().id(),
         creature.name(),
         creature.entry().position(),
         GridSpace.spanOf(size(creature)),
-        creature.entry().monster() != null);
+        creature.entry().monster() != null,
+        portraitAssetId,
+        CreatureCards.state(
+            health.current(),
+            health.state() == State.DEAD,
+            creature.conditions().contains("srd-5.1:unconscious")));
   }
 
   private static int roundedFeet(int scaled) {

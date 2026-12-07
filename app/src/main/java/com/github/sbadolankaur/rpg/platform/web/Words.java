@@ -10,6 +10,15 @@ import org.springframework.stereotype.Component;
  */
 @Component("words")
 public final class Words {
+  public String initials(String name) {
+    var initials = new StringBuilder();
+    for (String word : name.strip().split("\\s+", 3)) {
+      if (!word.isEmpty()) initials.appendCodePoint(word.codePointAt(0));
+      if (initials.codePointCount(0, initials.length()) == 2) break;
+    }
+    return initials.toString().toUpperCase(Locale.ROOT);
+  }
+
   /** {@code DamageTaken} becomes {@code Damage taken}. Text that has spaces already is kept. */
   public String sentence(String type) {
     if (type == null || type.isBlank()) {

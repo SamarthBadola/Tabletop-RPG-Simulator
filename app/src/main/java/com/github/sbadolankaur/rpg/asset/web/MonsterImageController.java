@@ -20,12 +20,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 /** The monsters tab of the rules reference and the monster image routes (API-AST-001 to 003). */
@@ -119,14 +117,10 @@ class MonsterImageController {
             .orElseThrow(() -> new CampaignException(Code.NOT_FOUND));
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(served.mediaType()))
+        .eTag(assetId)
         .header("X-Content-Type-Options", "nosniff")
         .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
         .body(served.bytes());
-  }
-
-  @ExceptionHandler(MaxUploadSizeExceededException.class)
-  void tooLarge() {
-    throw new CampaignException(Code.ASSET_INVALID);
   }
 
   private UUID dm(UUID campaign, Principal principal) {

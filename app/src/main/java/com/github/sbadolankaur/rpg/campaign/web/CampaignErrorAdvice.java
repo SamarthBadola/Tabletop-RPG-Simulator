@@ -9,17 +9,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.ModelAndView;
 
-@ControllerAdvice(
-    basePackages = {
-      "com.github.sbadolankaur.rpg.asset.web",
-      "com.github.sbadolankaur.rpg.campaign.web",
-      "com.github.sbadolankaur.rpg.character.web",
-      "com.github.sbadolankaur.rpg.encounter.web",
-      "com.github.sbadolankaur.rpg.platform.web",
-      "com.github.sbadolankaur.rpg.rest.web"
-    })
+@ControllerAdvice
 class CampaignErrorAdvice {
   @ExceptionHandler(exception = CampaignException.class, produces = "text/html")
   ModelAndView browserError(
@@ -40,6 +33,20 @@ class CampaignErrorAdvice {
   ProblemDetail campaignError(CampaignException failure, HttpServletResponse response) {
     retryHeader(failure, response);
     return asProblem(failure);
+  }
+
+  @ExceptionHandler(exception = MaxUploadSizeExceededException.class, produces = "text/html")
+  ModelAndView browserUploadTooLarge(HttpServletResponse response, Principal principal) {
+    return browserError(
+        new CampaignException(CampaignException.Code.ASSET_INVALID), response, principal);
+  }
+
+  @ExceptionHandler(
+      exception = MaxUploadSizeExceededException.class,
+      produces = "application/problem+json")
+  @ResponseBody
+  ProblemDetail uploadTooLarge(HttpServletResponse response) {
+    return campaignError(new CampaignException(CampaignException.Code.ASSET_INVALID), response);
   }
 
   private static void retryHeader(CampaignException failure, HttpServletResponse response) {

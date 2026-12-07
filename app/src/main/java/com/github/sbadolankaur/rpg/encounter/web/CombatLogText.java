@@ -62,6 +62,24 @@ public final class CombatLogText {
             + " hit points"
             + (NOTABLE_STATES.contains(state) ? " and is now " + state + "." : ".");
       }
+      case "HitPointsRegained" ->
+          name(names, data.path("targetId"))
+              + " regained "
+              + data.path("amount").asInt()
+              + " hit points.";
+      case "RegenerationRegained" ->
+          name(names, data.path("combatantId"))
+              + " regenerated "
+              + data.path("amount").asInt()
+              + " hit points.";
+      case "StableRecovered" -> name(names, data.path("combatantId")) + " regained 1 hit point.";
+      case "SpellAttackCover" ->
+          data.path("hit").isBoolean()
+              ? name(names, data.path("casterId"))
+                  + " cast at "
+                  + name(names, data.path("targetId"))
+                  + (data.path("hit").asBoolean() ? ": a hit." : ": a miss.")
+              : words.sentence(event.type());
       case "TurnStarted" -> name(names, data.path("combatantId")) + "'s turn begins.";
       case "TurnEnded" -> name(names, data.path("combatantId")) + "'s turn ends.";
       default -> words.sentence(event.type());
@@ -84,6 +102,39 @@ public final class CombatLogText {
     Collections.reverse(out);
     return out;
   }
+
+  /**
+   * Presentation metadata for a log entry already filtered to the viewer's audience. Corrections
+   * and their undo events deliberately have no effect metadata.
+   */
+  public Effect effect(Event event) {
+    var data = event.payload();
+    String target = data.path("targetId").asString(data.path("combatantId").asString(""));
+    if (target.isEmpty()) return null;
+    return switch (event.type()) {
+      case "AttackResolved", "SpellAttackCover" ->
+          data.path("hit").isBoolean() && !data.path("hit").asBoolean()
+              ? new Effect("miss", null, target, false)
+              : null;
+      case "DamageTaken" -> {
+        int amount =
+            data.path("damage").properties().stream()
+                .mapToInt(entry -> entry.getValue().asInt())
+                .sum();
+        yield amount > 0
+            ? new Effect("damage", amount, target, data.path("critical").asBoolean())
+            : null;
+      }
+      case "HitPointsRegained", "RegenerationRegained" -> {
+        int amount = data.path("amount").asInt();
+        yield amount > 0 ? new Effect("heal", amount, target, false) : null;
+      }
+      case "StableRecovered" -> new Effect("heal", 1, target, false);
+      default -> null;
+    };
+  }
+
+  public record Effect(String kind, Integer amount, String target, boolean critical) {}
 
   private static String name(Map<UUID, String> names, JsonNode id) {
     try {

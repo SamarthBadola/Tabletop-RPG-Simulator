@@ -97,6 +97,27 @@ class CombatLogTextTest {
   }
 
   @Test
+  void effectsDescribeResolvedDamageHealingAndMissesWithoutAnnotatingCorrections() {
+    String target = "\"targetId\":\"" + ARIA + "\"";
+    assertThat(
+            text.effect(
+                event(
+                    "DamageTaken",
+                    "{"
+                        + target
+                        + ",\"damage\":{\"slashing\":8,\"radiant\":2},\"critical\":true}")))
+        .isEqualTo(new CombatLogText.Effect("damage", 10, ARIA.toString(), true));
+    assertThat(text.effect(event("HitPointsRegained", "{" + target + ",\"amount\":3}")))
+        .isEqualTo(new CombatLogText.Effect("heal", 3, ARIA.toString(), false));
+    assertThat(text.effect(event("AttackResolved", "{" + target + ",\"hit\":false}")))
+        .isEqualTo(new CombatLogText.Effect("miss", null, ARIA.toString(), false));
+    assertThat(text.effect(event("SpellAttackCover", "{" + target + ",\"hit\":false}")))
+        .isEqualTo(new CombatLogText.Effect("miss", null, ARIA.toString(), false));
+    assertThat(text.effect(event("CorrectionApplied", "{" + target + ",\"amount\":3}"))).isNull();
+    assertThat(text.effect(event("AttackResolved", "{" + target + ",\"hit\":true}"))).isNull();
+  }
+
+  @Test
   void anUnknownIdIsNamedSomeoneNotShownAsAnId() {
     var turn = event("TurnStarted", "{\"combatantId\":\"" + UUID.randomUUID() + "\"}");
     assertThat(text.line(turn, NAMES)).isEqualTo("Someone's turn begins.");

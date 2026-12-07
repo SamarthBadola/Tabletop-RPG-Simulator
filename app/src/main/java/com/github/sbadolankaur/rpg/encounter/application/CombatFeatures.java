@@ -118,7 +118,7 @@ public final class CombatFeatures {
     CombatActions.spend(context, TurnBudget::action);
     var health = target.vitals().health();
     if (form.healPoints() > 0) {
-      health = context.health(target, health.heal(form.healPoints())).health();
+      health = CombatSpellcasting.heal(context, target, form.healPoints());
       if (target.owner() != null)
         context.tell(
             "OwnHitPointsChanged",

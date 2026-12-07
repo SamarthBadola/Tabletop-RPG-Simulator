@@ -177,7 +177,7 @@ final class CombatDiseases {
           int amount =
               CombatSpellcasting.formula(
                   context, "Disease healing", target, text(fields, "amount"), Map.of());
-          context.health(creature, creature.vitals().health().heal(amount));
+          CombatSpellcasting.heal(context, creature, amount);
         }
         default ->
             throw new IllegalStateException("Unsupported disease effect " + text(fields, "type"));

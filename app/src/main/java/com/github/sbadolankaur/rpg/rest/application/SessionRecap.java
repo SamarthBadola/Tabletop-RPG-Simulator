@@ -30,7 +30,9 @@ final class SessionRecap implements CampaignRecap {
                                 row ->
                                     new Resource(
                                         row.name(), row.maximum() - row.used(), row.maximum()))
-                            .toList()))
+                            .toList(),
+                        sheet.portraitAssetId(),
+                        sheet.cardState()))
             .toList();
     return new View(dm ? encounters.currentTurn(campaign, actor) : null, characters);
   }

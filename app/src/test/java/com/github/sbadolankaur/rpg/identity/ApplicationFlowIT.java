@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -92,6 +93,7 @@ class ApplicationFlowIT {
   @Autowired private EncounterCommands combatCommands;
 
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private com.github.sbadolankaur.rpg.identity.persistence.AppUserRepository users;
 
   @Autowired private com.github.sbadolankaur.rpg.rest.application.CampaignRests campaignRests;
 
@@ -9617,6 +9619,212 @@ class ApplicationFlowIT {
         .param(
             "expectedVersion",
             Long.toString(commands.readClock(bout.campaign(), bout.dm()).version()));
+  }
+
+  private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder
+      portraitUpload(CombatFixture bout, String username, byte[] bytes) {
+    return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+            portraitPath(bout))
+        .file(
+            new org.springframework.mock.web.MockMultipartFile(
+                "file", "portrait.png", "image/png", bytes))
+        .with(user(username))
+        .with(csrf())
+        .accept("application/problem+json")
+        .param("actionId", commands.newActionId().toString())
+        .param(
+            "expectedVersion",
+            Long.toString(commands.readClock(bout.campaign(), bout.dm()).version()));
+  }
+
+  private static String portraitPath(CombatFixture bout) {
+    return "/campaigns/" + bout.campaign() + "/characters/" + bout.left() + "/portraits";
+  }
+
+  private static String assetPath(CombatFixture bout, String assetId) {
+    return "/campaigns/" + bout.campaign() + "/assets/" + assetId;
+  }
+
+  @Test
+  void characterPortraitsAreVisibleOnlyToTheirAudienceAndRemovalReturnsToInitials()
+      throws Exception {
+    var bout = combatFixture(false);
+    byte[] photo = png(18, 19);
+    mockMvc.perform(portraitUpload(bout, "combat-two", photo)).andExpect(status().isForbidden());
+    mockMvc.perform(portraitUpload(bout, "combat-dm", photo)).andExpect(status().isForbidden());
+    var upload = portraitUpload(bout, "combat-one", photo).header("HX-Request", "true");
+    var response =
+        mockMvc
+            .perform(upload)
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"portrait\"")))
+            .andReturn();
+    var sheet =
+        (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
+            response.getModelAndView().getModel().get("sheet");
+    String assetId = sheet.portraitAssetId();
+    assertThat(assetId).matches("[0-9a-f]{64}");
+    assertThat(combatant(bout, bout.first()).portraitAssetId()).isEqualTo(assetId);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT kind FROM asset WHERE campaign_id = ? AND content_hash = ?",
+                String.class,
+                bout.campaign(),
+                assetId))
+        .isEqualTo("PORTRAIT");
+
+    mockMvc.perform(upload).andExpect(status().isOk());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM campaign_action WHERE campaign_id = ? AND kind = 'PORTRAIT_SET'",
+                Integer.class,
+                bout.campaign()))
+        .isOne();
+    for (String viewer : List.of("combat-one", "combat-dm")) {
+      mockMvc
+          .perform(get(assetPath(bout, assetId)).with(user(viewer)))
+          .andExpect(status().isOk())
+          .andExpect(content().contentType("image/png"))
+          .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+    mockMvc
+        .perform(get(assetPath(bout, assetId)).with(user("combat-two")))
+        .andExpect(status().isNotFound());
+    var list =
+        mockMvc
+            .perform(get("/campaigns/" + bout.campaign() + "/characters").with(user("combat-one")))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(list.getModelAndView().getModel().get("characters").toString()).contains(assetId);
+
+    mockMvc
+        .perform(imageUpload(bout, "combat-dm", "srd-5.1:goblin", "shared.png", "image/png", photo))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(action(portraitPath(bout) + "/removals", "combat-two", bout.campaign(), bout.dm()))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(action(portraitPath(bout) + "/removals", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(assetId))));
+    mockMvc
+        .perform(get(assetPath(bout, assetId)).with(user("combat-one")))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(assetPath(bout, assetId)).with(user("combat-dm")))
+        .andExpect(status().isOk());
+    assertThat(combatant(bout, bout.first()).portraitAssetId()).isNull();
+  }
+
+  @Test
+  void portraitIsOptionalAndSavedInTheCharacterCreationCommand() throws Exception {
+    var bout = combatFixture(false);
+    UUID owner =
+        jdbcTemplate.queryForObject(
+            "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, bout.left());
+    String collection = "/campaigns/" + bout.campaign() + "/characters";
+    var fields =
+        fighterForm(collection, "combat-one", "review")
+            .buildRequest(new org.springframework.mock.web.MockServletContext())
+            .getParameterMap();
+    long version = commands.readClock(bout.campaign(), owner).version();
+    for (byte[] picture : List.of(new byte[] {0}, png(24, 24))) {
+      var request =
+          org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(collection)
+              .file(
+                  new org.springframework.mock.web.MockMultipartFile(
+                      "file", "portrait.png", "image/png", picture))
+              .with(user("combat-one"))
+              .with(csrf())
+              .accept("application/problem+json")
+              .param("actionId", commands.newActionId().toString())
+              .param("expectedVersion", Long.toString(version));
+      fields.forEach(request::param);
+      var response = mockMvc.perform(request);
+      if (picture.length == 1) {
+        response
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+        assertThat(commands.readClock(bout.campaign(), owner).version()).isEqualTo(version);
+      } else {
+        String location =
+            response.andExpect(status().isSeeOther()).andReturn().getResponse().getRedirectedUrl();
+        UUID character = UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
+        assertThat(
+                jdbcTemplate.queryForObject(
+                    "SELECT portrait_asset_id FROM player_character WHERE id = ?",
+                    String.class,
+                    character))
+            .matches("[0-9a-f]{64}");
+      }
+    }
+  }
+
+  @Test
+  void invalidPortraitUploadsUseTheSharedLimitWithoutChangingTheCharacter() throws Exception {
+    var bout = combatFixture(false);
+    for (byte[] invalid : List.of(new byte[] {1}, png(4097, 1), new byte[5 * 1024 * 1024 + 1])) {
+      mockMvc
+          .perform(portraitUpload(bout, "combat-one", invalid))
+          .andExpect(status().isUnprocessableEntity())
+          .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
+    }
+    for (int index = 0; index < 17; index++) {
+      mockMvc
+          .perform(portraitUpload(bout, "combat-one", new byte[] {1}))
+          .andExpect(status().isUnprocessableEntity());
+    }
+    mockMvc
+        .perform(portraitUpload(bout, "combat-one", png(1, 1)))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    assertThat(combatant(bout, bout.first()).portraitAssetId()).isNull();
+  }
+
+  @Test
+  void savedEffectsPreferenceIsUsedInCombatAndOtherPreferenceChangesKeepIt() throws Exception {
+    var bout = combatFixture(false);
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("effectsEnabled", true));
+    var principal =
+        new com.github.sbadolankaur.rpg.platform.security.AppUserPrincipal(
+            users.findById(bout.dm()).orElseThrow());
+    mockMvc
+        .perform(
+            post("/account/preferences")
+                .with(user(principal))
+                .with(csrf())
+                .param("theme", "dark")
+                .param("effects", "false"))
+        .andExpect(status().is3xxRedirection());
+    mockMvc
+        .perform(
+            post("/account/preferences").with(user(principal)).with(csrf()).param("theme", "light"))
+        .andExpect(status().is3xxRedirection());
+    mockMvc
+        .perform(get(bout.url()).with(user("combat-dm")))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("effectsEnabled", false));
+  }
+
+  @Test
+  void creatureCardStatesFollowHealthAndDoNotGrantSheetAccess() throws Exception {
+    var bout = combatFixture(false);
+    assertThat(combatant(bout, bout.first()).cardState()).isNull();
+    jdbcTemplate.update("UPDATE player_character SET hp_current = 0 WHERE id = ?", bout.left());
+    assertThat(combatant(bout, bout.first()).cardState()).isEqualTo("down");
+    jdbcTemplate.update("UPDATE player_character SET death_failures = 3 WHERE id = ?", bout.left());
+    assertThat(combatant(bout, bout.first()).cardState()).isEqualTo("dead");
+    String sheet = "/campaigns/" + bout.campaign() + "/characters/" + bout.left();
+    mockMvc.perform(get(sheet).with(user("combat-two"))).andExpect(status().isForbidden());
+    jdbcTemplate.update(
+        "UPDATE player_character SET hp_current = 1, death_failures = 0 WHERE id = ?", bout.left());
+    assertThat(combatant(bout, bout.first()).cardState()).isNull();
   }
 
   @Test

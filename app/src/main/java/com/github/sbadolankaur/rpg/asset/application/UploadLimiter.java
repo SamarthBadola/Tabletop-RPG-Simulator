@@ -12,7 +12,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Twenty image uploads an hour for each user, shared by map and monster images (UX and API 3.8).
+ * Twenty image uploads an hour for each user, shared by map and monster images and portraits (UX
+ * and API 3.8).
  */
 @Component
 class UploadLimiter {

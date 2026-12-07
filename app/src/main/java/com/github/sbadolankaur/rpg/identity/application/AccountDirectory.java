@@ -16,6 +16,11 @@ public class AccountDirectory {
   }
 
   @Transactional(readOnly = true)
+  public boolean effectsEnabled(UUID userId) {
+    return users.findById(userId).map(AppUser::isEffects).orElse(false);
+  }
+
+  @Transactional(readOnly = true)
   public Optional<UUID> idFor(String username) {
     return users.findByUsername(username).map(AppUser::getId);
   }

@@ -7,7 +7,16 @@ import org.springframework.context.annotation.Configuration;
 import org.thymeleaf.spring6.templateresolver.SpringResourceTemplateResolver;
 
 @Configuration(proxyBeanMethods = false)
-class DemoTemplatesConfiguration {
+class DemoTemplatesConfiguration
+    implements org.springframework.web.servlet.config.annotation.WebMvcConfigurer {
+  @Override
+  public void addResourceHandlers(
+      org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry registry) {
+    registry
+        .addResourceHandler("/demo/immersion/**")
+        .addResourceLocations("classpath:/static-demo/immersion/");
+  }
+
   @Bean
   SpringResourceTemplateResolver demoTemplateResolver(ApplicationContext context) {
     var resolver = new SpringResourceTemplateResolver();

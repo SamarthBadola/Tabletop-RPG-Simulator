@@ -1,0 +1,39 @@
+/* Minimal styles for exercising the server's card and combat effect contracts. */
+.creature-card { display: inline-flex; gap: .5rem; align-items: center; }
+.creature-card__face {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #e4e9ee;
+    color: #14202a;
+}
+.creature-card--monster .creature-card__face { border-radius: .3rem; }
+[data-card-size="party-card"] .creature-card__face { width: 3rem; }
+[data-card-size="sheet-hero"] .creature-card__face { width: 5rem; }
+[data-card-size="phone-header"] .creature-card__face { width: 2.5rem; }
+[data-card-size="map-token"] .creature-card__face { width: 1.5rem; }
+.creature-card__face img { width: 100%; height: 100%; object-fit: cover; }
+[data-card-state] .creature-card__face { filter: grayscale(1) opacity(.55); }
+.creature-card__state { border: 1px solid currentColor; border-radius: .3rem; padding: 0 .25em; }
+[data-effect-anchor] { position: relative; }
+.combat-effect {
+    position: absolute;
+    inset: 0 auto auto 50%;
+    pointer-events: none;
+    color: #14202a;
+    background: #fff;
+    font-weight: bold;
+    animation: effect-rise .8s ease-out both;
+}
+[data-effect-kind="damage"].combat-effect { outline: 2px solid currentColor; }
+@keyframes effect-rise { to { transform: translateY(-1.25rem); opacity: 0; } }
+@keyframes effect-fade { to { opacity: 0; } }
+@keyframes effect-hit { from { outline: 2px solid currentColor; } to { outline-color: transparent; } }
+.combat-effect-hit { animation: effect-hit .25s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    .combat-effect { animation-name: effect-fade; }
+    .combat-effect-hit { animation: none; }
+}

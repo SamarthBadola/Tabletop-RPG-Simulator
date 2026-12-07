@@ -1724,6 +1724,7 @@ class EncounterController {
               .orElse("Creature"));
     }
     model.addAttribute("fight", view);
+    model.addAttribute("effectsEnabled", accounts.effectsEnabled(actor));
     model.addAttribute(
         "names",
         view.combatants().stream()
