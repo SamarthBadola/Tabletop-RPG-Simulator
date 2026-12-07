@@ -1,7 +1,6 @@
 package com.github.sbadolankaur.rpg.character.application;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
-import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.character.application.CharacterCatalog.Data;
 import com.github.sbadolankaur.rpg.character.persistence.CharacterStore.Proficiency;
 import com.github.sbadolankaur.rpg.engine.kernel.Ability;
@@ -244,10 +243,6 @@ public final class CharacterCreation {
 
   private static void add(Map<String, Integer> destination, Map<String, Integer> incoming) {
     incoming.forEach((id, count) -> destination.merge(id, count, Integer::sum));
-  }
-
-  private static void invalid() {
-    throw new CampaignException(Code.VALIDATION_FAILED);
   }
 
   /** A refusal that names the form field, so the page can say which choice to fix. */

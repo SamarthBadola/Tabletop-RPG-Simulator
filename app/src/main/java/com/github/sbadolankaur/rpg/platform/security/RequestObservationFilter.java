@@ -37,7 +37,7 @@ final class RequestObservationFilter extends OncePerRequestFilter {
     long start = System.nanoTime();
     String trace = traceId(request);
     response.setHeader("X-Request-Id", trace);
-    try (var scope = MDC.putCloseable("trace_id", trace)) {
+    try (var _ = MDC.putCloseable("trace_id", trace)) {
       try {
         chain.doFilter(request, response);
       } finally {

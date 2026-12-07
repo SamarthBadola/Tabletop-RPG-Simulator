@@ -9256,13 +9256,13 @@ class ApplicationFlowIT {
         .andExpect(jsonPath("$.errors[0].code").value("INCORRECT"));
     mockMvc
         .perform(monsterAction(bout, dragon, "Multiattack", bout.second(), dragon))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("INVALID_TARGET"))
         .andExpect(jsonPath("$.title").value("That target cannot be chosen."))
         .andExpect(jsonPath("$.detail").value("Choose another target."));
     mockMvc
         .perform(monsterAction(bout, dragon, "Lightning Breath (Recharge 5–6)", bout.first()))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
     assertThat(combatVersion(bout.id())).isEqualTo(version);
   }
@@ -9751,7 +9751,7 @@ class ApplicationFlowIT {
       var response = mockMvc.perform(request);
       if (picture.length == 1) {
         response
-            .andExpect(status().isUnprocessableEntity())
+            .andExpect(status().isUnprocessableContent())
             .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
         assertThat(commands.readClock(bout.campaign(), owner).version()).isEqualTo(version);
       } else {
@@ -9931,13 +9931,13 @@ class ApplicationFlowIT {
     for (byte[] invalid : List.of(new byte[] {1}, png(4097, 1), new byte[5 * 1024 * 1024 + 1])) {
       mockMvc
           .perform(portraitUpload(bout, "combat-one", invalid))
-          .andExpect(status().isUnprocessableEntity())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(jsonPath("$.code").value("ASSET_INVALID"));
     }
     for (int index = 0; index < 17; index++) {
       mockMvc
           .perform(portraitUpload(bout, "combat-one", new byte[] {1}))
-          .andExpect(status().isUnprocessableEntity());
+          .andExpect(status().isUnprocessableContent());
     }
     mockMvc
         .perform(portraitUpload(bout, "combat-one", png(1, 1)))
@@ -11801,7 +11801,7 @@ class ApplicationFlowIT {
                   .param("light", "DARKNESS"))
           .andExpect(status().isSeeOther());
       http.perform(holdPerson(bout))
-          .andExpect(status().isUnprocessableEntity())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
       mockMvc
           .perform(
@@ -11813,7 +11813,7 @@ class ApplicationFlowIT {
           .perform(hidingRuling(bout, bout.second(), bout.first(), true))
           .andExpect(status().isOk());
       http.perform(holdPerson(bout))
-          .andExpect(status().isUnprocessableEntity())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
       mockMvc
           .perform(hidingRuling(bout, bout.second(), bout.first(), false))
@@ -11873,7 +11873,7 @@ class ApplicationFlowIT {
           .containsEntry("blocks_sight", null)
           .containsEntry("fog", "DENSE");
       http.perform(holdPerson(bout))
-          .andExpect(status().isUnprocessableEntity())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(jsonPath("$.code").value("INVALID_TARGET"));
 
       http.perform(fogSquare(bout, map, "3,1", "DENSE")).andExpect(status().isOk());
@@ -15097,7 +15097,7 @@ class ApplicationFlowIT {
             classForm(collection, "retry-player", "background", "fighter", "athletics")
                 .param("fightingStyleKey", "srd-5.1:defense")
                 .accept(org.springframework.http.MediaType.TEXT_HTML))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(
             content()
                 .string(
@@ -15153,7 +15153,7 @@ class ApplicationFlowIT {
                 .param("equipmentChoices", "srd-5.1:starting-gold")
                 .param("name", " ")
                 .accept(org.springframework.http.MediaType.TEXT_HTML))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(
             content()
                 .string(
@@ -15930,7 +15930,7 @@ class ApplicationFlowIT {
       if (reached != null) skip.param("reached", reached);
       mockMvc
           .perform(skip)
-          .andExpect(status().isUnprocessableEntity())
+          .andExpect(status().isUnprocessableContent())
           .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 3 of 6")));
     }
   }
@@ -15993,7 +15993,7 @@ class ApplicationFlowIT {
                 .param("step", "class")
                 .param("nav", "next")
                 .accept(html))
-        .andExpect(status().isUnprocessableEntity())
+        .andExpect(status().isUnprocessableContent())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 1 of 4")))
         .andExpect(
             content()

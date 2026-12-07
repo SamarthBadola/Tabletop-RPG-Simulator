@@ -106,7 +106,7 @@ public final class AfflictionEffects {
             continue;
           }
           switch (trigger.action()) {
-            case AfflictionEffect.TriggerAction.EndInstance end ->
+            case AfflictionEffect.TriggerAction.EndInstance _ ->
                 current = current.ended(now, Affliction.DAMAGED);
             case AfflictionEffect.TriggerAction.SaveOrEffect save ->
                 requests.add(

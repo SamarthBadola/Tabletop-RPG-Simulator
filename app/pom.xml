@@ -228,5 +228,30 @@
                 </plugins>
             </build>
         </profile>
+        <!-- Active only inside m2e (VS Code, Eclipse). These architecture fixtures declare packages that differ
+             from their folders on purpose, which javac allows and the IDE compiler reports as errors. -->
+        <profile>
+            <id>ide-architecture-fixtures</id>
+            <activation>
+                <property>
+                    <name>m2e.version</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration>
+                            <testExcludes>
+                                <testExclude>com/github/sbadolankaur/rpg/architecture/ProjectArchitectureTest.java</testExclude>
+                                <testExclude>com/github/sbadolankaur/rpg/architecture/fixture/content/OutsideDefinitionBuilder.java</testExclude>
+                                <testExclude>com/github/sbadolankaur/rpg/architecture/fixture/features/cycle/**</testExclude>
+                            </testExcludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

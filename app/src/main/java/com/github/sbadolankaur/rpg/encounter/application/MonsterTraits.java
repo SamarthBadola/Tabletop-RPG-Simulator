@@ -44,10 +44,7 @@ final class MonsterTraits {
   }
 
   static Map<String, Object> definition(ContentSet content, Entry entry) {
-    @SuppressWarnings("unchecked")
-    var fields =
-        (Map<String, Object>) content.find("monster", entry.monster()).orElseThrow().fields();
-    return fields;
+    return content.find("monster", entry.monster()).orElseThrow().fields();
   }
 
   /** A trait or action tied to forms applies only in those forms (RS-MON-024). */
