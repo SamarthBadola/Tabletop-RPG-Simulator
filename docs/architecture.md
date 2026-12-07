@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: Architecture (v5.21)
+# Tabletop RPG Simulator: Architecture (v5.23)
 
 Oct 16, 2026 · @Samarth
 
-How the system is built and why. Current version **5.21**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
+How the system is built and why. Current version **5.23**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
 
 ## 0. What changed in v5
 
@@ -787,6 +787,12 @@ erDiagram
 
   Monster images: an asset of kind MONSTER, mapped by the monster's content key. One image serves every copy of that monster.
 
+  Character portraits (DEC-158, milestone A): an asset of kind PORTRAIT, referenced by one optional column on the character. It goes through the same inspection, re-encoding, hashing and upload limit as a monster image, and it is served only to someone who may see that character (API-AST-003). Replacing or removing it clears the reference, and the file stays on the volume while another record uses it. The owner of the character sets and clears it, and the DM may clear it.
+
+  Sounds (DEC-158, milestone B): an asset of kind SOUND with a name, a type (music or effect), the result an effect plays on (hit, heal or miss), a length and a size, owned by the campaign. A track is MP3 or Ogg by its leading bytes and is stored as uploaded, without decoding. It is named by the hash of its bytes, counted in the shared upload limit, and served to the DM only, with Range support so the browser can seek. A scene, a trigger and an encounter may each point at one track, and an encounter may point at a second one for its end (DEC-159). Removing a track clears those pointers.
+
+  Triggers (DEC-158, milestone B): a trigger belongs to a map and holds a name, its cells, an optional track, an optional encounter and a note. It is DM-only map data, so the player projection of a map, the stream and every player fragment are built without it (SEC-028). A trigger only produces a cue for the DM when a token enters one of its cells in a mapped encounter, once for each encounter. It never changes game state.
+
 ## 7. Grid, geometry and pathfinding
 
 ### 7.1 Grid model
@@ -878,6 +884,7 @@ public interface GridGeometry {
   Material 3 under the strict content security policy: the colour roles and type scale are CSS custom properties in a stylesheet the application serves, and the components are our own CSS written to the Material 3 specification, with no component library, no inline styles and no script from another origin. The tokens follow the UX and API Specification, section 4.11.
 
   The administrator status page reads the space used and the health of the instance, and shows developer details only behind a technical details control.
+- Effects and sound in the page script (DEC-158): floating damage, heal and miss numbers are drawn by the page script from data attributes on the log entry (data-effect-kind, data-effect-amount, data-effect-target), so there is no new route, event or table. An effect is positioned through the element's style property and animated by a class in the stylesheet, so the markup carries no style attribute and the policy stays strict; a browser test runs under the policy to prove it. Audio is an audio element playing a same-origin URL, which the existing policy allows. Nothing is played until a person presses Enable sound on that device, and the sound state returned when a scene is activated or an encounter starts or ends is only read by the sound bar. The effects layer is front end only and reads the audience the entry was rendered for. The card states of 4.13 work the same way (DEC-159): the server renders data-card-state (down or dead) on a card from the unconscious condition and the death state, for the viewer's audience, and the stylesheet draws the muted form from it, with no style attribute.
 
 ## 9. Error contract
 
@@ -955,7 +962,7 @@ Rules: catch only what you have a plan for; every catch either logs structured c
 - **Local network, plain HTTP.** Players connect to the DM's host over the LAN. Cookies are not `Secure` by default, so the project documents that the stack must not be port-forwarded to the internet without a reverse proxy providing HTTPS.
 - **Invite-only registration.** The first account becomes the instance administrator (typically the DM). Every later account needs a DM-issued invite code that is single-use or limited, expires, is stored hashed, and is rate-limited against guessing.
 - **Join screen.** It shows the address players should open, derived from the DM's own browser URL, with a warning when that URL is `localhost` (players cannot use it), and the invite code.
-- **Uploaded images are untrusted.** Check the declared and sniffed type (PNG, JPEG, WebP), cap the size (5 MB for a monster image, 20 MB for a map) and the dimensions (4096 pixels for a monster image; 8192 pixels and 40 million pixels for a map), reading the header dimensions before any decode, decode and re-encode to strip metadata and any embedded payload, name files by content hash, store them outside the web root, and serve them through an authenticated endpoint with `X-Content-Type-Options: nosniff`.
+- **Uploaded images are untrusted.** Check the declared and sniffed type (PNG, JPEG, WebP), cap the size (5 MB for a monster image or a character portrait, 20 MB for a map) and the dimensions (4096 pixels for a monster image or a character portrait; 8192 pixels and 40 million pixels for a map), reading the header dimensions before any decode, decode and re-encode to strip metadata and any embedded payload, name files by content hash, store them outside the web root, and serve them through an authenticated endpoint with `X-Content-Type-Options: nosniff`.
 - **Exports and checkpoints** are sensitive (they contain every campaign secret); only the DM can create, download or restore them.
 
 ## 11. Observability
@@ -1397,7 +1404,7 @@ Stays out of the 8 weeks unless time remains: the rest of v1.5 (journal, checkpo
 
 ## 19. Version and revision history
 
-Current version: **5.21**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
+Current version: **5.23**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -1427,3 +1434,5 @@ Current version: **5.21**. Earlier versions were circulated as the file `archite
 | 5.19 | 2026-11-24 | Four error codes added for the Step 8 inputs of Ruleset E-158 (DEC-114): FEATURE\_INPUT\_INVALID, FEATURE\_NOT\_AVAILABLE and FEATURE\_USES\_EXHAUSTED (422, caller), and MANUAL\_MOVE\_NOT\_ALLOWED (409, caller). No other section changed. |
 | 5.20 | 2026-12-01 | The image of a map is optional (DEC-144): the map record and the saved-maps paragraph now say a blank grid is a map. No other section changed. |
 | 5.21 | 2026-12-05 | DEC-154 applies build-once and promote-by-digest to the version 1 delivery workflow. |
+| 5.22 | 2026-12-06 | DEC-158 immersion: character portraits (asset kind PORTRAIT, milestone A), the effects layer in the page script under the strict policy (milestone A), and audio tracks and trigger cells as DM-only data (milestone B). The upload rules cover a portrait. |
+| 5.23 | 2026-12-07 | DEC-159: an encounter may point at a second track for its end, the sound state is also returned when an encounter ends, and the server renders the card state (data-card-state) for the viewer's audience. No new table, route or event. |
