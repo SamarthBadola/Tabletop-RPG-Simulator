@@ -35,6 +35,7 @@ import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.engine.kernel.AbilityScores;
 import com.github.sbadolankaur.rpg.engine.kernel.HitPointRules;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
+import com.github.sbadolankaur.rpg.engine.spell.SpellBook;
 import com.github.sbadolankaur.rpg.engine.spell.SpellDefinition;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
 import java.security.SecureRandom;
@@ -190,7 +191,31 @@ public class Characters {
                 .number("count"),
         form.speciesKey() == null ? 0 : speciesLanguages(catalog, form.speciesKey()),
         backgroundLanguages(catalog),
-        styledClasses(catalog));
+        styledClasses(catalog),
+        preparedLimit(catalog, form));
+  }
+
+  /**
+   * How many of the first spells may be prepared, so the page can say it before the person picks.
+   */
+  private static int preparedLimit(CharacterCatalog catalog, Creation form) {
+    try {
+      var options = CharacterSpellChoices.options(catalog.content(), form.classKey(), 1, List.of());
+      if (!options.initialPreparation()) return 0;
+      var scores =
+          CharacterRules.scores(
+              CharacterCreation.allocate(form.abilityScores()),
+              catalog.speciesBonuses(form.speciesKey()),
+              Map.of(),
+              30);
+      int modifier =
+          SpellDefinition.profile(catalog.content(), form.classKey())
+              .map(profile -> Math.floorDiv(scores.score(profile.ability()) - 10, 2))
+              .orElse(0);
+      return SpellBook.preparationLimit(1, modifier, false);
+    } catch (RuntimeException notChosenYet) {
+      return 0;
+    }
   }
 
   private static int speciesLanguages(CharacterCatalog catalog, String species) {
@@ -1150,7 +1175,8 @@ public class Characters {
       int skillCount,
       int speciesLanguages,
       Map<String, Integer> backgroundLanguages,
-      Set<String> styledClasses) {}
+      Set<String> styledClasses,
+      int preparedLimit) {}
 
   public record Advancement(
       String classKey,

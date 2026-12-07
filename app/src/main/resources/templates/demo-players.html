@@ -11,8 +11,12 @@
         <div class="cols cols--even">
             <div class="stack">
                 <section class="card" aria-labelledby="join-title">
+                    <span class="visually-hidden" role="status" id="copy-status"></span>
                     <h3 id="join-title" class="t-title-medium">Join address</h3>
-                    <p class="t-headline-small" th:text="${joinAddress}">http://192.168.1.20:8080</p>
+                    <div class="row row--nowrap">
+                        <p class="t-headline-small grow" id="join-address" th:text="${joinAddress}">http://192.168.1.20:8080</p>
+                        <button type="button" class="btn btn--tonal btn--sm" data-copy="join-address">Copy address</button>
+                    </div>
                     <div class="row row--nowrap">
                         <svg class="qr" xmlns="http://www.w3.org/2000/svg" width="160" height="160" role="img"
                              aria-label="QR code for the join address" th:attr="viewBox=${qr.viewBox}">
@@ -27,7 +31,10 @@
                 <section id="invites" class="card" th:fragment="invites" aria-labelledby="invites-title">
                     <h3 id="invites-title" class="t-title-medium">Invite code</h3>
                     <div th:if="${inviteCode != null}">
-                        <p class="code" id="new-invite-code" th:text="${inviteCode}">WOLF-4821</p>
+                        <div class="row row--nowrap">
+                            <p class="code grow" id="new-invite-code" th:text="${inviteCode}">WOLF-4821</p>
+                            <button type="button" class="btn btn--tonal btn--sm" data-copy="new-invite-code">Copy code</button>
+                        </div>
                     </div>
                     <p class="banner banner--attention" th:if="${shownOnce}">The code was shown once. Create a new invite if you need another code.</p>
                     <p class="muted" th:if="${invites.isEmpty()}">No invites yet.</p>
@@ -35,18 +42,20 @@
                         <li th:each="invite : ${invites}" th:attr="data-invite-id=${invite.id}">
                             <div class="list__main">
                                 <span class="list__title" th:text="${invite.state}">active</span>
-                                <span class="list__meta" th:text="|${invite.usesLeft} uses left · created ${invite.createdAt} · expires ${invite.expiresAt}|">4 uses left</span>
+                                <span class="list__meta" th:text="|${invite.usesLeft} uses left · created ${@when.date(invite.createdAt)} · expires ${@when.date(invite.expiresAt)}|">4 uses left</span>
                             </div>
                             <form th:if="${invite.state != 'revoked'}"
                                   th:action="@{/campaigns/{id}/invites/{invite}/revocations(id=${campaign.id},invite=${invite.id})}"
-                                  method="post">
+                                  method="post" th:hx-post="@{/campaigns/{id}/invites/{invite}/revocations(id=${campaign.id},invite=${invite.id})}"
+                                  hx-target="#invites" hx-swap="outerHTML">
                                 <div th:replace="~{fragments/command :: envelope}"></div>
                                 <button class="btn btn--danger-text btn--sm" type="submit">Revoke invite</button>
                             </form>
                         </li>
                     </ul>
                     <p class="t-label-medium muted">A code is shown once. Make a new one if you lose it.</p>
-                    <form class="stack" th:action="@{/campaigns/{id}/invites(id=${campaign.id})}" method="post">
+                    <form class="stack" th:action="@{/campaigns/{id}/invites(id=${campaign.id})}" method="post"
+                          th:hx-post="@{/campaigns/{id}/invites(id=${campaign.id})}" hx-target="#invites" hx-swap="outerHTML">
                         <input type="hidden" name="formToken" th:value="${formToken}">
                         <div class="row row--nowrap">
                             <div class="field">
@@ -73,7 +82,7 @@
                             <tr th:each="member : ${members}">
                                 <th scope="row" class="t-title-small" th:text="${member.username}">player</th>
                                 <td><span class="tag" th:classappend="${member.role == 'DM'} ? 'tag--primary'" th:text="${member.role == 'DM'} ? 'DM' : 'Player'">Player</span></td>
-                                <td><time th:text="${member.joinedAt}">2026-01-01</time></td>
+                                <td><time th:text="${@when.date(member.joinedAt)}" th:datetime="${member.joinedAt}">1 Jan 2026</time></td>
                             </tr>
                         </tbody>
                     </table>

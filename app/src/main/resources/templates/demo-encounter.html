@@ -5,7 +5,7 @@
 <a th:replace="~{fragments/shell :: skip (skipTarget='encounter')}"></a>
 <header th:replace="~{fragments/shell :: header (heading=${fight.table.name + (fight.table.round > 0 ? ' · Round ' + fight.table.round : '')}, cid=${campaignId}, dm=true)}"></header>
 <div class="shell">
-<nav th:replace="~{fragments/shell :: rail (navActive='table', cid=${campaignId})}"></nav>
+<nav th:replace="~{fragments/shell :: rail (navActive='encounters', cid=${campaignId})}"></nav>
 <main id="encounter" th:fragment="workspace" class="page workspace">
     <div class="page-heading workspace__head">
         <div class="stack stack--tight">
@@ -69,6 +69,20 @@
             </form>
         </div>
     </section>
+    <th:block th:with="latest=${@combatLog.latest(fight.events, names)}">
+        <div class="banner stack stack--tight" role="status" aria-live="polite" id="latest"
+             th:unless="${latest.isEmpty() or fight.table.phase.name() == 'FINISHED'}">
+            <p th:each="line : ${latest}" th:text="${line}">Goblin attacked Aria: a hit.</p>
+        </div>
+    </th:block>
+    <section class="banner banner--attention stack stack--tight" role="note"
+             th:if="${fight.table.phase.name() == 'SETUP' and !sessionActive}">
+        <p>No session is running. Start the session before you roll initiative, so the fight is part of it.</p>
+        <form th:action="@{/campaigns/{id}/sessions(id=${campaignId})}" method="post">
+            <div th:replace="~{fragments/command :: envelope}"></div>
+            <button class="btn btn--tonal btn--sm" type="submit">Start session</button>
+        </form>
+    </section>
     <div class="combat-grid">
     <section id="turn-order" class="card" th:fragment="turn-order" th:if="${fight.table.phase.name() != 'FINISHED'}" aria-labelledby="turn-order-title">
         <h2 id="turn-order-title" class="t-title-large">Initiative</h2>
@@ -122,7 +136,7 @@
                            th:attr="aria-label=|${creature.name} hit points|"></meter>
                     <p class="t-label-medium num" th:text="|${creature.health.current} / ${creature.health.maximum} HP|">7 / 7 HP</p>
                     <div class="chips" th:if="${!creature.conditions.isEmpty() or creature.exhaustion > 0}">
-                        <span class="chip" th:each="condition : ${creature.conditions}" th:text="${condition}">Blessed</span>
+                        <span class="chip" th:each="condition : ${creature.conditions}" th:text="${fight.conditionNames.getOrDefault(condition, @words.key(condition))}">Blessed</span>
                         <span class="chip" th:if="${creature.exhaustion > 0}" th:text="|Exhaustion ${creature.exhaustion}|">Exhaustion 1</span>
                     </div>
                     <details class="disclosure" th:unless="${fight.table.phase.name() == 'FINISHED'}">
@@ -153,6 +167,8 @@
         <div class="stack combat-center">
     <section class="card" id="acting-panel" th:fragment="acting-panel" th:if="${acting != null and reaction == null}">
         <h2 th:text="|${acting.name}'s turn|"></h2>
+        <p class="banner banner--danger" role="status" th:if="${acting.deathSaveDue}"
+           th:text="|${acting.name} is dying and cannot act. Roll a death saving throw, then end the turn.|">Dying.</p>
         <p th:text="|${fight.table.budget.actions} action(s), ${fight.table.budget.attacksLeft} follow-up attack(s), ${fight.table.budget.movementRemaining(acting.speed)} ft remaining|"></p>
         <details class="action" th:unless="${acting.monsterActions.isEmpty()}">
             <summary>Stat block action</summary>
@@ -627,7 +643,7 @@
             <button class="btn btn--tonal btn--sm" type="submit">Sleight of Hand as a bonus action</button>
         </form>
         </details>
-        <details class="action" th:if="${acting.deathSaveDue}">
+        <details class="action action--urgent" th:if="${acting.deathSaveDue}">
             <summary>Death save</summary>
             <form class="cmd" th:action="@{${commandPath + '/death-saves'}}" method="post">
             <th:block th:replace="~{fragments/encounter :: turn-command}"></th:block>
@@ -691,7 +707,9 @@
         </form>
     </section>
 
-    <section class="stack" id="environment-controls" aria-label="Encounter environment">
+    <details class="card disclosure stack" id="environment-controls" th:if="${fight.table.phase.name() == 'ACTIVE'}">
+        <summary class="t-title-medium">Environment and hazards</summary>
+        <p class="t-body-medium muted">Afflictions, poison, light, water, breath and falls. Open this when the scene calls for one.</p>
 <section class="card" id="hazard-controls" th:if="${fight.table.phase.name() == 'ACTIVE' and reaction == null and !fight.readyHazards.isEmpty()}">
         <h2 class="t-title-medium">Hazards</h2>
         <form class="cmd" th:action="@{${commandPath + '/hazard-triggers'}}" method="post">
@@ -820,7 +838,7 @@
             <button class="btn btn--tonal btn--sm" type="submit">Resolve landing</button>
         </form>
     </section>
-    </section>
+    </details>
     <details class="card" th:if="${automaticSight and reaction == null and fight.table.phase.name() != 'FINISHED'}">
         <summary>Sight and tremorsense rulings</summary>
         <form class="cmd" method="post" th:action="@{${commandPath + '/sight-rulings'}}"
@@ -893,7 +911,7 @@
         </form>
         <form class="cmd" th:if="${fight.table.phase.name() == 'SETUP'}" th:action="@{${commandPath + '/start'}}" method="post">
             <th:block th:replace="~{fragments/encounter :: command}"></th:block>
-            <fieldset><legend>Surprised combatants</legend>
+            <fieldset th:unless="${fight.combatants.isEmpty()}"><legend>Surprised combatants</legend>
                 <label th:each="creature : ${fight.combatants}">
                     <input type="checkbox" name="surprisedIds" th:value="${creature.id}"
                            th:checked="${fight.surpriseSuggestions.contains(creature.id)}">
@@ -975,7 +993,8 @@
         <h2>Combat log</h2>
         <p class="muted" th:if="${fight.events.isEmpty()}">Nothing has happened yet.</p>
         <ol class="events"><li th:each="event : ${fight.events}">
-            <span th:text="|${event.type}, round ${event.round}, ${event.gameSeconds} s|"></span>
+            <span class="list__title" th:text="${@combatLog.line(event, names) ?: @words.sentence(event.type)}">Event</span>
+            <span class="list__meta" th:text="|Round ${event.round} · game time ${@words.gameTime(event.gameSeconds)}|">Round 1</span>
             <p th:if="${event.type == 'CorrectionApplied'}"
                th:text="${event.payload.path('quiet').asBoolean() ? 'Only the DM (quiet)' : 'Shown to players'}"></p>
             <details class="disclosure"><summary>Details</summary><pre class="payload" th:text="${event.displayPayload().toPrettyString()}"></pre></details>
@@ -1013,6 +1032,8 @@
 </div>
 <script defer th:src="@{/js/spell-targets.js}"></script>
 <footer th:replace="~{fragments/shell :: footer}"></footer>
+<!-- Fragments below are only reused by th:replace above. th:remove keeps them from rendering again after the footer. -->
+<th:block th:remove="all">
     <th:block th:fragment="hazard-check-fields">
         <label>Hazard action <select name="operation">
             <option value="SEARCH">Search</option>
@@ -1092,6 +1113,6 @@
             </select></label>
             <label>Save DC <input name="saveDc" type="number" min="1" max="40"></label>
     </th:block>
-</template>
+</th:block>
 </body>
 </html>

@@ -10,9 +10,9 @@
         <p th:if="${events.empty}">There are no events to show.</p>
         <ol class="list" th:unless="${events.empty}">
             <li th:each="event : ${events}" th:attr="data-event=${event.type}">
-                <span class="list__main" th:text="${event.summary != null ? event.summary : event.type}">Event</span>
+                <span class="list__main" th:text="${event.summary != null ? event.summary : @words.sentence(event.type)}">Event</span>
                 <strong th:if="${event.rollTotal != null}" th:text="${event.rollTotal}"></strong>
-                <span class="muted" th:text="|${event.username} Â· ${event.gameSeconds} s|">DM</span>
+                <span class="muted" th:text="|${event.username} · game time ${@words.gameTime(event.gameSeconds)}|">DM</span>
             </li>
         </ol>
         <nav aria-label="Log pages" class="btn-row">
@@ -22,5 +22,6 @@
         </nav>
     </main>
 </div>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
 </body>
 </html>

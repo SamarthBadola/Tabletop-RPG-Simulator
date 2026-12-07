@@ -22,7 +22,7 @@
     </div>
     <ul class="tabs" aria-label="Sections of the sheet">
         <li><a href="#sheet-overview" aria-current="true">Sheet</a></li>
-        <li><a th:href="@{${base + '/spells'}}">Spells</a></li>
+        <li th:if="${sheet.dm}"><a th:href="@{${base + '/spells'}}">Spells</a></li>
         <li><a href="#sheet-inventory">Inventory</a></li>
     </ul>
 

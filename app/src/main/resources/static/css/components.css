@@ -504,6 +504,11 @@ fieldset.group.card > legend {
     letter-spacing: var(--track-body-medium);
 }
 
+/* A banner that is one paragraph of running text keeps its words together instead of laying each piece out as a column. */
+p.banner {
+    display: block;
+}
+
 .banner--attention {
     background: var(--md-sys-color-tertiary-container);
     color: var(--md-sys-color-on-tertiary-container);
@@ -548,6 +553,23 @@ fieldset.group.card > legend {
 .list__main {
     flex: 1;
     min-width: 0;
+}
+
+/* A row that holds a field (an inventory item with its slot) wraps, so the name keeps room to read. */
+.list > li:has(> .field) {
+    flex-wrap: wrap;
+}
+
+.list > li:has(> .field) > .list__main {
+    flex: 1 1 10rem;
+    min-width: 8rem;
+    overflow-wrap: anywhere;
+}
+
+.list > li > .field {
+    flex: 1 1 12rem;
+    min-width: 11rem;
+    max-inline-size: 100%;
 }
 
 .list__title {
@@ -1058,3 +1080,151 @@ dl.pairs dd {
 .ability--int { order: 4; }
 .ability--wis { order: 5; }
 .ability--cha { order: 6; }
+
+/* Step navigation: the step label with a Previous and a Next arrow (Figma "Step navigation button"). */
+.step-nav {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-height: 2.75rem;
+}
+
+.step-nav__label {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.icon-btn {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+}
+
+.icon-btn svg {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    padding: 0.5rem;
+    border-radius: 50%;
+    background: var(--md-sys-color-surface-container-highest);
+    fill: currentColor;
+}
+
+.icon-btn:hover:not(:disabled) svg {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-highest));
+}
+
+.icon-btn:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 0;
+}
+
+.icon-btn:disabled {
+    cursor: default;
+    opacity: 0.38;
+}
+
+/* Copy buttons need a script, so they show only once it has run (theme.js adds the js class). */
+[data-copy] {
+    display: none;
+}
+
+.js [data-copy] {
+    display: inline-flex;
+}
+
+/* A short list of labelled facts, such as the health of the installation. */
+.facts {
+    display: grid;
+    grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
+    gap: var(--space-2) var(--space-6);
+    font: var(--type-body-medium);
+}
+
+.facts dt {
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+    .facts {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .facts dd {
+        margin-bottom: var(--space-3);
+    }
+}
+
+/* Long unbroken text, such as an address or a licence line, wraps instead of widening the page. */
+p,
+li,
+dd,
+.list__meta {
+    overflow-wrap: anywhere;
+}
+
+/* On a phone a wide table becomes one block per row, each cell labelled by its column. */
+@media (max-width: 599px) {
+    .table--stack thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .table--stack tr {
+        display: block;
+        padding: var(--space-3) 0;
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    .table--stack tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .table--stack th[scope="row"],
+    .table--stack td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-1) 0;
+        border: 0;
+        text-align: right;
+    }
+
+    .table--stack th[scope="row"] {
+        font: var(--type-title-medium);
+    }
+
+    .table--stack td::before {
+        content: attr(data-label);
+        color: var(--md-sys-color-on-surface-variant);
+        font: var(--type-label-large);
+        text-align: left;
+    }
+
+    .table--stack td.btn-row {
+        justify-content: flex-end;
+    }
+
+    .table--stack td.btn-row::before {
+        content: none;
+    }
+}

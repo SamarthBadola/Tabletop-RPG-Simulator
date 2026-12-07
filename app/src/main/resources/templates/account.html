@@ -5,49 +5,61 @@
 <a th:replace="~{fragments/shell :: skip}"></a>
 <header th:replace="~{fragments/shell :: header (heading='Account')}"></header>
 <main id="main" class="page page--narrow page--stack">
-    <section id="account-password" class="card" th:fragment="account-password" aria-labelledby="password-title">
-        <h2 id="password-title">Change password</h2>
-        <p th:if="${mustChange}">Set a new password to continue. Use your temporary password as the current password.</p>
-        <p th:if="${sessionsEnded != null}" role="status" th:text="'Password changed. Other sessions ended: ' + ${sessionsEnded}"></p>
-        <form method="post" th:action="@{/account/password}">
-            <label for="current-password">Current password</label>
-            <input type="password" id="current-password" name="currentPassword" autocomplete="current-password" required>
-            <label for="new-password">New password</label>
-            <input type="password" id="new-password" name="newPassword" autocomplete="new-password" required>
-            <p>Use 10 to 128 characters and avoid common passwords.</p>
-            <button type="submit">Change password</button>
+    <section id="account-password" class="card stack" th:fragment="account-password" aria-labelledby="password-title">
+        <h2 id="password-title" class="t-title-large">Change password</h2>
+        <p class="banner banner--attention" th:if="${mustChange}">Set a new password to continue. Use your temporary password as the current password.</p>
+        <p class="banner banner--success" th:if="${sessionsEnded != null}" role="status" th:text="'Password changed. Other sessions ended: ' + ${sessionsEnded}"></p>
+        <form class="stack" method="post" th:action="@{/account/password}">
+            <div class="field">
+                <input type="password" id="current-password" name="currentPassword" autocomplete="current-password" required>
+                <label for="current-password">Current password</label>
+            </div>
+            <div class="field">
+                <input type="password" id="new-password" name="newPassword" autocomplete="new-password" required aria-describedby="new-password-hint">
+                <label for="new-password">New password</label>
+                <span class="support" id="new-password-hint">Use 10 to 128 characters and avoid common passwords.</span>
+            </div>
+            <div class="btn-row"><button class="btn" type="submit">Change password</button></div>
         </form>
     </section>
     <th:block th:unless="${mustChange}">
-        <section id="sessions" class="card" th:fragment="sessions" aria-labelledby="sessions-title">
-            <h2 id="sessions-title">Active sessions</h2>
-            <p th:if="${sessions.empty}">No sessions recorded.</p>
-            <ul th:unless="${sessions.empty}">
+        <section id="sessions" class="card stack" th:fragment="sessions" aria-labelledby="sessions-title">
+            <h2 id="sessions-title" class="t-title-large">Active sessions</h2>
+            <p class="muted" th:if="${sessions.empty}">No sessions recorded.</p>
+            <ul class="list" th:unless="${sessions.empty}">
                 <li th:each="sessionView : ${sessions}">
-                    <span th:text="${sessionView.current ? 'This session' : 'Other session'}">Session</span>
-                    <span th:if="${sessionView.device != null}" th:text="${sessionView.device}"></span>
-                    <span th:text="'Started ' + ${sessionView.createdAt}"></span>
-                    <span th:text="'Last active ' + ${sessionView.lastActiveAt}"></span>
+                    <div class="list__main">
+                        <span class="list__title">
+                            <span th:text="${sessionView.current ? 'This session' : 'Other session'}">Session</span>
+                            <span class="tag tag--primary" th:if="${sessionView.current}">Current</span>
+                        </span>
+                        <span class="list__meta" th:if="${sessionView.device != null}" th:text="${@words.device(sessionView.device)}"></span>
+                        <span class="list__meta" th:text="'Started ' + ${@when.dateTime(sessionView.createdAt)} + ' · Last active ' + ${@when.dateTime(sessionView.lastActiveAt)}"></span>
+                    </div>
                     <form method="post" th:action="@{/account/sessions/{id}/revocations(id=${sessionView.id})}">
-                        <button type="submit">Revoke</button>
+                        <button class="btn btn--danger-text btn--sm" type="submit"
+                                th:text="${sessionView.current ? 'Sign out here' : 'Revoke'}">Revoke</button>
                     </form>
                 </li>
             </ul>
         </section>
-        <section id="preferences" class="card" th:fragment="preferences" aria-labelledby="preferences-title">
-            <h2 id="preferences-title">Preferences</h2>
-            <form method="post" th:action="@{/account/preferences}">
-                <label><input name="shortcuts" type="checkbox" value="true" th:checked="${account.shortcuts}"> Single-key shortcuts</label>
-                <label for="theme">Theme</label>
-                <select id="theme" name="theme">
-                    <option value="system" th:selected="${account.theme == 'system'}">System</option>
-                    <option value="light" th:selected="${account.theme == 'light'}">Light</option>
-                    <option value="dark" th:selected="${account.theme == 'dark'}">Dark</option>
-                </select>
-                <button type="submit">Save preferences</button>
+        <section id="preferences" class="card stack" th:fragment="preferences" aria-labelledby="preferences-title">
+            <h2 id="preferences-title" class="t-title-large">Preferences</h2>
+            <form class="stack" method="post" th:action="@{/account/preferences}">
+                <label class="choice"><input name="shortcuts" type="checkbox" value="true" th:checked="${account.shortcuts}"><span>Single-key shortcuts</span></label>
+                <div class="field">
+                    <select id="theme" name="theme">
+                        <option value="system" th:selected="${account.theme == 'system'}">System</option>
+                        <option value="light" th:selected="${account.theme == 'light'}">Light</option>
+                        <option value="dark" th:selected="${account.theme == 'dark'}">Dark</option>
+                    </select>
+                    <label for="theme">Theme</label>
+                </div>
+                <div class="btn-row"><button class="btn" type="submit">Save preferences</button></div>
             </form>
         </section>
     </th:block>
 </main>
+<footer th:replace="~{fragments/shell :: footer}"></footer>
 </body>
 </html>

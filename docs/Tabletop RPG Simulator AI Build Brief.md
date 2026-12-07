@@ -815,7 +815,7 @@ Commits use Conventional Commits, for example `feat(engine): parse keep-highest 
 
 ## 15. Version and revision history
 
-Current version: **1.60**. Companion document versions this brief was written against: Ruleset Specification 1.26, Content Schema Specification 1.16, Grid and Pathfinder Specification 0.4, UX and API Specification 1.25, Requirements Specification 1.21, Decision Log 1.60, Architecture 5.21.
+Current version: **1.61**. Companion document versions this brief was written against: Ruleset Specification 1.26, Content Schema Specification 1.16, Grid and Pathfinder Specification 0.4, UX and API Specification 1.27, Requirements Specification 1.22, Decision Log 1.62, Architecture 5.21.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -889,3 +889,4 @@ Current version: **1.60**. Companion document versions this brief was written ag
 | 1.58 | 2026-12-05 | Step 14 records DEC-151 through DEC-153 for full-map hazards, monster targets, named Hide observers and existing sight fields. |
 | 1.59 | 2026-12-05 | Complete Step 14 acceptance for map fog, pairwise sight, tremorsense and spell cover. |
 | 1.60 | 2026-12-05 | DEC-154 defines SHA-tagged builds on main, smoke checks against those images and version promotion by digest. Other Step 15 requirements are unchanged. |
+| 1.61 | 2026-12-06 | Companion versions updated (UX and API Specification 1.27, Requirements Specification 1.22, Decision Log 1.62). Step 15 Milestone A now lists the walkthrough rule of DEC-156: a campaign is driven end to end in a browser, as a DM would, before the release tag. No build rule changed. |

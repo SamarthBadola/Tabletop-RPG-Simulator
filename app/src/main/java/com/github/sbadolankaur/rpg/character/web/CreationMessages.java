@@ -66,7 +66,11 @@ final class CreationMessages {
           missing
               ? "Enter a name for your character."
               : "Use a name of 80 characters or fewer, without control characters.";
-      case "cantripKeys", "learnedSpellKeys", "preparedSpellKeys" ->
+      case "preparedSpellKeys" ->
+          count
+              ? "Prepare no more than " + number(wizard.preparedLimit(), "spell") + "."
+              : "Prepare only spells you added to the spellbook, each once.";
+      case "cantripKeys", "learnedSpellKeys" ->
           count
               ? "Choose the number of cantrips and spells shown."
               : "One of the chosen spells is not available to this class.";

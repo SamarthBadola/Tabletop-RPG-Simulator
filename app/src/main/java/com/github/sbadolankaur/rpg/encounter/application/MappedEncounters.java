@@ -67,7 +67,7 @@ public class MappedEncounters {
     }
   }
 
-  public record Token(UUID combatantId, String name, Cell position, int span) {}
+  public record Token(UUID combatantId, String name, Cell position, int span, boolean monster) {}
 
   public record GroundToken(UUID itemId, String name, Cell position, boolean lightSource) {}
 
@@ -676,7 +676,8 @@ public class MappedEncounters {
         creature.entry().id(),
         creature.name(),
         creature.entry().position(),
-        GridSpace.spanOf(size(creature)));
+        GridSpace.spanOf(size(creature)),
+        creature.entry().monster() != null);
   }
 
   private static int roundedFeet(int scaled) {

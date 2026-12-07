@@ -207,6 +207,32 @@ The account and administrator screens cover sign-in sessions, password changes, 
 
 The Compose smoke test starts with a fresh database, registers an administrator, plays through character setup and rests, and checks mapped movement using both engines. It checks the C++ request trace, stops the C++ container, and confirms that another move and application readiness succeed during the outage. The first versioned GitHub Release follows successful CI and image publication on main.
 
+## Frontend v1 completion (on `feat/frontend-v1-ui`, from `feat/step15-release`)
+
+Figma first, then the code. The file "TTRPG DM Tool: UX screens (draft)" already had a frame for each of the 39 screens, in the dark and Sky themes. The audit found these gaps against the product, and the file now has them: the Step navigation button component (Teal and Sky) placed on every step of the setup wizard, character creation and level up (24 frames); setup steps 2, 4, 5 and 6, because only steps 1 and 3 were drawn; the creation step with a refused choice and the same step reached by going back, with Next enabled; and the Request not completed page. The Index page lists every new frame and explains the arrows.
+
+Code:
+
+- **Step arrows** in the three wizards, one fragment (`fragments/shell :: step-nav`). Creation and level up track the furthest step reached in a hidden field, and keep every answer in hidden fields, so Previous, Next and Back lose nothing. Level up also gets the retry of the creation wizard (a refused step returns as the same step with a message), and its hit point, ability and acknowledgement answers are now kept. Enter presses a hidden Next, not the first arrow.
+- **Setup wizard**: Back, the arrows, six steps (the page said five while the server ran six, so the last step read `Step 6 of 5`), plain-question titles from the Figma frames, and Finish setup on the last step. Moving is a version-checked command, `CampaignSettings.setupMove`.
+- **Battle map** (Step 14): the map was still the demo form. The grid now follows the theme tokens (it was always light), characters are circles and monsters rounded squares (`Token.monster`), the grid lines draw (a script error on `reach` stopped them), clicking a square fills the coordinate field used last, and the controls are outlined fields in tonal panels with a key.
+- **Smaller gaps**: Copy buttons for the join address and invite code, which fall back to selecting the text over plain HTTP; the inventory rows on the sheet that squeezed item names.
+
+## Milestone A walkthrough (DEC-156)
+
+A fresh installation was driven as a DM, in a browser, from the first registration to a finished encounter and a rest, then every page was crawled on a phone and a desktop in both themes with an accessibility scan and checks for overflow, squeezed text, clipped text and small targets. The walkthrough found these, and they are fixed.
+
+- **Invite creation** returned a bare fragment as a whole page: no styles, no navigation. A plain post now gets the full page, and the form swaps the section in place when htmx runs.
+- **Raw values**: timestamps (six screens), event type names and game seconds (the log, Since last time, the combat log), content keys such as `srd-5.1:prone`, and a double-encoded middle dot on four pages. `When` and `Words` write them as words, with tests.
+- **House rules** were one 6,600 px page. They sit under seven headings with a jump bar that shows how many settings still need a decision (`SettingGroups`, with a test that every setting has a heading).
+- **Combat workspace**: two columns until the screen has room for three; commands as chips that open in place (this closes the compact action chips item); the rare environment tools folded away; the Encounters rail item highlighted; a plain-word combat log; a status line that reads the result of the last command (`CombatLogText`, tested); a dying creature's turn says so and puts Death save first; target distance and cover appear only for a ticked target; a notice with Start session when no session is running.
+- **Wizard review**: says how many spells may be prepared (the refusal asked for a count the page never showed).
+- **Account and administration pages** were unstyled browser controls. They use the design system, a user agent reads as `Chrome on Linux`, and the users table becomes one block per row on a phone.
+- **Smaller**: two `h1` elements on the setup page, a Spells tab that gave a player a 403, long unbroken text widening the help page, link targets 16 to 20 px high, friendly 404 and 500 pages.
+- **The scheduled-task error in the integration logs** was Spring Session's cleanup job in a cached test context whose database container had already stopped. It never happened in a running application. Those contexts now close with their container.
+
+Not done, so the owner can decide: the Confirm password field (the registration form has none, the specification wins, and WCAG 3.3.7 argues against re-entry); the Rogue expertise list still shows every skill; the 400 and 405 pages are still Spring's fallback (404 and 500 are ours); a refused combat command shows a full page, not a message beside the command; the creature picker is a 300-entry list; milestone B screens; the Figma file does not yet show the House rules groups, the chip layout, the result line or the account page as built.
+
 ## CI status
 
 The active \`.github/workflows/ci.yml\` defines \`repo-hygiene\`, \`unit\`, \`integration\`, \`secrets\`, and \`compose-smoke\`. All five jobs passed on [PR #12 run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260399502) and [post-merge run on `main`](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260733720). Compose smoke runs on pull requests and branch pushes after integration tests; it is not main-only. The live \`main-quality-gates\` ruleset requires all five jobs plus \`DCO\`.

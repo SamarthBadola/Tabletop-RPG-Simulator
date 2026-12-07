@@ -30,10 +30,10 @@
             </ul>
         </section>
         <section id="pack-detail" class="card" th:fragment="pack-detail" th:if="${packDetail != null}">
-            <h3 th:text="|${packDetail.name} Â· ${packDetail.version}|">Pack</h3>
+            <h3 th:text="|${packDetail.name} · ${packDetail.version}|">Pack</h3>
             <p th:text="${packDetail.description}"></p>
             <p th:text="${packDetail.attribution}"></p>
-            <p th:text="|${packDetail.monsters} monsters Â· ${packDetail.spells} spells Â· ${packDetail.items} items|"></p>
+            <p th:text="|${packDetail.monsters} monsters · ${packDetail.spells} spells · ${packDetail.items} items|"></p>
             <ul th:unless="${packDetail.warnings.empty}">
                 <li th:each="warning : ${packDetail.warnings}" th:text="${warning}"></li>
             </ul>

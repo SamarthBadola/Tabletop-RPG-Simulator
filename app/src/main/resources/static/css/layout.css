@@ -503,6 +503,37 @@ html {
     align-items: start;
 }
 
+/* House rules: a row of group chips that stays in view, then one headed section per group. */
+.jump-nav {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 2;
+    padding-block: var(--space-2);
+    background: var(--md-sys-color-background);
+}
+
+.jump-nav ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chip__count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 var(--space-1);
+    border-radius: var(--shape-full);
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font-size: 0.75rem;
+}
+
+.rule-group {
+    scroll-margin-top: calc(var(--header-height) + 3.5rem);
+}
+
 /* Combat workspace: initiative, the acting panel and the log (SCR-DM-010). The map area joins in Step 14. */
 .workspace {
     display: flex;
@@ -521,7 +552,8 @@ html {
     min-width: 0;
 }
 
-@media (max-width: 1279px) {
+/* Three columns need room for the side rail as well, so two columns below 1600 px. */
+@media (max-width: 1599px) {
     .combat-grid {
         grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
     }
@@ -639,6 +671,11 @@ html {
     outline-offset: 1px;
 }
 
+/* A target's distance and cover only matter once the target is picked, so they stay out of the way until then. */
+.cmd div:has(> label > input[name="targetIds"]:not(:checked)) > label:not(:first-child) {
+    display: none;
+}
+
 .cmd fieldset {
     margin: 0;
     padding: var(--space-3);
@@ -713,6 +750,45 @@ details.action[open] > summary {
     color: var(--md-sys-color-primary);
 }
 
+/* The acting panel lays its commands out as chips. A chip opens in place across the full row. */
+#acting-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: var(--space-2);
+    align-items: start;
+}
+
+#acting-panel > h2,
+#acting-panel > p {
+    order: -2;
+}
+
+/* A dying creature's death save comes before every other command. */
+#acting-panel > details.action--urgent {
+    order: -1;
+}
+
+#acting-panel > details.action--urgent:not([open]) {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+}
+
+#acting-panel > :not(details.action),
+#acting-panel > details.action[open] {
+    grid-column: 1 / -1;
+}
+
+#acting-panel > details.action:not([open]) > summary {
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0 var(--space-3);
+    text-align: center;
+}
+
+#acting-panel > details.action:not([open]):hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container));
+}
+
 details.action > form.cmd {
     padding: 0 var(--space-4) var(--space-4);
     border-top: 0;
@@ -753,8 +829,156 @@ form:has(input[name="classKey"][data-styled]:checked) .wizard-style {
     background: var(--md-sys-color-surface-container-low);
 }
 
-.battle-map__controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: start; }
-.battle-map__board { width: 100%; overflow: auto; margin-block: .75rem; }
-.battle-map__canvas { display: block; max-inline-size: 100%; height: auto; }
-.battle-map__tokens { display: flex; flex-wrap: wrap; column-gap: 2rem; row-gap: .5rem; }
-.battle-map__tokens form { display: inline-block; margin-inline-start: .5rem; }
+/* Battle map (Step 14): the grid is drawn with the theme tokens by battle-map.js. */
+.battle-map {
+    gap: var(--space-4);
+}
+
+/* The map block stacks its parts with one rhythm: heading, board, key, tokens and the control panels. */
+.battle-map [data-map-id] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.battle-map [data-map-id] > h3,
+.battle-map [data-map-id] > p {
+    margin: 0;
+}
+
+.battle-map__board {
+    inline-size: 100%;
+    overflow: auto;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container-lowest);
+}
+
+.battle-map__canvas {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+    cursor: crosshair;
+}
+
+.battle-map__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--type-label-medium);
+}
+
+.battle-map__legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.battle-map__swatch {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    border: 1.5px solid var(--md-sys-color-on-surface);
+}
+
+.battle-map__swatch--character {
+    border-radius: 50%;
+    background: var(--md-sys-color-primary-container);
+}
+
+.battle-map__swatch--monster {
+    border-radius: 4px;
+    background: var(--md-sys-color-error-container);
+}
+
+.battle-map__swatch--wall {
+    border-color: transparent;
+    background: var(--md-sys-color-outline);
+}
+
+.battle-map__swatch--difficult {
+    border-color: var(--md-sys-color-outline-variant);
+    background: color-mix(in srgb, var(--md-sys-color-secondary) 35%, transparent);
+}
+
+.battle-map__swatch--reach {
+    border-color: var(--md-sys-color-outline-variant);
+    background: color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
+}
+
+/* The controls sit in tonal panels beside each other, each a form of its own. */
+.battle-map__controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.battle-map form.field-group,
+.battle-map__controls > form {
+    --field-surface: var(--md-sys-color-surface-container);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--shape-md);
+    background: var(--md-sys-color-surface-container);
+}
+
+.battle-map fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.battle-map__tokens {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-inline-start: var(--space-5);
+    font: var(--type-body-medium);
+}
+
+.battle-map__tokens li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.battle-map__tokens form {
+    display: inline-flex;
+    padding: 0;
+    background: transparent;
+}
+
+/* Links that stand alone get a touch target of the size a thumb needs, not the height of one line of text. */
+.site-footer a,
+a.list__title,
+.list__title a,
+.page > a.t-label-large,
+.player-page > a.t-label-large,
+.workspace__head a.t-label-large,
+.stack > a.t-label-large {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+#log li > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+.auth__foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
