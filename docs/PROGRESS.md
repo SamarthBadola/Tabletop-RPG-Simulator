@@ -225,7 +225,10 @@ Figma first: the frames SCR-IMM-001 to 003 (the card in five sizes, unconscious 
 - **Effects.** `effects.js` draws one effect for each new log entry: a number rising from the target's row and map token, Critical beside a critical hit, Miss for a miss. A command is a plain post that comes back as a new page, so the tab remembers the last sequence it drew for each encounter and draws what is newer, for two minutes at most. Replaced effects for one target, at most five targets at once, reduced motion fades in place. The account page has the Effects choice.
 - Found on the way and fixed: the encounter page returned 500 before a session started (the Start session notice needed a model value only other pages have, now with an integration test), and the result line under a command could show "Cover applied" instead of who was hit (`CombatLogText.latest` now keeps the sentences first).
 
-Open, not changed here: an encounter whose first creature in a tied initiative is dead can stay in the Initiative phase with nobody acting and no End encounter button. The back end advances a tie only when the tie is resolved, not when a tied creature is removed.
+Two back-end edge cases found in the same walkthrough are fixed on `fix/initiative-and-dead-state`:
+
+- **Stuck Initiative phase.** Removing a creature that was in an unresolved tie never started the first turn, because nobody is acting before it. The encounter stayed in the Initiative phase with no turn and no End encounter button. Removing a combatant now starts the first turn once no tie is left. A dead creature also no longer takes part in a tie or the first turn.
+- **Dead with hit points.** The DM's hit point edit left the old death saves on the character, so three old failures showed Dead beside 5 hit points, and the next drop to 0 killed the character at once. Setting hit points above 0 now clears the death saves and the stable recovery clock, and a card says Dead only at 0 hit points. A character can still be Unconscious while they have hit points.
 
 ## Frontend v1 completion (on `feat/frontend-v1-ui`, from `feat/step15-release`)
 
