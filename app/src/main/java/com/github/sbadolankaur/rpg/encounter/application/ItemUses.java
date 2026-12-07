@@ -187,11 +187,11 @@ final class ItemUses {
     }
     if (use.stabilizes()) context.health(target, before.stabilize());
     if (!use.healing().isEmpty())
-      context.health(
-          target,
-          before.heal(
-              CombatSpellcasting.formula(
-                  context, "Item healing", actor.entry().id(), use.healing(), Map.of())));
+      CombatSpellcasting.heal(
+          context,
+          context.creature(use.target()),
+          CombatSpellcasting.formula(
+              context, "Item healing", actor.entry().id(), use.healing(), Map.of()));
     return true;
   }
 }

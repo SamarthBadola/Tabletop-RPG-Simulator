@@ -199,7 +199,9 @@ public class CampaignCommands {
     ENCOUNTER_CREATE,
     AMMUNITION_RECOVERY,
     MONSTER_IMAGE_SET,
-    MONSTER_IMAGE_REMOVE
+    MONSTER_IMAGE_REMOVE,
+    PORTRAIT_SET,
+    PORTRAIT_REMOVE
   }
 
   public enum Audience {

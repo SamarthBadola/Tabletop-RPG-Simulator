@@ -57,7 +57,8 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
 
   /** Only the image upload routes take a file; every other command is a urlencoded form. */
   private static final java.util.regex.Pattern UPLOAD =
-      java.util.regex.Pattern.compile("/campaigns/[0-9a-f-]{36}/monsters/[^/]+/images");
+      java.util.regex.Pattern.compile(
+          "/campaigns/[0-9a-f-]{36}/(?:monsters/[^/]+/images|characters(?:/[0-9a-f-]{36}/portraits)?)");
 
   private static void checkType(HttpServletRequest request) {
     String contentType = request.getContentType();

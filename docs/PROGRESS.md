@@ -207,6 +207,14 @@ The account and administrator screens cover sign-in sessions, password changes, 
 
 The Compose smoke test starts with a fresh database, registers an administrator, plays through character setup and rests, and checks mapped movement using both engines. It checks the C++ request trace, stops the C++ container, and confirms that another move and application readiness succeed during the outage. The first versioned GitHub Release follows successful CI and image publication on main.
 
+### Milestone A immersion backend (DEC-158 and DEC-159)
+
+- Portraits use the existing image inspector, shared upload counter and asset route. The owner can save or replace one portrait. The owner or DM can remove it. The creation review accepts an optional multipart `file` in the existing create command. The same transaction creates the character and sets its portrait.
+- The portrait routes return `#portrait`. The model is `portrait.image` (assetId, widthPx and heightPx), `portrait.canUpload` and `portrait.canRemove` on an authorized sheet. Character sheets, lists, party summaries, encounter rows and map tokens project `portraitAssetId` and `cardState` for the existing viewer. A null state means an ordinary card.
+- `@combatLog.effect(event)` reads the existing audience-filtered log entry and returns kind, amount, target and critical. The encounter model exposes `effectsEnabled`. The existing account preferences route accepts `effects=true|false`; omission leaves the saved choice.
+- The wiring examples live in `templates-demo/demo-character-portrait.html`, `templates-demo/demo-immersion.html` and `static-demo/immersion/`. The demo feedback expects a stable ancestor with `data-effects-enabled`, log entries with `data-effect-sequence` and the effect fields, and matching `data-effect-anchor` identifiers on the row and map token. The real pages from #63 are ready for the owner's frontend integration. The closing screens are design work, and the full-screen map, audio and trigger cells come in Milestone B.
+- From the repository root, `node app/src/test/browser/immersion-effects.mjs <chromium-executable>` checks the demo effects with the production content security policy, preferences and reduced motion.
+
 ## Frontend v1 completion (on `feat/frontend-v1-ui`, from `feat/step15-release`)
 
 Figma first, then the code. The file "TTRPG DM Tool: UX screens (draft)" already had a frame for each of the 39 screens, in the dark and Sky themes. The audit found these gaps against the product, and the file now has them: the Step navigation button component (Teal and Sky) placed on every step of the setup wizard, character creation and level up (24 frames); setup steps 2, 4, 5 and 6, because only steps 1 and 3 were drawn; the creation step with a refused choice and the same step reached by going back, with Next enabled; and the Request not completed page. The Index page lists every new frame and explains the arrows.

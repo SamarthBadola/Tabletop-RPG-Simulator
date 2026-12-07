@@ -24,7 +24,7 @@ public class CharacterStore {
   private static final String HEADER =
       """
         SELECT id, campaign_id, owner_id, name, species_key, background_key, fighting_style_key,
-               hp_current, hp_temp, copper, silver, electrum, gold, platinum, xp
+               hp_current, hp_temp, copper, silver, electrum, gold, platinum, xp, portrait_asset_id
         FROM player_character
         """;
   private final JdbcClient jdbc;
@@ -857,7 +857,8 @@ public class CharacterStore {
         row.getInt("hp_current"),
         row.getInt("hp_temp"),
         readCoins(row),
-        row.getLong("xp"));
+        row.getLong("xp"),
+        row.getString("portrait_asset_id"));
   }
 
   private static Coins readCoins(ResultSet row) throws SQLException {
@@ -880,7 +881,8 @@ public class CharacterStore {
       int hp,
       int temporaryHp,
       Coins coins,
-      long xp) {}
+      long xp,
+      String portraitAssetId) {}
 
   /** Coins by denomination. */
   public record Coins(int copper, int silver, int electrum, int gold, int platinum) {

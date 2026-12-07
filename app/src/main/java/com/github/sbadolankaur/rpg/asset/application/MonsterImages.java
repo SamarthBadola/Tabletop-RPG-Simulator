@@ -12,8 +12,6 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
-import java.security.MessageDigest;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,14 +23,14 @@ public class MonsterImages {
   private final CampaignCommands commands;
   private final Campaigns campaigns;
   private final AssetStore store;
-  private final UploadLimiter limiter;
+  private final ImageUploads uploads;
 
   MonsterImages(
-      CampaignCommands commands, Campaigns campaigns, AssetStore store, UploadLimiter limiter) {
+      CampaignCommands commands, Campaigns campaigns, AssetStore store, ImageUploads uploads) {
     this.commands = commands;
     this.campaigns = campaigns;
     this.store = store;
-    this.limiter = limiter;
+    this.uploads = uploads;
   }
 
   public Reply upload(UUID campaign, UUID dm, Envelope envelope, String monsterKey, byte[] upload) {
@@ -43,28 +41,10 @@ public class MonsterImages {
         dm,
         envelope,
         Kind.MONSTER_IMAGE_SET,
-        Map.of("monsterKey", monsterKey, "sha256", sha256(upload)),
+        Map.of("monsterKey", monsterKey, "sha256", ImageUploads.hash(upload)),
         clock -> {
-          limiter.take(dm);
-          ImageInspector.Image image;
-          try {
-            image =
-                ImageInspector.inspect(
-                    upload, ImageInspector.MONSTER_BYTES, ImageInspector.MONSTER_SIDE);
-          } catch (ImageInspector.Refused refused) {
-            throw new CampaignException(Code.ASSET_INVALID);
-          }
-          String hash = sha256(image.bytes());
-          store.save(
-              campaign,
-              new Asset(
-                  hash,
-                  "MONSTER",
-                  image.mediaType(),
-                  image.bytes().length,
-                  image.width(),
-                  image.height()),
-              image.bytes());
+          var image = uploads.save(campaign, dm, "MONSTER", upload);
+          String hash = image.contentHash();
           store.map(campaign, monsterKey, hash);
           var data =
               Map.of(
@@ -101,13 +81,16 @@ public class MonsterImages {
     return store.mapped(campaign, monsterKey).flatMap(hash -> store.find(campaign, hash));
   }
 
-  /** The bytes of an asset, only for a DM of the campaign that owns it (API-AST-003). */
+  /** The bytes of an asset visible to this campaign member (API-AST-003). */
   public Optional<Served> serve(UUID campaign, UUID user, String assetId) {
-    if (campaigns.requireMember(campaign, user).role() != CampaignView.Role.DM)
-      return Optional.empty();
+    boolean dm = campaigns.requireMember(campaign, user).role() == CampaignView.Role.DM;
     if (!assetId.matches("[0-9a-f]{64}")) return Optional.empty();
     return store
         .find(campaign, assetId)
+        .filter(
+            asset ->
+                (dm && !"PORTRAIT".equals(asset.kind()))
+                    || store.visiblePortrait(campaign, user, dm, assetId))
         .map(asset -> new Served(asset.mediaType(), store.read(assetId)));
   }
 
@@ -116,13 +99,5 @@ public class MonsterImages {
   private void requireMonster(UUID campaign, UUID dm, String monsterKey) {
     if (campaigns.contentFor(campaign, dm).find("monster", monsterKey).isEmpty())
       throw new CampaignException(Code.NOT_FOUND);
-  }
-
-  private static String sha256(byte[] bytes) {
-    try {
-      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-    } catch (java.security.NoSuchAlgorithmException impossible) {
-      throw new IllegalStateException(impossible);
-    }
   }
 }

@@ -2,6 +2,7 @@ package com.github.sbadolankaur.rpg.asset.persistence;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -37,8 +38,14 @@ public class AssetStore {
       Path target = path(asset.contentHash());
       if (!Files.exists(target)) {
         Path temporary = Files.createTempFile(directory, "upload-", ".tmp");
-        Files.write(temporary, bytes, StandardOpenOption.TRUNCATE_EXISTING);
-        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+        try {
+          Files.write(temporary, bytes, StandardOpenOption.TRUNCATE_EXISTING);
+          Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+        } catch (FileAlreadyExistsException alreadySaved) {
+          // Another upload published these same content-addressed bytes.
+        } finally {
+          Files.deleteIfExists(temporary);
+        }
       }
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
@@ -68,15 +75,7 @@ public class AssetStore {
             FROM asset WHERE campaign_id = ? AND content_hash = ?
             """)
         .params(campaign, hash)
-        .query(
-            (row, index) ->
-                new Asset(
-                    row.getString(1),
-                    row.getString(2),
-                    row.getString(3),
-                    row.getLong(4),
-                    row.getInt(5),
-                    row.getInt(6)))
+        .query(AssetStore::asset)
         .optional();
   }
 
@@ -111,6 +110,76 @@ public class AssetStore {
         .params(campaign, monsterKey)
         .query(String.class)
         .optional();
+  }
+
+  public Optional<UUID> characterOwner(UUID campaign, UUID character) {
+    return jdbc.sql("SELECT owner_id FROM player_character WHERE campaign_id = ? AND id = ?")
+        .params(campaign, character)
+        .query(UUID.class)
+        .optional();
+  }
+
+  public void setPortrait(UUID campaign, UUID character, String hash) {
+    jdbc.sql(
+            "UPDATE player_character SET portrait_asset_id = :hash WHERE campaign_id = :campaign AND id = :character")
+        .param("hash", hash, java.sql.Types.VARCHAR)
+        .param("campaign", campaign)
+        .param("character", character)
+        .update();
+  }
+
+  public Optional<Asset> portrait(UUID campaign, UUID character) {
+    return jdbc.sql(
+            """
+        SELECT a.content_hash, a.kind, a.media_type, a.size_bytes, a.width_px, a.height_px
+        FROM player_character c JOIN asset a
+          ON a.campaign_id = c.campaign_id AND a.content_hash = c.portrait_asset_id
+        WHERE c.campaign_id = ? AND c.id = ?
+        """)
+        .params(campaign, character)
+        .query(AssetStore::asset)
+        .optional();
+  }
+
+  public boolean visiblePortrait(UUID campaign, UUID viewer, boolean dm, String hash) {
+    return jdbc.sql(
+            """
+        SELECT EXISTS (SELECT 1 FROM player_character
+          WHERE campaign_id = ? AND portrait_asset_id = ? AND (? OR owner_id = ?))
+        """)
+        .params(campaign, hash, dm, viewer)
+        .query(Boolean.class)
+        .single();
+  }
+
+  public java.util.Map<UUID, String> encounterImages(UUID campaign, UUID encounter) {
+    return jdbc
+        .sql(
+            """
+        SELECT b.id, COALESCE(c.portrait_asset_id, m.content_hash)
+        FROM combatant b JOIN encounter e ON e.id = b.encounter_id
+        LEFT JOIN player_character c ON c.campaign_id = e.campaign_id AND c.id = b.character_id
+        LEFT JOIN monster_image m ON m.campaign_id = e.campaign_id AND m.monster_key = b.monster_key
+        WHERE e.campaign_id = ? AND e.id = ?
+          AND (c.portrait_asset_id IS NOT NULL OR m.content_hash IS NOT NULL)
+        """)
+        .params(campaign, encounter)
+        .query((row, index) -> java.util.Map.entry(row.getObject(1, UUID.class), row.getString(2)))
+        .list()
+        .stream()
+        .collect(
+            java.util.stream.Collectors.toUnmodifiableMap(
+                java.util.Map.Entry::getKey, java.util.Map.Entry::getValue));
+  }
+
+  private static Asset asset(java.sql.ResultSet row, int index) throws java.sql.SQLException {
+    return new Asset(
+        row.getString(1),
+        row.getString(2),
+        row.getString(3),
+        row.getLong(4),
+        row.getInt(5),
+        row.getInt(6));
   }
 
   private Path path(String hash) {

@@ -109,12 +109,13 @@ public class AccountSettings {
   }
 
   @Transactional
-  public AppUser preferences(AppUserPrincipal principal, boolean shortcuts, String theme) {
+  public AppUser preferences(
+      AppUserPrincipal principal, boolean shortcuts, String theme, Boolean effects) {
     if (!Set.of("system", "dark", "light").contains(theme)) {
       throw new CampaignException(new FieldError("theme", "UNKNOWN_VALUE"));
     }
     AppUser user = lockCurrent(principal);
-    user.setPreferences(shortcuts, theme);
+    user.setPreferences(shortcuts, theme, effects);
     return user;
   }
 

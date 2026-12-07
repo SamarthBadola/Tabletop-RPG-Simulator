@@ -46,6 +46,9 @@ public class AppUser {
   private boolean shortcuts;
 
   @Column(nullable = false)
+  private boolean effects = true;
+
+  @Column(nullable = false)
   private String theme = "system";
 
   protected AppUser() {}
@@ -104,6 +107,10 @@ public class AppUser {
     return shortcuts;
   }
 
+  public boolean isEffects() {
+    return effects;
+  }
+
   public String getTheme() {
     return theme;
   }
@@ -119,8 +126,9 @@ public class AppUser {
     credentialVersion++;
   }
 
-  public void setPreferences(boolean shortcuts, String theme) {
+  public void setPreferences(boolean shortcuts, String theme, Boolean effects) {
     this.shortcuts = shortcuts;
+    if (effects != null) this.effects = effects;
     this.theme = theme;
   }
 

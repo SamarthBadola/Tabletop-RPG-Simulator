@@ -99,9 +99,10 @@ class AccountController {
       @AuthenticationPrincipal AppUserPrincipal user,
       @RequestParam(defaultValue = "false") boolean shortcuts,
       @RequestParam String theme,
+      @RequestParam(required = false) Boolean effects,
       @RequestHeader(name = "HX-Request", defaultValue = "false") boolean fragment,
       Model model) {
-    model.addAttribute("account", accounts.preferences(user, shortcuts, theme));
+    model.addAttribute("account", accounts.preferences(user, shortcuts, theme, effects));
     return fragment ? "account :: preferences" : "redirect:/account";
   }
 

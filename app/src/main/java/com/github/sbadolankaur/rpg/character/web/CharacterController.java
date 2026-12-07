@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.character.web;
 
+import com.github.sbadolankaur.rpg.asset.application.CharacterPortraits;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
@@ -18,6 +19,7 @@ import com.github.sbadolankaur.rpg.engine.kernel.Ability;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -30,10 +32,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 @Controller
 @RequestMapping("/campaigns/{id}/characters")
@@ -42,16 +46,19 @@ class CharacterController {
   private final Campaigns campaigns;
   private final CampaignCommands commands;
   private final AccountDirectory accounts;
+  private final CharacterPortraits portraits;
 
   CharacterController(
       Characters characters,
       Campaigns campaigns,
       CampaignCommands commands,
-      AccountDirectory accounts) {
+      AccountDirectory accounts,
+      CharacterPortraits portraits) {
     this.characters = characters;
     this.campaigns = campaigns;
     this.commands = commands;
     this.accounts = accounts;
+    this.portraits = portraits;
   }
 
   @GetMapping
@@ -81,10 +88,12 @@ class CharacterController {
   Object create(
       @PathVariable UUID id,
       @RequestParam MultiValueMap<String, String> parameters,
+      @RequestParam(name = "file", required = false) MultipartFile file,
       Principal principal,
       HttpServletRequest request,
       HttpServletResponse response,
-      Model model) {
+      Model model)
+      throws IOException {
     UUID actor = CampaignWeb.actor(accounts, principal);
     campaigns.requireMember(id, actor);
     var input = new Fields(parameters);
@@ -128,7 +137,13 @@ class CharacterController {
         return htmx ? page + " :: wizard" : page;
       }
       if (step == Step.REVIEW) {
-        var result = characters.create(id, actor, input.command().envelope(), form);
+        var result =
+            characters.create(
+                id,
+                actor,
+                input.command().envelope(),
+                form,
+                file == null || file.isEmpty() ? null : file.getBytes());
         return CampaignWeb.go(
             request, path(id, UUID.fromString(result.data().path("characterId").asString())));
       }
@@ -137,6 +152,16 @@ class CharacterController {
       String page = creation(id, actor, form, next, model, null, Math.max(reached, next.ordinal()));
       return htmx ? page + " :: wizard" : page;
     } catch (CampaignException failure) {
+      if (failure.code() == Code.ASSET_INVALID
+          && (htmx
+              || (request.getHeader("Accept") != null
+                  && request.getHeader("Accept").contains("text/html")))) {
+        model.addAttribute("formError", "Use a PNG, JPEG or WebP image under 5 MB.");
+        model.addAttribute("formErrorField", "file");
+        if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+        String page = creation(id, actor, form, step, model, null, reached);
+        return htmx ? page + " :: wizard" : page;
+      }
       if (!retryable(failure, request)) throw failure;
       return retry(id, actor, form, step, failure, htmx, response, model, reached);
     }
@@ -246,10 +271,52 @@ class CharacterController {
 
   private String sheet(UUID id, UUID actor, UUID characterId, Model model) {
     model.addAttribute("sheet", characters.sheet(id, actor, characterId));
+    model.addAttribute("portrait", portraits.view(id, actor, characterId));
     model.addAttribute("afflictions", characters.afflictions(id, actor, characterId));
     model.addAttribute("campaignId", id);
     envelope(id, actor, model);
     return "demo-character-sheet";
+  }
+
+  @PostMapping("/{characterId}/portraits")
+  String uploadPortrait(
+      @PathVariable UUID id,
+      @PathVariable UUID characterId,
+      @ModelAttribute CommandForm form,
+      @RequestParam MultipartFile file,
+      Principal principal,
+      HttpServletRequest request,
+      Model model)
+      throws IOException {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    try {
+      portraits.upload(id, actor, characterId, form.envelope(), file.getBytes());
+    } catch (CampaignException failure) {
+      if (failure.code() != Code.ASSET_INVALID || !CampaignWeb.htmx(request)) throw failure;
+      model.addAttribute("portraitError", "Use a PNG, JPEG or WebP image under 5 MB.");
+    }
+    return portrait(id, actor, characterId, request, model);
+  }
+
+  @PostMapping("/{characterId}/portraits/removals")
+  String removePortrait(
+      @PathVariable UUID id,
+      @PathVariable UUID characterId,
+      @ModelAttribute CommandForm form,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    portraits.remove(id, actor, characterId, form.envelope());
+    return portrait(id, actor, characterId, request, model);
+  }
+
+  private String portrait(
+      UUID id, UUID actor, UUID characterId, HttpServletRequest request, Model model) {
+    sheet(id, actor, characterId, model);
+    return CampaignWeb.htmx(request)
+        ? "demo-character-portrait :: portrait"
+        : "demo-character-portrait";
   }
 
   @PostMapping("/{characterId}/edits")
@@ -409,6 +476,7 @@ class CharacterController {
           new CampaignException.FieldError("abilityImprovements", "REQUIRED"));
     }
     model.addAttribute("plan", plan);
+    model.addAttribute("sheet", characters.sheet(campaign, actor, character));
     model.addAttribute("form", form);
     model.addAttribute("levelStep", stage);
     model.addAttribute("reached", Math.max(reached, LEVEL_STEPS.indexOf(stage)));

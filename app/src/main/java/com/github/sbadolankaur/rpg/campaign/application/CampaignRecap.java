@@ -8,7 +8,13 @@ public interface CampaignRecap {
 
   record View(String acting, List<Character> party) {}
 
-  record Character(String name, int hp, int maximumHp, List<Resource> resources) {}
+  record Character(
+      String name,
+      int hp,
+      int maximumHp,
+      List<Resource> resources,
+      String portraitAssetId,
+      String cardState) {}
 
   record Resource(String name, int remaining, int maximum) {}
 }

@@ -23,6 +23,7 @@ import com.github.sbadolankaur.rpg.engine.kernel.AbilityScores;
 import com.github.sbadolankaur.rpg.engine.kernel.ProficiencyBonus;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
 import com.github.sbadolankaur.rpg.engine.vision.Senses;
+import com.github.sbadolankaur.rpg.platform.web.CreatureCards;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -494,7 +495,13 @@ public final class CharacterSheets {
             .filter(value -> value.kind().equals("weapon"))
             .map(value -> value.key())
             .collect(Collectors.toUnmodifiableSet()),
-        dm);
+        dm,
+        header.portraitAssetId(),
+        CreatureCards.state(
+            header.hp(),
+            state.combat().failures() >= 3,
+            conditions.stream()
+                .anyMatch(condition -> condition.key().equals("srd-5.1:unconscious"))));
   }
 
   /**
@@ -686,5 +693,7 @@ public final class CharacterSheets {
       List<String> baseConditionKeys,
       String grantedClass,
       Set<String> weaponTraining,
-      boolean dm) {}
+      boolean dm,
+      String portraitAssetId,
+      String cardState) {}
 }

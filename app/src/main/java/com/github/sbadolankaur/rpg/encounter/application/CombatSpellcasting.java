@@ -1042,17 +1042,6 @@ public class CombatSpellcasting {
     Cover cover = cast.targetCover().getOrDefault(target, Cover.NONE);
     var assessment = new Assessment(cover, cast.coverSources().getOrDefault(target, Source.NONE));
     CombatActions.showCover(context, assessment, attacker.owner(), defender.owner());
-    context.dm(
-        "SpellAttackCover",
-        Map.of(
-            "casterId",
-            cast.actor(),
-            "targetId",
-            target,
-            "cover",
-            cover,
-            "coverSource",
-            assessment.source()));
     int distance = cast.targetDistanceFeet().getOrDefault(target, spell.rangeFeet() == 5 ? 5 : 10);
     boolean defenderSees = MappedEncounters.canSee(context, defender, attacker);
     boolean rangedThreat =
@@ -1138,17 +1127,31 @@ public class CombatSpellcasting {
     boolean hit =
         attack.hit() && SpellReactions.defendHit(context, target, attack, cast.actor(), 20);
     CombatStealth.clear(context, context.creature(cast.actor()));
+    context.dm(
+        "SpellAttackCover",
+        Map.of(
+            "casterId",
+            cast.actor(),
+            "targetId",
+            target,
+            "cover",
+            cover,
+            "coverSource",
+            assessment.source(),
+            "hit",
+            hit));
     return hit == attack.hit()
         ? attack
         : new CombatRolls.Attack(attack.roll(), attack.target(), false, false);
   }
 
-  private static void heal(Context context, Creature creature, int amount) {
+  static CombatHealth heal(Context context, Creature creature, int amount) {
     var before = creature.vitals().health();
     var after = context.health(creature, before.heal(amount)).health();
     context.dm(
         "HitPointsRegained",
         Map.of("targetId", creature.entry().id(), "amount", after.current() - before.current()));
+    return after;
   }
 
   static void damage(Context context, UUID target, String type, int value) {
@@ -1196,6 +1199,8 @@ public class CombatSpellcasting {
             Map.of(type, amount),
             "absorbed",
             after.absorbed(),
+            "critical",
+            critical,
             "hitPointsLost",
             after.hitPointsLost(),
             "state",
