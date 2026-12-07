@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
     // The library answers by itself when it refuses a request before any handler runs
     // (a body over its limit, a header block that is too long). Give those the same body shape.
     server.set_error_handler([&](const httplib::Request& request, httplib::Response& response) {
-        if (!response.body.empty()) return;  
+        if (!response.body.empty()) return;
         std::optional<pf::ApiError> error;
         if (response.status == 413) {
             error = pf::ApiError{413, "BODY_TOO_LARGE", "the body is larger than 1 MB", ""};
