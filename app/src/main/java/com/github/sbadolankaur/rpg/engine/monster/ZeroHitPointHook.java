@@ -86,7 +86,7 @@ public final class ZeroHitPointHook {
           saves.add(save);
           if (roller.succeeds(save)) return new Result(Outcome.STAYS_UP, stay.hitPoints(), saves);
         }
-        case DelayDeath ignored -> {
+        case DelayDeath _ -> {
           return new Result(Outcome.DELAYED, 0, saves);
         }
       }

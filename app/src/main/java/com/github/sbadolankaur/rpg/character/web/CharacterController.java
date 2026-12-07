@@ -158,7 +158,7 @@ class CharacterController {
                   && request.getHeader("Accept").contains("text/html")))) {
         model.addAttribute("formError", "Use a PNG, JPEG or WebP image under 5 MB.");
         model.addAttribute("formErrorField", "file");
-        if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+        if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
         String page = creation(id, actor, form, step, model, null, reached);
         return htmx ? page + " :: wizard" : page;
       }
@@ -190,7 +190,7 @@ class CharacterController {
     model.addAttribute("formError", CreationMessages.of(error, view, form));
     model.addAttribute("formErrorField", error == null ? null : error.field());
     // htmx only swaps a successful response, so the fragment travels with 200.
-    if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+    if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
     String page = creation(id, actor, form, shown, model, null, reached);
     return htmx ? page + " :: wizard" : page;
   }
@@ -296,7 +296,7 @@ class CharacterController {
     } catch (CampaignException failure) {
       if (failure.code() != Code.ASSET_INVALID || !wantsPage(request)) throw failure;
       model.addAttribute("portraitError", "Use a PNG, JPEG or WebP image under 5 MB.");
-      if (!CampaignWeb.htmx(request)) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+      if (!CampaignWeb.htmx(request)) response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
     }
     return portrait(id, actor, characterId, request, model);
   }
@@ -440,7 +440,7 @@ class CharacterController {
       if (!retryable(failure, request)) throw failure;
       var error = failure.fields().isEmpty() ? null : failure.fields().getFirst();
       model.addAttribute("formError", levelMessage(error));
-      if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+      if (!htmx) response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
       String page = level(id, actor, characterId, stage, form, model, reached);
       return htmx ? page + " :: wizard" : page;
     }

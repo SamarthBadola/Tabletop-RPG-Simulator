@@ -151,8 +151,8 @@ public final class CombatPoisons {
             result.put("afflictionId", id);
           }
         }
-        case PoisonOutcome.SaveRolled ignored -> {}
-        case PoisonOutcome.TimerSet ignored -> throw new IllegalStateException("Unexpected timer");
+        case PoisonOutcome.SaveRolled _ -> {}
+        case PoisonOutcome.TimerSet _ -> throw new IllegalStateException("Unexpected timer");
       }
     }
     var repeat = object(fields.get("repeat"));
