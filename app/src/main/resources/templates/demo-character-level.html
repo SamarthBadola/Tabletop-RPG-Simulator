@@ -8,7 +8,14 @@
                    stepName=${levelStep == 'class' ? 'Class and features' : (levelStep == 'hit-points' ? 'Hit points' : (levelStep == 'ability-scores' ? 'Ability scores' : 'Review'))}">
 <main id="level-wizard" class="player-page stack" th:fragment="wizard">
     <a class="t-label-large" th:href="@{/campaigns/{id}/characters/{pc}(id=${campaignId},pc=${characterId})}">Back to the character sheet</a>
-    <h2 class="t-headline-small" th:text="|Level ${plan.level}|">Level up</h2>
+    <div class="row row--nowrap creature-card">
+        <th:block th:replace="~{fragments/card :: face(${campaignId}, ${sheet.name}, ${sheet.portraitAssetId}, ${sheet.cardState}, false, 'list-row', true)}"></th:block>
+        <div class="creature-card__body">
+            <h2 class="t-headline-small" th:text="|Level ${plan.level}|">Level up</h2>
+            <p class="t-body-medium muted"><span th:text="${sheet.name}">Mira Thornwood</span>
+                <th:block th:replace="~{fragments/card :: state(${sheet.cardState})}"></th:block></p>
+        </div>
+    </div>
     <p class="banner banner--attention" th:unless="${plan.granted}">Ask the DM to grant a level first.</p>
     <form class="stack" th:if="${plan.granted}" th:action="@{/campaigns/{id}/characters/{pc}/level-ups(id=${campaignId},pc=${characterId})}" method="post">
         <!-- The first submit button is the one Enter presses. It is Next, and it is not shown or tabbed to. -->

@@ -9658,6 +9658,11 @@ class ApplicationFlowIT {
             .perform(upload)
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"portrait\"")))
+            .andExpect(
+                content()
+                    .string(
+                        org.hamcrest.Matchers.containsString(
+                            "id=\"sheet-hero\" class=\"creature-card creature-card--hero card\" hx-swap-oob=\"true\"")))
             .andReturn();
     var sheet =
         (com.github.sbadolankaur.rpg.character.application.CharacterSheets.View)
@@ -9761,6 +9766,30 @@ class ApplicationFlowIT {
             .matches("[0-9a-f]{64}");
       }
     }
+  }
+
+  @Test
+  void theEncounterPageOffersStartSessionBeforeASessionRunsAndStillRenders() throws Exception {
+    UUID dm = characterAccount("setup-dm", true);
+    UUID campaign = campaigns.create(dm, "Setup table").id();
+    String url =
+        mockMvc
+            .perform(
+                action("/campaigns/" + campaign + "/encounters", "setup-dm", campaign, dm)
+                    .param("name", "Early fight")
+                    .param("inLair", "false"))
+            .andExpect(status().isSeeOther())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    mockMvc
+        .perform(get(url).with(user("setup-dm")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("No session is running")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Start session")))
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.containsString("data-effects-enabled=\"true\"")));
   }
 
   @Test

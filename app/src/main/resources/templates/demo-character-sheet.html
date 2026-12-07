@@ -12,14 +12,13 @@
     <div class="page-heading">
         <div class="stack stack--tight">
             <a class="t-label-large" th:href="@{/campaigns/{id}/characters(id=${campaignId})}">All characters</a>
-            <p class="t-body-medium muted">
-                <span th:each="classLine, stat : ${sheet.classes}" th:text="|${stat.first ? 'Level ' : ' / '}${classLine.level} ${classLine.name}${#strings.isEmpty(classLine.subclass) ? '' : ' (' + classLine.subclass + ')'}|">Level 5 Wizard</span><span th:text="|, ${sheet.species}|">, Human</span><span th:unless="${sheet.background.isEmpty()}" th:text="|, ${sheet.background}|">, Sage</span>
-            </p>
         </div>
         <div class="btn-row">
             <a class="btn btn--tonal btn--sm" th:if="${sheet.grantedClass != null}" th:href="@{${base + '/level-ups'}}">Level up</a>
         </div>
     </div>
+    <th:block th:replace="~{fragments/portrait :: hero(false)}"></th:block>
+    <th:block th:replace="~{fragments/portrait :: portrait}"></th:block>
     <ul class="tabs" aria-label="Sections of the sheet">
         <li><a href="#sheet-overview" aria-current="true">Sheet</a></li>
         <li th:if="${sheet.dm}"><a th:href="@{${base + '/spells'}}">Spells</a></li>

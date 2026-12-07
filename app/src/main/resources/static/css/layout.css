@@ -579,6 +579,7 @@ html {
 }
 
 .initiative__item {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -854,6 +855,21 @@ form:has(input[name="classKey"][data-styled]:checked) .wizard-style {
     background: var(--md-sys-color-surface-container-lowest);
 }
 
+/* The canvas and a layer of anchors over it, so an effect can rise from a token (UX 4.13). */
+.battle-map__stage {
+    position: relative;
+    display: inline-block;
+    max-inline-size: 100%;
+    vertical-align: top;
+}
+.battle-map__anchors {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.battle-map__anchor {
+    position: absolute;
+}
 .battle-map__canvas {
     display: block;
     max-inline-size: 100%;

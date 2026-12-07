@@ -663,6 +663,163 @@ p.banner {
     font: var(--type-title-large);
 }
 
+/* The creature card (UX 4.13): one face in five sizes. The size is a custom property chosen by data-card-size. */
+.creature-card__face {
+    --card-face: 2.5rem;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    width: var(--card-face);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font: var(--type-label-large);
+    font-size: calc(var(--card-face) * 0.36);
+    letter-spacing: var(--track-label-large);
+}
+
+.creature-card__face--monster {
+    border-radius: var(--shape-sm);
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+}
+
+.creature-card__face img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.creature-card__face[data-card-size="party-card"] {
+    --card-face: 4rem;
+}
+
+.creature-card__face[data-card-size="sheet-hero"],
+.creature-card__face[data-card-size="portrait"] {
+    --card-face: 7rem;
+}
+
+/* On a phone the hero is the pinned header, so its face is smaller. */
+@media (max-width: 40rem) {
+    .creature-card__face[data-card-size="sheet-hero"] {
+        --card-face: 4rem;
+    }
+}
+
+/* Down or dead: the picture or the initials lose strength. The name and numbers beside it keep their colour. */
+.creature-card__face[data-card-state] {
+    filter: grayscale(0.7);
+}
+
+.creature-card__face[data-card-state] img {
+    opacity: 0.55;
+}
+
+/* Initials stay readable (WCAG 1.4.3 would fail at half strength), so they lose their colour instead. */
+.creature-card__face[data-card-state]:not(:has(img)) {
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+}
+
+.creature-card__state {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--shape-sm);
+    color: var(--md-sys-color-on-surface);
+    font: var(--type-label-medium);
+    letter-spacing: var(--track-label-medium);
+    white-space: nowrap;
+}
+
+.creature-card--hero {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.creature-card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.creature-card__name {
+    overflow-wrap: anywhere;
+}
+
+.portrait-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.creature-card__hp {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    inline-size: min(100%, 22rem);
+}
+
+.creature-card__hp meter {
+    flex: 1;
+}
+
+.portrait-panel__actions {
+    min-width: 0;
+    max-inline-size: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4);
+}
+
+.portrait-panel__actions form,
+.portrait-panel__form {
+    min-width: 0;
+    max-inline-size: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.file-field {
+    min-width: 0;
+    max-inline-size: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font: var(--type-label-large);
+}
+
+.file-field input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--type-body-medium);
+}
+
+.file-field input[type="file"]::file-selector-button {
+    min-height: 2.5rem;
+    margin-right: var(--space-3);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--shape-full);
+    background: transparent;
+    color: var(--md-sys-color-primary);
+    font: var(--type-label-large);
+    cursor: pointer;
+}
+
 /* Hit point meter: the platform meter element, so no inline width is needed. */
 meter.hp {
     display: block;
@@ -1226,5 +1383,72 @@ dd,
 
     .table--stack td.btn-row::before {
         content: none;
+    }
+}
+
+/* The effects layer (UX 4.13): a number or the word Miss that rises from a target. It sits over the page, takes
+   no focus and ignores the pointer. Sign and word say what colour also shows. */
+.combat-effect {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 2;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 var(--space-2);
+    border-radius: var(--shape-sm);
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+    font: var(--type-title-medium);
+    pointer-events: none;
+    translate: -50% 0;
+    white-space: nowrap;
+    animation: effect-rise 1s ease-out both;
+}
+
+.combat-effect[data-effect-kind="damage"] {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+}
+
+.combat-effect[data-effect-kind="heal"] {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+}
+
+.combat-effect__critical {
+    font: var(--type-label-small);
+    letter-spacing: var(--track-label-medium);
+    text-transform: uppercase;
+}
+
+.combat-effect-hit {
+    animation: effect-hit 0.25s ease-out;
+}
+
+@keyframes effect-rise {
+    from { opacity: 1; transform: translateY(0); }
+    70% { opacity: 1; }
+    to { opacity: 0; transform: translateY(-1.5rem); }
+}
+
+@keyframes effect-fade {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes effect-hit {
+    from { outline: 2px solid var(--md-sys-color-error); }
+    to { outline-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .combat-effect {
+        animation-name: effect-fade;
+    }
+
+    .combat-effect-hit {
+        animation: none;
     }
 }
