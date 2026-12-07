@@ -325,9 +325,21 @@ public class CharacterStore {
         .update();
   }
 
+  /**
+   * Sets the hit points. A character with hit points is not dying, stable or dead, so the death
+   * saves and the stable recovery clock are cleared. Otherwise three old failures would kill the
+   * character the next time they fall to 0.
+   */
   public void hitPoints(UUID id, int current, int temporary) {
-    jdbc.sql("UPDATE player_character SET hp_current = ?, hp_temp = ? WHERE id = ?")
-        .params(current, temporary, id)
+    jdbc.sql(
+            """
+            UPDATE player_character SET hp_current = ?, hp_temp = ?,
+              death_successes = CASE WHEN ? > 0 THEN 0 ELSE death_successes END,
+              death_failures = CASE WHEN ? > 0 THEN 0 ELSE death_failures END,
+              stable_recovery_at = CASE WHEN ? > 0 THEN NULL ELSE stable_recovery_at END
+            WHERE id = ?
+            """)
+        .params(current, temporary, current, current, current, id)
         .update();
   }
 

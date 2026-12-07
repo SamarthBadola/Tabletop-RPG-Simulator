@@ -4,8 +4,12 @@ package com.github.sbadolankaur.rpg.platform.web;
 public final class CreatureCards {
   private CreatureCards() {}
 
+  /**
+   * "dead" only at 0 hit points: a creature with hit points is alive, whatever death saves are
+   * still recorded. "down" is 0 hit points or the unconscious condition, which can outlast healing.
+   */
   public static String state(int hitPoints, boolean dead, boolean unconscious) {
-    if (dead) return "dead";
+    if (dead && hitPoints == 0) return "dead";
     return hitPoints == 0 || unconscious ? "down" : null;
   }
 }
