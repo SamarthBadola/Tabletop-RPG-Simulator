@@ -41,5 +41,6 @@ jobs:
           cp deploy/docker-compose.yml "$bundle/docker-compose.yml"
           sed "s/^RPG_VERSION=.*/RPG_VERSION=$version/" deploy/.env.example > "$bundle/.env.example"
           sed "s/^RPG_VERSION=.*/RPG_VERSION=$version/" deploy/scripts/init-env.sh > "$bundle/init-env.sh"
+          (cd "$bundle" && python3 -m zipfile -c compose-bundle.zip docker-compose.yml .env.example init-env.sh)
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            "$bundle/docker-compose.yml" "$bundle/.env.example" "$bundle/init-env.sh"
+            "$bundle/docker-compose.yml" "$bundle/.env.example" "$bundle/init-env.sh" "$bundle/compose-bundle.zip"
