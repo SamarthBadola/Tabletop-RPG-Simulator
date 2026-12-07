@@ -1,5 +1,21 @@
 # Contributing
 
+For running the published app, see the [deployment guide](deploy/README.md). Contributions to the source go through pull requests. Start with the [project handoff](docs/AI-HANDOFF.md) for the approved specifications and current milestone.
+
+## Develop locally
+
+- Use Java 25 and the checked-in Maven Wrapper. Docker must be running for the PostgreSQL Testcontainers suite.
+- To run the whole app from source, follow [Build from source](deploy/README.md#build-from-source). For C++ work, use the [pathfinder build and tests](pathfinder/README.md).
+- Run the Java checks from the repository root in Bash.
+
+```bash
+cd app
+./mvnw -B -ntp spotless:check test forbiddenapis:check forbiddenapis:testCheck
+./mvnw -B -ntp verify -Pintegration
+```
+
+On Windows PowerShell, use `cd app` and `.\mvnw.cmd` with the same arguments. The standalone integration profile exercises the app against real PostgreSQL. The [CI pathfinder-contract job](.github/workflows/ci.yml) also starts C++ and compares it with Java against the shared cases. For Markdown changes, run `git diff --check` and verify links and commands you changed.
+
 ## Branches
 
 Create short-lived branches from an up-to-date `main`:
@@ -14,7 +30,7 @@ Create short-lived branches from an up-to-date `main`:
 
 Do not commit directly to `main`. All proposed project changes must be submitted through a pull request. The repository maintainer, [@SamarthBadola](https://github.com/SamarthBadola), is the only person authorized to merge changes into `main`. Community contributors can use forks and submit pull requests without being granted write access to the repository.
 
-The GitHub branch rulesets must enforce this policy; follow [`docs/REPOSITORY-GOVERNANCE.md`](docs/REPOSITORY-GOVERNANCE.md) and do not treat it as technically enforced until both rulesets are Active.
+The three active branch rulesets are described in [Repository governance](docs/REPOSITORY-GOVERNANCE.md).
 
 ## Project license and contribution terms
 

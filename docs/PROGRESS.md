@@ -1,12 +1,16 @@
 # Progress Tracker
 
-> **Canonical tracker:** [Tabletop RPG Simulator Decision Log and Progress Tracker v1.35](Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md). This file is retained as a quick progress mirror for compatibility with existing repository checks. Record authoritative milestone/status changes in the consolidated tracker and keep this summary aligned.
+> The [Decision Log and Progress Tracker](Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md) holds approved product decisions. This file records implementation evidence and release status.
 
-Last reconciled for implementation status: 2026-11-22, after Step 2 PR #27 merged and its GitHub CI run passed.
+Last reconciled on 8 December 2026.
 
-## Current milestone: Step 3 — kernel and architecture tests
+## Current release
 
-Step 1 was accepted on 2026-10-12 after the project owner reported that the source-built Compose stack started successfully on a laptop, PostgreSQL became healthy, and first-account registration and sign-in succeeded. All five CI jobs passed on [PR #12 run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260399502) and [post-merge `main` run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260733720). The initial full image build took approximately 197.8 seconds; see the build-performance follow-up below.
+**Milestone A and Step 15 shipped in [v1.0.0](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/tag/v1.0.0).** [PR #62](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/62) merged as `d46a1eb`. The next step in the approved build order is Step 16, the Milestone B live player view.
+
+## Milestone A implementation history
+
+Step 1 was accepted on 12 October 2026 after a laptop source-build startup, a healthy PostgreSQL container, and successful first-account registration and sign-in. The initial full image build took approximately 197.8 seconds. See the [build-performance follow-up](#build-performance-follow-up).
 
 ### Completed repository bootstrap and governance
 
@@ -205,7 +209,7 @@ DEC-154 publishes both GHCR images for each verified push to main, then smokes t
 
 The account and administrator screens cover sign-in sessions, password changes, temporary resets and installation status. The deployment guide covers first installation, LAN access, backups, restoring named volumes, administrator recovery and rollback. The rules reference, campaign log, pack detail and encounter map read fill the gaps found in the Milestone A route audit. Pack review and upgrade in Milestone A apply to the bundled SRD. Upload and pack enable, disable and delete arrive in Milestone B.
 
-The Compose smoke test starts with a fresh database, registers an administrator, plays through character setup and rests, and checks mapped movement using both engines. It checks the C++ request trace, stops the C++ container, and confirms that another move and application readiness succeed during the outage. The first versioned GitHub Release follows successful CI and image publication on main.
+The Compose smoke test starts with a fresh database, registers an administrator, plays through character setup and rests, and checks mapped movement using both engines. It checks the C++ request trace, stops the C++ container, and confirms that another move and application readiness succeed during the outage. The [v1.0.0 release workflow](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/47874704899) promoted the two image indexes from the [green main run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/47869470055). Each version tag matched its SHA-tagged digest and included Linux amd64 and arm64. A clean install from the published Compose archive passed registration, sign-in, rests, mapped movement with C++, and Java fallback after stopping the C++ service.
 
 ### Milestone A immersion backend (DEC-158 and DEC-159)
 
@@ -215,7 +219,7 @@ The Compose smoke test starts with a fresh database, registers an administrator,
 - The demo wiring examples (`templates-demo`, `static-demo`) were replaced by the real frontend, described below. The closing screens are design work, and the full-screen map, audio and trigger cells come in Milestone B.
 - From the repository root, `node app/src/test/browser/immersion-effects.mjs <chromium-executable>` checks the effects script with the production content security policy, preferences and reduced motion.
 
-### Milestone A immersion frontend (DEC-158 and DEC-159, on `feat/immersion-frontend`)
+### Milestone A immersion frontend (DEC-158 and DEC-159)
 
 Figma first: the frames SCR-IMM-001 to 003 (the card in five sizes, unconscious and dead), the sheet with its portrait field and refusal, the combat effects frames and the account Effects setting were the target.
 
@@ -225,12 +229,12 @@ Figma first: the frames SCR-IMM-001 to 003 (the card in five sizes, unconscious 
 - **Effects.** `effects.js` draws one effect for each new log entry: a number rising from the target's row and map token, Critical beside a critical hit, Miss for a miss. A command is a plain post that comes back as a new page, so the tab remembers the last sequence it drew for each encounter and draws what is newer, for two minutes at most. Replaced effects for one target, at most five targets at once, reduced motion fades in place. The account page has the Effects choice.
 - Found on the way and fixed: the encounter page returned 500 before a session started (the Start session notice needed a model value only other pages have, now with an integration test), and the result line under a command could show "Cover applied" instead of who was hit (`CombatLogText.latest` now keeps the sentences first).
 
-Two back-end edge cases found in the same walkthrough are fixed on `fix/initiative-and-dead-state`:
+The same walkthrough found two backend edge cases that were fixed in [PR #66](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/66).
 
 - **Stuck Initiative phase.** Removing a creature that was in an unresolved tie never started the first turn, because nobody is acting before it. The encounter stayed in the Initiative phase with no turn and no End encounter button. Removing a combatant now starts the first turn once no tie is left. A dead creature also no longer takes part in a tie or the first turn.
 - **Dead with hit points.** The DM's hit point edit left the old death saves on the character, so three old failures showed Dead beside 5 hit points, and the next drop to 0 killed the character at once. Setting hit points above 0 now clears the death saves and the stable recovery clock, and a card says Dead only at 0 hit points. A character can still be Unconscious while they have hit points.
 
-## Frontend v1 completion (on `feat/frontend-v1-ui`, from `feat/step15-release`)
+## Frontend v1 completion
 
 Figma first, then the code. The file "TTRPG DM Tool: UX screens (draft)" already had a frame for each of the 39 screens, in the dark and Sky themes. The audit found these gaps against the product, and the file now has them: the Step navigation button component (Teal and Sky) placed on every step of the setup wizard, character creation and level up (24 frames); setup steps 2, 4, 5 and 6, because only steps 1 and 3 were drawn; the creation step with a refused choice and the same step reached by going back, with Next enabled; and the Request not completed page. The Index page lists every new frame and explains the arrows.
 
@@ -256,11 +260,9 @@ A fresh installation was driven as a DM, in a browser, from the first registrati
 
 Not done, so the owner can decide: the Confirm password field (the registration form has none, the specification wins, and WCAG 3.3.7 argues against re-entry); the Rogue expertise list still shows every skill; the 400 and 405 pages are still Spring's fallback (404 and 500 are ours); a refused combat command shows a full page, not a message beside the command; the creature picker is a 300-entry list; milestone B screens; the Figma file does not yet show the House rules groups, the chip layout, the result line or the account page as built.
 
-## CI status
+## CI and releases
 
-The active \`.github/workflows/ci.yml\` defines \`repo-hygiene\`, \`unit\`, \`integration\`, \`secrets\`, and \`compose-smoke\`. All five jobs passed on [PR #12 run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260399502) and [post-merge run on `main`](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38260733720). Compose smoke runs on pull requests and branch pushes after integration tests; it is not main-only. The live \`main-quality-gates\` ruleset requires all five jobs plus \`DCO\`.
-
-The `/deploy` Dependabot entry uses the \`docker-compose\` ecosystem and ignores PostgreSQL semver-major updates to preserve the PostgreSQL 16 baseline. PR #11's PostgreSQL 18.6 proposal was closed after its Compose smoke test failed on the changed volume layout.
+The [CI workflow](../.github/workflows/ci.yml) runs Java and C++ tests, the shared pathfinder contract, security checks, and the Compose smoke test. Pull requests smoke-test a source-built stack. On `main`, CI publishes both SHA-tagged images and smoke-tests the published stack. The [release workflow](../.github/workflows/release.yml) verifies the tagged commit and promotes those same digests. See [repository governance](REPOSITORY-GOVERNANCE.md#ci-and-release-checks) for merge gates.
 
 ## Build-performance follow-up
 
@@ -276,7 +278,7 @@ Treat this as a tracked quality improvement before the full stack grows substant
 
 ## Working agreement
 
-1. Read \`docs/AI-HANDOFF.md\`, this tracker, \`docs/DECISION-LOG.md\`, \`docs/REPOSITORY-GOVERNANCE.md\`, the current build brief and Architecture v5.17 before coding.
+1. Read \`docs/AI-HANDOFF.md\`, this tracker, \`docs/DECISION-LOG.md\`, \`docs/REPOSITORY-GOVERNANCE.md\`, the current build brief and architecture before coding.
 2. Work one focused PR at a time from a short-lived branch. Use Conventional Commits and do not push directly to `main`.
 3. Keep code efficient and simple. Prefer clear names over redundant comments; document public contracts and non-obvious constraints only.
 4. Define observable done-when criteria, run the relevant tests, report actual outcomes, and update docs in the same PR.

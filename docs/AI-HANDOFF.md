@@ -1,32 +1,21 @@
-# AI and Contributor Handoff
+# Contributor and AI handoff
 
-Last reconciled: 2026-11-22. This file indexes the approved project baseline; read the linked specifications before implementation. Re-check the repository, PR state and CI before relying on implementation-status details.
+Last reconciled on 8 December 2026. [v1.0.0](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/tag/v1.0.0) is the Milestone A release. Step 15 merged in [PR #62](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/62), including the production frontend and the portrait, card-state, and combat effects work. See [implementation progress](PROGRESS.md#step-15-pathfinder-and-version-1-release) for verification and [the deployment guide](../deploy/README.md) for installation.
 
-## Canonical documents
+The build brief places **Step 16, live player view**, next in Milestone B. Check the current branch, PRs, and CI before starting a new step. Follow the approved scope and ask the owner to resolve any implementation-critical differences between specifications. Use decision IDs supplied by the owner.
 
-1. [Requirements Specification v1.20](Tabletop%20RPG%20Simulator%20Requirements%20Specification.md)
-2. [Architecture v5.17](architecture.md)
-3. [AI Build Brief v1.29](Tabletop%20RPG%20Simulator%20AI%20Build%20Brief.md)
-4. [Ruleset Specification v1.4](Tabletop%20RPG%20Simulator%20Ruleset%20Specification.md)
-5. [Decision Log and Progress Tracker v1.35](Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md)
-6. [Content Schema Specification v1.2](Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md)
-7. [UX and API Specification v1.18](Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md)
-8. [Grid and Pathfinder Specification v0.4 (draft)](Tabletop%20RPG%20Simulator%20Grid%20and%20Pathfinder%20Specification%20%28v0.4%29.md)
-9. [Repository governance](REPOSITORY-GOVERNANCE.md)
+## Approved specifications
 
-The Ruleset is the source of truth for game mechanics. Each more-specific specification governs its own domain; the AI Build Brief defines the implementation sequence and working constraints. Preserve the versions and wording of these approved documents. Report conflicts instead of resolving them by guesswork. The UX/API specification v1.5 is accepted, including UXD-11, UXQ-24 and UX-059 to UX-061. The Grid and Pathfinder specification remains draft at v0.4 until its shared contract corpus exists.
+1. [Requirements](Tabletop%20RPG%20Simulator%20Requirements%20Specification.md) and [UX and API Specification](Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md) define what players and DMs receive.
+2. [Ruleset Specification](Tabletop%20RPG%20Simulator%20Ruleset%20Specification.md) defines game mechanics. [Content Schema Specification](Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md) defines the format and validation rules for content packs.
+3. [Architecture](architecture.md) and the [Grid and Pathfinder Specification (draft)](Tabletop%20RPG%20Simulator%20Grid%20and%20Pathfinder%20Specification%20%28v0.4%29.md) define system boundaries and the pathfinder contract.
+4. [AI Build Brief](Tabletop%20RPG%20Simulator%20AI%20Build%20Brief.md) defines the implementation sequence and working constraints. [Decision Log and Progress Tracker](Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md) records approved decisions and open questions.
 
-## Project and platform
+Keep the approved wording and version history in these documents. The more specific specification governs its domain. The shared pathfinder corpus runs against Java and C++ in CI. Use the status and revision history in the specification itself for its publication status.
 
-- Repository: `SamarthBadola/Tabletop-RPG-Simulator`.
-- Product: self-hosted, browser-based D&D SRD 5.1 character manager and encounter runner; it is not a virtual tabletop.
-- Project baseline recorded in the approved brief: Java 25, Spring Boot 4.1.1, PostgreSQL 16.15, Maven Wrapper.
-- Maven coordinates: `com.github.sbadolankaur:tabletop-rpg-simulator`; root package: `com.github.sbadolankaur.rpg`.
-- The coding AI owns the backend and demo-only frontend elements. Claude owns the real templates and static frontend from the Figma designs.
-- Never merge a PR on the owner's behalf. Leave documentation and implementation PRs open for owner review and merge.
+## Working in the repository
 
-## Implementation status
-
-Step 2 is complete and merged in PR #27 (merge commit `4110e2f`). The dice engine implements D-16's term-level `criticalNotApplied` marker. Step 7 consumes it for events and warnings. Step 3 implements the Part A kernel and architecture checks, with modifier and duration decisions recorded in DEC-110. Step 5 owns pack-load validation. Step 9 owns rest resolution.
-
-Step 12 (monsters) is implemented on `feat/step12-monsters` and awaits owner review; see "Step 12 monsters implementation" in `docs/PROGRESS.md` for what is done and the short list that remains.
+- Build and test with the [contributor commands](../CONTRIBUTING.md#develop-locally). The [Maven POM](../app/pom.xml), [wrapper configuration](../app/.mvn/wrapper/maven-wrapper.properties), and [Compose file](../deploy/docker-compose.yml) pin the versions in use.
+- Keep the game engine JDK-only and free of I/O. Enforce campaign authorization and audience filtering on the server. Use additive Flyway migrations and keep existing installations readable.
+- Coordinate frontend changes with the owner. Use minimal template wiring for new backend contracts and keep production design work with the owner.
+- Open focused, signed-off PRs and leave merges to the owner. See [repository governance](REPOSITORY-GOVERNANCE.md).

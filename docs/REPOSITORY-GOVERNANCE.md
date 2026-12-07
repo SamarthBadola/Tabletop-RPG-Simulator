@@ -1,12 +1,12 @@
 # Repository Governance and Main-Branch Protection
 
-Last reconciled: 2026-10-12.
+Rulesets and workflow configuration checked on 8 December 2026.
 
 This repository is public. Community contributions are welcome, but the project policy is that only the repository owner, [@SamarthBadola](https://github.com/SamarthBadola), merges pull requests into `main`. A policy written in the repository does not itself enforce branch restrictions; the GitHub rulesets do.
 
 ## Current live rulesets
 
-The following three repository rulesets are active and target the default branch (`~DEFAULT_BRANCH`, currently `main`). Settings below were read from the live GitHub rulesets on 2026-10-12.
+The following three repository rulesets are active and target the default branch (`~DEFAULT_BRANCH`, currently `main`). The settings below were checked against the live GitHub rulesets.
 
 ### 1. `main-quality-gates`
 
@@ -67,18 +67,15 @@ The configuration is active, but not every behavior has been independently teste
 
 Do not create a separate DCO ruleset. The status check belongs in the existing quality-gates ruleset.
 
-## CI checks currently available
+## CI and release checks
 
-The active `.github/workflows/ci.yml` defines five GitHub Actions jobs:
-- `repo-hygiene`: patch whitespace, required repository files, label manifest consistency and Java 25 baseline checks.
-- `unit`: Spotless formatting check and Maven unit tests.
-- `integration`: PostgreSQL Testcontainers integration tests.
-- `secrets`: Gitleaks scan of repository history.
-- `compose-smoke`: builds and starts the source-built Compose stack, then checks readiness, first-account registration and login.
+The `main-quality-gates` ruleset requires `repo-hygiene`, `secrets`, `DCO`, `unit`, `integration`, and `compose-smoke`. The [CI workflow](../.github/workflows/ci.yml) also runs checks for migration safety, Java/C++ pathfinder contract parity, reaction conformance, and environment benchmarks. Job conditions in the workflow determine when each additional check applies.
 
-All five jobs passed on [PR run #40](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38251836058) and [post-merge `main` run #41](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38252435012). The smoke job runs for pull requests and branch pushes after `integration`; it is not main-only. The live `main-quality-gates` ruleset requires all five jobs plus `DCO`. The DCO App previously passed on [PR #4](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/4).
+- On pull requests, Compose smoke builds a fresh source stack and exercises registration, sign-in, rests, and mapped combat with C++ and Java fallback.
+- On a push to `main`, CI builds both GHCR images for Linux amd64 and arm64 after their prerequisite checks pass. Compose smoke then pulls the SHA-tagged images from GHCR.
+- A version tag runs the [release workflow](../.github/workflows/release.yml). It checks the tagged commit's main ancestry and CI result, promotes both image indexes by digest, and attaches the Compose bundle. The [v1.0.0 main run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/47869470055) and [release run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/47874704899) show the two stages.
 
-Pathfinder has additional checks for C++ release, ASan/UBSan and TSan builds, HTTP contract tests, and smoke tests and scans for the amd64 and arm64 runtime images. The nightly HTTP benchmark uploads its C++ timings as CSV. These jobs run on Pathfinder changes. The Java/C++ comparison and image publishing are later delivery work. Only add a required status check after it exists and has reported.
+The [pathfinder workflows](../pathfinder/README.md) cover native C++ builds, sanitizers, image scans, and benchmarks.
 
 ## Verification checklist
 
