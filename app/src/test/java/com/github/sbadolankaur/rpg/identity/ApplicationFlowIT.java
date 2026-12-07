@@ -15141,7 +15141,8 @@ class ApplicationFlowIT {
         .andExpect(
             content().string(org.hamcrest.Matchers.containsString("The code was shown once.")))
         .andExpect(
-            content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("<html"))));
+            content()
+                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("<html"))));
 
     var register =
         mockMvc
