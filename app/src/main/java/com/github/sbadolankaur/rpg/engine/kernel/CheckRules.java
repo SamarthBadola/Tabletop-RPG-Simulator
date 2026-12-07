@@ -3,7 +3,6 @@ package com.github.sbadolankaur.rpg.engine.kernel;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
 import java.util.Objects;
 
-/** Small pure helpers for Part A contest, passive, and group-check rules. */
 public final class CheckRules {
   private CheckRules() {}
 

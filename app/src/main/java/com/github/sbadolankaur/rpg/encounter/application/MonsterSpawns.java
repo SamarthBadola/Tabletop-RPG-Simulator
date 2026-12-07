@@ -25,15 +25,12 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Creatures that a spell creates (RS-MON-037 to RS-MON-041): each has its own hit points, a group
- * made at once rolls initiative once, and none counts for experience points.
+ * Creatures a spell creates (RS-MON-037 to 041): each has its own hit points, a group made at once
+ * rolls initiative once, none counts for experience.
  */
 final class MonsterSpawns {
   private MonsterSpawns() {}
 
-  /**
-   * The create_creature effect of a spell: the chosen monster, how many and who decides for them.
-   */
   static void create(
       Context context,
       CombatSpellcasting.Cast request,
@@ -73,9 +70,8 @@ final class MonsterSpawns {
   }
 
   /**
-   * What ties a created creature to the spell that made it (RS-MON-040): it vanishes at 0 hit
-   * points, it is removed when the concentration of the spell ends, and its controller obeys only
-   * until the game clock reaches controlUntil.
+   * Ties a created creature to its spell (RS-MON-040): it vanishes at 0 hit points or when the
+   * concentration ends, and its controller is obeyed only until controlUntil.
    */
   record Tie(boolean vanishes, UUID bound, long controlUntil) {
     static final Tie NONE = new Tie(false, null, 0);

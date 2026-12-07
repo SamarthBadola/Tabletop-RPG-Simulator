@@ -8,7 +8,6 @@ import java.util.Set;
 public final class ArmorRules {
   private ArmorRules() {}
 
-  /** What a character has been trained to wear. */
   public enum Training {
     LIGHT,
     MEDIUM,
@@ -16,7 +15,6 @@ public final class ArmorRules {
     SHIELDS
   }
 
-  /** The cost of wearing armor or a shield without training. */
   public record Penalty(
       boolean disadvantageOnStrengthAndDexterity, boolean cannotCast, List<String> reasons) {
     public Penalty {

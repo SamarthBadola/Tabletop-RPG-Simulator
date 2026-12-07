@@ -4,18 +4,12 @@ import com.github.sbadolankaur.rpg.engine.light.LightResult;
 
 /**
  * Everything the sight resolver needs for one viewer and one target. In version 1 the DM or the map
- * supplies the facts about the pair; the resolver reads no clock and no random source.
- *
- * @param viewer the senses of the viewer
- * @param viewerBlinded whether the viewer is blinded
- * @param lineOfSight whether a line of sight exists (a fog bank that blocks lines makes it false)
- * @param distanceFt the distance to the target in the campaign's metric
- * @param tremorLocated whether the DM confirmed that tremorsense locates the target (RS-ENV-014)
- * @param targetInvisible whether the target is invisible
- * @param targetLight the light in the target's cell
- * @param magicalDarkness whether the target's cell is in a MAGICAL_DARKNESS zone
- * @param zoneObscurement the obscurement a zone flag gives the target's cell (fog, foliage)
- * @param dmOverride the DM's ruling for this pair, or null (RS-ENV-018)
+ * supplies the facts; the resolver reads no clock and no random source. @param lineOfSight false
+ * when a fog bank blocks lines @param distanceFt in the campaign's metric @param tremorLocated the
+ * DM confirmed that tremorsense locates the target (RS-ENV-014) @param targetLight the light in the
+ * target's cell @param magicalDarkness the cell is in a MAGICAL_DARKNESS zone @param
+ * zoneObscurement what a zone flag gives the cell (fog, foliage) @param dmOverride the DM's ruling
+ * for this pair, or null (RS-ENV-018)
  */
 public record SightQuery(
     Senses viewer,
@@ -35,7 +29,6 @@ public record SightQuery(
     if (distanceFt < 0) throw new IllegalArgumentException("A distance is not negative");
   }
 
-  /** A query with no special facts: clear line, nothing invisible, no zone, no override. */
   public static SightQuery of(
       Senses viewer, int distanceFt, LightResult targetLight, boolean magicalDarkness) {
     return new SightQuery(

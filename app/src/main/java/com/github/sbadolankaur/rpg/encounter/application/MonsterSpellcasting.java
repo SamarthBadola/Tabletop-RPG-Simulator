@@ -17,8 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * A monster's Spellcasting (RS-MON-011): Part E casting with the numbers on the stat block and the
- * monster's own slots, which it spends from its combatant state and which return on a long rest.
+ * A monster's Spellcasting (RS-MON-011): Part E casting with the stat block's numbers and its own
+ * slots, spent from combatant state and restored on a long rest.
  */
 final class MonsterSpellcasting {
   static final String SLOT_PREFIX = "slot:";

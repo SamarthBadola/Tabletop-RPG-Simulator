@@ -257,7 +257,6 @@ final class SpellConditions {
     return creature.vitals().effects().stream().anyMatch(SpellConditions::webRestraint);
   }
 
-  /** A restraint with a way out: the Web spell, or a monster's web or Adhesive grapple. */
   private static boolean webRestraint(ConditionInstance effect) {
     return (effect.key().equals("srd-5.1:restrained") || effect.key().equals("srd-5.1:grappled"))
         && (effect.escape() != null

@@ -14,9 +14,6 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Re-executes an action against the same inputs until it completes or reaches an unanswered prompt.
- */
 public final class ReactionReplay {
   public static final int MAX_DEPTH = 6;
 

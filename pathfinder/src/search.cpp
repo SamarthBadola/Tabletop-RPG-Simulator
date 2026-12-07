@@ -110,8 +110,8 @@ PathResult find_path(const Query& q, int expansion_cap, const StopCheck& out_of_
     }
 
     const auto state_count = static_cast<std::size_t>(g.cell_count()) * 2;
-    std::vector<int> best(state_count, kInfinity);  // cheapest known cost to each state
-    std::vector<int> parent(state_count, -1);       // the state we came from
+    std::vector<int> best(state_count, kInfinity);  
+    std::vector<int> parent(state_count, -1);       
     std::priority_queue<Node, std::vector<Node>, ExpandLater> open;
 
     const auto heuristic = [&](int x, int y) {

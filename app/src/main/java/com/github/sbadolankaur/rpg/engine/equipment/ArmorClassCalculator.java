@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Computes armor class from the current state and explains it (RS-EQP-001 to RS-EQP-004, E-94,
- * E-95). Armor class is never stored. The highest eligible base wins, every modifier is added, and
- * the floors apply last. The function is pure: the same input always gives the same breakdown.
+ * Computes armor class from the current state and explains it (RS-EQP-001 to 004, E-94, E-95).
+ * Never stored. The highest eligible base wins, every modifier is added and floors apply last.
+ * Pure: the same input gives the same breakdown.
  */
 public final class ArmorClassCalculator {
   private ArmorClassCalculator() {}
@@ -59,7 +59,6 @@ public final class ArmorClassCalculator {
   /** A floor sets armor class to at least this number, after everything is added (RS-EQP-004). */
   public record Floor(String label, int minimum) {}
 
-  /** What is worn and which formulas and bonuses apply. */
   public record Input(
       AbilityScores scores,
       ArmorSpec armor,
@@ -76,13 +75,11 @@ public final class ArmorClassCalculator {
       floors = List.copyOf(floors);
     }
 
-    /** A plain character: the given armor and shield and nothing else. */
     public static Input of(AbilityScores scores, ArmorSpec armor, boolean shield) {
       return new Input(scores, armor, 0, shield, 0, List.of(), List.of(), List.of());
     }
   }
 
-  /** One line of the breakdown: where a part of the number comes from. */
   public record Line(String label, int amount) {}
 
   public record Breakdown(

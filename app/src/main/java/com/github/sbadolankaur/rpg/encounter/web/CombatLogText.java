@@ -12,10 +12,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Says what happened in a combat log entry in a sentence, with the names of the creatures instead
- * of their ids, so the DM reads the outcome of a command where they gave it. Used by the encounter
- * page as {@code @combatLog.line(event, names)} and {@code @combatLog.latest(events, names)}. An
- * entry it has no sentence for is named by its type, and the raw details stay one click away.
+ * Says what happened in a log entry as a sentence with creature names, so the DM reads the outcome
+ * where they gave the command.
  */
 @Component("combatLog")
 public final class CombatLogText {
@@ -112,8 +110,8 @@ public final class CombatLogText {
   }
 
   /**
-   * Presentation metadata for a log entry already filtered to the viewer's audience. Corrections
-   * and their undo events deliberately have no effect metadata.
+   * Effect metadata for an audience-filtered log entry. Corrections and their undo events carry
+   * none.
    */
   public Effect effect(Event event) {
     var data = event.payload();

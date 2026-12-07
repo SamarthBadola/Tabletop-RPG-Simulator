@@ -505,9 +505,9 @@ public final class CharacterSheets {
   }
 
   /**
-   * What the viewer may see of the inventory (RS-EQP-035, E-109). A player sees the plain look of
-   * an unidentified item: its name is the mundane one and its category and key say nothing about
-   * it. The engine keeps using the real list, because the effects still apply.
+   * What the viewer may see of the inventory (RS-EQP-035, E-109). A player sees an unidentified
+   * item by its mundane name, with a category and key that reveal nothing. The engine still uses
+   * the real list.
    */
   private static List<InventoryLine> shownInventory(
       List<InventoryLine> inventory, CharacterCatalog catalog) {

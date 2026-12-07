@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.platform.web;
 
-/** Presentation states shared by sheets, encounter cards and the map. */
 public final class CreatureCards {
   private CreatureCards() {}
 

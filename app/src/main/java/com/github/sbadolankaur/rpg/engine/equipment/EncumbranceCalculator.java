@@ -19,7 +19,6 @@ public final class EncumbranceCalculator {
     HEAVILY_ENCUMBERED
   }
 
-  /** The speed and roll penalties that follow from the weight. */
   public record Result(
       Level level,
       int speedPenalty,
@@ -27,7 +26,6 @@ public final class EncumbranceCalculator {
       long totalWeight,
       long capacity) {}
 
-  /** Thrown when a STANDARD or VARIANT limit refuses to take on more weight. */
   public static final class OverCapacityException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 

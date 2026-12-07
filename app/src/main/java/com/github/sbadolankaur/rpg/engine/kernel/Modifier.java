@@ -2,7 +2,6 @@ package com.github.sbadolankaur.rpg.engine.kernel;
 
 import java.util.Objects;
 
-/** Immutable stat modifier, including stacking identity and potency. */
 public record Modifier(
     String targetStat,
     ModOp op,

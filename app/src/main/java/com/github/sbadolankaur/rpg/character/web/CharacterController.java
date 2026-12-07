@@ -112,8 +112,8 @@ class CharacterController {
           && characters.wizard(id, actor, form).styles().isEmpty()) {
         form = form.withFightingStyle(null);
       }
-      // The Previous arrow and the Back button keep every answer. The Next arrow moves on only to a
-      // step that was already reached, so it never skips the check that the Next button makes.
+      // Previous and Back keep every answer. Next moves on only to a reached step, so it never
+      // skips the check the Next button makes.
       if (input.flag("back") || "previous".equals(nav)) {
         if (step == Step.SPECIES) throw invalid();
         String page =
@@ -195,7 +195,6 @@ class CharacterController {
     return htmx ? page + " :: wizard" : page;
   }
 
-  /** The furthest step the person has reached, as the index of the step. A missing value is 0. */
   private static int reached(MultiValueMap<String, String> parameters) {
     String raw = parameters.getFirst("reached");
     try {
@@ -406,9 +405,8 @@ class CharacterController {
     String nav = input.optional("nav");
     boolean htmx = CampaignWeb.htmx(request);
     try {
-      // The Previous arrow and Back keep every answer. The Next arrow moves on only to a step that
-      // was
-      // already reached, so it never skips the check that the Next button makes.
+      // Previous and Back keep every answer. Next moves on only to a reached step, so it never
+      // skips the check the Next button makes.
       if (input.flag("back") || "previous".equals(nav)) {
         if (index == 0) throw invalid();
         String page =

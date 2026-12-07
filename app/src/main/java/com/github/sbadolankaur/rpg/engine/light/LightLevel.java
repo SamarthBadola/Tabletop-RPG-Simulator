@@ -6,7 +6,6 @@ public enum LightLevel {
   DIM,
   BRIGHT;
 
-  /** The better of two levels. */
   public LightLevel best(LightLevel other) {
     return compareTo(other) >= 0 ? this : other;
   }

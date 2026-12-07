@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 abstract class FallDistanceProviderContractTest {
   private static final UUID CREATURE = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
-  /** A provider that reports the given distance for the creature. */
   abstract FallDistanceProvider providerFor(int feet);
 
   private int rounded(int feet) {

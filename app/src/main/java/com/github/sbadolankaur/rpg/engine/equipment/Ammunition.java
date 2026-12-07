@@ -4,7 +4,6 @@ package com.github.sbadolankaur.rpg.engine.equipment;
 public final class Ammunition {
   private Ammunition() {}
 
-  /** The stack after one shot. A stack of zero refuses. */
   public static int afterShot(int quantity) {
     if (quantity < 1) throw new IllegalStateException("No ammunition left to fire");
     return quantity - 1;

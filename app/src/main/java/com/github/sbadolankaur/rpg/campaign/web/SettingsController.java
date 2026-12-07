@@ -62,7 +62,6 @@ class SettingsController {
     String key = SettingsRegistry.WIZARD_KEYS.get(form.step() - 1);
     boolean skip = Boolean.TRUE.equals(form.skip());
     if (form.nav() != null) {
-      // The arrows and Back move between steps and keep every answer.
       if (!"previous".equals(form.nav()) && !"next".equals(form.nav())) {
         throw new CampaignException(CampaignException.Code.VALIDATION_FAILED);
       }

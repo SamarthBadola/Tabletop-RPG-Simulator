@@ -12,15 +12,14 @@ import java.util.function.Supplier;
 
 /**
  * Runs the effects of one firing in the order of the data (RS-ENV-048). A damage effect is rolled
- * once for everyone it reaches, and each creature makes its own saving throw. A pit's fall and its
- * own damage are separate effects, so they are rolled and shown separately (RS-ENV-042).
+ * once for everyone it reaches; each creature makes its own save. A pit's fall and its damage are
+ * separate effects, rolled and shown separately (RS-ENV-042).
  */
 public final class HazardResolver {
   private static final DmEnteredFallDistance DISTANCES = new DmEnteredFallDistance();
 
   private HazardResolver() {}
 
-  /** A creature and how much of the effects reaches it: all of it, or half of the damage. */
   private record Share(UUID creature, boolean half, boolean critical) {}
 
   /**

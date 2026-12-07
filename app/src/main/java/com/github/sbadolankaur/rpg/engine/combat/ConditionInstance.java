@@ -5,7 +5,6 @@ import com.github.sbadolankaur.rpg.engine.kernel.GameClock;
 import java.util.Objects;
 import java.util.UUID;
 
-/** One source of a condition. Its end is an absolute deadline or an event. */
 public record ConditionInstance(
     String key, UUID source, End end, Long creationOrder, SpellTag spell, Escape escape) {
   public ConditionInstance {
@@ -54,7 +53,6 @@ public record ConditionInstance(
     }
   }
 
-  /** The object that holds a creature: armor class, hit points, vulnerabilities and immunities. */
   public record WebObject(
       String name,
       int armorClass,

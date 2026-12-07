@@ -24,8 +24,8 @@ final class LegendaryActions {
   private LegendaryActions() {}
 
   /**
-   * ON_TURN_END (RS-MON-031): one window per eligible creature, in initiative order starting after
-   * the creature whose turn ended. A creature never acts at the end of its own turn.
+   * ON_TURN_END (RS-MON-031): one window per eligible creature in initiative order after the
+   * creature whose turn ended, which never acts at the end of its own turn.
    */
   static void afterTurnEnd(Context context, UUID ended) {
     var replay = context.reactions();
@@ -142,8 +142,8 @@ final class LegendaryActions {
   }
 
   /**
-   * Legendary Resistance (RS-MON-032, RS-MON-033): offered at AFTER_SAVE_FAIL, and for an automatic
-   * failure only while the campaign setting allows it. Returns true when a use was spent.
+   * Legendary Resistance (RS-MON-032, 033): offered at AFTER_SAVE_FAIL, and for an automatic
+   * failure only if the setting allows. Returns true when a use was spent.
    */
   static boolean resistance(Context context, UUID subject, boolean automaticFailure) {
     var replay = context.reactions();

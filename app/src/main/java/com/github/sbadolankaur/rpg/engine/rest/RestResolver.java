@@ -24,7 +24,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
 
-/** Resolves campaign-time rest rules without persistence or a wall clock. */
 public final class RestResolver {
   private RestResolver() {}
 

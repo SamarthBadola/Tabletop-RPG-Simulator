@@ -11,8 +11,8 @@ namespace pf {
 
 // What the HTTP library hands us, reduced to what the service needs.
 struct HttpRequest {
-    std::string method;                          // "GET", "POST", ...
-    std::string path;                            // "/v1/path"
+    std::string method;                          
+    std::string path;                            
     std::string body;
     std::map<std::string, std::string> headers;  // header names in lower case
 };

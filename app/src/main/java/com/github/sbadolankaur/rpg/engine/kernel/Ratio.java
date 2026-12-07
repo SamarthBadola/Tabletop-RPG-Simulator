@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.kernel;
 
-/** An exact rational number with a positive denominator and reduced terms. */
 public record Ratio(int numerator, int denominator) implements Comparable<Ratio> {
   public static final Ratio ZERO = new Ratio(0, 1);
   public static final Ratio ONE = new Ratio(1, 1);

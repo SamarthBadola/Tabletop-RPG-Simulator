@@ -8,7 +8,6 @@
 
 using namespace pf;
 
-// A tiny test helper: print the failing line and keep going.
 static int failures = 0;
 #define CHECK(...)                                                                   \
     do {                                                                             \
@@ -22,7 +21,6 @@ static int failures = 0;
 static const std::string kBase =
     R"({"width":2,"height":1,"cells":["11"],"start":[0,0],"goal":[1,0],"budget":100})";
 
-// Replaces the first occurrence of `from` in the base request.
 static std::string with(const std::string& from, const std::string& to) {
     std::string body = kBase;
     const std::size_t at = body.find(from);
@@ -48,7 +46,6 @@ static void expect_error(const std::string& body, int status, const std::string&
     }
 }
 
-// ---- good requests ----------------------------------------------------------
 
 static void test_path_request_from_the_spec() {  // spec 5.3, case C-02
     const std::string body =
@@ -104,7 +101,7 @@ static void test_not_found_responses() {
     CHECK(path_response_json(find_path(q)) == R"({"found":false,"reason":"NO_PATH_WITHIN_BUDGET","expansions":1})");
 }
 
-// ---- the error table of spec 5.6, case C-18 ---------------------------------
+// The error table of spec 5.6, case C-18.
 
 static void test_invalid_json() {
     expect_error("", 400, "INVALID_JSON");
@@ -182,7 +179,6 @@ static void test_missing_fields_and_limits() {
     expect_error(many, 422, "INVALID_REQUEST", "/noStop");
 }
 
-// ---- error bodies -----------------------------------------------------------
 
 static void test_error_body_from_the_spec() {  // spec 5.6
     const ApiError error{422, "INVALID_REQUEST", "goal is outside the grid", "/goal"};
@@ -207,7 +203,6 @@ static void test_errors_never_echo_the_request() {  // spec 9: "the request cont
     }
 }
 
-// ---- hostile input ----------------------------------------------------------
 
 static void test_garbage_never_crashes() {
     std::uint32_t state = 12345;  // a fixed seed, so every run does the same thing

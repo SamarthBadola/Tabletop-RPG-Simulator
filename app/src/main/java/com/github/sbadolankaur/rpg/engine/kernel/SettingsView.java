@@ -2,7 +2,6 @@ package com.github.sbadolankaur.rpg.engine.kernel;
 
 import java.util.Map;
 
-/** Typed snapshot of the effective campaign settings selected for an action. */
 public record SettingsView(Map<String, Object> values) {
   public SettingsView {
     values = Map.copyOf(values);

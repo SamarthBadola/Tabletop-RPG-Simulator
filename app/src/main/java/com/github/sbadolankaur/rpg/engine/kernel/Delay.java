@@ -3,7 +3,6 @@ package com.github.sbadolankaur.rpg.engine.kernel;
 import java.util.Map;
 import java.util.function.ToLongFunction;
 
-/** An authored delay whose result is stored as an absolute game-clock second. */
 public record Delay(Kind kind, String dice, Unit unit) {
   public enum Kind {
     AFTER,

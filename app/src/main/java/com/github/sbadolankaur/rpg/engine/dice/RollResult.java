@@ -4,14 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Immutable roll output, including the natural d20 test value when the plan contains one. */
 public record RollResult(List<RollTerm> terms, int total, Integer naturalD20, RollMode mode) {
   public RollResult {
     terms = List.copyOf(terms);
     Objects.requireNonNull(mode, "mode");
   }
 
-  /** Adds the terms of an effect rolled against the same d20 test. */
   public RollResult withBonus(RollResult bonus) {
     if (bonus.naturalD20() != null) throw new IllegalArgumentException("Expected a bonus roll");
     var combined = new ArrayList<>(terms);

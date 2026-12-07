@@ -22,21 +22,17 @@ public final class FallRules {
     return Math.min(MAXIMUM_DICE, roundedFeet / FEET_PER_DIE);
   }
 
-  /** What happens when a creature lands. */
   public record Landing(int dice, boolean avoidsDamage, boolean prone) {
-    /** The dice expression to roll, or null when no damage is taken. */
     public String damage() {
       return avoidsDamage || dice == 0 ? null : dice + "d6";
     }
   }
 
   /**
-   * The landing of a fall. A creature avoids damage when the distance is under 10 feet, when the DM
-   * override is none, when an effect says it takes no fall damage, or when it is immune to the
-   * damage. Resistance does not avoid damage. It lands prone unless it avoids damage, after the
-   * damage is applied.
-   *
-   * @param overrideDice the DM's number of dice, or null for the rule (0 is none)
+   * The landing of a fall. A creature avoids damage when the distance is under 10 feet, the DM
+   * override is none, an effect says no fall damage, or it is immune. Resistance does not avoid
+   * damage. It lands prone unless it avoids damage, after the damage is applied. @param
+   * overrideDice the DM's number of dice, or null for the rule (0 is none)
    */
   public static Landing landing(
       int roundedFeet, Integer overrideDice, boolean noFallDamageEffect, boolean immune) {

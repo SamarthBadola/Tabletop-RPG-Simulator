@@ -31,7 +31,6 @@ public sealed interface HazardEffect {
     }
   }
 
-  /** What a successful saving throw does to the effects of a {@link Save}. */
   enum OnSuccess {
     NONE,
     HALF

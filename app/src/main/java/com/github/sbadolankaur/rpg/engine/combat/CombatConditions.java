@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.Set;
 
-/** Shared condition behavior. The encounter supplies the sources and situation of each roll. */
 public final class CombatConditions {
   public static final String PRONE = "srd-5.1:prone";
   public static final String UNCONSCIOUS = "srd-5.1:unconscious";

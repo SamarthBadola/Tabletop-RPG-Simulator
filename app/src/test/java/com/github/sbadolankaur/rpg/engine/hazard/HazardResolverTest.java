@@ -16,7 +16,6 @@ class HazardResolverTest {
   private static final UUID ANNA = new UUID(0, 1);
   private static final UUID BORIS = new UUID(0, 2);
 
-  /** Fixed answers: the damage to roll, and the creatures that fail their saves. */
   private static final class Scripted implements HazardRolls {
     final List<String> damageRolls = new ArrayList<>();
     final List<Integer> damage;

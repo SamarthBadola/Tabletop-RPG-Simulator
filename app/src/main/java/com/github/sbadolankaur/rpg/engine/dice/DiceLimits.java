@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.dice;
 
-/** The single source of limits for dice expressions and plans. */
 public record DiceLimits(
     int minDieSize,
     int maxDieSize,

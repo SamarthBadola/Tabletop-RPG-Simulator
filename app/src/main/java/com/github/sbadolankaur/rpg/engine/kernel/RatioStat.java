@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** A ratio-valued stat, currently reserved for skill proficiency multipliers. */
 public record RatioStat(String key, Ratio base, List<Modifier> modifiers) {
   public RatioStat {
     if (!Modifier.isRatioStat(key)) {

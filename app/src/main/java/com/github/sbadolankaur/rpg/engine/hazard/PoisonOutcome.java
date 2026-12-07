@@ -3,7 +3,6 @@ package com.github.sbadolankaur.rpg.engine.hazard;
 import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
 import java.util.UUID;
 
-/** What an exposure did, in order. The application applies each one and logs it. */
 public sealed interface PoisonOutcome {
   record SaveRolled(UUID creature, String ability, int dc, boolean success)
       implements PoisonOutcome {}
@@ -18,6 +17,5 @@ public sealed interface PoisonOutcome {
    */
   record ConditionApplied(UUID creature, ConditionInstance instance) implements PoisonOutcome {}
 
-  /** The poison acts later. The timer fires at this second of the game clock. */
   record TimerSet(UUID creature, UUID exposure, long fireAtSeconds) implements PoisonOutcome {}
 }

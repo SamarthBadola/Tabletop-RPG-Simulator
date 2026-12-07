@@ -15,15 +15,12 @@ public final class Afflictions {
 
   private Afflictions() {}
 
-  /** The result of a clock advance: the new list, and the instances that ended in this step. */
   public record Expiry(List<Affliction> afflictions, List<Affliction> ended) {}
 
   /**
-   * The duration rolled when an instance starts (RS-MAD-003): short-term madness lasts 1d10
-   * minutes, long-term madness 1d10 times 10 hours. Indefinite madness, diseases and poisons have
-   * none, and the DM can enter a duration instead.
-   *
-   * @param d10 the recorded roll of the dice engine, 1 to 10
+   * The duration rolled when an instance starts (RS-MAD-003): short-term madness 1d10 minutes,
+   * long-term 1d10 times 10 hours. Indefinite madness, diseases and poisons have none; the DM can
+   * enter one. @param d10 the recorded roll, 1 to 10
    */
   public static Long rolledDuration(Affliction.Kind kind, int d10) {
     if (d10 < 1 || d10 > 10) throw new IllegalArgumentException("A d10 shows 1 to 10");
@@ -67,9 +64,9 @@ public final class Afflictions {
   }
 
   /**
-   * Every live instance whose end time is not after the new time ends with the reason EXPIRED. The
-   * end time recorded is the instance's own, and not the time of the advance (RS-MAD-007). A
-   * suppressed instance keeps counting and can expire while suppressed.
+   * Every live instance whose end time is not after the new time ends as EXPIRED, at its own end
+   * time and not the time of the advance (RS-MAD-007). A suppressed instance can expire while
+   * suppressed.
    */
   public static Expiry expire(List<Affliction> afflictions, long now) {
     var all = new ArrayList<Affliction>();

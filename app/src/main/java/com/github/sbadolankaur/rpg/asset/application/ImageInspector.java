@@ -9,11 +9,10 @@ import java.util.Arrays;
 import javax.imageio.ImageIO;
 
 /**
- * Checks an uploaded image before anything decodes it and returns the bytes to store (SEC-013). The
- * type comes from the leading bytes, the dimensions from the header, and animated images and every
- * other type are refused. PNG and JPEG are decoded and written again, which drops their metadata.
- * WebP has no decoder in the JDK, so its container is rebuilt from the image chunks alone, which
- * drops EXIF and XMP.
+ * Checks an uploaded image before anything decodes it (SEC-013). The type comes from the leading
+ * bytes and the size from the header; animated images and other types are refused. Re-encoding
+ * drops metadata, and WebP, which the JDK cannot decode, is rebuilt from its image chunks alone,
+ * dropping EXIF and XMP.
  */
 public final class ImageInspector {
   public static final int MONSTER_BYTES = 5 * 1024 * 1024;

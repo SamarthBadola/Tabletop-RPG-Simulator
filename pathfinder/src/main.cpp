@@ -27,7 +27,6 @@
 
 namespace {
 
-// ---- settings from environment variables (spec section 7) -------------------
 
 struct Settings {
     std::string bind = "0.0.0.0";
@@ -53,7 +52,6 @@ bool parse_whole_number(const std::string& text, int low, int high, int& out) {
     return true;
 }
 
-// Returns an error message, or std::nullopt when every setting is fine.
 std::optional<std::string> load_settings(Settings& settings) {
     const int cores = static_cast<int>(std::thread::hardware_concurrency());
     settings.workers = std::min(8, std::max(1, cores));
@@ -78,7 +76,6 @@ std::optional<std::string> load_settings(Settings& settings) {
     return std::nullopt;
 }
 
-// ---- logging (spec section 10) ----------------------------------------------
 
 std::string timestamp_now() {
     const auto now = std::chrono::system_clock::now();
@@ -105,7 +102,6 @@ void write_log(const std::string& line) {
     std::cout << line << std::endl;  // endl flushes, so a crash loses no line
 }
 
-// ---- the glue between the HTTP library and pf::handle -----------------------
 
 pf::HttpRequest convert(const httplib::Request& request) {
     pf::HttpRequest out;
@@ -127,7 +123,6 @@ void send(const pf::HttpResponse& answer, httplib::Response& response) {
     for (const auto& header : answer.headers) response.set_header(header.first, header.second);
 }
 
-// ---- load shedding and shutdown (spec section 7) -----------------------------
 
 constexpr int kDrainSeconds = 5;
 
@@ -252,7 +247,7 @@ int main(int argc, char** argv) {
     // The library answers by itself when it refuses a request before any handler runs
     // (a body over its limit, a header block that is too long). Give those the same body shape.
     server.set_error_handler([&](const httplib::Request& request, httplib::Response& response) {
-        if (!response.body.empty()) return;  // one of our own answers
+        if (!response.body.empty()) return;  
         std::optional<pf::ApiError> error;
         if (response.status == 413) {
             error = pf::ApiError{413, "BODY_TOO_LARGE", "the body is larger than 1 MB", ""};

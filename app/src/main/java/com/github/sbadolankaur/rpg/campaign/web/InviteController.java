@@ -120,8 +120,7 @@ class InviteController {
     populate(id, actor, request, session, model);
     model.addAttribute("inviteCode", submission.firstResponseValue());
     model.addAttribute("shownOnce", submission.replay());
-    // The code is shown once, so a plain post cannot redirect. It gets the whole page, not a bare
-    // fragment without the shell, the styles or the navigation.
+    // The code is shown once, so a plain post cannot redirect: it gets the whole page.
     return CampaignWeb.htmx(request) ? "demo-players :: invites" : "demo-players";
   }
 

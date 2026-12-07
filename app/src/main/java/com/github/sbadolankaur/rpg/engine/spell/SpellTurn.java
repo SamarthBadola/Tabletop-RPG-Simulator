@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.spell;
 
-/** Casts on one creature's turn. A new turn starts with an empty history. */
 public record SpellTurn(boolean bonusActionCast, boolean otherActionCast, boolean reactionCast) {
   public enum CastingTime {
     ACTION,

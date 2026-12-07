@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.spell;
 
-/** Classifies one resolved damage instance against a creature with active concentration. */
 public final class ConcentrationRules {
   private ConcentrationRules() {}
 

@@ -11,7 +11,6 @@ import com.github.sbadolankaur.rpg.engine.dice.RollPlan;
 public final class Charges {
   private Charges() {}
 
-  /** The current and maximum charges, and whether the item has been destroyed. */
   public record State(int current, int max, boolean destroyed) {
     public State {
       if (max < 0 || current < 0 || current > max) {

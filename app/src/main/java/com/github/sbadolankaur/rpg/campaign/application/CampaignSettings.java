@@ -133,9 +133,8 @@ public class CampaignSettings {
   }
 
   /**
-   * Moves the wizard one step back or forward without changing any answer. Forward is allowed only
-   * from a step that already has an answer, which is the same as a step the person has already
-   * completed, so the arrow never skips the check that the Next button makes.
+   * Moves one step without changing an answer. Forward only from a completed step, so the arrow
+   * never skips the check the Next button makes.
    */
   public Reply setupMove(UUID campaign, UUID actor, Envelope envelope, int step, boolean forward) {
     return commands.run(

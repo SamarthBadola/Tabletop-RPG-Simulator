@@ -3,9 +3,9 @@ package com.github.sbadolankaur.rpg.engine.monster;
 import java.util.List;
 
 /**
- * Encounter experience points (RS-MON-044 to RS-MON-046): each monster's XP comes from its
- * challenge rating. The total counts every monster of the encounter, defeated or not, and leaves
- * out created creatures and objects. Nothing is awarded to a character.
+ * Encounter experience points (RS-MON-044 to 046): each monster's XP comes from its challenge
+ * rating. The total counts every monster, defeated or not, and leaves out created creatures and
+ * objects. Nothing is awarded to a character.
  */
 public final class EncounterXp {
   public record Participant(Object challengeRating, boolean created, boolean object) {}

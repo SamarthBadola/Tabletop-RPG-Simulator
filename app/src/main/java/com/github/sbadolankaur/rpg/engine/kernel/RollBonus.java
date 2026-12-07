@@ -27,7 +27,6 @@ public record RollBonus(
     Objects.requireNonNull(amount, "amount");
   }
 
-  /** Selects the applying bonuses without changing the list of active instances. */
   public static List<RollBonus> select(List<RollBonus> applicable) {
     Comparator<RollBonus> priority =
         Comparator.comparingInt(RollBonus::potency)

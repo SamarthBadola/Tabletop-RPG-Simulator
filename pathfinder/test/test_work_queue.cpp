@@ -39,7 +39,6 @@ private:
     bool open_ = false;
 };
 
-// Waits (up to 5 s) until the counter reaches the wanted value.
 static bool wait_for(const std::atomic<int>& counter, int wanted) {
     for (int i = 0; i < 500; ++i) {
         if (counter >= wanted) return true;

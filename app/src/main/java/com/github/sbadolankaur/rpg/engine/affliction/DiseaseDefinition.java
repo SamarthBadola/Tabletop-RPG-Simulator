@@ -1,15 +1,12 @@
 package com.github.sbadolankaur.rpg.engine.affliction;
 
 /**
- * A disease as the engine sees it (RS-MAD-012). Its numbers are data. A disease shows symptoms
- * after a time on the clock. A saving throw is offered at the end of each long rest, or when the DM
- * asks. Failed saves add to the progress, and after enough of them the disease starts another
- * affliction, as cackle fever starts indefinite madness.
- *
- * @param incubationSeconds the time before symptoms, on the game clock
- * @param failuresForResult the failed saves after which the result starts, or 0 for none
- * @param resultKind the kind of the instance the disease starts
- * @param resultKey the definition key of that instance
+ * A disease as the engine sees it (RS-MAD-012); its numbers are data. Symptoms show after a time on
+ * the clock. A save is offered at the end of each long rest, or when the DM asks. Failed saves add
+ * progress, and enough of them start another affliction, as cackle fever starts indefinite
+ * madness. @param incubationSeconds time before symptoms, in game seconds @param failuresForResult
+ * failed saves before the result starts, or 0 for none @param resultKind the kind of the instance
+ * it starts @param resultKey that instance's definition key
  */
 public record DiseaseDefinition(
     String key,

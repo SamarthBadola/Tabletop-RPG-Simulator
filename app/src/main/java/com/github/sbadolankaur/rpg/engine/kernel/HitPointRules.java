@@ -3,11 +3,9 @@ package com.github.sbadolankaur.rpg.engine.kernel;
 import java.util.List;
 import java.util.Objects;
 
-/** Part A hit-point maximum derivation and current-hit-point adjustment rules. */
 public final class HitPointRules {
   private HitPointRules() {}
 
-  /** Recomputes maximum HP from each stored raw hit-die value and the current Constitution mod. */
   public static int maximum(List<Integer> rawHitDieValues, int constitutionModifier) {
     Objects.requireNonNull(rawHitDieValues, "rawHitDieValues");
     if (rawHitDieValues.isEmpty()) {

@@ -7,9 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Puts the forty-odd House rules into the handful of headings a DM thinks in, so the page can be
- * scanned and jumped through instead of scrolled. A setting with no heading of its own goes under
- * Other, so a new setting is never lost from the page.
+ * Groups the forty-odd House rules under the headings a DM thinks in. A setting with no heading
+ * goes under Other, so a new setting is never lost.
  */
 public final class SettingGroups {
   public record Group(String id, String title, String intro, List<SettingRow> rows) {
@@ -101,7 +100,6 @@ public final class SettingGroups {
     TITLES.put(id, title);
   }
 
-  /** The groups in reading order, each with its settings in the order of the registry. */
   static List<Group> of(List<SettingRow> rows) {
     Map<String, List<SettingRow>> by = new LinkedHashMap<>();
     TITLES.keySet().forEach(id -> by.put(id, new ArrayList<>()));

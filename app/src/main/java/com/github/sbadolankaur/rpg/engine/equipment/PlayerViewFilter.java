@@ -3,9 +3,9 @@ package com.github.sbadolankaur.rpg.engine.equipment;
 import java.util.List;
 
 /**
- * What each audience sees of an item (RS-EQP-035, E-109, C-F9). Unidentified items show their
- * mundane look to players. Hidden fields are null or empty in the view, so that nothing about them
- * can leak. The engine reads the real item, so the effects still apply.
+ * What each audience sees of an item (RS-EQP-035, E-109, C-F9). Players see an unidentified item's
+ * mundane look. Hidden fields are null or empty, so nothing leaks. The engine reads the real item,
+ * so effects still apply.
  */
 public final class PlayerViewFilter {
   private PlayerViewFilter() {}
@@ -15,7 +15,6 @@ public final class PlayerViewFilter {
     PLAYER
   }
 
-  /** Everything the DM knows about an item. */
   public record ItemFacts(
       String name,
       String mundaneName,

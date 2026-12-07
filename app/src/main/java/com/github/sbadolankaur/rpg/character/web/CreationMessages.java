@@ -6,9 +6,9 @@ import com.github.sbadolankaur.rpg.character.application.Characters.Step;
 import com.github.sbadolankaur.rpg.character.application.Characters.Wizard;
 
 /**
- * Plain-language reasons for a refused character creation step, and the step whose page the person
- * has to correct. The wizard shows the reason above the same step with their choices still filled
- * in, so a wrong pick costs one correction instead of a new character.
+ * Plain-language reasons for a refused creation step, and the step to correct. The wizard shows the
+ * reason above that step with the choices kept, so a wrong pick costs a correction, not a new
+ * character.
  */
 final class CreationMessages {
   static final String GENERIC =

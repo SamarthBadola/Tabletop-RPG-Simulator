@@ -9,7 +9,6 @@
 
 using namespace pf;
 
-// A tiny test helper: print the failing line and keep going.
 static int failures = 0;
 #define CHECK(...)                                                                \
     do {                                                                          \
@@ -38,7 +37,6 @@ static Query make_query(const std::vector<std::string>& rows, Cell start, Cell g
 
 static const std::vector<std::string> kOpen6 = {"111111", "111111", "111111", "111111", "111111", "111111"};
 
-// ---- parse_grid -------------------------------------------------------------
 
 static void test_parse_grid() {
     std::string error;
@@ -56,7 +54,6 @@ static void test_parse_grid() {
     CHECK(parse_grid(std::vector<std::string>(200, std::string(200, '1')), error).has_value());
 }
 
-// ---- find_path --------------------------------------------------------------
 
 static void test_zigzag_example() {  // spec 5.3 and 6.1, case C-02
     Query q = make_query({"12111", "11111"}, {0, 0}, {4, 0}, 600);
@@ -237,7 +234,6 @@ static void test_big_unreachable_goal() {  // case C-17
     std::cout << "  200x200 unreachable goal took " << ms << " ms (spec target is under 80 ms p95)\n";
 }
 
-// ---- reach ------------------------------------------------------------------
 
 static void test_reach_example() {  // spec 5.4, case C-15
     Query q = make_query({"12111", "11111"}, {0, 0}, {0, 0}, 300);

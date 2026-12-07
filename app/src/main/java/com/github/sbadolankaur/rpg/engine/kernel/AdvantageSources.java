@@ -6,14 +6,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** The applicable advantage and disadvantage sources for one d20 test. */
 public record AdvantageSources(List<String> advantages, List<String> disadvantages) {
   public AdvantageSources {
     advantages = List.copyOf(advantages);
     disadvantages = List.copyOf(disadvantages);
   }
 
-  /** Collects the named sources that match this roll and its conditions. */
   public static AdvantageSources resolve(
       List<Source> sources, RollKind kind, Ability ability, Set<String> conditions) {
     List<String> advantages = new ArrayList<>();

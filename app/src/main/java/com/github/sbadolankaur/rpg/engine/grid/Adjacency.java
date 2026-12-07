@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * "Within 5 feet of an ally" (RS-MON-018, E-122). Adjacency always uses the eight neighbours,
- * whatever the distance metric, and a creature larger than Medium is reached from any square it
- * fills. The pure engine computes it, so it works without the pathfinder service.
+ * "Within 5 feet of an ally" (RS-MON-018, E-122). Always the eight neighbours, whatever the
+ * distance metric, and a creature larger than Medium is reached from any square it fills. Computed
+ * in the pure engine, so it works without the pathfinder service.
  */
 public final class Adjacency {
   public record Cell(int column, int row) {}

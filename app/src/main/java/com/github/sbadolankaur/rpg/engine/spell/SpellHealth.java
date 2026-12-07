@@ -30,7 +30,6 @@ public final class SpellHealth {
         .sum();
   }
 
-  /** The net change to the maximum from Aid and from hit point maximum reductions. */
   public static int maximumShift(List<ConditionInstance> effects) {
     return aidBonus(effects) - reduction(effects);
   }

@@ -11,7 +11,6 @@ public record InteractionBudget(int used) {
     if (used < 0) throw new IllegalArgumentException("Used interactions cannot be negative");
   }
 
-  /** The outcome of trying a free interaction: whether it was free and the budget afterwards. */
   public record Result(boolean free, InteractionBudget budget) {}
 
   /**

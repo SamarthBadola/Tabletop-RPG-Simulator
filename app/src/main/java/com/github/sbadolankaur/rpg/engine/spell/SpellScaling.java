@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.spell;
 
-/** Level bands shared by damaging cantrips which gain one die at each milestone. */
 public final class SpellScaling {
   private SpellScaling() {}
 

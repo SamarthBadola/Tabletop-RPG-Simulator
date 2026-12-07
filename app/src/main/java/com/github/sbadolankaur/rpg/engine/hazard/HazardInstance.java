@@ -22,13 +22,12 @@ public record HazardInstance(UUID id, String definitionKey, HazardState state) {
     return new HazardInstance(id, key, hidden ? HazardState.HIDDEN : HazardState.DETECTED);
   }
 
-  /** The result of a trigger event. {@code fired} is false when nothing happened. */
   public record Firing(HazardInstance instance, boolean fired) {}
 
   /**
-   * One trigger event. A hazard fires once: a repeated event id, a second creature stepping on a
-   * spent trap, and a disabled hazard all change nothing. After it fires, the instance is TRIGGERED
-   * when the data says it resets, and SPENT when it does not.
+   * One trigger event. A hazard fires once: a repeated event id, a second creature on a spent trap
+   * and a disabled hazard change nothing. After firing it is TRIGGERED if the data says it resets,
+   * SPENT if not.
    */
   public Firing trigger(HazardDefinition definition, boolean eventAlreadyLogged) {
     return trigger(definition.resets(), eventAlreadyLogged);
@@ -50,7 +49,6 @@ public record HazardInstance(UUID id, String definitionKey, HazardState state) {
     return state.canFire() ? with(HazardState.DISABLED) : this;
   }
 
-  /** The DM resets a hazard that has fired and is set to reset. */
   public HazardInstance reset(boolean hiddenAgain) {
     if (state != HazardState.TRIGGERED) return this;
     return with(hiddenAgain ? HazardState.HIDDEN : HazardState.DETECTED);

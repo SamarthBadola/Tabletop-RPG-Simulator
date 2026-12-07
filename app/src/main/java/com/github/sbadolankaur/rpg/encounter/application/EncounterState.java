@@ -279,9 +279,9 @@ public final class EncounterState {
   }
 
   /**
-   * What a monster carries beyond hit points and conditions (Ruleset Specification 12.4 to 12.6):
-   * its form, its legendary action points, who decides for it, whether a spell created it, the
-   * trait flags, and the limited-use abilities it has spent.
+   * What a monster carries beyond hit points and conditions (Ruleset 12.4 to 12.6): form, legendary
+   * action points, controller, whether a spell created it, trait flags and spent limited-use
+   * abilities.
    */
   public record MonsterState(
       String form,

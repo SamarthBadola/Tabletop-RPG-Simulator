@@ -17,7 +17,6 @@ public final class Attunement {
 
   private Attunement() {}
 
-  /** The character at the moment of the attempt. */
   public record Snapshot(
       String creatureId, boolean alive, boolean encounterActive, List<AttunedItem> attuned) {
     public Snapshot {
@@ -29,7 +28,6 @@ public final class Attunement {
   public record Candidate(
       String instanceId, String definitionId, String attunedTo, boolean prerequisitesMet) {}
 
-  /** The new list of attuned items and the time that the attunement took. */
   public record Result(List<AttunedItem> attuned, long clockAdvanceSeconds) {}
 
   public static Result attune(Snapshot who, Candidate item) {
@@ -71,7 +69,6 @@ public final class Attunement {
     return new Result(next, ATTUNE_SECONDS);
   }
 
-  /** Why an attunement ended by itself. */
   public enum Reason {
     CHARACTER_DIED,
     PREREQUISITE_LOST,

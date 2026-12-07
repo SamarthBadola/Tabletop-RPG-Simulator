@@ -57,7 +57,6 @@ public final class HandState {
     return hand == Hand.MAIN ? new HandState(item, off) : new HandState(main, item);
   }
 
-  /** Empties the hand. A two-handed item leaves both hands. */
   public HandState unequip(Hand hand) {
     var held = in(hand);
     if (held == null) return this;

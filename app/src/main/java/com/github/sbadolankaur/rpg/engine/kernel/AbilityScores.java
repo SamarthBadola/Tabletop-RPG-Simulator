@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Immutable ability-score inputs and their derived score, maximum, and modifier. */
 public final class AbilityScores {
   private static final int DEFAULT_MAXIMUM = 20;
 
@@ -54,7 +53,6 @@ public final class AbilityScores {
     }
   }
 
-  /** Returns base score plus improvements and stat modifiers, clamped to 0..ceiling. */
   public int score(Ability ability) {
     Objects.requireNonNull(ability, "ability");
     int base = Math.addExact(baseScores.get(ability), improvements.getOrDefault(ability, 0));
@@ -62,7 +60,6 @@ public final class AbilityScores {
     return Math.clamp(raw, 0, ceiling);
   }
 
-  /** Returns the maximum used to cap a level-up or feat improvement, defaulting to 20. */
   public int maxScore(Ability ability) {
     Objects.requireNonNull(ability, "ability");
     return maximumScores.getOrDefault(ability, DEFAULT_MAXIMUM);
@@ -85,7 +82,6 @@ public final class AbilityScores {
     return new ImprovementPreview(requested, applied, requested - applied, chosenScore + applied);
   }
 
-  /** Returns a new snapshot after applying a previously confirmed +1 or +2 improvement. */
   public AbilityScores withImprovement(Ability ability, int amount) {
     Objects.requireNonNull(ability, "ability");
     if (amount == 0) return this;
@@ -97,7 +93,6 @@ public final class AbilityScores {
     return new AbilityScores(baseScores, updated, modifiers, maximumScores, ceiling);
   }
 
-  /** Adds currently active modifiers without changing the advancement inputs. */
   public AbilityScores withModifiers(Map<Ability, List<Modifier>> active) {
     var combined = new java.util.EnumMap<Ability, List<Modifier>>(Ability.class);
     combined.putAll(modifiers);

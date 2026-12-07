@@ -6,10 +6,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Exposing a creature to a poison (RS-ENV-052, T-92). The DM exposes the creature. The engine runs
- * the saving throw and the effects in the order of the data, or sets a timer on the game clock when
- * the poison has a delay. The exposure id is the source tag of the poison's condition, so two
- * poisons never cancel each other.
+ * Exposing a creature to a poison (RS-ENV-052, T-92). The engine runs the save and the effects in
+ * the order of the data, or sets a timer when the poison has a delay. The exposure id is the source
+ * tag of the poison's condition, so two poisons never cancel each other.
  */
 public final class Poisons {
   private Poisons() {}
@@ -27,7 +26,6 @@ public final class Poisons {
     return takeHold(poison, creature, exposure, nowSeconds, rolls);
   }
 
-  /** The timer of a delayed poison fires. The save and the effects happen now. */
   public static List<PoisonOutcome> timerFires(
       PoisonDefinition poison, UUID creature, UUID exposure, long nowSeconds, PoisonRolls rolls) {
     return takeHold(poison, creature, exposure, nowSeconds, rolls);

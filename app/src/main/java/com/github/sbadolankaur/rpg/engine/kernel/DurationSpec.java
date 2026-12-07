@@ -22,7 +22,6 @@ public final class DurationSpec {
     return ofKind(DurationKind.INSTANT);
   }
 
-  /** Resolves a number of rounds to the absolute end round and the creature's turn track. */
   public static DurationSpec rounds(long amount, long currentRound, String creatureKey) {
     if (amount <= 0 || currentRound < 0) {
       throw new IllegalArgumentException(
@@ -35,7 +34,6 @@ public final class DurationSpec {
         requireCreature(creatureKey));
   }
 
-  /** Resolves a clock quantity to an absolute game-clock second. */
   public static DurationSpec clock(long amount, long secondsPerUnit, long currentClockSeconds) {
     if (amount <= 0 || secondsPerUnit <= 0 || currentClockSeconds < 0) {
       throw new IllegalArgumentException(
@@ -46,7 +44,6 @@ public final class DurationSpec {
         DurationKind.CLOCK, null, Math.addExact(currentClockSeconds, durationSeconds), null);
   }
 
-  /** Resolves the maximum concentration time to an absolute game-clock second. */
   public static DurationSpec concentration(long maximumSeconds, long currentClockSeconds) {
     if (maximumSeconds <= 0 || currentClockSeconds < 0) {
       throw new IllegalArgumentException(
@@ -56,12 +53,10 @@ public final class DurationSpec {
         DurationKind.CONCENTRATION, null, Math.addExact(currentClockSeconds, maximumSeconds), null);
   }
 
-  /** Stores the absolute round and named creature whose turn start ends this duration. */
   public static DurationSpec untilTurnStart(long endRound, String creatureKey) {
     return turn(DurationKind.UNTIL_TURN_START, endRound, creatureKey);
   }
 
-  /** Stores the absolute round and named creature whose turn end ends this duration. */
   public static DurationSpec untilTurnEnd(long endRound, String creatureKey) {
     return turn(DurationKind.UNTIL_TURN_END, endRound, creatureKey);
   }
@@ -137,7 +132,6 @@ public final class DurationSpec {
         || (longRest && kind == DurationKind.UNTIL_LONG_REST);
   }
 
-  /** Whether consuming the associated roll bonus ends this duration. */
   public boolean endsOnUse() {
     return kind == DurationKind.UNTIL_USED;
   }

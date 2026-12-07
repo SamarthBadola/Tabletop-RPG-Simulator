@@ -3,7 +3,6 @@ package com.github.sbadolankaur.rpg.engine.dice;
 import java.security.SecureRandom;
 import java.util.Objects;
 
-/** Production random source backed by SecureRandom. */
 public final class SecureRandomSource implements RandomSource {
   private final SecureRandom random;
 

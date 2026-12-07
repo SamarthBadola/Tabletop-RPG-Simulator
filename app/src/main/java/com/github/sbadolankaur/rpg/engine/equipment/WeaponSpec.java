@@ -4,10 +4,9 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * A weapon as the option builder reads it. Ranges are in feet and 0 means none. {@code
- * thrownNormal} and {@code thrownLong} are the range when the weapon is thrown, {@code normalRange}
- * and {@code longRange} the range of a weapon that fires ammunition. {@code versatileDice} is null
- * when the weapon is not versatile.
+ * A weapon as the option builder reads it. Ranges are in feet, 0 meaning none. {@code thrownNormal}
+ * and {@code thrownLong} apply when thrown; {@code normalRange} and {@code longRange} to a weapon
+ * that fires ammunition. {@code versatileDice} is null when not versatile.
  */
 public record WeaponSpec(
     String id,

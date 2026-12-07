@@ -26,7 +26,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
-/** The monsters tab of the rules reference and the monster image routes (API-AST-001 to 003). */
 @Controller
 class MonsterImageController {
   private final Campaigns campaigns;

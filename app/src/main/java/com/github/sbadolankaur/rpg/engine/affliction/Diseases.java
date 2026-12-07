@@ -5,15 +5,13 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Diseases on the affliction record (RS-MAD-012, RS-ENV-053). A disease is one instance for each
- * infected creature. It keeps its progress, is offered its saving throw at the end of a long rest,
- * and can start another instance that records its cause (RS-ENV-R31). A long rest never ends
- * madness.
+ * Diseases on the affliction record (RS-MAD-012, RS-ENV-053): one instance per infected creature,
+ * offered a save at the end of a long rest, which can start another instance that records its cause
+ * (RS-ENV-R31). A long rest never ends madness.
  */
 public final class Diseases {
   private Diseases() {}
 
-  /** The disease after a saving throw, and the instance it started, or null. */
   public record SaveResult(Affliction disease, Affliction started) {}
 
   /** Whether symptoms show yet. A disease with none is visible to the DM only (RS-MAD-011). */
@@ -38,13 +36,10 @@ public final class Diseases {
   }
 
   /**
-   * The result of one saving throw. A failure adds one to the progress. When the progress reaches
-   * the failures that the data asks for, the disease starts its result as a new instance of its
-   * own, and that instance records the disease as its cause. A success changes nothing: the disease
-   * keeps its progress.
-   *
-   * @param newId the id of the instance that may start, supplied by the application
-   * @param resultDuration the rolled or entered duration of that instance, or null for none
+   * The result of one saving throw. A failure adds progress; when it reaches the data's failure
+   * count the disease starts its result as a new instance that records the disease as its cause. A
+   * success changes nothing. @param newId the id of the instance that may start, supplied by the
+   * application @param resultDuration that instance's rolled or entered duration, or null
    */
   public static SaveResult resolveSave(
       Affliction disease,

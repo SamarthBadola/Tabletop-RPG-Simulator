@@ -21,14 +21,12 @@ public final class ZeroHitPointHook {
     DELAYED
   }
 
-  /** The damage that took the creature to 0. Types are those left after resistance. */
   public record Damage(int taken, Set<String> types, boolean critical, boolean instantDeath) {
     public Damage {
       types = Set.copyOf(types);
     }
   }
 
-  /** A save the hook asks the caller to roll, as an ordinary saving throw (RS-MON-014). */
   public record Save(String ability, int dc) {}
 
   public interface SaveRoller {
@@ -58,7 +56,6 @@ public final class ZeroHitPointHook {
     }
   }
 
-  /** The troll's Regeneration: the creature falls unconscious and may recover at its turn. */
   public record DelayDeath() implements Handler {
     @Override
     public Kind kind() {

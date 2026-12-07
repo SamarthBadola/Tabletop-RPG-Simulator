@@ -14,7 +14,6 @@ public final class UnderwaterCombat {
 
   private UnderwaterCombat() {}
 
-  /** What the water does to one attack roll. */
   public enum Effect {
     NONE,
     DISADVANTAGE,
@@ -22,12 +21,10 @@ public final class UnderwaterCombat {
   }
 
   /**
-   * The weapon of an attack, as its item data describes it.
-   *
-   * @param ranged whether the attack is a ranged weapon attack (a thrown spear counts as ranged)
-   * @param unaffected a dagger, javelin, shortsword, spear or trident for a melee attack, and a
-   *     crossbow, a net or a weapon thrown like a javelin for a ranged attack
-   * @param normalRangeFeet the normal range of a ranged weapon, and 0 for a melee weapon
+   * The weapon of an attack, as its item data describes it. @param ranged whether it is a ranged
+   * attack (a thrown spear counts) @param unaffected a dagger, javelin, shortsword, spear or
+   * trident for melee, and a crossbow, net or javelin-thrown weapon for ranged @param
+   * normalRangeFeet the normal range of a ranged weapon, 0 for melee
    */
   public record Weapon(boolean ranged, boolean unaffected, int normalRangeFeet) {
     public Weapon {
@@ -49,12 +46,10 @@ public final class UnderwaterCombat {
   /**
    * The effect on one weapon attack.
    *
-   * <p>A melee attack has disadvantage when the attacker has no swimming speed, unless the weapon
-   * is unaffected. A ranged attack automatically misses a target beyond the weapon's normal range,
-   * and within it has disadvantage unless the weapon is unaffected. Swimming speed does not help a
-   * ranged attack.
-   *
-   * @param distanceFeet the distance to the target, or null when it is not known (the DM rules)
+   * <p>A melee attack has disadvantage without a swimming speed, unless the weapon is unaffected. A
+   * ranged attack misses automatically beyond normal range and otherwise has disadvantage unless
+   * unaffected. Swimming speed does not help a ranged attack. @param distanceFeet the distance to
+   * the target, or null when unknown (the DM rules)
    */
   public static Effect attack(
       boolean underwater, boolean attackerHasSwimSpeed, Weapon weapon, Integer distanceFeet) {

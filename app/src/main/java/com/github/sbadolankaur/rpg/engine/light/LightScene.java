@@ -13,7 +13,6 @@ public record LightScene(LightLevel ambient, boolean sunlit, long lightVersion) 
     }
   }
 
-  /** The same scene after a change to its light. */
   public LightScene bumped() {
     return new LightScene(ambient, sunlit, Math.addExact(lightVersion, 1));
   }

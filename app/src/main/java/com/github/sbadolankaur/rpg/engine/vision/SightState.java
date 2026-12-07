@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.vision;
 
-/** What a viewer makes of a target (RS-ENV-015). */
 public enum SightState {
   SEEN,
   SEEN_OBSCURED,

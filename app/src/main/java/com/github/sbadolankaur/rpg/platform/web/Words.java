@@ -4,9 +4,8 @@ import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 /**
- * Plain words for values the templates would otherwise print as stored: an event type such as
- * {@code CharacterCreated} and a count of game seconds. Used as {@code @words.sentence(x)} and
- * {@code @words.gameTime(x)}.
+ * Plain words for values the templates would otherwise print as stored: event types and game
+ * seconds.
  */
 @Component("words")
 public final class Words {
@@ -19,7 +18,6 @@ public final class Words {
     return initials.toString().toUpperCase(Locale.ROOT);
   }
 
-  /** {@code DamageTaken} becomes {@code Damage taken}. Text that has spaces already is kept. */
   public String sentence(String type) {
     if (type == null || type.isBlank()) {
       return "";
@@ -38,10 +36,6 @@ public final class Words {
     return out.substring(0, 1).toUpperCase(Locale.ROOT) + out.substring(1);
   }
 
-  /**
-   * A content key such as {@code srd-5.1:prone} or {@code fire_bolt} as {@code Prone} or {@code
-   * Fire bolt}.
-   */
   public String key(String key) {
     if (key == null || key.isBlank()) {
       return "";
@@ -50,10 +44,6 @@ public final class Words {
     return local.substring(0, 1).toUpperCase(Locale.ROOT) + local.substring(1);
   }
 
-  /**
-   * A browser's user agent text as {@code Chrome on Linux}. Anything unrecognised is {@code Unknown
-   * device}.
-   */
   public String device(String userAgent) {
     if (userAgent == null || userAgent.isBlank()) {
       return "Unknown device";
@@ -84,7 +74,6 @@ public final class Words {
     return browser == null ? system : system == null ? browser : browser + " on " + system;
   }
 
-  /** Game seconds as {@code 0 s}, {@code 10 min} or {@code 1 h 10 min}. */
   public String gameTime(Number seconds) {
     if (seconds == null) {
       return "";

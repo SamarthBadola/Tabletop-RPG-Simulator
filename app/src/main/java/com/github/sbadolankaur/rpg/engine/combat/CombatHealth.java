@@ -2,7 +2,6 @@ package com.github.sbadolankaur.rpg.engine.combat;
 
 import java.util.Objects;
 
-/** Hit points, the temporary buffer and the zero-hit-point state machine. */
 public record CombatHealth(
     int current, int maximum, int temporary, State state, int successes, int failures) {
   public CombatHealth {

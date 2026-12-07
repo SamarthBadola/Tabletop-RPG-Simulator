@@ -30,9 +30,9 @@ public final class SightResolver {
   }
 
   /**
-   * How much the target's cell hides it from this viewer: the worse of what the light gives (after
-   * darkvision and truesight) and what a zone flag gives (RS-ENV-009, RS-ENV-011, RS-ENV-013).
-   * Darkvision does not work in magical darkness, and truesight does not see through fog.
+   * How much the target's cell hides it from this viewer: the worse of the light (after darkvision
+   * and truesight) and a zone flag (RS-ENV-009, 011, 013). Darkvision fails in magical darkness,
+   * and truesight does not see through fog.
    */
   public static Obscurement obscurementOf(SightQuery query) {
     var senses = query.viewer();
@@ -54,7 +54,6 @@ public final class SightResolver {
     return fromLight.worse(query.zoneObscurement());
   }
 
-  /** The DM confirms a shared surface. Tremorsense locates a creature without seeing it. */
   public static boolean locatedByTremor(SightQuery query) {
     return query.tremorLocated() && within(query.viewer().tremorsenseFt(), query.distanceFt());
   }

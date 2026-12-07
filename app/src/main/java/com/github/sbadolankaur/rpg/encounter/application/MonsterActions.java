@@ -94,8 +94,8 @@ public final class MonsterActions {
   }
 
   /**
-   * {@code allyNear} is the DM's answer to whether an ally of the attacker is within 5 feet of the
-   * target and able to act (RS-MON-018). Without a grid the answer is theirs and is recorded.
+   * {@code allyNear}: the DM's answer on whether an ally of the attacker is within 5 feet of the
+   * target and able to act (RS-MON-018). Without a grid it is recorded as theirs.
    */
   static void execute(
       Context context, Creature source, Map<?, ?> action, List<UUID> targets, Boolean allyNear) {
@@ -337,7 +337,6 @@ public final class MonsterActions {
     }
   }
 
-  /** The escape of a restraint a monster causes, from the effect's escape block. */
   private static ConditionInstance withEscape(ConditionInstance condition, Map<?, ?> effect) {
     if (!(effect.get("escape") instanceof Map<?, ?> escape)) return condition;
     ConditionInstance.WebObject object = null;
@@ -443,7 +442,6 @@ public final class MonsterActions {
     context.dm("MonsterActionUsed", event);
   }
 
-  /** Runs one action, expanding a Multiattack into its attacks. Returns the names that ran. */
   static List<String> perform(
       Context context,
       UUID actor,

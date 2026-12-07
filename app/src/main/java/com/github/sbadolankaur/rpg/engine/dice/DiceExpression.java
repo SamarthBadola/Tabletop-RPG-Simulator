@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-/** Immutable, label-free dice expression parsed from the approved ASCII notation. */
 public final class DiceExpression {
   public sealed interface Term permits DiceGroup, FixedValue {
     int sign();

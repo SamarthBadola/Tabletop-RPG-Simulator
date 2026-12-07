@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** The immutable definition index held by a campaign action. */
 public record ContentSet(
     List<String> packHashes, Map<Key, Definition> index, List<String> warnings) {
   public ContentSet {

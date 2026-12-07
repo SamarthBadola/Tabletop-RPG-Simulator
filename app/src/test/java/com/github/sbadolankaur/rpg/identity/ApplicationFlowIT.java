@@ -15091,7 +15091,6 @@ class ApplicationFlowIT {
     joinFixture(campaign, owner);
     String collection = "/campaigns/" + campaign + "/characters";
 
-    // One class skill where the Fighter needs two: the same step returns, nothing is lost.
     mockMvc
         .perform(
             classForm(collection, "retry-player", "background", "fighter", "athletics")
@@ -15115,7 +15114,6 @@ class ApplicationFlowIT {
                 .accept("application/problem+json"))
         .andExpect(status().isBadRequest());
 
-    // Back returns to the previous step with the scores already entered.
     mockMvc
         .perform(
             fighterForm(collection, "retry-player", "background")
@@ -15138,7 +15136,6 @@ class ApplicationFlowIT {
         .andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("Step 4 of 6")));
 
-    // A missing name is reported on the review step, not as a dead end.
     mockMvc
         .perform(
             action(collection, "retry-player", campaign, owner)
@@ -15815,7 +15812,6 @@ class ApplicationFlowIT {
     assertThat(arrowDisabled(second, "Previous step")).isFalse();
     assertThat(arrowDisabled(second, "Next step")).isTrue();
 
-    // Forward is refused from a step that has no answer yet.
     mockMvc
         .perform(
             command(base + "/setup", clockVersion(campaign))
@@ -15900,7 +15896,6 @@ class ApplicationFlowIT {
     assertThat(arrowDisabled(previous, "Previous step")).isFalse();
     assertThat(arrowDisabled(previous, "Next step")).isFalse();
 
-    // Next moves on to the step that was reached, and the first step has no Previous.
     mockMvc
         .perform(
             classForm(collection, "arrow-player", "abilities", "fighter", "athletics", "perception")
@@ -15920,7 +15915,6 @@ class ApplicationFlowIT {
     assertThat(arrowDisabled(start, "Previous step")).isTrue();
     assertThat(arrowDisabled(start, "Next step")).isTrue();
 
-    // Next does not skip ahead of the furthest step reached, or without a value for it.
     for (String reached : new String[] {"2", null}) {
       var skip =
           classForm(collection, "arrow-player", "abilities", "fighter", "athletics", "perception")
@@ -15968,7 +15962,6 @@ class ApplicationFlowIT {
     assertThat(arrowDisabled(second, "Previous step")).isFalse();
     assertThat(arrowDisabled(second, "Next step")).isTrue();
 
-    // Back to the first step and forward again keeps the hit point method that was picked.
     String back =
         mockMvc
             .perform(
@@ -15986,7 +15979,6 @@ class ApplicationFlowIT {
     assertThat(back).contains("name=\"hitPointMethod\" value=\"average\"");
     assertThat(arrowDisabled(back, "Next step")).isFalse();
 
-    // A refused step comes back as the same step with a message, not a dead end.
     mockMvc
         .perform(
             action(levelUps, "level-arrow-player", campaign, owner)
@@ -16002,7 +15994,6 @@ class ApplicationFlowIT {
                         "Your other choices are still filled in.")));
   }
 
-  /** Posts the answer for one setup step and returns the page that comes back. */
   private String setupAnswer(String base, UUID campaign, int step, String key, String value)
       throws Exception {
     return mockMvc
@@ -16021,7 +16012,6 @@ class ApplicationFlowIT {
         "SELECT version FROM game_clock WHERE campaign_id = ?", Long.class, campaign);
   }
 
-  /** Whether the step arrow with this accessible name is disabled in the page. */
   private static boolean arrowDisabled(String html, String label) {
     int at = html.indexOf("aria-label=\"" + label + "\"");
     assertThat(at).as("the page has a " + label + " arrow").isPositive();

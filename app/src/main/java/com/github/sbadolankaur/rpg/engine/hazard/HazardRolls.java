@@ -7,7 +7,6 @@ import java.util.UUID;
  * engine and records every roll, so a replay gives the same result (E-152).
  */
 public interface HazardRolls {
-  /** Rolls a damage formula once. */
   int rollDamage(String roll, String damageType);
 
   default int rollDamage(String roll, String damageType, boolean critical) {
@@ -29,6 +28,5 @@ public interface HazardRolls {
     return true;
   }
 
-  /** Whether the creature succeeds on its own saving throw. */
   boolean saveSucceeds(UUID creature, String ability, int dc);
 }

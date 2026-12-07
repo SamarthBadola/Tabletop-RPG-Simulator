@@ -4,10 +4,9 @@ import com.github.sbadolankaur.rpg.engine.kernel.AdvantageSources;
 import java.util.List;
 
 /**
- * The four kinds of effect of an affliction definition (RS-MAD-008). A CONDITION applies a
- * condition while the instance is active. A MODIFIER gives disadvantage with a scope. A TRIGGER
- * runs a step when something happens. A FLAG is text for the DM and the player, for what only a
- * person can play (RS-MAD-013).
+ * The four kinds of effect of an affliction definition (RS-MAD-008): CONDITION applies a condition
+ * while active, MODIFIER gives disadvantage with a scope, TRIGGER runs a step when something
+ * happens, and FLAG is text for what only a person can play (RS-MAD-013).
  */
 public sealed interface AfflictionEffect {
   record Condition(String condition) implements AfflictionEffect {

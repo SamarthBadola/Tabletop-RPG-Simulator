@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-/** A computed integer stat. Callers supply the active modifiers for this evaluation. */
 public record Stat(String key, int base, List<Modifier> modifiers) {
   public Stat {
     if (key == null || key.isBlank()) throw new IllegalArgumentException("Stat key is required");
@@ -26,7 +25,6 @@ public record Stat(String key, int base, List<Modifier> modifiers) {
     return breakdown().value();
   }
 
-  /** Returns the result and the SET selected by the modifier precedence rules. */
   public ModifierBreakdown<Integer> breakdown() {
     List<Modifier> active = strongestFromEachSource(modifiers);
     long current = base;
@@ -62,7 +60,6 @@ public record Stat(String key, int base, List<Modifier> modifiers) {
         Math.toIntExact(current), winningSet, overriddenSets(modifiers, winningSet));
   }
 
-  /** Audit view used to explain which active SET won and which remain suppressed. */
   public record ModifierBreakdown<T>(
       T value, Optional<Modifier> winningSet, List<Modifier> overriddenSets) {
     public ModifierBreakdown {

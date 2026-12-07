@@ -1154,7 +1154,6 @@ public class Characters {
       List<String> expertiseChoices,
       CharacterSpellChoices.Form spells) {
 
-    /** The same choices with another fighting style, or none, for a class that takes no style. */
     public Creation withFightingStyle(String key) {
       return new Creation(
           speciesKey,

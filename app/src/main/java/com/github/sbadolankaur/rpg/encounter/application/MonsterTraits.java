@@ -26,9 +26,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * The stat block traits that change how a monster takes damage and starts its turn (12.4, 12.5).
- */
 final class MonsterTraits {
   private MonsterTraits() {}
 
@@ -75,7 +72,6 @@ final class MonsterTraits {
     return out;
   }
 
-  /** The stat-block actions the DM can run now: in the current form and not spent. */
   static List<String> usableActions(Map<String, Object> fields, Entry entry) {
     var names = new ArrayList<String>();
     for (String list : List.of("actions", "bonusActions")) {
@@ -87,7 +83,6 @@ final class MonsterTraits {
           requireAvailable(entry, action);
           names.add(text(action, "name"));
         } catch (CampaignException spent) {
-          // A spent recharge ability is not offered.
         }
       }
     }
@@ -104,7 +99,7 @@ final class MonsterTraits {
 
   /**
    * Rust Metal and Antennae (RS-MON-026): a nonmagical metal item takes a permanent, cumulative -1.
-   * A weapon is destroyed at -5, armor when it would offer armor class 10, and a shield at +0.
+   * A weapon is destroyed at -5, armor when it would offer AC 10, a shield at +0.
    */
   /** Whether an item is metal and not magical, so a rust monster harms it. */
   static boolean corrodible(Context context, String itemKey) {
@@ -178,7 +173,6 @@ final class MonsterTraits {
     context.dm("FormChanged", Map.of("combatantId", actor, "form", form));
   }
 
-  /** A recharge ability is usable until spent, and a limited ability until its uses are gone. */
   static void requireAvailable(Entry entry, Map<?, ?> action) {
     String name = text(action, "name");
     if (action.get("recharge") instanceof Map<?, ?> && entry.state().spent(name) > 0)
@@ -196,8 +190,8 @@ final class MonsterTraits {
   }
 
   /**
-   * Applies damage to a creature, running the zero-hit-point hook for a monster that the damage
-   * would kill (RS-MON-013), and records the damage that suppresses Regeneration.
+   * Applies damage, running the zero-hit-point hook for a monster the damage would kill
+   * (RS-MON-013), and records the damage that suppresses Regeneration.
    */
   static void applyDamage(
       Context context,
@@ -245,13 +239,10 @@ final class MonsterTraits {
   /** Marks a created creature that disappears at 0 hit points instead of dying (RS-MON-040). */
   static final String VANISHES = "vanishes";
 
-  /** Prefix of the key that ties a created creature to the concentration of one casting. */
   static final String BOUND = "bound:";
 
-  /** The game second at which the creature's controller stops being obeyed (Animate Dead). */
   static final String CONTROL_UNTIL = "controlUntil";
 
-  /** Removes the creatures tied to a concentration that ended, without death effects. */
   static void releaseBound(Context context, UUID source) {
     String key = BOUND + source;
     for (var entry : List.copyOf(context.entries.values()))

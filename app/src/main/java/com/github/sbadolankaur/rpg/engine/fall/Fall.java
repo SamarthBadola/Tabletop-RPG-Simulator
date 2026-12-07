@@ -28,7 +28,6 @@ public record Fall(
     }
   }
 
-  /** A fall that has begun and has not descended yet. */
   public static Fall pending(
       UUID id, UUID creature, int distanceFeet, String cause, Integer overrideDice) {
     return new Fall(
@@ -44,7 +43,6 @@ public record Fall(
     return descend(descentPerRound);
   }
 
-  /** The end of one of the creature's own turns while it is still falling. */
   public Fall endOfTurn(int descentPerRound) {
     if (state != FallState.DESCENDING) return this;
     return descend(descentPerRound);
@@ -58,7 +56,6 @@ public record Fall(
     return with(remainingFeet - descentPerRound, FallState.DESCENDING);
   }
 
-  /** The DM cancels the fall, for example when the creature catches a ledge. */
   public Fall cancel() {
     return state.isFinal() ? this : with(remainingFeet, FallState.CANCELLED);
   }
@@ -69,12 +66,10 @@ public record Fall(
     return new Fall(id, creature, distanceFeet, remainingFeet, state, cause, dice);
   }
 
-  /** Whether the creature takes the landing now: the fall has landed and not been cancelled. */
   public boolean landed() {
     return state == FallState.LANDED;
   }
 
-  /** The landing of this fall under the rules of RS-ENV-039. */
   public FallRules.Landing landing(boolean noFallDamageEffect, boolean immune) {
     return FallRules.landing(distanceFeet, overrideDice, noFallDamageEffect, immune);
   }

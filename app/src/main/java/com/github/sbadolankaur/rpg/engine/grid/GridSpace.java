@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** The square footprint of a creature, anchored at its top-left cell. */
 public record GridSpace(Cell anchor, int span) {
   public GridSpace {
     Objects.requireNonNull(anchor);

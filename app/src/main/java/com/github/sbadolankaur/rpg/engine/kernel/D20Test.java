@@ -3,7 +3,6 @@ package com.github.sbadolankaur.rpg.engine.kernel;
 import com.github.sbadolankaur.rpg.engine.dice.RollResult;
 import java.util.Objects;
 
-/** Resolves the Part A outcome of an ability check or saving throw. */
 public final class D20Test {
   private D20Test() {}
 

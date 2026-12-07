@@ -11,28 +11,23 @@ import java.util.function.Function;
 
 /**
  * What the live afflictions of a creature do (RS-MAD-008 to 011). Only ACTIVE instances have
- * effects: a suppressed instance has none while it keeps counting, and an ended one has none. Each
- * effect carries the id of its instance as its source tag, so ending an instance removes exactly
- * its own effects and cannot remove another source's. Conditions do not stack: two instances that
- * give one condition leave it applied until the last of them ends.
+ * effects; a suppressed one keeps counting but has none. Each effect carries its instance id as
+ * source tag, so ending an instance removes exactly its own effects. Conditions do not stack: two
+ * instances giving one condition leave it applied until the last ends.
  */
 public final class AfflictionEffects {
   private AfflictionEffects() {}
 
-  /** A disadvantage of one instance. */
   public record ActiveModifier(UUID instance, AdvantageSources.Source source) {}
 
-  /** The text of a FLAG for the DM and the player. */
   public record FlagText(UUID instance, String text) {}
 
   /** A saving throw that a trigger asks for. The application makes it and applies the effect. */
   public record SaveRequest(
       UUID instance, UUID creature, String ability, int dc, String effect, long seconds) {}
 
-  /** The instances after the damage, and the saving throws the triggers ask for. */
   public record DamageResult(List<Affliction> afflictions, List<SaveRequest> requests) {}
 
-  /** The conditions the instances give, each with the instance as its source. */
   public static List<ConditionInstance> conditions(
       List<Affliction> afflictions, Function<String, AfflictionDefinition> definitions) {
     var result = new ArrayList<ConditionInstance>();
@@ -50,7 +45,6 @@ public final class AfflictionEffects {
     return List.copyOf(result);
   }
 
-  /** The distinct condition keys that apply, however many instances give them. */
   public static Set<String> conditionKeys(
       List<Affliction> afflictions, Function<String, AfflictionDefinition> definitions) {
     var keys = new HashSet<String>();

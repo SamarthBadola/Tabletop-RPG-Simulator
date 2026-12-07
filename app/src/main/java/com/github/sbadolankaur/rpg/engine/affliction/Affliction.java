@@ -3,14 +3,12 @@ package com.github.sbadolankaur.rpg.engine.affliction;
 import java.util.UUID;
 
 /**
- * A tracked affliction on one creature (RS-MAD-001). The times are seconds on the game clock.
- * {@code endsAt} is empty for indefinite madness and for diseases. A suppressed instance keeps
- * counting, so {@code endsAt} never moves (RS-MAD-010).
- *
- * @param endReason EXPIRED, CURED, DAMAGED or DM_ENDED once the instance has ended
- * @param definitionKey the table result or disease that names its effects, or null
- * @param progress the counter of a disease (RS-MAD-012)
- * @param causedBy the instance that started this one, or null
+ * A tracked affliction on one creature (RS-MAD-001), with times in game-clock seconds. {@code
+ * endsAt} is empty for indefinite madness and diseases, and never moves while suppressed, since a
+ * suppressed instance keeps counting (RS-MAD-010). @param endReason EXPIRED, CURED, DAMAGED or
+ * DM_ENDED once ended @param definitionKey the table result or disease naming its effects, or
+ * null @param progress a disease's counter (RS-MAD-012) @param causedBy the instance that started
+ * this one, or null
  */
 public record Affliction(
     UUID id,

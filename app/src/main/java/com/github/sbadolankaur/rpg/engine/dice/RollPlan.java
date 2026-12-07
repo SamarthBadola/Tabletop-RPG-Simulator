@@ -5,7 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/** Immutable composition of labeled terms evaluated in insertion order. */
 public final class RollPlan {
   static final String D20_TEST_LABEL = "d20";
 
@@ -317,7 +316,6 @@ public final class RollPlan {
       return addDice(label, source, expression, -1, false);
     }
 
-    /** Adds each typed expression term separately, labeled with its canonical text. */
     public Builder fromExpression(DiceExpression expression) {
       Objects.requireNonNull(expression, "expression");
       for (DiceExpression.Term term : expression.terms()) {

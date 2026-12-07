@@ -55,7 +55,6 @@ static bool is_problem(const HttpResponse& response, int status, const std::stri
     return ok;
 }
 
-// ---- the routes that work ---------------------------------------------------
 
 static void test_health_and_info() {
     const ServerConfig config{"", "abc123"};
@@ -85,7 +84,6 @@ static void test_content_type_may_have_parameters() {
     CHECK(handle(config, post("/v1/path", kPathBody, "Application/JSON")).status == 200);
 }
 
-// ---- the errors of spec 5.6 that belong to the HTTP layer -------------------
 
 static void test_unknown_path_and_wrong_method() {
     const ServerConfig config;
@@ -148,7 +146,6 @@ static void test_token() {
     CHECK(handle(open, stray).status == 200);
 }
 
-// ---- trace IDs and the log --------------------------------------------------
 
 static void test_trace_ids() {
     const ServerConfig config;
@@ -233,7 +230,6 @@ static void test_logs_and_errors_never_contain_the_request() {
     CHECK(line.find("s3cret") == std::string::npos);
 }
 
-// ---- the 200 ms deadline (spec section 7) -----------------------------------
 
 // A path request that needs far more than 1024 expansions: a 200x200 grid with a walled-in goal.
 static std::string big_unreachable_body() {
@@ -248,7 +244,6 @@ static std::string big_unreachable_body() {
     return R"({"width":200,"height":200,"cells":[)" + rows + R"(],"start":[0,0],"goal":[199,199],"budget":10000000})";
 }
 
-// A clock that moves forward by `step_ms` every time it is read.
 struct FakeClock {
     int step_ms;
     mutable int reads = 0;
@@ -302,7 +297,6 @@ static void test_deadline() {
     CHECK(log_line(response, 1.0, "T").find(R"("reason":"DEADLINE")") != std::string::npos);
 }
 
-// ---- the 503 answer (spec section 7) -----------------------------------------
 
 static void test_busy_response() {
     HttpRequest request = post("/v1/path", kPathBody);

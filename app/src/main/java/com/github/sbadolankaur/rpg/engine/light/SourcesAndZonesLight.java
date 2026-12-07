@@ -106,7 +106,6 @@ public final class SourcesAndZonesLight implements LightModel {
     return Math.max(0, Math.max(first - coordinate, coordinate - last));
   }
 
-  /** The anchor space is resolved for this snapshot from the current creature, item or cell. */
   public record Emitter(
       GridSpace anchor,
       int brightFeet,

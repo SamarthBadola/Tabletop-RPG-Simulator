@@ -795,7 +795,6 @@ public class CharacterStore {
           .update();
   }
 
-  /** The coins a character holds, by denomination. */
   public Coins coins(UUID id) {
     return jdbc.sql(
             """
@@ -895,7 +894,6 @@ public class CharacterStore {
       long xp,
       String portraitAssetId) {}
 
-  /** Coins by denomination. */
   public record Coins(int copper, int silver, int electrum, int gold, int platinum) {
     public Coins {
       if (copper < 0 || silver < 0 || electrum < 0 || gold < 0 || platinum < 0) {

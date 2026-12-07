@@ -23,7 +23,6 @@ public final class CurrencyLedger {
     this.coins = coins;
   }
 
-  /** What a payment did: the new ledger, the coins handed over and the change given back. */
   public record Payment(
       CurrencyLedger ledger, Map<Denomination, Integer> spent, Map<Denomination, Integer> change) {}
 
@@ -62,9 +61,9 @@ public final class CurrencyLedger {
   }
 
   /**
-   * Pays a price in copper. Coins go from the largest denomination down and never overshoot the
-   * price. If that cannot cover it, the smallest coin that covers the rest is broken and the change
-   * comes back largest first. Electrum is skipped, for payment and for change, unless chosen.
+   * Pays a price in copper. Coins go from largest to smallest and never overshoot; if that cannot
+   * cover it, the smallest coin that covers the rest is broken and the change comes back largest
+   * first. Electrum is skipped, for payment and change, unless chosen.
    */
   public Payment pay(long costInCopper, boolean useElectrum) {
     if (costInCopper < 0) throw new IllegalArgumentException("A price cannot be negative");

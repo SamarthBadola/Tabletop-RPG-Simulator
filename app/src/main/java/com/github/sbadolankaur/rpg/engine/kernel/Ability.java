@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.kernel;
 
-/** The six fixed ability scores used by the ruleset. */
 public enum Ability {
   STR,
   DEX,
@@ -9,7 +8,6 @@ public enum Ability {
   WIS,
   CHA;
 
-  /** The content registry's stat key for this ability. */
   public String statKey() {
     return switch (this) {
       case STR -> "ability:strength";

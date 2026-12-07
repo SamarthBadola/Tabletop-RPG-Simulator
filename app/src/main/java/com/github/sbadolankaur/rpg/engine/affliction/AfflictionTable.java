@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A table of afflictions picked by one roll, such as the three madness tables on a d100
- * (RS-MAD-002, RS-MAD-004 to 006). The rows cover every face of the die once. The roll comes from
- * the dice engine and is recorded, so it replays unchanged. The DM can pick a row instead.
+ * A table of afflictions picked by one roll, such as the madness tables on a d100 (RS-MAD-002, 004
+ * to 006). The rows cover every face once. The roll comes from the recorded dice engine, so it
+ * replays unchanged; the DM can pick a row instead.
  */
 public record AfflictionTable(int faces, List<Row> rows) {
   /** The faces from {@code from} to {@code to}, both included, give this affliction. */
@@ -34,7 +34,6 @@ public record AfflictionTable(int faces, List<Row> rows) {
     }
   }
 
-  /** The affliction of a recorded roll. */
   public String pick(int roll) {
     if (roll < 1 || roll > faces) throw new IllegalArgumentException("The roll is not on the die");
     for (var row : rows) {
@@ -51,7 +50,6 @@ public record AfflictionTable(int faces, List<Row> rows) {
     return rows.get(index).affliction();
   }
 
-  /** The faces of one row, for showing the table. */
   public List<Integer> facesOf(int index) {
     var row = rows.get(index);
     var faces = new ArrayList<Integer>();

@@ -1,6 +1,5 @@
 package com.github.sbadolankaur.rpg.engine.kernel;
 
-/** The closed duration vocabulary shared by the ruleset and content schema. */
 public enum DurationKind {
   INSTANT,
   ROUNDS,

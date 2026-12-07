@@ -3,12 +3,10 @@ package com.github.sbadolankaur.rpg.engine.hazard;
 import java.util.List;
 
 /**
- * A poison as the engine sees it (RS-ENV-052): a delivery, a saving throw, effects and a duration
- * on the game clock. A delay turns the poison into a timer, such as a poison that acts at midnight.
- *
- * @param durationSeconds how long a condition lasts in game seconds, or null when it lasts until
- *     cured
- * @param delaySeconds how long after the exposure the poison takes hold, or 0 for at once
+ * A poison as the engine sees it (RS-ENV-052): a delivery, a save, effects and a duration on the
+ * game clock. A delay turns it into a timer, such as a poison that acts at midnight. @param
+ * durationSeconds how long a condition lasts, or null until cured @param delaySeconds how long
+ * after exposure it takes hold, or 0 for at once
  */
 public record PoisonDefinition(
     String key,

@@ -2,15 +2,14 @@ package com.github.sbadolankaur.rpg.engine.vision;
 
 /**
  * Wisdom (Perception) checks that rely on sight (RS-ENV-017, E-136). Disadvantage, and 5 less on a
- * passive score, apply only when the cell of the thing perceived is lightly obscured. With no
- * specific target the viewer's own cell counts. Other checks are not touched.
+ * passive score, apply only when the perceived cell is lightly obscured; with no target the
+ * viewer's own cell counts. Other checks are untouched.
  */
 public final class SightPerception {
   public static final int PASSIVE_REDUCTION = 5;
 
   private SightPerception() {}
 
-  /** The DM can add the modifier to any check or remove it from one. */
   public enum DmModifier {
     NONE,
     ADD,

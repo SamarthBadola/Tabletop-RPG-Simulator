@@ -557,8 +557,8 @@ public class CombatActions {
         && !magicalWeapon
         && !MonsterTraits.effects(context, target.entry(), "rust_metal").isEmpty()
         && MonsterTraits.corrodible(context, shot.key())) {
-      // Metal ammunition that hits a rust monster is destroyed after its damage, so the search
-      // for ammunition after the fight cannot recover it (RS-MON-026).
+      // Metal ammunition that hits a rust monster is destroyed after its damage, so it cannot be
+      // recovered after the fight (RS-MON-026).
       context.dm(
           "AmmunitionDestroyed",
           Map.of(

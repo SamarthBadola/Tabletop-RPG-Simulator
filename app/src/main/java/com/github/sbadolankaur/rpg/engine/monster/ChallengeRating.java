@@ -19,7 +19,6 @@ public final class ChallengeRating {
 
   private ChallengeRating() {}
 
-  /** Accepts the printed forms: a whole number, or one of the fractions 1/8, 1/4 and 1/2. */
   public static String normalize(Object rating) {
     String text = rating instanceof Number number ? Long.toString(number.longValue()) : "" + rating;
     if (!RATINGS.contains(text)) throw new IllegalArgumentException("Unknown challenge rating");

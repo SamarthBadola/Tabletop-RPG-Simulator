@@ -10,10 +10,9 @@ import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 /**
- * Turns a stored moment into words a person can read, for the templates as {@code @when.date(x)}
- * and {@code @when.dateTime(x)}. Moments are shown in UTC, which the page says, because the server
- * does not know the reader's time zone. A value that is not a moment is shown as it is, so a page
- * never fails for want of a date.
+ * Shows stored moments in UTC, which the page says, because the server does not know the reader's
+ * time zone. A value that is not a moment is shown as it is, so a page never fails for want of a
+ * date.
  */
 @Component("when")
 public final class When {

@@ -23,7 +23,6 @@ class CampaignErrorAdvice {
     view.setStatus(HttpStatus.valueOf(problem.getStatus()));
     view.addObject("code", failure.code().name());
     view.addObject("detail", problem.getDetail());
-    // The account menu on the error page names the person, as it does on every other page.
     view.addObject("viewerName", principal == null ? null : principal.getName());
     return view;
   }

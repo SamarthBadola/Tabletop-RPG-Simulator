@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Creates a UUID version 7 using the record's creation instant and secure random bits. */
 public final class ServerIds {
   private ServerIds() {}
 

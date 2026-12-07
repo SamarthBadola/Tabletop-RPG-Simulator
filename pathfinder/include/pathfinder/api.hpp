@@ -12,7 +12,7 @@ inline constexpr std::size_t kMaxBodyBytes = 1024 * 1024;  // spec section 7: re
 
 // What is wrong with a request, in the shape of spec section 5.6.
 struct ApiError {
-    int status = 0;       // the HTTP status to send back
+    int status = 0;       
     std::string code;     // a stable code such as INVALID_JSON
     std::string detail;   // a short fixed sentence; it never contains request content
     std::string pointer;  // a JSON pointer such as "/goal", or empty
