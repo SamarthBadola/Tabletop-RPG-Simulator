@@ -59,7 +59,7 @@ The implemented platform baseline remains Java 25 (Temurin 25.0.4.1), Spring Boo
 
 ## Install from a release
 
-Download `docker-compose.yml`, `.env.example` and `init-env.sh` from the same [GitHub Release](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases). Put the files in a new directory. With Docker Compose and Bash (Git Bash or WSL on Windows), run:
+Download `compose-bundle.zip` from the [GitHub Release](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases) and extract it into a new directory. With Docker Compose and Bash (Git Bash or WSL on Windows), run:
 
 ```bash
 bash init-env.sh

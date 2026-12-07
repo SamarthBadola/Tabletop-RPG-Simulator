@@ -2,7 +2,7 @@
 
 ## Install
 
-Download `docker-compose.yml`, `.env.example` and `init-env.sh` from a single [GitHub Release](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases). Place them together in an empty directory. Install Docker with Compose v2 and use a Bash shell with OpenSSL. Git Bash and WSL work on Windows.
+Download `compose-bundle.zip` from the [GitHub Release](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases) and extract it into an empty directory. The archive preserves the `.env.example` filename. Install Docker with Compose v2 and use a Bash shell with OpenSSL. Git Bash and WSL work on Windows.
 
 ```bash
 bash init-env.sh
@@ -89,4 +89,4 @@ To roll back, restore the previous `RPG_VERSION` and start the stack again. If t
 
 Wait for the main workflow to pass the smoke test against both SHA-tagged images. Confirm that `rpg-app` and `rpg-pathfinder` can be pulled from GHCR without credentials. GitHub gives a newly published package private visibility. The package owner can make the two release packages public from their settings. [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
 
-Tag the verified main commit with a version such as `v1.0.0`. The release workflow promotes the exact image indexes to `1.0.0` and attaches the Compose file, environment example and initialization script to the GitHub Release.
+Tag the verified main commit with a version such as `v1.0.0`. The release workflow promotes the exact image indexes to `1.0.0` and publishes `compose-bundle.zip` with `docker-compose.yml`, `.env.example` and `init-env.sh`.
