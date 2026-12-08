@@ -54,6 +54,7 @@ jobs:
           test -s LICENSE
           test -s NOTICE
           test -s CONTRIBUTING.md
+          test -s AGENTS.md
           test -s SECURITY.md
           test -s .github/CODEOWNERS
           test -s .github/dco.yml
@@ -73,7 +74,7 @@ jobs:
           test -s 'docs/Tabletop RPG Simulator AI Build Brief.md'
           test -s docs/DECISION-LOG.md
           test -s docs/PROGRESS.md
-          test -s docs/AI-HANDOFF.md
+          test -s docs/CONTRIBUTOR-HANDOFF.md
           test -s docs/REPOSITORY-GOVERNANCE.md
 
       - name: Validate workflow YAML and immutable action references

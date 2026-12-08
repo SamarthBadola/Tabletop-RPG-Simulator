@@ -1,4 +1,4 @@
-# Contributor and AI handoff
+# Contributor handoff
 
 Last reconciled on 8 December 2026. [v1.0.0](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/tag/v1.0.0) is the Milestone A release. Step 15 merged in [PR #62](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/62), including the production frontend and the portrait, card-state, and combat effects work. See [implementation progress](PROGRESS.md#step-15-pathfinder-and-version-1-release) for verification and [the deployment guide](../deploy/README.md) for installation.
 
@@ -15,7 +15,7 @@ Keep the approved wording and version history in these documents. The more speci
 
 ## Working in the repository
 
-- Build and test with the [contributor commands](../CONTRIBUTING.md#develop-locally). The [Maven POM](../app/pom.xml), [wrapper configuration](../app/.mvn/wrapper/maven-wrapper.properties), and [Compose file](../deploy/docker-compose.yml) pin the versions in use.
+- Build and test with the [contributor commands](../CONTRIBUTING.md#set-up-your-environment). The [Maven POM](../app/pom.xml), [wrapper configuration](../app/.mvn/wrapper/maven-wrapper.properties), and [Compose file](../deploy/docker-compose.yml) pin the versions in use.
 - Keep the game engine JDK-only and free of I/O. Enforce campaign authorization and audience filtering on the server. Use additive Flyway migrations and keep existing installations readable.
 - Coordinate frontend changes with the owner. Use minimal template wiring for new backend contracts and keep production design work with the owner.
 - Open focused, signed-off PRs and leave merges to the owner. See [repository governance](REPOSITORY-GOVERNANCE.md).

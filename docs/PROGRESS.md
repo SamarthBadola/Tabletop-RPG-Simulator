@@ -50,7 +50,7 @@ The implementation is merged on `main`. The project owner reported that the lapt
 - [x] Verify the Compose smoke job passes on PR run #40 and post-merge `main` run #41.
 - [x] Verify the active \`main-quality-gates\` ruleset requires \`repo-hygiene\`, \`secrets\`, \`DCO\`, \`unit\`, \`integration\`, and \`compose-smoke\`.
 - [x] Run the laptop source-build Compose startup, confirm PostgreSQL healthy and the application started, and verify first-account registration and sign-in (project-owner report, 2026-10-12).
-- [x] Record the local acceptance result in the README, progress tracker and AI handoff.
+- [x] Record the local acceptance result in the README, progress tracker and contributor handoff.
 
 ### Step 2 — dice engine (complete; PR #27 merged)
 
@@ -278,7 +278,7 @@ Treat this as a tracked quality improvement before the full stack grows substant
 
 ## Working agreement
 
-1. Read \`docs/AI-HANDOFF.md\`, this tracker, \`docs/DECISION-LOG.md\`, \`docs/REPOSITORY-GOVERNANCE.md\`, the current build brief and architecture before coding.
+1. Read \`docs/CONTRIBUTOR-HANDOFF.md\`, this tracker, \`docs/DECISION-LOG.md\`, \`docs/REPOSITORY-GOVERNANCE.md\`, the current build brief and architecture before coding.
 2. Work one focused PR at a time from a short-lived branch. Use Conventional Commits and do not push directly to `main`.
 3. Keep code efficient and simple. Prefer clear names over redundant comments; document public contracts and non-obvious constraints only.
 4. Define observable done-when criteria, run the relevant tests, report actual outcomes, and update docs in the same PR.

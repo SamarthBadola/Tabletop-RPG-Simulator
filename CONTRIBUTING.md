@@ -3,7 +3,7 @@
 Thank you for helping with Tabletop RPG Simulator. Bug reports, ideas, documentation fixes, and code are all welcome. This guide takes you from a first look at the project to a merged pull request.
 
 > [!IMPORTANT]
-> **New here? Read the [contributor handoff](docs/AI-HANDOFF.md) first.** It is the map of the whole project: which specification covers what, which one wins when they differ, what milestone the project is on, and the rules every change follows. Ten minutes there saves hours later.
+> **New here? Read the [contributor handoff](docs/CONTRIBUTOR-HANDOFF.md) first.** It is the map of the whole project: which specification covers what, which one wins when they differ, what milestone the project is on, and the rules every change follows. Ten minutes there saves hours later.
 
 **On this page:** [Ways to contribute](#ways-to-contribute) · [Understand the project](#understand-the-project) · [Set up your environment](#set-up-your-environment) · [Make your change](#make-your-change) · [Open a pull request](#open-a-pull-request) · [Review and merge](#review-and-merge) · [Licensing and contribution terms](#project-license-and-contribution-terms) · [DCO sign-off](#dco-sign-off)
 
@@ -14,7 +14,7 @@ Just want to run the app? You do not need this page. Follow the [deployment guid
 - **Report a bug.** [Open an issue](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/issues) with the release version, how you installed it (release bundle or source build), the steps that cause the problem, and what you expected to happen instead. Leave out passwords, `.env` contents, and campaign exports.
 - **Suggest an idea.** Open an issue that describes the problem you want solved before you describe the solution. The project follows approved specifications and a milestone plan, so ideas are weighed against them.
 - **Improve the documentation.** Fixes to wording, broken links, and unclear steps are always useful, and they are the easiest first contribution.
-- **Send code.** For anything bigger than a small fix, open an issue or ask the owner first, so you do not build something that conflicts with the specifications. Coordinate frontend changes with the owner too: production design work stays with them.
+- **Send code.** For anything bigger than a small fix, open an issue or ask the owner first, so you do not build something that conflicts with the specifications. Coordinate frontend changes with the owner too: production design work stays with them. If you use an AI coding agent, point it at [`AGENTS.md`](AGENTS.md) first. You remain responsible for everything it submits, so read the whole diff before you open the pull request.
 - **Report a security problem.** Do not use a public issue. Follow the [security policy](SECURITY.md).
 
 ## Understand the project
@@ -22,7 +22,7 @@ Just want to run the app? You do not need this page. Follow the [deployment guid
 Read in this order, and stop as soon as you know enough for your change:
 
 1. The [README](README.md) shows what the app does and how it fits together.
-2. The [contributor handoff](docs/AI-HANDOFF.md) lists the approved specifications and the working rules. This is the one to read before writing anything.
+2. The [contributor handoff](docs/CONTRIBUTOR-HANDOFF.md) lists the approved specifications and the working rules. This is the one to read before writing anything.
 3. The [architecture](docs/architecture.md) explains system boundaries, the rules engine, and the security model.
 4. The specification for your area: [Requirements](docs/Tabletop%20RPG%20Simulator%20Requirements%20Specification.md) and [UX and API](docs/Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md) for what users get, the [Ruleset](docs/Tabletop%20RPG%20Simulator%20Ruleset%20Specification.md) for game mechanics, and the [Content Schema](docs/Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md) for content packs.
 5. [Implementation progress](docs/PROGRESS.md) and the [Decision Log](docs/DECISION-LOG.md) show what is done and why choices were made.

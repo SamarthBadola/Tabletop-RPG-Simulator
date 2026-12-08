@@ -19,8 +19,9 @@ The Dungeon Master installs the app once on a computer that stays on during play
 | --- | --- |
 | Run a game as the Dungeon Master | [Quick start](#quick-start), then the [deployment guide](deploy/README.md) |
 | Join a game as a player | [Joining as a player](#joining-as-a-player) |
-| Understand how the project works | The [contributor handoff](docs/AI-HANDOFF.md), then [How it fits together](#how-it-fits-together) |
+| Understand how the project works | The [contributor handoff](docs/CONTRIBUTOR-HANDOFF.md), then [How it fits together](#how-it-fits-together) |
 | Contribute code or documentation | The [contributor guide](CONTRIBUTING.md) |
+| Use an AI coding agent on the project | Point it at [`AGENTS.md`](AGENTS.md) |
 | Report a security problem | The [security policy](SECURITY.md) |
 | Report a bug or ask a question | [Open an issue](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/issues) |
 
@@ -81,8 +82,8 @@ The application is Java 25 with Spring Boot, Thymeleaf, htmx, and PostgreSQL 16.
 - [Deployment guide](deploy/README.md): install, LAN access, HTTPS, configuration, backup, restore, upgrade
 
 **Understanding and contributing**
-- [Contributor handoff](docs/AI-HANDOFF.md): the map of the project and the reading order. Start here
-- [Contributor guide](CONTRIBUTING.md) and [security policy](SECURITY.md)
+- [Contributor handoff](docs/CONTRIBUTOR-HANDOFF.md): the map of the project and the reading order. Start here
+- [Contributor guide](CONTRIBUTING.md), [agent instructions](AGENTS.md), and [security policy](SECURITY.md)
 - [Architecture](docs/architecture.md) and [implementation progress](docs/PROGRESS.md)
 
 **Specifications**
