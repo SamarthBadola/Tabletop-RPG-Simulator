@@ -25,7 +25,7 @@ Read in this order, and stop as soon as you know enough for your change:
 2. The [contributor handoff](docs/CONTRIBUTOR-HANDOFF.md) lists the approved specifications and the working rules. This is the one to read before writing anything.
 3. The [architecture](docs/architecture.md) explains system boundaries, the rules engine, and the security model.
 4. The specification for your area: [Requirements](docs/Tabletop%20RPG%20Simulator%20Requirements%20Specification.md) and [UX and API](docs/Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md) for what users get, the [Ruleset](docs/Tabletop%20RPG%20Simulator%20Ruleset%20Specification.md) for game mechanics, and the [Content Schema](docs/Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md) for content packs.
-5. [Implementation progress](docs/PROGRESS.md) and the [Decision Log](docs/DECISION-LOG.md) show what is done and why choices were made.
+5. The [Decision Log and Progress Tracker](docs/Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md) records what was decided and why.
 
 ## Set up your environment
 

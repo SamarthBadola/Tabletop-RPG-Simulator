@@ -84,7 +84,7 @@ The application is Java 25 with Spring Boot, Thymeleaf, htmx, and PostgreSQL 16.
 **Understanding and contributing**
 - [Contributor handoff](docs/CONTRIBUTOR-HANDOFF.md): the map of the project and the reading order. Start here
 - [Contributor guide](CONTRIBUTING.md), [agent instructions](AGENTS.md), and [security policy](SECURITY.md)
-- [Architecture](docs/architecture.md) and [implementation progress](docs/PROGRESS.md)
+- [Architecture](docs/architecture.md)
 
 **Specifications**
 - [Requirements](docs/Tabletop%20RPG%20Simulator%20Requirements%20Specification.md) and [UX and API Specification](docs/Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md)

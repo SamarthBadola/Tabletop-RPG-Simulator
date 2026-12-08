@@ -1,6 +1,6 @@
 # Contributor handoff
 
-Last reconciled on 8 December 2026. [v1.0.0](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/tag/v1.0.0) is the Milestone A release. Step 15 merged in [PR #62](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/62), including the production frontend and the portrait, card-state, and combat effects work. See [implementation progress](PROGRESS.md#step-15-pathfinder-and-version-1-release) for verification and [the deployment guide](../deploy/README.md) for installation.
+Last reconciled on 8 December 2026. [v1.0.0](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/tag/v1.0.0) is the Milestone A release. Step 15 merged in [PR #62](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/62), including the production frontend and the portrait, card-state, and combat effects work. See [the deployment guide](../deploy/README.md) for installation.
 
 The build brief places **Step 16, live player view**, next in Milestone B. Check the current branch, PRs, and CI before starting a new step. Follow the approved scope and ask the owner to resolve any implementation-critical differences between specifications. Use decision IDs supplied by the owner.
 
@@ -18,4 +18,16 @@ Keep the approved wording and version history in these documents. The more speci
 - Build and test with the [contributor commands](../CONTRIBUTING.md#set-up-your-environment). The [Maven POM](../app/pom.xml), [wrapper configuration](../app/.mvn/wrapper/maven-wrapper.properties), and [Compose file](../deploy/docker-compose.yml) pin the versions in use.
 - Keep the game engine JDK-only and free of I/O. Enforce campaign authorization and audience filtering on the server. Use additive Flyway migrations and keep existing installations readable.
 - Coordinate frontend changes with the owner. Use minimal template wiring for new backend contracts and keep production design work with the owner.
-- Open focused, signed-off PRs and leave merges to the owner. See [repository governance](REPOSITORY-GOVERNANCE.md).
+- Pin versions in build manifests and Dockerfiles. Never float a dependency to `latest`; take updates as reviewed Dependabot pull requests.
+- Comments say why, not what: document public contracts, guarantees, failure modes and non-obvious reasoning, and keep them short and in step with the code. Existing comments carry specification ids, so keep them.
+- Open focused, signed-off PRs, update the documentation in the same PR, and leave merges to the owner. See [repository governance](REPOSITORY-GOVERNANCE.md).
+
+## Known gaps in v1
+
+These are open for the owner to decide. Do not fix them as a side effect of other work.
+
+- The registration form has no Confirm password field. The specification has none, and WCAG 3.3.7 argues against re-entry.
+- The Rogue expertise list shows every skill.
+- The 400 and 405 pages are Spring's fallback. The 404 and 500 pages are the project's own.
+- A refused combat command shows a full page, not a message beside the command.
+- The creature picker is a list of about 300 entries.

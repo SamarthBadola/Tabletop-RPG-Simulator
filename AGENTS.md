@@ -7,7 +7,7 @@ A person is responsible for every change you propose. If you cannot tell what is
 ## Read before you write
 
 1. [Contributor handoff](docs/CONTRIBUTOR-HANDOFF.md): the reading order, which specification governs what, the current milestone, and the working rules. Always read this first.
-2. [Implementation progress](docs/PROGRESS.md): what is built and what is next. Check the current branch, open pull requests and CI too, so you do not redo or contradict work in flight.
+2. The current state: the status line at the top of the handoff, the open pull requests, the current branch and CI, so you do not redo or contradict work in flight.
 3. The specification for your area. Do not implement game rules, API behavior or schemas from memory.
 
 | You are changing | Source of truth |

@@ -58,24 +58,10 @@ The configuration is active, but not every behavior has been independently teste
 
 `.github/CODEOWNERS` requests review from the repository owner for changes to any path. The live rulesets do **not** require Code Owner approval specifically. They require one approving review for normal PRs, and the project governance policy reserves merge permission to the owner. If requiring an owner/code-owner approval becomes necessary, confirm the team's GitHub identities and test the behavior when either teammate authors a PR. Do not guess Nihchal's GitHub username.
 
-## DCO sign-off check
+## DCO and CI
 
-- The DCO GitHub App is installed/configured: the DCO App reported a successful `DCO` check on PR #4.
-- `.github/dco.yml` uses `require.members: false`, the selected setup for exempting the personal repository owner from sign-off.
-- `DCO` is present as a required status check in `main-quality-gates`.
-- Every applicable non-owner contributor commit must carry a valid matching `Signed-off-by` trailer. See [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-Do not create a separate DCO ruleset. The status check belongs in the existing quality-gates ruleset.
-
-## CI and release checks
-
-The `main-quality-gates` ruleset requires `repo-hygiene`, `secrets`, `DCO`, `unit`, `integration`, and `compose-smoke`. The [CI workflow](../.github/workflows/ci.yml) also runs checks for migration safety, Java/C++ pathfinder contract parity, reaction conformance, and environment benchmarks. Job conditions in the workflow determine when each additional check applies.
-
-- On pull requests, Compose smoke builds a fresh source stack and exercises registration, sign-in, rests, and mapped combat with C++ and Java fallback.
-- On a push to `main`, CI builds both GHCR images for Linux amd64 and arm64 after their prerequisite checks pass. Compose smoke then pulls the SHA-tagged images from GHCR.
-- A version tag runs the [release workflow](../.github/workflows/release.yml). It checks the tagged commit's main ancestry and CI result, promotes both image indexes by digest, and attaches the Compose bundle. The [v1.0.0 main run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/47869470055) and [release run](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/47874704899) show the two stages.
-
-The [pathfinder workflows](../pathfinder/README.md) cover native C++ builds, sanitizers, image scans, and benchmarks.
+- The `DCO` check comes from the DCO GitHub App. `.github/dco.yml` uses `require.members: false`, which exempts the personal repository owner from sign-off, and `DCO` is a required status check in `main-quality-gates`. Do not create a separate DCO ruleset. The contributor rules are in [CONTRIBUTING](../CONTRIBUTING.md#dco-sign-off).
+- The checks required to merge are the six listed under `main-quality-gates`. The other jobs in the [CI workflow](../.github/workflows/ci.yml) apply by their own conditions. How a release is cut is in the [deployment guide](../deploy/README.md#publish-a-release-for-maintainers), and the [pathfinder README](../pathfinder/README.md) covers the C++ builds.
 
 ## Verification checklist
 
