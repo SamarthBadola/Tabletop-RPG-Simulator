@@ -1,114 +1,99 @@
 # Tabletop RPG Simulator
 
-A self-hosted, browser-based tool for Dungeon Masters: character management and encounter running, backed by a pure-Java rules engine and PostgreSQL. The optional pathfinding service is a separate C++20 process. This is not a virtual tabletop.
+**Run your D&D 5e game from a browser. Self-hosted, on your own network, with the 2014 SRD 5.1 rules.**
 
-## Project baseline
+[![CI](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/SamarthBadola/Tabletop-RPG-Simulator)](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/latest)
+[![License: Apache 2.0](https://img.shields.io/github/license/SamarthBadola/Tabletop-RPG-Simulator)](LICENSE)
 
-- Java 25 (Temurin LTS)
-- Spring Boot 4.1.1
-- Maven Wrapper targeting Maven 3.10.0
-- PostgreSQL 16.15 with Flyway migrations
-- Thymeleaf + self-hosted HTMX
-- C++20 pathfinder service (optional at runtime; Java fallback remains available)
-- Docker Compose for local/LAN use
-- GitHub Actions for CI and GHCR for versioned container images
-- D&D 5e SRD 5.1 (2014 rules) only, with the required CC-BY-4.0 attribution
+[Download v1.0.0](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/download/v1.0.0/compose-bundle.zip) · [Deployment guide](deploy/README.md) · [What you can do](#what-you-can-do-in-v1) · [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
-The toolchain entries are selected baselines. See the current implementation status below before assuming a component is already available.
+> [!TIP]
+> **Just want to run it?** You can skip everything below and follow the **[deployment guide](deploy/README.md)**. It takes you from the download to your first session, and covers network access, HTTPS, backups, and upgrades. In a hurry? The [quick start](#quick-start) below is the short version.
 
-## Maven and Java identifiers
+The Dungeon Master installs the app once on a computer that stays on during play. Everyone else, players included, joins with just a browser, using an address and an invite code from the DM. There is nothing for players to install.
 
-- Maven \`groupId\`: \`com.github.sbadolankaur\`
-- Maven \`artifactId\`: \`tabletop-rpg-simulator\`
-- Java root package: \`com.github.sbadolankaur.rpg\`
+## Where to go next
 
-## Licensing and third-party attribution
+| I want to... | Start here |
+| --- | --- |
+| Run a game as the Dungeon Master | [Quick start](#quick-start), then the [deployment guide](deploy/README.md) |
+| Join a game as a player | [Joining as a player](#joining-as-a-player) |
+| Understand how the project works | The [contributor handoff](docs/CONTRIBUTOR-HANDOFF.md), then [How it fits together](#how-it-fits-together) |
+| Contribute code or documentation | The [contributor guide](CONTRIBUTING.md) |
+| Use an AI coding agent on the project | Point it at [`AGENTS.md`](AGENTS.md) |
+| Report a security problem | The [security policy](SECURITY.md) |
+| Report a bug or ask a question | [Open an issue](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/issues) |
 
-Project-owned code and documentation are licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE). Third-party components and SRD material retain their own license terms.
+## What you can do in v1
 
-### SRD 5.1 attribution
+Version 1.0 is the first release, called Milestone A.
+
+- **Build a party.** Create and level Fighters, Rogues, Paladins, Bards, and Wizards from level 1 to 5. Keep character sheets, portraits, equipment, and spells together.
+- **Run combat.** Assemble an encounter from the SRD monster roster and run initiative, turns, reactions, spells, damage, and healing on the DM's screen. The DM adjudicates table rulings and monster actions that need manual resolution.
+- **Play on a grid or without one.** Create a blank 5-foot grid, mark walls and difficult terrain, place tokens, and move around obstacles. The optional C++ service finds paths, with Java fallback when the service is unavailable.
+- **Track the campaign.** Manage sessions, scenes, the game clock, rests, and the campaign log.
+
+**Planned for Milestone B:** live player combat views, image-based map import, and homebrew pack upload. See the [requirements and release scope](docs/Tabletop%20RPG%20Simulator%20Requirements%20Specification.md#11-release-scope).
+
+## Quick start
+
+You need Docker with Compose and a Bash shell with OpenSSL on the machine that will host the game. On Windows, use Docker Desktop with Git Bash or WSL. The published images run Linux containers on x86-64 and ARM64. Check that Docker is running with `docker compose version` and `docker info`. [Install Docker Compose](https://docs.docker.com/compose/install/)
+
+1. Download [`compose-bundle.zip`](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/download/v1.0.0/compose-bundle.zip) and extract it into a dedicated folder. Open Bash in that folder.
+2. Generate the installation configuration and start the app, database, and pathfinder.
+
+   ```bash
+   bash init-env.sh
+   docker compose --profile cpp up -d --wait
+   ```
+
+3. Open [http://localhost:8080](http://localhost:8080) once the app is ready. The first start can take a moment. Register the first account to become the instance administrator, then create a campaign and finish its setup wizard.
+4. To invite players, open the app using the host's LAN address, such as `http://192.168.1.20:8080`. In the campaign, open **Players** and select **Make a new code**. Share the join address and invite code with your players, and check that another device on the same network can open the address.
+
+The default app port is `8080`. Keep the generated `.env` with your installation. To stop the containers and keep your campaigns, run `docker compose --profile cpp down` from the same folder.
+
+The [deployment guide](deploy/README.md) covers loopback-only access, LAN firewall setup, HTTPS, port conflicts, Java-only mode, backups, and upgrades.
+
+## Joining as a player
+
+Your DM gives you a join address and an invite code. Open the address in any modern browser on the same network, enter the invite code, and choose a username and password. Then create and manage your own character sheet from your browser. If the address does not open, ask your DM to check the [network troubleshooting steps](deploy/README.md#health-and-troubleshooting).
+
+## How it fits together
+
+```text
+DM and player browsers  ──►  app (Java, Spring Boot)  ──►  PostgreSQL
+      (your network)                   │
+                                       └──►  pathfinder (C++, optional; the app falls back to Java)
+```
+
+The application is Java 25 with Spring Boot, Thymeleaf, htmx, and PostgreSQL 16. The C++20 pathfinder is a separate service. The build manifests pin the dependency and tool versions.
+
+| Directory | Purpose |
+| --- | --- |
+| [`app/`](app/) | Web application, game engine, migrations, bundled SRD content, and Java tests |
+| [`pathfinder/`](pathfinder/) | C++ service, shared contract cases, and benchmarks |
+| [`deploy/`](deploy/) | Compose files, environment initializer, smoke test, and operator guide |
+| [`docs/`](docs/) | Specifications, design decisions, progress, and repository governance |
+
+## Documentation
+
+**Running the app**
+- [Deployment guide](deploy/README.md): install, LAN access, HTTPS, configuration, backup, restore, upgrade
+
+**Understanding and contributing**
+- [Contributor handoff](docs/CONTRIBUTOR-HANDOFF.md): the map of the project and the reading order. Start here
+- [Contributor guide](CONTRIBUTING.md), [agent instructions](AGENTS.md), and [security policy](SECURITY.md)
+- [Architecture](docs/architecture.md)
+
+**Specifications**
+- [Requirements](docs/Tabletop%20RPG%20Simulator%20Requirements%20Specification.md) and [UX and API Specification](docs/Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md)
+- [Ruleset](docs/Tabletop%20RPG%20Simulator%20Ruleset%20Specification.md) and [Content Schema](docs/Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md)
+- [Grid and Pathfinder Specification (draft)](docs/Tabletop%20RPG%20Simulator%20Grid%20and%20Pathfinder%20Specification%20%28v0.4%29.md)
+- [Decision Log and Progress Tracker](docs/Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md) and [AI Build Brief](docs/Tabletop%20RPG%20Simulator%20AI%20Build%20Brief.md)
+
+## License and attribution
+
+Project-owned code and documentation are licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for third-party licenses and attribution.
 
 This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
-
-The attribution is also recorded in [NOTICE](NOTICE). Do not add non-SRD official D&D text or artwork.
-
-## Current status
-
-**Step 1 — walking skeleton: accepted.** On 2026-10-12, the project owner reported a successful laptop source-build startup: the app image built, PostgreSQL became healthy, the application started, and first-account registration and sign-in succeeded.
-
-The initial full image build took approximately **197.8 seconds**. This is a cold-build baseline, not a diagnosis; build-time optimization is tracked in the combined Decision Log and Progress Tracker.
-
-**Current milestone: Step 15 — C++ pathfinder and version 1 release preparation.** Step 14 merged in PR #61.
-
-## Project specification set
-
-- [Requirements Specification v1.20](docs/Tabletop%20RPG%20Simulator%20Requirements%20Specification.md)
-- [Architecture v5.17](docs/architecture.md)
-- [AI Build Brief v1.29](docs/Tabletop%20RPG%20Simulator%20AI%20Build%20Brief.md)
-- [Ruleset Specification v1.4](docs/Tabletop%20RPG%20Simulator%20Ruleset%20Specification.md)
-- [Decision Log and Progress Tracker v1.35](docs/Tabletop%20RPG%20Simulator%20Decision%20Log%20and%20Progress%20Tracker.md)
-- [Content Schema Specification v1.2](docs/Tabletop%20RPG%20Simulator%20Content%20Schema%20Specification.md)
-- [Grid and Pathfinder Specification v0.4 (draft)](docs/Tabletop%20RPG%20Simulator%20Grid%20and%20Pathfinder%20Specification%20%28v0.4%29.md)
-- [UX and API Specification v1.18](docs/Tabletop%20RPG%20Simulator%20UX%20and%20API%20Specification.md)
-- [AI handoff and Step 2 contract review](docs/AI-HANDOFF.md)
-- [Repository governance](docs/REPOSITORY-GOVERNANCE.md)
-
-The Ruleset Specification is the source of truth for D&D mechanics. Step 2 and Step 3 use Part A only; Part B is reserved for the combat implementation step specified in the build brief. Where a more specific document disagrees with the brief, the specific document wins. Where an implementation-critical ambiguity remains, stop and ask rather than inventing a rule.
-
-The implemented platform baseline remains Java 25 (Temurin 25.0.4.1), Spring Boot 4.1.1, Maven Wrapper 3.10.0, and PostgreSQL 16.15 unless the project owner explicitly approves a change.
-
-## Install from a release
-
-Download `compose-bundle.zip` from the [GitHub Release](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases) and extract it into a new directory. With Docker Compose and Bash (Git Bash or WSL on Windows), run:
-
-```bash
-bash init-env.sh
-docker compose --profile cpp up -d
-```
-
-Open http://localhost:8080 and register the first account. It becomes the installation administrator. Create a campaign and issue an invite from **Players**.
-
-For players on the same network, open the app on the host's LAN address, such as `http://192.168.1.20:8080`, before copying the join address from **Players**. Allow inbound TCP 8080 on the host's private-network firewall. Open the same address from another device to verify it works, then share it and the invite code with your group. Keep plain HTTP on a trusted LAN and use HTTPS if guests share the network.
-
-See the [deployment guide](deploy/README.md) for Java-only startup, backup, restore and rollback.
-
-## Local startup from source
-
-Use Bash (Git Bash or WSL on Windows). From the repository root:
-
-\`\`\`bash
-./deploy/scripts/init-env.sh
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.build.yml --env-file deploy/.env up --build -d
-\`\`\`
-
-Then open http://localhost:8080 and create the first account. It becomes the instance administrator. After that, registration requires a campaign invite. Finish campaign setup, then use Create invite on Players.
-
-To enable the internal C++ pathfinder from source, run the same startup with `--profile cpp`. Set `PATHFINDER_MODE=auto` in `deploy/.env`, especially in a checkout that already generated an older environment file. The app uses its Java pathfinder when the service is offline. Keep the pathfinder and PostgreSQL unexposed to the LAN.
-
-```bash
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.build.yml --env-file deploy/.env --profile cpp up --build -d
-```
-
-To inspect logs:
-
-\`\`\`bash
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.build.yml --env-file deploy/.env logs -f app db
-\`\`\`
-
-To stop the services without deleting database data:
-
-\`\`\`bash
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.build.yml --env-file deploy/.env down
-\`\`\`
-
-Use \`down -v\` only when you intend to delete the database volume. Do not commit \`deploy/.env\` or disclose the generated database password.
-
-## Engineering rules
-
-- Implement D&D mechanics only from the project ruleset specification; do not implement mechanics from memory.
-- Keep \`engine\` JDK-only and free of I/O, Spring, JPA and HTTP dependencies.
-- Do not commit secrets, real \`.env\` files, local build output, or user data.
-- Use additive Flyway migrations; never edit an applied migration.
-- Test behavior, including negative cases. Never weaken or skip tests just to make them pass.
-- Prefer efficient, simple implementations and self-documenting names. Do not add comments that merely repeat code; document public contracts or non-obvious constraints where that context is useful.
-- Use short-lived branches, Conventional Commits, pull requests, and squash merges.

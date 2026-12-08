@@ -1,12 +1,12 @@
 # Repository Governance and Main-Branch Protection
 
-Last reconciled: 2026-10-12.
+Rulesets and workflow configuration checked on 8 December 2026.
 
 This repository is public. Community contributions are welcome, but the project policy is that only the repository owner, [@SamarthBadola](https://github.com/SamarthBadola), merges pull requests into `main`. A policy written in the repository does not itself enforce branch restrictions; the GitHub rulesets do.
 
 ## Current live rulesets
 
-The following three repository rulesets are active and target the default branch (`~DEFAULT_BRANCH`, currently `main`). Settings below were read from the live GitHub rulesets on 2026-10-12.
+The following three repository rulesets are active and target the default branch (`~DEFAULT_BRANCH`, currently `main`). The settings below were checked against the live GitHub rulesets.
 
 ### 1. `main-quality-gates`
 
@@ -58,27 +58,10 @@ The configuration is active, but not every behavior has been independently teste
 
 `.github/CODEOWNERS` requests review from the repository owner for changes to any path. The live rulesets do **not** require Code Owner approval specifically. They require one approving review for normal PRs, and the project governance policy reserves merge permission to the owner. If requiring an owner/code-owner approval becomes necessary, confirm the team's GitHub identities and test the behavior when either teammate authors a PR. Do not guess Nihchal's GitHub username.
 
-## DCO sign-off check
+## DCO and CI
 
-- The DCO GitHub App is installed/configured: the DCO App reported a successful `DCO` check on PR #4.
-- `.github/dco.yml` uses `require.members: false`, the selected setup for exempting the personal repository owner from sign-off.
-- `DCO` is present as a required status check in `main-quality-gates`.
-- Every applicable non-owner contributor commit must carry a valid matching `Signed-off-by` trailer. See [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-Do not create a separate DCO ruleset. The status check belongs in the existing quality-gates ruleset.
-
-## CI checks currently available
-
-The active `.github/workflows/ci.yml` defines five GitHub Actions jobs:
-- `repo-hygiene`: patch whitespace, required repository files, label manifest consistency and Java 25 baseline checks.
-- `unit`: Spotless formatting check and Maven unit tests.
-- `integration`: PostgreSQL Testcontainers integration tests.
-- `secrets`: Gitleaks scan of repository history.
-- `compose-smoke`: builds and starts the source-built Compose stack, then checks readiness, first-account registration and login.
-
-All five jobs passed on [PR run #40](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38251836058) and [post-merge `main` run #41](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/actions/runs/38252435012). The smoke job runs for pull requests and branch pushes after `integration`; it is not main-only. The live `main-quality-gates` ruleset requires all five jobs plus `DCO`. The DCO App previously passed on [PR #4](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/4).
-
-Pathfinder has additional checks for C++ release, ASan/UBSan and TSan builds, HTTP contract tests, and smoke tests and scans for the amd64 and arm64 runtime images. The nightly HTTP benchmark uploads its C++ timings as CSV. These jobs run on Pathfinder changes. The Java/C++ comparison and image publishing are later delivery work. Only add a required status check after it exists and has reported.
+- The `DCO` check comes from the DCO GitHub App. `.github/dco.yml` uses `require.members: false`, which exempts the personal repository owner from sign-off, and `DCO` is a required status check in `main-quality-gates`. Do not create a separate DCO ruleset. The contributor rules are in [CONTRIBUTING](../CONTRIBUTING.md#dco-sign-off).
+- The checks required to merge are the six listed under `main-quality-gates`. The other jobs in the [CI workflow](../.github/workflows/ci.yml) apply by their own conditions. How a release is cut is in the [deployment guide](../deploy/README.md#publish-a-release-for-maintainers), and the [pathfinder README](../pathfinder/README.md) covers the C++ builds.
 
 ## Verification checklist
 
