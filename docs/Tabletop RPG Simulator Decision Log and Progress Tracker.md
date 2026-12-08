@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.66)
+# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.66.1)
 
 Oct 15, 2026 · @Samarth
 
@@ -193,7 +193,7 @@ Decision status: **Decided**, **Proposed** (needs confirmation), **Open**, **Sup
 | Project Design Guide for Collaborators | Done |  |
 | Ruleset specification | In progress | Parts A to H drafted and decided (the Ruleset roadmap table is the authority). Source of truth for D&D mechanics. |
 | Content schema specification | Accepted 2026-11-21 | Contract for packs and homebrew |
-| Grid and geometry specification | Not started | Metrics, footprints, area shapes, cost map |
+| Grid and geometry specification | Done | Covered by the Grid and Pathfinder Specification (metrics, footprints, area shapes, cost map) and DEC-144, DEC-145 and DEC-147; no separate document was written |
 | UX and API specification, threat model | Accepted | Accepted by the owner on 2026-11-21 as one document in four parts (decisions UXD-1 to UXD-10, open questions UXQ-1 to UXQ-23); recorded in DEC-107 |
 | Implementation plan with acceptance criteria | Not started |  |
 | Grid and Pathfinder Specification (draft) | In progress | Pathfinder contract, determinism, limits and contract corpus; decisions G-1 to G-15 decided (DEC-090); G-16 to G-18 added for map import and detection (G-16 and G-18 decided in DEC-107, G-17 decided in DEC-108); the contract corpus is still to be written |
@@ -214,16 +214,18 @@ Decision status: **Decided**, **Proposed** (needs confirmation), **Open**, **Sup
 | 3 | Event log with audience, idempotency, versioning, error contract | Done | Combat commands and events merged in PR #35. |
 | 4 | Rogue, Paladin and Bard features; level-3 subclass features | Done | Step 8 merged. |
 | 4 | Reaction window and opportunity attacks | Done | Step 8 merged. |
-| 4 | Rests; session pause and resume with recap; game clock; scene light | Not started |  |
-| 5 | Spells: tiers 1 and 2, slots, concentration, Wizard and Bard casting | Not started |  |
-| 5 | Grid UI, distance metric setting, Java pathfinder, reach highlighting, area shapes | Not started |  |
-| 5 | Monster roster per encounter and artwork upload | Not started |  |
-| 5 | Version 1 environment (Step 13) | In review | Scene light, cover, falls, hazards, breath, poison and affliction rules, with database acceptance tests. Grid-dependent rules follow in Step 14. |
-| 6 | C++ pathfinder, adapter, circuit breaker, fallback, contract tests (specified in the Grid and Pathfinder Specification) | Not started |  |
-| 6 | Observability; milestone A complete | Not started |  |
+| 4 | Rests; session pause and resume with recap; game clock; scene light | Done | Rests, session recap, pause and resume and the game clock merged in PR #45 (Step 9); scene light in PR #59 (Step 13). |
+| 5 | Spells: tiers 1 and 2, slots, concentration, Wizard and Bard casting | Done | Merged in PR #46 (Step 10). Equipment and items followed in PR #47 (Step 11). |
+| 5 | Grid UI, distance metric setting, Java pathfinder, reach highlighting, area shapes | Done | Mapped encounters merged in PR #61 (Step 14). |
+| 5 | Monster roster per encounter and artwork upload | Done | The SRD monster roster and artwork upload merged in PR #54 (Step 12). |
+| 5 | Version 1 environment (Step 13) | Done | Scene light, cover, falls, hazards, breath, poison and affliction rules, with database acceptance tests, merged in PR #59. Grid-dependent rules followed in Step 14 (PR #61). |
+| 6 | C++ pathfinder, adapter, circuit breaker, fallback, contract tests (specified in the Grid and Pathfinder Specification) | Done | The C++ service, its contract corpus, Docker image and CI merged in PR #22 to PR #24 and PR #36 to PR #39; the Java adapter, circuit breaker and fallback in PR #62 (Step 15). |
+| 6 | Observability; milestone A complete | Done | Observability and the release merged in PR #62 (Step 15). Milestone A shipped as v1.0.0 on 2026-12-07. |
 | 7 | Live player view with audience filtering | Not started | First v1.5 item |
-| 7 | Pathfinder benchmark | Not started |  |
-| 8 | README quick start (LAN setup), attribution, release tag, compose bundle | Not started |  |
+| 7 | Pathfinder benchmark | Done | Benchmark harness and the CI benchmark job merged in PR #39. |
+| 8 | README quick start (LAN setup), attribution, release tag, compose bundle | Done | Released as v1.0.0 (PR #62); the Compose bundle filename fix is PR #69. The README was reworked for first-time visitors in PR #71. |
+| 8 | Production frontend for Steps 1 to 12, then the remaining v1 screens | Done | Merged in PR #55 and PR #63. |
+| 8 | Immersion: portraits, creature card states and the effects layer (DEC-158, DEC-159) | Done | Merged in PR #65 to PR #67. Condition immersion is deferred to v1.5. |
 
 ### v1.5 (achievable goals)
 
@@ -300,7 +302,7 @@ Measure each time: cold build, warm code-only rebuild, rebuild after a `pom.xml`
 
 ## Version and revision history
 
-Current version: **1.66**. This is a living document: the version number goes up with every batch of decisions or status changes.
+Current version: **1.66.1**. This is a living document: the version number goes up with every batch of decisions or status changes.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -364,6 +366,15 @@ Current version: **1.66**. This is a living document: the version number goes up
 | 1.56 | 2026-12-02 | DEC-147 added (hazards placed on a map). No other change. |
 | 1.57 | 2026-12-03 | DEC-148 (moving traps) and DEC-149 (spells anchored to items) added. |
 | 1.58 | 2026-12-04 | DEC-150 records the moving-trap data, initiative and contact rules. |
+| 1.59 | 2026-12-05 | Record DEC-151 through DEC-153 for mapped hazard and monster targets, per-observer Hide and the existing sight fields. |
+| 1.60 | 2026-12-05 | Record DEC-154, the build-once and promote-by-digest release flow. |
+| 1.61 | 2026-12-06 | Record DEC-155, step arrows on the multi-step flows and the six-step setup wizard. |
+| 1.62 | 2026-12-06 | Record DEC-156, the Milestone A walkthrough and the changes it made. FR-SET-003 reference in DEC-155 updated. |
+| 1.63 | 2026-12-05 | DEC-154 added (a release promotes the images CI built and does not rebuild them). No other change. |
+| 1.64 | 2026-12-05 | DEC-157 added (enabling, disabling and deleting a content pack is milestone B; version 1 enables the SRD pack when a campaign is created). No other change. |
+| 1.65 | 2026-12-06 | DEC-155 (step arrows) and DEC-156 (the Milestone A walkthrough) recorded as they stand on main. The pack decision that was numbered DEC-155 is now DEC-157, because main already used the number. DEC-158 added (immersion: portraits and an effects layer in version 1, sound and trigger cells in version 1.5). |
+| 1.66 | 2026-12-07 | DEC-159 added (immersion refinements: card states in version 1, a track for the end of an encounter in version 1.5). No other decision changed. |
+| 1.66.1 | 2026-12-08 | Correction: the progress tables now match what shipped in v1.0.0. Every milestone A row is Done with its pull request, two rows record the production frontend and the immersion work, and the Grid and geometry row points at the Grid and Pathfinder Specification. The 1.59 to 1.66 rows are moved back under the revision table. No decision changed. |
 
 ## Versioning policy
 
@@ -374,11 +385,3 @@ Every project document has a version in its title and a revision history at the 
 - **Bump the major version** when the design is restructured or a whole part is added (for the architecture, a new design generation; the Ruleset Specification moves from 0.x to 1.0 when Parts C to H are complete).
 - Documents that only point at others (the Project Design Guide) do not list companion version numbers, so they need no update when a companion changes.
 - Before handing documents to another AI, check the companion versions listed in the AI Build Brief against the current versions.
-| 1.59 | 2026-12-05 | Record DEC-151 through DEC-153 for mapped hazard and monster targets, per-observer Hide and the existing sight fields. |
-| 1.60 | 2026-12-05 | Record DEC-154, the build-once and promote-by-digest release flow. |
-| 1.61 | 2026-12-06 | Record DEC-155, step arrows on the multi-step flows and the six-step setup wizard. |
-| 1.62 | 2026-12-06 | Record DEC-156, the Milestone A walkthrough and the changes it made. FR-SET-003 reference in DEC-155 updated. |
-| 1.63 | 2026-12-05 | DEC-154 added (a release promotes the images CI built and does not rebuild them). No other change. |
-| 1.64 | 2026-12-05 | DEC-157 added (enabling, disabling and deleting a content pack is milestone B; version 1 enables the SRD pack when a campaign is created). No other change. |
-| 1.65 | 2026-12-06 | DEC-155 (step arrows) and DEC-156 (the Milestone A walkthrough) recorded as they stand on main. The pack decision that was numbered DEC-155 is now DEC-157, because main already used the number. DEC-158 added (immersion: portraits and an effects layer in version 1, sound and trigger cells in version 1.5). |
-| 1.66 | 2026-12-07 | DEC-159 added (immersion refinements: card states in version 1, a track for the end of an encounter in version 1.5). No other decision changed. |

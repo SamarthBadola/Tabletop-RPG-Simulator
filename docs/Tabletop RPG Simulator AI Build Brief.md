@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: AI Build Brief (v1.65)
+# Tabletop RPG Simulator: AI Build Brief (v1.65.1)
 
 Oct 15, 2026 · @Samarth
 
@@ -815,7 +815,7 @@ Commits use Conventional Commits, for example `feat(engine): parse keep-highest 
 
 ## 15. Version and revision history
 
-Current version: **1.65**. Companion document versions this brief was written against: Ruleset Specification 1.26, Content Schema Specification 1.19, Grid and Pathfinder Specification 0.4, UX and API Specification 1.29, Requirements Specification 1.24, Decision Log 1.66, Architecture 5.23.
+Current version: **1.65.1**. Companion document versions this brief was written against: Ruleset Specification 1.26, Content Schema Specification 1.19, Grid and Pathfinder Specification 0.4, UX and API Specification 1.29, Requirements Specification 1.24, Decision Log 1.66.1, Architecture 5.23.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -894,3 +894,4 @@ Current version: **1.65**. Companion document versions this brief was written ag
 | 1.63 | 2026-12-05 | Step 15 says which pack routes belong to release A (list, detail, review and upgrade) and that enabling, disabling and deleting a pack are release B and built in Step 17, while a new campaign enables the SRD pack when it is created (DEC-157). Companion versions updated (Content Schema Specification 1.18, UX and API Specification 1.27, Requirements Specification 1.22, Decision Log 1.64). No other build rule changed. |
 | 1.64 | 2026-12-06 | DEC-158 immersion: Step 15 gains character portrait upload and the effects layer before the release tag, and Step 17 gains sound and trigger cells. The pack routing decision is cited as DEC-157 in Steps 15 and 17, since main already uses DEC-155 for the step arrows and the six-step setup wizard. Companion versions updated (Requirements 1.23, UX and API Specification 1.28, Decision Log 1.65, Architecture 5.22, Content Schema 1.19). |
 | 1.65 | 2026-12-07 | DEC-159 immersion refinements: Step 15 adds the muted card for an unconscious or dead creature to the card component (data-card-state, T-180), and Step 17 adds the encounter's second Music choice, When the fight ends (endSoundId, #sound-state from API-ENC-011, T-181). Companion versions updated (Requirements 1.24, UX and API Specification 1.29, Decision Log 1.66, Architecture 5.23, Content Schema 1.19). |
+| 1.65.1 | 2026-12-08 | Correction: the companion pointer now names Decision Log 1.66.1, whose progress tables were reconciled to v1.0.0. No requirement, rule, decision or build step changed. |
