@@ -8,7 +8,8 @@ Tabletop RPG Simulator is a self-hosted app. A Dungeon Master installs it and pl
 | --- | --- |
 | Latest release ([v1.0.x](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/latest)) | Yes |
 | `main` branch (in development) | Yes. Fixes land here first, then ship in the next release |
-| Older or unreleased builds | No. Upgrade to the latest release |
+| Previous release (the one before the latest, once there is one) | Yes |
+| Older or unreleased builds | No. Upgrade to a supported release |
 
 ## Report a vulnerability
 
@@ -28,7 +29,7 @@ Do not include real passwords, access tokens, personal data, or private campaign
 
 ## What to expect
 
-- **Acknowledgement** within 7 days.
+- **Acknowledgement** within 1 day, and a first assessment within 1 week.
 - **Updates** as the investigation moves, and a clear answer on whether it is accepted as a vulnerability.
 - **A fix or a mitigation** as soon as practical, released as a new version. Severe issues come first.
 - **Coordinated disclosure.** Please keep the details private until a fix is released, or for 90 days from your report, whichever comes first. You will be credited in the release notes unless you prefer to stay anonymous.

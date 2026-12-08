@@ -48,7 +48,7 @@ The specifications carry requirement and test ids (`RS-MON-024`, `T-92`, `SEC-01
 - Write [Conventional Commit](CONTRIBUTING.md#commit-messages) messages and sign off every commit with `git commit -s`. The sign-off email must match the commit author. Details are in [DCO sign-off](CONTRIBUTING.md#dco-sign-off).
 - Never push to `main` and never merge. Only the repository owner merges.
 - Do not open a pull request unless you were asked to. When you do, fill in all three sections of the [template](.github/pull_request_template.md): Summary, Verification, and Risk / rollback. [PR #69](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/69) is a small, well-formed example, explained in [An example to copy](CONTRIBUTING.md#an-example-to-copy).
-- Read the whole diff yourself before you open it. A pull request that nobody has read and stands behind is not ready.
+- The person you act for is accountable for the pull request. Before you open it, tell them to read it at least once.
 
 ## Stop and ask first
 
