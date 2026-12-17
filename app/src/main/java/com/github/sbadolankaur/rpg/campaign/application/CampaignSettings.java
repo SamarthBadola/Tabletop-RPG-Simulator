@@ -291,6 +291,34 @@ public class CampaignSettings {
 
   private record SetupMove(int step, boolean forward) {}
 
+  @Transactional(readOnly = true)
+  public List<PublicRule> publicRules(UUID campaign, UUID actor) {
+    campaigns.requireMember(campaign, actor);
+    var decisions = store.decisions(campaign);
+    return SettingsRegistry.all().stream()
+        .map(
+            definition -> {
+              var row = row(definition, decisions);
+              String description = definition.options().get(row.text());
+              if (description == null) {
+                String value =
+                    switch (row.text()) {
+                      case "true" -> "Yes";
+                      case "false" -> "No";
+                      default -> row.text();
+                    };
+                description = value + ". " + definition.explanation();
+              }
+              return new PublicRule(
+                  definition.label(),
+                  description,
+                  row.isDefault() ? "Default rule" : "Campaign rule");
+            })
+        .toList();
+  }
+
+  public record PublicRule(String label, String description, String source) {}
+
   public record Panel(int setupStep, String mode, List<SettingRow> rows) {}
 
   public record SettingRow(

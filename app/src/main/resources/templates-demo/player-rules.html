@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campaign rules</title>
+</head>
+<body>
+<main id="rules">
+  <h1>Campaign rules</h1>
+  <dl>
+    <th:block th:each="rule : ${rules}">
+      <dt th:text="${rule.label}">Rule</dt>
+      <dd>
+        <span th:text="${rule.description}">Description</span>
+        <span th:text="${rule.source}">Source</span>
+      </dd>
+    </th:block>
+  </dl>
+</main>
+</body>
+</html>

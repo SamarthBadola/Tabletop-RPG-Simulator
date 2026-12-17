@@ -1,0 +1,288 @@
+package com.github.sbadolankaur.rpg.platform.live;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Audience;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Change;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Event;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Kind;
+import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.identity.application.RegistrationService;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@Testcontainers
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "features.player-live-view=true")
+class LiveStreamsIT {
+  private static final String PASSWORD = "Browser-test-pass-29";
+  private static final String INSTANCE_KEY =
+      HexFormat.of().formatHex(new SecureRandom().generateSeed(32));
+
+  @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.15");
+
+  @DynamicPropertySource
+  static void database(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+    registry.add("app.instance-key", () -> INSTANCE_KEY);
+  }
+
+  @LocalServerPort private int port;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private Campaigns campaigns;
+  @Autowired private RegistrationService registration;
+  @Autowired private CampaignCommands commands;
+  @Autowired private LiveStreams streams;
+
+  @Test
+  @Timeout(50)
+  void filtersChangesAndReloadsStateOnReconnect() throws Exception {
+    try (var dm = register("streamdm");
+        var player = register("streamplayer");
+        var outsider = register("streamoutsider")) {
+      UUID owner = userId("streamdm");
+      UUID viewer = userId("streamplayer");
+      UUID campaign = campaigns.create(owner, "Live table").id();
+      jdbc.update(
+          """
+          INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+          VALUES (?,?,'PLAYER',now())
+          """,
+          campaign,
+          viewer);
+      String campaignPath = "/campaigns/" + campaign;
+      String path = campaignPath + "/events";
+      var rules =
+          player.send(get(campaignPath + "/settings"), HttpResponse.BodyHandlers.ofString());
+      assertThat(rules.statusCode()).isEqualTo(200);
+      assertThat(rules.body())
+          .contains("Campaign rules", "Diagonal distance")
+          .doesNotContain("expectedVersion", "streamdm");
+      var notFound = connect(outsider, path);
+      assertThat(notFound.statusCode()).isEqualTo(404);
+      try (var response = notFound.body()) {
+        assertThat(new String(response.readAllBytes(), StandardCharsets.UTF_8))
+            .contains("NOT_FOUND");
+      }
+      try (var dmConnection = body(connect(dm, path));
+          var playerConnection = body(connect(player, path))) {
+        assertThat(event(dmConnection)).contains("event:state", "\"campaignVersion\":0");
+        assertThat(event(playerConnection))
+            .contains("event:state", "\"encounterId\":null")
+            .doesNotContain("Version");
+
+        write(
+            campaign,
+            owner,
+            List.of(new Event("SettingDecided", 0, Audience.DM, Map.of("text", "DM secret"))));
+        assertThat(event(dmConnection))
+            .contains("event:changed", "\"version\":1")
+            .doesNotContain("DM secret");
+        streams.heartbeat();
+        assertThat(frame(playerConnection)).startsWith(":heartbeat");
+        assertThat(frame(dmConnection)).startsWith(":heartbeat");
+
+        write(
+            campaign,
+            owner,
+            List.of(
+                new Event(
+                    "SettingDecided", 0, Audience.PLAYERS, Map.of(), userId("streamoutsider")),
+                new Event("SettingDecided", 0, Audience.PLAYERS, Map.of(), viewer)));
+        assertThat(event(playerConnection))
+            .contains("event:changed", "\"scope\":\"campaign\"")
+            .doesNotContain("version", "streamplayer");
+        streams.heartbeat();
+        assertThat(frame(playerConnection)).startsWith(":heartbeat");
+
+        jdbc.update(
+            "DELETE FROM campaign_member WHERE campaign_id = ? AND user_id = ?", campaign, viewer);
+        streams.heartbeat();
+        assertThat(playerConnection.readLine()).isNull();
+      }
+      write(campaign, owner, List.of(new Event("SettingDecided", 0, Audience.ALL, Map.of())));
+      try (var reconnected = body(connect(dm, path))) {
+        assertThat(event(reconnected)).contains("event:state", "\"campaignVersion\":3");
+      }
+    }
+  }
+
+  @Test
+  @Timeout(50)
+  void capsStreamsAcrossBrowserSessionsForOneUser() throws Exception {
+    try (var dm = register("streamlimit");
+        var secondSession = login("streamlimit")) {
+      UUID owner = userId("streamlimit");
+      String path = "/campaigns/" + campaigns.create(owner, "Stream limit").id() + "/events";
+      List<BufferedReader> connections = new ArrayList<>();
+      try {
+        for (int i = 0; i < 5; i++) {
+          var connection = body(connect(dm, path));
+          connections.add(connection);
+          assertThat(event(connection)).contains("event:state");
+        }
+        var refused = connect(secondSession, path);
+        try (var response = refused.body()) {
+          assertThat(refused.statusCode()).isEqualTo(429);
+          assertThat(new String(response.readAllBytes(), StandardCharsets.UTF_8))
+              .contains("RATE_LIMITED");
+        }
+      } finally {
+        for (var connection : connections) connection.close();
+      }
+    }
+  }
+
+  private void write(UUID campaign, UUID owner, List<Event> events) {
+    commands.run(
+        campaign,
+        owner,
+        new Envelope(commands.newActionId(), commands.readClock(campaign, owner).version()),
+        Kind.SETTING_DECIDE,
+        Map.of(),
+        clock ->
+            new Change(
+                clock.gameSeconds(), null, Audience.DM, Map.of(), Map.of(), Map.of(), events));
+  }
+
+  private HttpClient register(String username) throws Exception {
+    if (!registration.tryFirstAccount(username, null, PASSWORD)) {
+      registration.registerInvited(username, null, PASSWORD);
+    }
+    return login(username);
+  }
+
+  private HttpClient login(String username) throws Exception {
+    var client =
+        HttpClient.newBuilder()
+            .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+    var form = client.send(get("/login"), HttpResponse.BodyHandlers.ofString());
+    String payload =
+        "username="
+            + username
+            + "&password="
+            + encode(PASSWORD)
+            + "&_csrf="
+            + encode(input(form.body(), "_csrf"));
+    var created =
+        client.send(
+            HttpRequest.newBuilder(uri("/login"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(payload))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    assertThat(created.statusCode()).isEqualTo(303);
+    return client;
+  }
+
+  private UUID userId(String username) {
+    return jdbc.queryForObject("SELECT id FROM app_user WHERE username = ?", UUID.class, username);
+  }
+
+  private HttpResponse<InputStream> connect(HttpClient client, String path) throws Exception {
+    return client.send(
+        HttpRequest.newBuilder(uri(path))
+            .timeout(Duration.ofSeconds(5))
+            .header("Accept", "text/event-stream")
+            .GET()
+            .build(),
+        HttpResponse.BodyHandlers.ofInputStream());
+  }
+
+  private HttpRequest get(String path) {
+    return HttpRequest.newBuilder(uri(path)).timeout(Duration.ofSeconds(5)).GET().build();
+  }
+
+  private URI uri(String path) {
+    return URI.create("http://127.0.0.1:" + port + path);
+  }
+
+  private static BufferedReader body(HttpResponse<InputStream> response) {
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.headers().firstValue("Content-Type"))
+        .hasValueSatisfying(value -> assertThat(value).startsWith("text/event-stream"));
+    return new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8));
+  }
+
+  private static String event(BufferedReader reader) throws Exception {
+    String frame;
+    do {
+      frame = frame(reader);
+    } while (frame.startsWith(":"));
+    return frame;
+  }
+
+  private static String frame(BufferedReader reader) throws Exception {
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var pending =
+          executor.submit(
+              () -> {
+                var frame = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null && !line.isEmpty()) {
+                  frame.append(line).append('\n');
+                }
+                return frame.toString();
+              });
+      try {
+        return pending.get(5, TimeUnit.SECONDS);
+      } finally {
+        pending.cancel(true);
+      }
+    }
+  }
+
+  private static String input(String body, String name) {
+    var tags = Pattern.compile("<input\\b[^>]*>").matcher(body);
+    while (tags.find()) {
+      if (tags.group().contains("name=\"" + name + "\"")) {
+        var value = Pattern.compile("value=\"([^\"]+)\"").matcher(tags.group());
+        if (value.find()) return value.group(1);
+      }
+    }
+    throw new AssertionError("Form input is missing: " + name);
+  }
+
+  private static String encode(String value) {
+    return URLEncoder.encode(value, StandardCharsets.UTF_8);
+  }
+}

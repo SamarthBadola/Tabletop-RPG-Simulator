@@ -11,6 +11,7 @@ import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
+import com.github.sbadolankaur.rpg.platform.live.EncounterNotifier;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -35,10 +36,12 @@ public class EncounterStore {
        AND undo.payload->>'entryId' = event.id::text ORDER BY undo.seq DESC LIMIT 1)
       """;
   private final JdbcClient jdbc;
+  private final EncounterNotifier notifier;
   private final JsonMapper json;
 
-  EncounterStore(JdbcClient jdbc, JsonMapper json) {
+  EncounterStore(JdbcClient jdbc, JsonMapper json, EncounterNotifier notifier) {
     this.jdbc = jdbc;
+    this.notifier = notifier;
     this.json = json;
   }
 
@@ -467,6 +470,7 @@ public class EncounterStore {
             recipient,
             payload.toString())
         .update();
+    notifier.changed(EncounterNotifier.Scope.ENCOUNTER, encounter, audience, recipient);
     return id;
   }
 
