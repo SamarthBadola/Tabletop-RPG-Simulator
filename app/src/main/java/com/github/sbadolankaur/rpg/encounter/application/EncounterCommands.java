@@ -796,6 +796,9 @@ public class EncounterCommands {
           payload);
     }
     store.update(context.table, version);
+    if (running(table.phase()) != running(context.table.phase())) {
+      store.signalActivity(table.campaign());
+    }
     if (context.seconds != secondsBefore) {
       clocks.updateClock(
           table.campaign(),
@@ -805,6 +808,10 @@ public class EncounterCommands {
     }
     criticalWarnings(encounter, context.criticalWarnings, auditedWarnings);
     return new Reply(version, result, false);
+  }
+
+  private static boolean running(EncounterState.Phase phase) {
+    return phase == EncounterState.Phase.INITIATIVE || phase == EncounterState.Phase.ACTIVE;
   }
 
   private static void criticalWarnings(UUID encounter, List<Warning> warnings, int alreadyLogged) {

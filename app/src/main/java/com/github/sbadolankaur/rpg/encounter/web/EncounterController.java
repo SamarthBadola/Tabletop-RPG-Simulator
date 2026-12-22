@@ -6,6 +6,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.encounter.application.AmmunitionRecoveries;
@@ -22,6 +23,7 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.application.HazardInteractions;
 import com.github.sbadolankaur.rpg.encounter.application.MappedEncounters;
+import com.github.sbadolankaur.rpg.encounter.application.PlayerViewFilter;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
 import com.github.sbadolankaur.rpg.engine.dice.RollMode;
@@ -37,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.MultiValueMap;
@@ -62,6 +65,8 @@ class EncounterController {
   private final AccountDirectory accounts;
   private final BattleMaps maps;
   private final MappedEncounters mapped;
+  private final PlayerViewFilter playerViews;
+  private final boolean livePlayerView;
 
   EncounterController(
       Campaigns campaigns,
@@ -76,7 +81,9 @@ class EncounterController {
       CombatOverrides overrides,
       AccountDirectory accounts,
       BattleMaps maps,
-      MappedEncounters mapped) {
+      MappedEncounters mapped,
+      PlayerViewFilter playerViews,
+      @Value("${features.player-live-view:false}") boolean livePlayerView) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
@@ -90,6 +97,8 @@ class EncounterController {
     this.accounts = accounts;
     this.maps = maps;
     this.mapped = mapped;
+    this.playerViews = playerViews;
+    this.livePlayerView = livePlayerView;
   }
 
   @GetMapping
@@ -124,12 +133,16 @@ class EncounterController {
   @GetMapping("/{id}")
   String view(
       @PathVariable UUID campaign, @PathVariable UUID id, Principal principal, Model model) {
+    String playerView = playerView(campaign, id, principal, model);
+    if (playerView != null) return playerView;
     populate(campaign, id, dm(campaign, principal), model, Long.MAX_VALUE, 50);
     return "demo-encounter";
   }
 
   @GetMapping("/{id}/map")
   String map(@PathVariable UUID campaign, @PathVariable UUID id, Principal principal, Model model) {
+    String playerView = playerView(campaign, id, principal, model);
+    if (playerView != null) return playerView + " :: map";
     populate(campaign, id, dm(campaign, principal), model, Long.MAX_VALUE, 50);
     return "fragments/battle-map :: map";
   }
@@ -144,8 +157,25 @@ class EncounterController {
       Principal principal,
       HttpServletRequest request,
       Model model) {
+    String playerView = playerView(campaign, id, principal, model);
+    if (playerView != null) {
+      if (!Set.of("turn-order", "acting-panel").contains(region)) {
+        throw new CampaignException(Code.NOT_FOUND);
+      }
+      return CampaignWeb.htmx(request) ? playerView + " :: " + region : playerView;
+    }
     populate(campaign, id, dm(campaign, principal), model, before, limit);
     return CampaignWeb.htmx(request) ? "demo-encounter :: " + region : "demo-encounter";
+  }
+
+  private String playerView(UUID campaign, UUID encounter, Principal principal, Model model) {
+    if (!livePlayerView) return null;
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    if (campaigns.requireMember(campaign, actor).role() == Role.DM) return null;
+    model.addAttribute("campaignId", campaign);
+    model.addAttribute("dm", false);
+    model.addAttribute("table", playerViews.encounter(campaign, encounter, actor));
+    return "player-table";
   }
 
   @PostMapping("/{id}/map-assignments")

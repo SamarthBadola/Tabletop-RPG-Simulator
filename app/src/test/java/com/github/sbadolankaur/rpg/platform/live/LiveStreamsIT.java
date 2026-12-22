@@ -9,6 +9,13 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelop
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Event;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Kind;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.MonsterState;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Tactics;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
+import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
+import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State;
 import com.github.sbadolankaur.rpg.identity.application.RegistrationService;
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -27,6 +34,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -43,6 +51,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -70,6 +79,8 @@ class LiveStreamsIT {
   @Autowired private RegistrationService registration;
   @Autowired private CampaignCommands commands;
   @Autowired private LiveStreams streams;
+  @Autowired private EncounterStore encounters;
+  @Autowired private JsonMapper json;
 
   @Test
   @Timeout(50)
@@ -168,6 +179,111 @@ class LiveStreamsIT {
         for (var connection : connections) connection.close();
       }
     }
+  }
+
+  @Test
+  @Timeout(40)
+  void projectsMonsterHealthForThePlayerWithoutRevealingHiddenCreatures() throws Exception {
+    try (var dm = register("healthdm");
+        var player = register("healthplayer");
+        var otherPlayer = register("healthother")) {
+      UUID owner = userId("healthdm");
+      UUID viewer = userId("healthplayer");
+      UUID campaign = campaigns.create(owner, "Health table").id();
+      for (String username : List.of("healthplayer", "healthother")) {
+        jdbc.update(
+            """
+            INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+            VALUES (?,?,'PLAYER',now())
+            """,
+            campaign,
+            userId(username));
+      }
+      UUID encounter = UUID.randomUUID();
+      encounters.create(campaign, encounter, "Test encounter", false, null);
+      UUID observer = UUID.randomUUID();
+      encounters.add(
+          encounter,
+          new Entry(
+              observer,
+              null,
+              "srd-5.1:wolf",
+              1,
+              18,
+              null,
+              Tactics.initial(1, false, List.of()),
+              new Vitals(CombatHealth.of(9, 11, 0), null, Set.of()),
+              new MonsterState(null, 0, viewer, true, false, false, false, Map.of(), null)));
+      UUID goblin = UUID.randomUUID();
+      addMonster(encounter, goblin, "srd-5.1:goblin", 2, CombatHealth.of(3, 7, 40), 1);
+      UUID troll = UUID.randomUUID();
+      addMonster(
+          encounter, troll, "srd-5.1:troll", 3, new CombatHealth(0, 84, 0, State.STABLE, 0, 0), 1);
+      UUID zombie = UUID.randomUUID();
+      addMonster(
+          encounter, zombie, "srd-5.1:zombie", 4, new CombatHealth(0, 22, 0, State.DEAD, 0, 3), 1);
+      UUID hidden = UUID.randomUUID();
+      addMonster(encounter, hidden, "srd-5.1:orc", 5, CombatHealth.of(6, 15, 0), 1);
+      jdbc.update(
+          "UPDATE combatant SET tactics = tactics || CAST(? AS jsonb) WHERE id = ?",
+          "{\"hidden\":true}",
+          hidden);
+      addMonster(
+          encounter,
+          UUID.randomUUID(),
+          "srd-5.1:imp",
+          6,
+          CombatHealth.of(9, 10, 0),
+          Integer.MAX_VALUE);
+      jdbc.update(
+          "UPDATE encounter SET state = 'ACTIVE', round = 1, acting_id = ? WHERE id = ?",
+          observer,
+          encounter);
+
+      String path = "/campaigns/" + campaign + "/encounters/" + encounter;
+      String page = html(player, path);
+      assertThat(page)
+          .contains(
+              "It is your turn",
+              "Wolf",
+              "Wounded",
+              "Unconscious",
+              "Dead",
+              "data-card-state=\"down\"",
+              "data-card-state=\"dead\"")
+          .doesNotContain("3 of 7", "84 HP", "22 HP", ">Orc<", ">Imp<", "notes", "expectedVersion");
+      assertThat(page.indexOf("Goblin")).isLessThan(page.indexOf("Troll"));
+      assertThat(html(otherPlayer, path)).doesNotContain("Goblin", "Troll", "Wounded", "Dead");
+      assertThat(html(dm, path)).contains("Goblin", "Troll", "Orc");
+
+      jdbc.update(
+          "UPDATE combatant SET npc_vitals = CAST(? AS jsonb) WHERE id = ?",
+          json.writeValueAsString(new Vitals(CombatHealth.of(3, 7, 40).heal(1), null, Set.of())),
+          goblin);
+      String healed = html(player, path);
+      assertThat(healed).contains("Goblin", "Steady").doesNotContain("Wounded", "4 of 7");
+    }
+  }
+
+  private void addMonster(
+      UUID encounter, UUID id, String key, int order, CombatHealth health, int firstRound) {
+    encounters.add(
+        encounter,
+        new Entry(
+            id,
+            null,
+            key,
+            order,
+            18 - order,
+            null,
+            Tactics.initial(firstRound, false, List.of()),
+            new Vitals(health, null, Set.of())));
+  }
+
+  private String html(HttpClient client, String path) throws Exception {
+    var response = client.send(get(path), HttpResponse.BodyHandlers.ofString());
+    assertThat(response.statusCode()).isEqualTo(200);
+    return response.body();
   }
 
   private void write(UUID campaign, UUID owner, List<Event> events) {

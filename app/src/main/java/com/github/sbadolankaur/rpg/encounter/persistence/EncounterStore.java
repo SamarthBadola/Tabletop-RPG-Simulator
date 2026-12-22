@@ -53,6 +53,20 @@ public class EncounterStore {
         .list();
   }
 
+  public Optional<Table> running(UUID campaign) {
+    return jdbc.sql(
+            "SELECT "
+                + TABLE_COLUMNS
+                + " FROM encounter WHERE campaign_id = ? AND state IN ('INITIATIVE', 'ACTIVE')")
+        .param(campaign)
+        .query(this::table)
+        .optional();
+  }
+
+  public void signalActivity(UUID campaign) {
+    notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, "ALL", null);
+  }
+
   public Optional<Table> find(UUID campaign, UUID encounter, boolean lock) {
     return jdbc.sql(
             "SELECT "
