@@ -797,6 +797,7 @@ public class EncounterCommands {
     }
     store.update(context.table, version);
     if (running(table.phase()) != running(context.table.phase())) {
+      if (running(context.table.phase())) store.bindCurrentPlace(table.campaign(), encounter);
       store.signalActivity(table.campaign());
     }
     if (context.seconds != secondsBefore) {

@@ -12,7 +12,6 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
-import com.github.sbadolankaur.rpg.encounter.application.PlayerViewFilter;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,7 +25,7 @@ public class MonsterImages {
   private final Campaigns campaigns;
   private final AssetStore store;
   private final ImageUploads uploads;
-  private final PlayerViewFilter playerViews;
+  private final MonsterImageVisibility playerViews;
   private final boolean livePlayerView;
 
   MonsterImages(
@@ -34,7 +33,7 @@ public class MonsterImages {
       Campaigns campaigns,
       AssetStore store,
       ImageUploads uploads,
-      PlayerViewFilter playerViews,
+      MonsterImageVisibility playerViews,
       @Value("${features.player-live-view:false}") boolean livePlayerView) {
     this.commands = commands;
     this.campaigns = campaigns;

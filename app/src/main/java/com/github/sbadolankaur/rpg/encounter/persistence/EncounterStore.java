@@ -63,6 +63,18 @@ public class EncounterStore {
         .optional();
   }
 
+  public void bindCurrentPlace(UUID campaign, UUID encounter) {
+    jdbc.sql(
+            """
+        UPDATE encounter SET scene_id = (
+          SELECT id FROM scene WHERE campaign_id = :campaign AND active
+        ) WHERE id = :encounter AND campaign_id = :campaign
+        """)
+        .param("campaign", campaign)
+        .param("encounter", encounter)
+        .update();
+  }
+
   public void signalActivity(UUID campaign) {
     notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, "ALL", null);
   }

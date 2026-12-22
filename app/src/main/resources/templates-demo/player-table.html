@@ -10,6 +10,14 @@
 <body>
 <main id="table" th:fragment="table">
   <h1>Table</h1>
+  <section id="scene" th:if="${place != null}">
+    <h2 th:text="${place.name}">Current location</h2>
+    <p th:if="${place.introduction != null}" th:text="${place.introduction}"></p>
+  </section>
+  <p id="clock" th:if="${gameTimeSeconds != null}" th:text="|Game time ${gameTimeSeconds} seconds|"></p>
+  <p th:if="${lastPlace != null}">
+    <a th:href="@{/campaigns/{campaign}/scenes(campaign=${campaignId},previewSceneId=${lastPlace.id})}" th:text="|Review last place ${lastPlace.name}|">Review last place</a>
+  </p>
   <p th:if="${table.encounterId == null}">No encounter is running.</p>
   <p th:if="${dm and table.encounterId != null}">
     <a th:href="@{/campaigns/{campaign}/encounters/{id}(campaign=${campaignId},id=${table.encounterId})}">Open encounter</a>

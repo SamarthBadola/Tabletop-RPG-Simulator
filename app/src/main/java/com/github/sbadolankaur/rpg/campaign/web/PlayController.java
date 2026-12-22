@@ -145,8 +145,20 @@ class PlayController {
   }
 
   @GetMapping("/scenes")
-  String scenes(@PathVariable UUID id, Principal principal, Model model) {
-    sceneList(id, dm(id, principal), model);
+  String scenes(
+      @PathVariable UUID id,
+      @RequestParam(required = false) UUID previewSceneId,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(id, principal);
+    if (previewSceneId != null) {
+      model.addAttribute("campaignId", id);
+      model.addAttribute("preview", play.previewScene(id, actor, previewSceneId));
+      model.addAttribute("expectedVersion", commands.readClock(id, actor).version());
+      model.addAttribute("actionId", commands.newActionId());
+      return "scene-preview";
+    }
+    sceneList(id, actor, model);
     return "demo-scenes";
   }
 
@@ -173,7 +185,11 @@ class PlayController {
         new CommandForm(form.actionId(), form.expectedVersion()).envelope(),
         sceneId,
         new CampaignPlay.SceneInput(name, form.notes(), parse(Light.class, form.light())),
-        form.sunlit());
+        form.sunlit(),
+        form.publicName() == null && form.introduction() == null
+            ? null
+            : new com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Presentation(
+                form.publicName(), form.introduction()));
     sceneList(id, actor, model);
     return CampaignWeb.region(request, "demo-scenes :: scene-list", "/campaigns/" + id + "/scenes");
   }
@@ -248,5 +264,7 @@ class PlayController {
       String name,
       String notes,
       String light,
-      Boolean sunlit) {}
+      Boolean sunlit,
+      String publicName,
+      String introduction) {}
 }

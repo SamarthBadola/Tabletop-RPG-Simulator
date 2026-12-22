@@ -1,5 +1,7 @@
 package com.github.sbadolankaur.rpg.encounter.web;
 
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
@@ -20,11 +22,20 @@ class PlayerTableController {
   private final PlayerViewFilter views;
   private final Campaigns campaigns;
   private final AccountDirectory accounts;
+  private final CampaignPlay play;
+  private final CampaignCommands commands;
 
-  PlayerTableController(PlayerViewFilter views, Campaigns campaigns, AccountDirectory accounts) {
+  PlayerTableController(
+      PlayerViewFilter views,
+      Campaigns campaigns,
+      AccountDirectory accounts,
+      CampaignPlay play,
+      CampaignCommands commands) {
     this.views = views;
     this.campaigns = campaigns;
     this.accounts = accounts;
+    this.play = play;
+    this.commands = commands;
   }
 
   @GetMapping("/campaigns/{campaign}/table")
@@ -35,6 +46,12 @@ class PlayerTableController {
     model.addAttribute("campaignId", campaign);
     model.addAttribute("dm", membership.role() == Role.DM);
     model.addAttribute("table", views.current(campaign, actor));
+    var place = play.sharedPlace(campaign, actor);
+    model.addAttribute("place", place.orElse(null));
+    model.addAttribute("gameTimeSeconds", commands.readClock(campaign, actor).gameSeconds());
+    if (membership.role() == Role.DM && place.isEmpty()) {
+      model.addAttribute("lastPlace", play.lastPlace(campaign, actor).orElse(null));
+    }
     return CampaignWeb.htmx(request) ? "player-table :: table" : "player-table";
   }
 }

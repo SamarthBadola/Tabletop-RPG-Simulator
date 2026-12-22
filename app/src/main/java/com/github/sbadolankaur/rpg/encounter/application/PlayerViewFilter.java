@@ -1,5 +1,6 @@
 package com.github.sbadolankaur.rpg.encounter.application;
 
+import com.github.sbadolankaur.rpg.asset.application.MonsterImageVisibility;
 import com.github.sbadolankaur.rpg.asset.persistence.AssetStore;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
@@ -19,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** The player table receives only these projections of the encounter state (SEC-012). */
 @Service
-public class PlayerViewFilter {
+public class PlayerViewFilter implements MonsterImageVisibility {
   private final Campaigns campaigns;
   private final CampaignStore members;
   private final EncounterCommands commands;
@@ -58,6 +59,7 @@ public class PlayerViewFilter {
     return current;
   }
 
+  @Override
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public boolean canSeeMonsterImage(UUID campaign, UUID viewer, String image) {
     return current(campaign, viewer).creatures().stream()

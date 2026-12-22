@@ -1,6 +1,7 @@
 package com.github.sbadolankaur.rpg.platform.live;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Audience;
@@ -8,11 +9,19 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Change;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Event;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Kind;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.Transition;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light;
+import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Presentation;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.MonsterState;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Tactics;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
+import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State;
@@ -80,6 +89,8 @@ class LiveStreamsIT {
   @Autowired private CampaignCommands commands;
   @Autowired private LiveStreams streams;
   @Autowired private EncounterStore encounters;
+  @Autowired private Encounters combat;
+  @Autowired private CampaignPlay play;
   @Autowired private JsonMapper json;
 
   @Test
@@ -263,6 +274,128 @@ class LiveStreamsIT {
       String healed = html(player, path);
       assertThat(healed).contains("Goblin", "Steady").doesNotContain("Wounded", "4 of 7");
     }
+  }
+
+  @Test
+  @Timeout(50)
+  void preservesTheActivePlaceThroughQuietCombatAndOffersTheLastPlacePrivately() throws Exception {
+    try (var dm = register("placedm");
+        var player = register("placeplayer")) {
+      UUID owner = userId("placedm");
+      UUID viewer = userId("placeplayer");
+      UUID campaign = campaigns.create(owner, "Scene continuity").id();
+      jdbc.update(
+          """
+          INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+          VALUES (?,?,'PLAYER',now())
+          """,
+          campaign,
+          viewer);
+      UUID session =
+          UUID.fromString(
+              play.start(campaign, owner, key(campaign, owner))
+                  .data()
+                  .path("sessionId")
+                  .asString());
+      UUID hall =
+          scene(
+              campaign,
+              owner,
+              "Private hall title",
+              "Private hall note",
+              new Presentation("Old Hall", "An echo in the hall."));
+      UUID vault = scene(campaign, owner, "Private vault title", "Private vault note", null);
+      String base = "/campaigns/" + campaign;
+      String table = base + "/table";
+      play.activateScene(campaign, owner, key(campaign, owner), hall);
+      assertThat(html(player, table))
+          .contains("Old Hall", "An echo in the hall.")
+          .doesNotContain("Private hall");
+      String previewPath = base + "/scenes?previewSceneId=" + vault;
+      var beforePreview = commands.readClock(campaign, owner);
+      try (var browsing = body(connect(player, base + "/events"))) {
+        assertThat(event(browsing)).contains("event:state");
+        assertThat(html(dm, previewPath)).contains("Private vault title", "Private vault note");
+        assertThat(
+                player.send(get(previewPath), HttpResponse.BodyHandlers.discarding()).statusCode())
+            .isEqualTo(403);
+        assertThat(commands.readClock(campaign, owner)).isEqualTo(beforePreview);
+        streams.heartbeat();
+        assertThat(frame(browsing)).startsWith(":heartbeat");
+
+        UUID encounter = UUID.randomUUID();
+        encounters.create(campaign, encounter, "Private encounter name", false, null);
+        UUID wolf = UUID.randomUUID();
+        UUID goblin = UUID.randomUUID();
+        addMonster(encounter, wolf, "srd-5.1:wolf", 1, CombatHealth.of(11, 11, 0), 1);
+        addMonster(encounter, goblin, "srd-5.1:goblin", 2, CombatHealth.of(7, 7, 0), 1);
+        var started =
+            combat.start(
+                campaign, encounter, owner, new Envelope(commands.newActionId(), 0), Set.of());
+        String activity = nextCampaignChange(browsing);
+        assertThat(activity).doesNotContain("Private encounter name", "rounds", "version");
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT scene_id FROM encounter WHERE id = ?", UUID.class, encounter))
+            .isEqualTo(hall);
+        assertThatThrownBy(() -> play.activateScene(campaign, owner, key(campaign, owner), vault))
+            .isInstanceOfSatisfying(
+                CampaignException.class,
+                error ->
+                    assertThat(error.code()).isEqualTo(CampaignException.Code.ENCOUNTER_ACTIVE));
+        var current = encounters.find(campaign, encounter, false).orElseThrow();
+        if (current.phase() == Phase.INITIATIVE) {
+          started =
+              combat.ties(
+                  campaign,
+                  encounter,
+                  owner,
+                  new Envelope(commands.newActionId(), started.version()),
+                  new Encounters.Tie(List.of(wolf, goblin), false));
+        }
+        combat.finish(
+            campaign, encounter, owner, new Envelope(commands.newActionId(), started.version()));
+        assertThat(nextCampaignChange(browsing)).doesNotContain("fallen", "recap", "version");
+        assertThat(html(player, table))
+            .contains("Old Hall", "No encounter is running.")
+            .doesNotContain("Private encounter name", "Turn order");
+      }
+
+      play.transition(campaign, owner, key(campaign, owner), session, Transition.END);
+      play.start(campaign, owner, key(campaign, owner));
+      assertThat(html(dm, table)).contains("Review last place Private hall title");
+      assertThat(html(player, table))
+          .doesNotContain("Old Hall", "Private hall title", "Review last place");
+      play.activateScene(campaign, owner, key(campaign, owner), hall);
+      assertThat(html(player, table)).contains("Old Hall");
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+    }
+  }
+
+  private String nextCampaignChange(BufferedReader reader) throws Exception {
+    for (int i = 0; i < 8; i++) {
+      String next = event(reader);
+      if (next.contains("\"scope\":\"campaign\"")) return next;
+    }
+    throw new AssertionError("Campaign activity did not reach the player");
+  }
+
+  private UUID scene(
+      UUID campaign, UUID owner, String title, String note, Presentation presentation) {
+    var saved =
+        play.saveScene(
+            campaign,
+            owner,
+            key(campaign, owner),
+            null,
+            new SceneInput(title, note, Light.BRIGHT),
+            false,
+            presentation);
+    return UUID.fromString(saved.data().path("sceneId").asString());
+  }
+
+  private Envelope key(UUID campaign, UUID actor) {
+    return new Envelope(commands.newActionId(), commands.readClock(campaign, actor).version());
   }
 
   private void addMonster(

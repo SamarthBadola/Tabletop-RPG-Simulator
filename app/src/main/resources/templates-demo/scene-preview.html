@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Scene preview</title>
+</head>
+<body>
+<main id="scene-preview">
+  <h1 th:text="${preview.name}">Scene preview</h1>
+  <p th:if="${preview.notes != null}" th:text="${preview.notes}"></p>
+  <h2 th:text="${preview.presentation.publicName ?: 'Current location'}">Current location</h2>
+  <p th:if="${preview.presentation.introduction != null}" th:text="${preview.presentation.introduction}"></p>
+  <form method="post" th:action="@{/campaigns/{campaign}/scenes/{scene}/activations(campaign=${campaignId},scene=${preview.id})}">
+    <input type="hidden" name="actionId" th:value="${actionId}">
+    <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
+    <button type="submit">Activate scene</button>
+  </form>
+  <a th:href="@{/campaigns/{campaign}/scenes(campaign=${campaignId})}">Back to scenes</a>
+</main>
+</body>
+</html>
