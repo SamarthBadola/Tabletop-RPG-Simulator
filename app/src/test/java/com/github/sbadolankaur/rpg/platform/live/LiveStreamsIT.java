@@ -278,6 +278,165 @@ class LiveStreamsIT {
 
   @Test
   @Timeout(50)
+  void plansARealRestWithTheInvitedOwnerBeforeApplyingExactlyOnce() throws Exception {
+    try (var dm = register("restdm");
+        var player = register("restplayer");
+        var other = register("restother")) {
+      UUID owner = userId("restdm");
+      UUID viewer = userId("restplayer");
+      UUID campaign = campaigns.create(owner, "Rest planning").id();
+      for (String username : List.of("restplayer", "restother")) {
+        jdbc.update(
+            """
+            INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+            VALUES (?,?,'PLAYER',now())
+            """,
+            campaign,
+            userId(username));
+      }
+      play.start(campaign, owner, key(campaign, owner));
+      UUID character = restCharacter(campaign, viewer);
+      String base = "/campaigns/" + campaign;
+      String rests = base + "/rests";
+      String fields = "kind=short&durationMinutes=60&participantIds=" + character;
+      String inbox = base + "/table";
+      try (var invited = body(connect(player, base + "/events"));
+          var uninvited = body(connect(other, base + "/events"))) {
+        assertThat(event(invited)).contains("event:state");
+        assertThat(event(uninvited)).contains("event:state");
+
+        assertThat(post(dm, rests + "/previews", fields, key(campaign, owner)).body())
+            .contains("Ask for plans", "Apply rest");
+        var opened = post(dm, rests + "/openings", fields, key(campaign, owner));
+        assertThat(opened.statusCode()).as(opened.body()).isEqualTo(200);
+        assertThat(opened.body()).contains("0 of 1 replies received");
+        assertThat(nextCampaignChange(invited)).doesNotContain("restId", "Rest Hero", "version");
+        streams.heartbeat();
+        assertThat(frame(uninvited)).startsWith(":heartbeat");
+        String invitedPage = html(player, inbox);
+        assertThat(invitedPage).contains("Rest Hero", "Waiting for your plan");
+        assertThat(html(other, inbox)).doesNotContain("Rest Hero", "/plans");
+        var restId =
+            UUID.fromString(
+                jdbc.queryForObject(
+                    "SELECT body->>'id' FROM live_rest_plan WHERE campaign_id = ?",
+                    String.class,
+                    campaign));
+        String planPath = rests + "/" + restId + "/plans";
+        String choice = "characterId=" + character + "&spendCount=0";
+        var oldReview = key(campaign, owner);
+        assertThat(post(dm, rests, fields + "&restId=" + restId, oldReview).statusCode())
+            .isEqualTo(422);
+        assertThat(post(other, planPath, choice, key(campaign, owner)).statusCode()).isEqualTo(403);
+        assertThat(
+                post(player, planPath, choice + "&durationMinutes=1", key(campaign, owner))
+                    .statusCode())
+            .isEqualTo(400);
+        var planned = post(player, planPath, choice, key(campaign, owner));
+        assertThat(planned.statusCode()).isEqualTo(200);
+        assertThat(planned.body()).contains("Plan sent", "value=\"0\"");
+        assertThat(html(dm, rests + "/new")).contains("1 of 1 replies received", "Apply rest");
+        assertThat(post(dm, rests, fields + "&restId=" + restId, oldReview).statusCode())
+            .isEqualTo(409);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT hp_current FROM player_character WHERE id = ?",
+                    Integer.class,
+                    character))
+            .isEqualTo(5);
+
+        var appliedKey = key(campaign, owner);
+        var applied = post(dm, rests, fields + "&restId=" + restId, appliedKey);
+        assertThat(applied.statusCode()).isEqualTo(200);
+        assertThat(post(dm, rests, fields + "&restId=" + restId, appliedKey).statusCode())
+            .isEqualTo(200);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+        assertThat(html(player, inbox)).contains("No rest is open for your characters.");
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT spent FROM pc_hit_dice WHERE player_character_id = ?",
+                    Integer.class,
+                    character))
+            .isZero();
+
+        assertThat(post(dm, rests + "/openings", fields, key(campaign, owner)).statusCode())
+            .isEqualTo(200);
+        var cancelled =
+            jdbc.queryForObject(
+                "SELECT body->>'id' FROM live_rest_plan WHERE campaign_id = ?",
+                String.class,
+                campaign);
+        assertThat(
+                post(dm, rests + "/" + cancelled + "/cancellations", "", key(campaign, owner))
+                    .statusCode())
+            .isEqualTo(200);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+
+        UUID camp = scene(campaign, owner, "Camp", null, null);
+        UUID road = scene(campaign, owner, "Road", null, null);
+        play.activateScene(campaign, owner, key(campaign, owner), camp);
+        assertThat(post(dm, rests + "/openings", fields, key(campaign, owner)).statusCode())
+            .isEqualTo(200);
+        play.activateScene(campaign, owner, key(campaign, owner), camp);
+        assertThat(html(player, inbox)).contains("Waiting for your plan");
+        play.activateScene(campaign, owner, key(campaign, owner), road);
+        assertThat(html(player, inbox)).contains("No rest is open for your characters.");
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+      }
+    }
+  }
+
+  private UUID restCharacter(UUID campaign, UUID owner) {
+    UUID character = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO player_character (id,campaign_id,owner_id,name,species_key,fighting_style_key,hp_current)
+        VALUES (?,?,?,'Rest Hero','srd-5.1:human','srd-5.1:defense',5)
+        """,
+        character,
+        campaign,
+        owner);
+    for (String ability : List.of("STR", "DEX", "CON", "INT", "WIS", "CHA")) {
+      jdbc.update(
+          "INSERT INTO pc_ability (player_character_id,ability,score) VALUES (?,?,10)",
+          character,
+          ability);
+    }
+    jdbc.update(
+        "INSERT INTO pc_class (player_character_id,class_key,level) VALUES (?,'srd-5.1:fighter',1)",
+        character);
+    jdbc.update(
+        """
+        INSERT INTO pc_class_level (player_character_id,class_key,class_level,character_level,raw_hit_points)
+        VALUES (?,'srd-5.1:fighter',1,1,10)
+        """,
+        character);
+    jdbc.update("INSERT INTO pc_hit_dice (player_character_id,die_size) VALUES (?,10)", character);
+    return character;
+  }
+
+  private HttpResponse<String> post(HttpClient client, String path, String fields, Envelope key)
+      throws Exception {
+    String csrf = input(html(client, "/account"), "_csrf");
+    String body =
+        "actionId="
+            + key.actionId()
+            + "&expectedVersion="
+            + key.expectedVersion()
+            + "&_csrf="
+            + encode(csrf)
+            + (fields.isEmpty() ? "" : "&" + fields);
+    return client.send(
+        HttpRequest.newBuilder(uri(path))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  @Test
+  @Timeout(50)
   void preservesTheActivePlaceThroughQuietCombatAndOffersTheLastPlacePrivately() throws Exception {
     try (var dm = register("placedm");
         var player = register("placeplayer")) {

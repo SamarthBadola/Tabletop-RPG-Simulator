@@ -1,0 +1,81 @@
+package com.github.sbadolankaur.rpg.rest.web;
+
+import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
+import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
+import com.github.sbadolankaur.rpg.rest.application.RestInput;
+import com.github.sbadolankaur.rpg.rest.application.RestPlans;
+import java.security.Principal;
+import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+@Controller
+@ConditionalOnProperty("features.player-live-view")
+@RequestMapping("/campaigns/{campaign}/rests")
+class RestPlanningController {
+  private final RestPlans plans;
+  private final AccountDirectory accounts;
+
+  RestPlanningController(RestPlans plans, AccountDirectory accounts) {
+    this.plans = plans;
+    this.accounts = accounts;
+  }
+
+  @PostMapping("/openings")
+  String open(
+      @PathVariable UUID campaign,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new RestForm(fields);
+    var reply = plans.open(campaign, actor, form.envelope(), form.id("restId"), form.input());
+    return status(campaign, actor, reply, model);
+  }
+
+  @PostMapping("/{restId}/plans")
+  String plan(
+      @PathVariable UUID campaign,
+      @PathVariable UUID restId,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new RestForm(fields);
+    UUID character = form.id("characterId");
+    if (character == null) throw RestInput.invalid("characterId", "REQUIRED");
+    plans.plan(campaign, actor, form.envelope(), restId, character, form.playerPlan(character));
+    model.addAttribute("campaignId", campaign);
+    model.addAttribute("restInvitations", plans.invitations(campaign, actor));
+    return "live-rest :: my-rest";
+  }
+
+  @PostMapping("/{restId}/cancellations")
+  String cancel(
+      @PathVariable UUID campaign,
+      @PathVariable UUID restId,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var reply = plans.cancel(campaign, actor, new RestForm(fields).envelope(), restId);
+    return status(campaign, actor, reply, model);
+  }
+
+  private String status(
+      UUID campaign,
+      UUID actor,
+      com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Reply reply,
+      Model model) {
+    model.addAttribute("campaignId", campaign);
+    model.addAttribute("restStatus", plans.status(campaign, actor));
+    model.addAttribute("closed", reply.data().path("closed").asBoolean(false));
+    return "live-rest :: rest-status";
+  }
+}

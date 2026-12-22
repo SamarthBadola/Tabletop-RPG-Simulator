@@ -268,10 +268,13 @@ public class CampaignPlay {
           if (liveTable && store.hasRunningEncounter(campaign)) {
             throw new CampaignException(CampaignException.Code.ENCOUNTER_ACTIVE);
           }
+          boolean placeChanges =
+              store.currentScene(campaign, true).filter(scene -> scene.id().equals(id)).isEmpty();
           store.clearScene(campaign);
           if (!store.activateScene(campaign, id, session.id())) {
             throw new CampaignException(CampaignException.Code.NOT_FOUND);
           }
+          if (placeChanges) commands.closeRestPlanning(campaign);
           var data = Map.of("sceneId", id);
           return Change.at(clock, "SceneActivated", Audience.ALL, data, data);
         });

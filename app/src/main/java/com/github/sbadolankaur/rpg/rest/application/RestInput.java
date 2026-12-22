@@ -79,6 +79,60 @@ public record RestInput(
       throw invalid("diseaseSaveIds", "INCORRECT");
   }
 
+  public record PlayerPlan(
+      Integer spendCount,
+      Integer spendUntil,
+      Map<Integer, Integer> recoverHitDice,
+      Map<Integer, Integer> arcaneRecovery,
+      UUID studyItemId) {
+    public PlayerPlan {
+      if (spendCount != null && spendUntil != null) throw invalid("spendUntil", "INCORRECT");
+      recoverHitDice = recoverHitDice == null ? null : sorted(recoverHitDice);
+      arcaneRecovery = arcaneRecovery == null ? null : sorted(arcaneRecovery);
+    }
+
+    public PlayerPlan(RestInput input, UUID character) {
+      this(
+          input.spendCount().get(character),
+          input.spendUntil().get(character),
+          input.recoverHitDice().get(character),
+          input.arcaneRecovery().get(character),
+          input.studyItemId().get(character));
+    }
+
+    boolean empty() {
+      return spendCount == null
+          && spendUntil == null
+          && recoverHitDice == null
+          && arcaneRecovery == null
+          && studyItemId == null;
+    }
+  }
+
+  RestInput withPlan(UUID character, PlayerPlan plan) {
+    return new RestInput(
+        kind,
+        durationMinutes,
+        participantIds,
+        replace(spendCount, character, plan.spendCount()),
+        replace(spendUntil, character, plan.spendUntil()),
+        interrupted,
+        ateAndDrank,
+        replace(recoverHitDice, character, plan.recoverHitDice()),
+        replace(arcaneRecovery, character, plan.arcaneRecovery()),
+        songOfRestPerformerIds,
+        songOfRestExcludedIds,
+        replace(studyItemId, character, plan.studyItemId()),
+        diseaseSaveIds);
+  }
+
+  private static <V> Map<UUID, V> replace(Map<UUID, V> choices, UUID character, V value) {
+    var next = new TreeMap<>(choices);
+    if (value == null) next.remove(character);
+    else next.put(character, value);
+    return next;
+  }
+
   Request toRequest(boolean spendAllowed) {
     var participants = new HashSet<>(participantIds);
     if (participants.isEmpty()

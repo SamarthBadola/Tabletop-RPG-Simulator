@@ -22,6 +22,9 @@
   <p th:if="${dm and table.encounterId != null}">
     <a th:href="@{/campaigns/{campaign}/encounters/{id}(campaign=${campaignId},id=${table.encounterId})}">Open encounter</a>
   </p>
+  <div th:if="${restInvitations != null and !dm}">
+    <section th:replace="~{live-rest :: my-rest}"></section>
+  </div>
   <section th:unless="${dm}" id="acting-panel" th:fragment="acting-panel">
     <p th:if="${table.yourTurn}">It is your turn.</p>
   </section>

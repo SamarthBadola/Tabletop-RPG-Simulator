@@ -33,6 +33,7 @@ import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Preview;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Request;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Resolution;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Settings;
+import com.github.sbadolankaur.rpg.rest.persistence.RestDraftStore;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -53,6 +54,7 @@ public class CampaignRests implements CampaignTimeEffects {
   private final EncounterStore encounters;
   private final AfflictionStore afflictions;
   private final RestParty party;
+  private final RestDraftStore drafts;
   private final EncounterDice random;
   private final com.github.sbadolankaur.rpg.encounter.application.EncounterCommands environment;
 
@@ -64,6 +66,7 @@ public class CampaignRests implements CampaignTimeEffects {
       EncounterStore encounters,
       AfflictionStore afflictions,
       RestParty party,
+      RestDraftStore drafts,
       EncounterDice random,
       @org.springframework.context.annotation.Lazy
           com.github.sbadolankaur.rpg.encounter.application.EncounterCommands environment) {
@@ -74,6 +77,7 @@ public class CampaignRests implements CampaignTimeEffects {
     this.encounters = encounters;
     this.afflictions = afflictions;
     this.party = party;
+    this.drafts = drafts;
     this.random = random;
     this.environment = environment;
   }
@@ -105,14 +109,26 @@ public class CampaignRests implements CampaignTimeEffects {
 
   public Reply submit(
       UUID campaign, UUID actor, Envelope envelope, RestInput input, boolean confirmWarnings) {
+    return submit(campaign, actor, envelope, input, confirmWarnings, null);
+  }
+
+  public Reply submit(
+      UUID campaign,
+      UUID actor,
+      Envelope envelope,
+      RestInput input,
+      boolean confirmWarnings,
+      UUID restId) {
+    var submission = new Submission(input, confirmWarnings);
     return commands.run(
         campaign,
         actor,
         envelope,
         CampaignCommands.Kind.REST,
-        new Submission(input, confirmWarnings),
+        restId == null ? submission : new PlannedSubmission(restId, submission),
         clock -> {
-          var prepared = prepare(campaign, actor, clock.gameSeconds(), input);
+          var reviewed = reviewedPlan(campaign, restId, input);
+          var prepared = prepare(campaign, actor, clock.gameSeconds(), reviewed);
           if (!confirmWarnings && prepared.preview().requiresConfirmation())
             throw RestInput.invalid("confirmWarnings", "REQUIRED");
           var timeline = resolveRest(campaign, actor, clock.gameSeconds(), prepared);
@@ -165,9 +181,45 @@ public class CampaignRests implements CampaignTimeEffects {
                       GameClock.timeOfDay(result.end(), prepared.rules().startTimeOfDay()),
                   "events", reportEvents,
                   "interruptionOutcome", prepared.preview().interruptionOutcome());
+          if (restId != null) commands.closeRestPlanning(campaign);
           return change(result, report, prepared.reads(), expiry.npcIds(), equipmentEvents);
         });
   }
+
+  private RestInput reviewedPlan(UUID campaign, UUID restId, RestInput requested) {
+    var draft = drafts.read(campaign).orElse(null);
+    if (draft == null && restId == null) return requested;
+    if (draft == null || !draft.id().equals(restId))
+      throw new CampaignException(Code.REST_NOT_ALLOWED);
+    var invitation = draft.input();
+    if (requested.kind() != invitation.kind()
+        || requested.durationMinutes() != invitation.durationMinutes()
+        || requested.interrupted() != invitation.interrupted()
+        || !requested.participantIds().equals(invitation.participantIds())) {
+      throw new CampaignException(Code.REST_NOT_ALLOWED);
+    }
+    var reviewed = requested;
+    for (var entry : draft.invites().entrySet()) {
+      UUID character = entry.getKey();
+      var player = entry.getValue();
+      var submitted = new RestInput.PlayerPlan(requested, character);
+      if (!drafts.stillOwnedBy(campaign, character, player.owner()))
+        throw new CampaignException(Code.CAMPAIGN_VERSION_CONFLICT);
+      if (player.plan() == null) {
+        boolean explicitLongPlan =
+            requested.kind() == Kind.LONG && requested.ateAndDrank().containsKey(character);
+        if (submitted.empty() && !explicitLongPlan)
+          throw new CampaignException(Code.REST_NOT_ALLOWED);
+      } else {
+        if (!submitted.empty() && !submitted.equals(player.plan()))
+          throw new CampaignException(Code.CAMPAIGN_VERSION_CONFLICT);
+        reviewed = reviewed.withPlan(character, player.plan());
+      }
+    }
+    return reviewed;
+  }
+
+  private record PlannedSubmission(UUID restId, Submission submission) {}
 
   private record RestTimeline(Resolution result, List<Event> onset) {}
 

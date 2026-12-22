@@ -797,7 +797,10 @@ public class EncounterCommands {
     }
     store.update(context.table, version);
     if (running(table.phase()) != running(context.table.phase())) {
-      if (running(context.table.phase())) store.bindCurrentPlace(table.campaign(), encounter);
+      if (running(context.table.phase())) {
+        store.bindCurrentPlace(table.campaign(), encounter);
+        campaignCommands.closeRestPlanning(table.campaign());
+      }
       store.signalActivity(table.campaign());
     }
     if (context.seconds != secondsBefore) {

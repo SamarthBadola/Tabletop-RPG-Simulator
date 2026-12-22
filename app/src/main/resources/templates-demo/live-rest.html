@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Rest plans</title></head>
+<body>
+<section id="my-rest" th:fragment="my-rest">
+  <h2>My rest</h2>
+  <p th:if="${restInvitations == null or restInvitations.isEmpty()}">No rest is open for your characters.</p>
+  <form th:each="invite : ${restInvitations}" method="post"
+        th:action="@{/campaigns/{campaign}/rests/{rest}/plans(campaign=${campaignId},rest=${invite.restId})}">
+    <h3 th:text="${invite.name}">Character</h3>
+    <input type="hidden" name="characterId" th:value="${invite.characterId}">
+    <input type="hidden" name="actionId" th:value="${invite.actionId}">
+    <input type="hidden" name="expectedVersion" th:value="${invite.expectedVersion}">
+    <p th:text="${invite.replied ? 'Plan sent' : 'Waiting for your plan'}"></p>
+    <div th:if="${invite.kind == 'SHORT'}">
+      <label>Hit Dice to spend <input type="number" name="spendCount" min="0" th:value="${invite.spendCount}"></label>
+      <label>Or stop at hit points <input type="number" name="spendUntil" min="1" th:value="${invite.spendUntil}"></label>
+    </div>
+    <button type="submit">Send plan</button>
+  </form>
+</section>
+<section id="rest-status" th:fragment="rest-status">
+  <h2>Rest plans</h2>
+  <p th:if="${closed}">Planning cancelled.</p>
+  <th:block th:if="${restStatus != null}">
+    <p th:text="|${restStatus.replied} of ${restStatus.replies.size()} replies received|"></p>
+    <a th:href="@{/campaigns/{campaign}/rests/new(campaign=${campaignId})}">Review rest</a>
+    <form method="post" th:action="@{/campaigns/{campaign}/rests/{rest}/cancellations(campaign=${campaignId},rest=${restStatus.id})}">
+      <input type="hidden" name="actionId" th:value="${restStatus.actionId}">
+      <input type="hidden" name="expectedVersion" th:value="${restStatus.version}">
+      <button type="submit">Cancel planning</button>
+    </form>
+  </th:block>
+</section>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Review rest</title></head>
+<body>
+<section id="rest-preview" th:fragment="rest-preview">
+  <h2>Review rest</h2>
+  <p th:if="${preview.interrupted}" th:text="${preview.interruptionOutcome}"></p>
+  <p th:if="${restReview != null}" th:text="|${restReview.replied} of ${restReview.replies.size()} replies received|"></p>
+  <form method="post" th:action="@{/campaigns/{campaign}/rests(campaign=${campaign.id})}">
+    <div th:replace="~{fragments/command :: envelope}"></div>
+    <input type="hidden" name="restId" th:if="${restReview != null}" th:value="${restReview.id}">
+    <input type="hidden" name="kind" th:value="${input.kind}">
+    <input type="hidden" name="durationMinutes" th:value="${input.durationMinutes}">
+    <input type="hidden" name="interrupted" th:if="${input.interrupted}" value="true">
+    <input type="hidden" name="participantIds" th:each="id : ${input.participantIds}" th:value="${id}">
+    <input type="hidden" name="songOfRestPerformerIds" th:each="id : ${input.songOfRestPerformerIds}" th:value="${id}">
+    <input type="hidden" name="songOfRestExcludedIds" th:each="id : ${input.songOfRestExcludedIds}" th:value="${id}">
+    <input type="hidden" name="diseaseSaveIds" th:each="id : ${input.diseaseSaveIds}" th:value="${id}">
+    <fieldset th:each="character : ${characters}" th:if="${input.participantIds.contains(character.id)}">
+      <legend th:text="${character.name}">Participant</legend>
+      <p th:each="row : ${preview.participants}" th:if="${row.id == character.id}"
+         th:text="|${row.hitDiceAvailable} Hit Dice available|"></p>
+      <th:block th:if="${preview.benefit != null && preview.benefit.name() == 'SHORT'}">
+        <label>Hit Dice to spend <input type="number" min="0" th:name="|spendCount[${character.id}]|" th:value="${input.spendCount.get(character.id)}"></label>
+        <label>Or stop at hit points <input type="number" min="1" th:name="|spendUntil[${character.id}]|" th:value="${input.spendUntil.get(character.id)}"></label>
+      </th:block>
+      <label th:if="${input.kind.name() == 'LONG'}">Ate and drank
+        <select th:name="|ateAndDrank[${character.id}]|">
+          <option value="yes" th:selected="${input.ateAndDrank.get(character.id) != false}">Yes</option>
+          <option value="no" th:selected="${input.ateAndDrank.get(character.id) == false}">No</option>
+        </select>
+      </label>
+      <input type="hidden" th:if="${input.studyItemId.containsKey(character.id)}" th:name="|studyItemId[${character.id}]|" th:value="${input.studyItemId.get(character.id)}">
+      <th:block th:if="${input.recoverHitDice.containsKey(character.id)}">
+        <input type="hidden" th:each="choice : ${input.recoverHitDice.get(character.id)}" th:name="|recoverHitDice[${character.id}][${choice.key}]|" th:value="${choice.value}">
+      </th:block>
+      <th:block th:if="${input.arcaneRecovery.containsKey(character.id)}">
+        <input type="hidden" th:each="choice : ${input.arcaneRecovery.get(character.id)}" th:name="|arcaneRecovery[${character.id}][${choice.key}]|" th:value="${choice.value}">
+      </th:block>
+    </fieldset>
+    <label th:if="${preview.requiresConfirmation()}">
+      <input type="checkbox" name="confirmWarnings" value="true"> Continue with these warnings
+    </label>
+    <button type="submit">Apply rest</button>
+    <button type="submit" th:if="${restReview == null}" th:formaction="@{/campaigns/{campaign}/rests/openings(campaign=${campaign.id})}">Ask for plans</button>
+  </form>
+  <a th:if="${restReview == null}" th:href="@{/campaigns/{campaign}/rests/new(campaign=${campaign.id})}">Revise rest</a>
+</section>
+</body>
+</html>
