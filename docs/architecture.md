@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: Architecture (v5.24)
+# Tabletop RPG Simulator: Architecture (v5.25)
 
 Oct 16, 2026 · @Samarth
 
-How the system is built and why. Current version **5.24**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
+How the system is built and why. Current version **5.25**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
 
 ## 0. What changed in v5
 
@@ -1122,6 +1122,22 @@ Added after a risk review: time handling, retries, migrations and randomness are
 
 The required status checks gain `architecture-tests` (ArchUnit and the forbidden-API rules), `migration-lint` and the contract corpus job.
 
+### 12.2 Scene continuity and rest decisions (B, DEC-160)
+
+UX and API Specification 7.2 defines T-182 to T-196. Extend T-14 to T-19 where they already exercise the same behaviour. Run each case with the feature it covers, including Step 16 without Step 17 media or reminders.
+
+| Layer | Cases and evidence | When |
+| --- | --- | --- |
+| JUnit and properties | T-188 and the boundary cases of T-192. Inject game time and seed the random source. Include zero and all dice, a target already reached, the final available die, full HP and invalid parties of 0 or 31. Hold the participant order fixed. Check exact worked examples alongside generated cases and report the failing seed and inputs. | Fast suite |
+| PostgreSQL and HTTP | T-189 to T-194. Use isolated Testcontainers data, the real command path and MockMvc for route checks. Synchronise independent transactions with a barrier. Restart the application against the same database. Inspect committed rows from a fresh transaction. Verify that a failed finalisation leaves earlier choices intact and publishes nothing. Upgrade a populated prior schema under T-19 and open a legacy scene with no optional media. | Pull request |
+| Live connections | T-189 to T-191. Use real HTTP streams for the DM, owner and a second player. Prove receipt of a permitted change before testing silence. Use an ordered heartbeat or visible event to bound the check. Assert no signal for private changes, no private fields or versions in player events and no pending results for bystanders. Check revocation, reconnect and stream limits. With the live flag off, verify the existing DM flow without streams. | Pull request |
+| UI and smoke | T-195. Automate the critical path from combat through a live decision, disconnect, reconnect and return. Exercise the interruption branch separately. Check the rendered controls and accessible names. Use controlled media events to count plays and fades, then check playback on the DM device. Include a no-media transition in the Compose smoke flow. | Component checks on the pull request, smoke with Compose, browser checks before release |
+| Mutation | T-196. Run PIT separately for the Java rest decisions and the applicable scene, audience and reminder logic. Select the production classes and corresponding tests explicitly. Require at least 80% per targeted run. Fail empty selections. Retain the existing dice, reaction and spell checks. | Targeted run with the implementation, then nightly |
+
+Use independent fixtures and bounded waits for observable states. Do not use sleeps or automated retries to turn a failure into a pass. A fallback, an empty stream or a page reload cannot prove delivery. In the Step 16 benchmark (section 18) record action p95 against NFR-PERF-001, delivery latency and active stream counts across repeated connects, disconnects and revocations. Check that connections are released and one change does not accumulate duplicate handlers.
+
+For T-196 report the targets, killed and surviving mutants, uncovered code and the tests detecting the listed faults. A surviving critical fault needs a stronger assertion even if the score passes. For browser behaviour and faults PIT cannot generate, introduce one fault at a time locally, verify that the named test fails, restore the original and verify it passes. Keep these results separate from the PIT score.
+
 ## 13. CI/CD
 
 **Principles:** the main branch is always deployable; branches live at most a few days; **build once, promote the same image** through environments; every change is verified automatically before a human looks at it; rollback is 'deploy the previous image tag'. The workflow files themselves (`ci.yml`, `release.yml`, `dependabot.yml`) are in the AI Build Brief, section 10.
@@ -1153,7 +1169,7 @@ A monorepo keeps the contract tests and the compose file next to both services. 
 | 2. Verify | pull request | under 10 min | Testcontainers integration tests, MockMvc security tests, Flyway migrate on a fresh database, a migration upgrade test from the previous schema, JPA schema validation, a SQL migration lint, rest transaction tests, pathfinder contract tests, secret scan, dependency scan, Docker image build for both services, image vulnerability scan |
 | 3. Publish | push to `main` | few min | After unit, integration, pathfinder, shared contract and secrets checks, build both images for linux/amd64 and linux/arm64 and push them to GHCR with the git SHA. Run the Compose smoke test against those images. |
 | 4. Release | version tag | few min | Promote the same tested image indexes by digest after checking main ancestry, green CI and both source images. Attach the Compose bundle to the GitHub Release. Roll back by starting the previous tag. |
-| 5. Nightly | schedule | any | Pathfinder benchmark (results stored as an artifact), full dependency audit, mutation tests of the dice package, a longer parser fuzz run, a non-blocking build on the newest JDK |
+| 5. Nightly | schedule | any | Pathfinder benchmark (results stored as an artifact), full dependency audit, mutation tests for dice, reactions, spell scaling and, with B, T-196 (12.2), a longer parser fuzz run, a non-blocking build on the newest JDK |
 
 Dependabot (or Renovate) opens weekly updates for Maven, Docker base images and GitHub Actions.
 
@@ -1411,7 +1427,7 @@ Stays out of the 8 weeks unless time remains: the rest of v1.5 (journal, checkpo
 
 ## 19. Version and revision history
 
-Current version: **5.24**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
+Current version: **5.25**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -1444,3 +1460,4 @@ Current version: **5.24**. Earlier versions were circulated as the file `archite
 | 5.22 | 2026-12-06 | DEC-158 immersion: character portraits (asset kind PORTRAIT, milestone A), the effects layer in the page script under the strict policy (milestone A), and audio tracks and trigger cells as DM-only data (milestone B). The upload rules cover a portrait. |
 | 5.23 | 2026-12-07 | DEC-159: an encounter may point at a second track for its end, the sound state is also returned when an encounter ends, and the server renders the card state (data-card-state) for the viewer's audience. No new table, route or event. |
 | 5.24 | 2026-12-22 | DEC-160. Sections 4.10 and 4.14 cover scene changes, audience updates and recoverable rests. Snapshot and sound rules follow the same boundaries. |
+| 5.25 | 2026-12-22 | Section 12.2 assigns DEC-160 tests to the fast, integration, browser, smoke and mutation suites. Section 13.3 includes the nightly targets. |

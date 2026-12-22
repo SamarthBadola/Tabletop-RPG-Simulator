@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.31)
+# Tabletop RPG Simulator: UX and API Specification (v1.32)
 
 Nov 21, 2026 · @Samarth
 
-**Status:** **version 1.31.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4). DEC-160 accepts UXD-15 and answers UXQ-25 for B. UXQ-26 remains open.
+**Status:** **version 1.32.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4). DEC-160 accepts UXD-15 and answers UXQ-25 for B. UXQ-26 remains open.
 
 This document specifies what the people at the table see and do (the screens and how they behave) and what the browser may ask of the server (the routes, their checks and their failures). It also holds the threat model of the web layer. It does not restate rules, content or engine contracts. It names them by id and says how a screen or a route reaches them.
 
@@ -1540,18 +1540,18 @@ This part ties the requirements to the screens, routes and controls in Parts A t
 | --- | --- | --- | --- | --- |
 | FR-ACC-001 to FR-ACC-007 | SCR-ACC-001 to 003, SCR-ADM-001 | API-IDN | SEC-004 to SEC-009, SEC-011 | T-125 to T-129, T-137, T-160, T-161 |
 | FR-CAM-001 to FR-CAM-004, FR-NET-001, FR-NET-002 | SCR-DM-001, 002, 004, 005, SCR-ACC-004, SCR-PLY-001 | API-CMP, API-CNT | SEC-002, SEC-003, SEC-016, SEC-017 | T-121 to T-123, T-137, T-152, T-161 |
-| FR-SES, FR-CLK, FR-SCN | SCR-DM-003, SCR-DM-014, SCR-PLY-006 | API-CMP, API-ENC | SEC-002, SEC-017 | T-122, T-139, T-182, T-184 |
+| FR-SES, FR-CLK, FR-SCN | SCR-DM-003, SCR-DM-014, SCR-PLY-006 | API-CMP, API-ENC | SEC-002, SEC-017 | T-122, T-139, T-182, T-184, T-190, T-191, T-194, T-195 |
 | FR-CHR-010 to FR-CHR-016 | SCR-PLY-002 to 005, SCR-DM-007 | API-CHR | SEC-003, SEC-017 | T-122 to T-124 |
 | FR-ENC-001 to FR-ENC-017, FR-ACT-001 to FR-ACT-010, FR-MON | SCR-DM-008 to 010, SCR-DM-012 | API-ENC | SEC-006, SEC-012, SEC-023 | T-139, T-140, T-153 |
 | FR-RXN-001 to FR-RXN-010 | SCR-DM-011, SCR-PLY-007 | API-RXN | SEC-012 | T-133, T-150 |
-| FR-RST-001 to FR-RST-008 | SCR-DM-013, SCR-PLY-008 | API-RST | SEC-017 | T-122, T-183, T-185 |
+| FR-RST-001 to FR-RST-008 | SCR-DM-013, SCR-PLY-008 | API-RST | SEC-017 | T-122, T-183, T-185, T-188, T-189, T-191, T-192, T-194 to T-196 |
 | FR-SET-001 to FR-SET-008 | SCR-DM-006, 017, SCR-PLY-009 | API-SET | SEC-017 | T-151 |
-| FR-AST-001 to FR-AST-003 | SCR-DM-014, SCR-DM-016, SCR-PLY-006 | API-AST | SEC-013 | T-135, T-186 |
+| FR-AST-001 to FR-AST-003 | SCR-DM-014, SCR-DM-016, SCR-PLY-006 | API-AST | SEC-013 | T-135, T-186, T-191, T-193 |
 | FR-AUD-001 | SCR-DM-015 | API-LOG | SEC-012, SEC-021 | T-130, T-131 |
-| FR-LIV-001 to FR-LIV-003, and FR-LIV-004 (V2) | SCR-PLY-006, SCR-PLY-011 | API-CMP-014, API-LIV and the stream in 3.6 | SEC-012, SEC-018 | T-130, T-132, T-155, T-182, T-184 |
-| FR-JRN, FR-CHK, FR-EXP, FR-VIS | SCR-DM-018, 019, SCR-PLY-010 | API-JRN, API-CHK, API-EXP | SEC-012, SEC-014 | T-130, T-136, T-185, T-186 |
+| FR-LIV-001 to FR-LIV-003, and FR-LIV-004 (V2) | SCR-PLY-006, SCR-PLY-011 | API-CMP-014, API-LIV and the stream in 3.6 | SEC-012, SEC-018 | T-130, T-132, T-155, T-182, T-184, T-189 to T-191, T-195 |
+| FR-JRN, FR-CHK, FR-EXP, FR-VIS | SCR-DM-018, 019, SCR-PLY-010 | API-JRN, API-CHK, API-EXP | SEC-012, SEC-014 | T-130, T-136, T-185, T-186, T-191, T-192, T-194 |
 | FR-GRD-010 to FR-GRD-015, FR-AST-004 | SCR-DM-020, SCR-DM-021, SCR-DM-016 | API-MAP, API-PLC, API-AST | SEC-012, SEC-013, SEC-024 | T-166, T-167, T-172, T-174 |
-| FR-AST-005 to FR-AST-007, FR-ENC-018, FR-GRD-016, NFR-USA-004 | SCR-PLY-002 to SCR-PLY-005, SCR-DM-007, SCR-DM-009, SCR-DM-010, SCR-DM-014, SCR-DM-020 (4.13) | API-AST-004, API-AST-005, API-SND, API-MAP-010, API-MAP-011 | SEC-007, SEC-012, SEC-013, SEC-027, SEC-028 | T-176 to T-181, T-186, T-187 |
+| FR-AST-005 to FR-AST-007, FR-ENC-018, FR-GRD-016, NFR-USA-004 | SCR-PLY-002 to SCR-PLY-005, SCR-DM-007, SCR-DM-009, SCR-DM-010, SCR-DM-014, SCR-DM-020 (4.13) | API-AST-004, API-AST-005, API-SND, API-MAP-010, API-MAP-011 | SEC-007, SEC-012, SEC-013, SEC-027, SEC-028 | T-176 to T-181, T-186, T-187, T-192, T-193, T-195, T-196 |
 | FR-CHR-002, FR-CHR-017, FR-EXP-001 | SCR-PLY-004, SCR-DM-004, SCR-DM-019 | API-CHR, API-EXP | SEC-021, SEC-022, SEC-025, SEC-026 | T-170, T-171, T-173 |
 
 | Use case | Screens | Flow in 4.4 |
@@ -1569,10 +1569,10 @@ This part ties the requirements to the screens, routes and controls in Parts A t
 
 | Non-functional requirement | Where it is met |
 | --- | --- |
-| NFR-SEC-001 to NFR-SEC-007 | Part A 3.7 (SEC-001 to SEC-011), Part D 6.4 (SEC-012 to SEC-023), tests T-120 to T-143, T-158, T-159 |
-| NFR-USA-001 to NFR-USA-003 | UX-001 to UX-011, 4.6, 4.8, tests T-144 to T-149, T-156, T-157 |
+| NFR-SEC-001 to NFR-SEC-007 | Part A 3.7 (SEC-001 to SEC-011), Part D 6.4 (SEC-012 to SEC-023), tests T-120 to T-143, T-158, T-159, T-191, T-193 |
+| NFR-USA-001 to NFR-USA-003 | UX-001 to UX-011, 4.6, 4.8, tests T-144 to T-149, T-156, T-157, T-195 |
 | NFR-REL-001 | Pathfinder failure is never shown to a user: 3.3, 4.6, API-ENC-013, SEC-023, T-140 |
-| NFR-REL-002 to NFR-REL-005 | Retry and conflict behaviour in 3.4 and 3.3, T-139, T-141 |
+| NFR-REL-002 to NFR-REL-005 | Retry and conflict behaviour in 3.4 and 3.3, T-139, T-141, T-188 to T-190, T-194 |
 | NFR-PERF-001, NFR-PERF-002 | Loading rules in 4.6, paging in 3.5 |
 | NFR-OBS-001 | SEC-010, SEC-021, T-142 |
 | NFR-LEG-001 | SCR-ACC-005 and 4.10 (CS-SRD-010) |
@@ -1580,7 +1580,7 @@ This part ties the requirements to the screens, routes and controls in Parts A t
 
 ### 7.2 New tests
 
-Ids continue after the last test in the Architecture. A test marked B ships with milestone B.
+Ids continue after the last test in the Architecture. A test marked B ships with milestone B. T-182 to T-187 are the acceptance scenarios for DEC-160. Implement T-188 to T-196 alongside them. Architecture 12.2 specifies the test layers and when they run.
 
 | Id | Test | Covers | Release |
 | --- | --- | --- | --- |
@@ -1652,13 +1652,22 @@ Ids continue after the last test in the Architecture. A test marked B ships with
 | T-185 | Test the 39-minute interruption in 4.13. Exclude reminders at start, include the end. No early roll, healing, discovery or double advance. Repeat with a full rest and the interrupted long-rest option. | FR-JRN-003, FR-RST-004, E-170 | B |
 | T-186 | Defer and retrieve a cue outside combat. Reveal only chosen text to its audience. Dismiss creates no journal entry. Previewing an image leaks no signal. Deny private image bytes by direct URL. Check manual and automatic cues independently, also without media. | FR-GRD-016, FR-JRN-003, FR-AST-002, SEC-028 | B |
 | T-187 | Resume scene ambience after combat. Test silence, no scene, a removed track, pause, mute, reduced motion, reconnect and immediate departure. No intermediate track, replay or player audio. Keep remains the default. | FR-AST-006, FR-AST-007, SEC-027 | B |
+| T-188 | Rest unit and property tests. Generate ordered parties of 1 to 30 with mixed die sizes, rolled and fixed healing. Compare zero, count, target and live choices. Target plans stop at the target or when dice run out. Live plans stop on request, at full HP or when dice run out. Check HP caps, dice spent and returned by size, Song of Rest once per eligible listener, Arcane Recovery limits and exact elapsed time. Replay the same choices and seed with pauses and retries. Require identical final state, ordered audit and random draw count. | T-183, E-32, E-33, E-160 | B |
+| T-189 | Pending rest integration. Test direct DM Apply and invitations. Require the DM to fill missing plans. The last reply never applies a rest. A late edit invalidates review. Revise and cancel before Apply without spending dice or time. Restart after each revealed die, then race the owner's roll against a confirmed DM stop. Only one decision wins. A timeout never rolls or auto-selects. After commitment reject cancellation and require REST\_PENDING for conflicting writes. Fail the final write and verify rollback to the last durable choice. Separately lose a success response and resend the same action id. Check the stored dice, clock, HP, resources and single completion log against an uninterrupted run with the winning choice. | T-183, FR-RST-008, NFR-REL-002 to NFR-REL-004 | B |
+| T-190 | Scene and stream integration. Compare private preview and activation. Test all activation guards, quiet combat start and end, survivor write-back and conversion of two remaining rounds to 12 seconds even with a manual clock. Travel advances time once. Revisit after expiry. Observe public changes in two sessions. A private or rolled-back change sends no player signal. Repeat with a disconnect spanning the commit. Verify the actual stream signal and filtered table independently. | T-182, T-184, FR-CLK-004, SEC-018 | B |
+| T-191 | HTTP contracts. Exercise each new read and write as DM, invited owner, other player, removed member and outsider. Check status and permitted fields for fragments, JSON, errors, logs and retries. Try foreign ids, conflicting spend modes, forged DM choices, missing CSRF, stale versions and a reused actionId with a changed body. Replay an identical request and check the original result. Recheck access before replay after an ownership change. Denials change no state and disclose no private data. | T-182 to T-186, 3.9, 5.16, SEC-012 | B |
+| T-192 | Reminder unit, property and integration tests. Compare one time advance with adjacent advances, including exact boundaries and multiple crossings. Check (start, end] in time order. Recheck a changed reminder at Apply before any roll. Test the 39-minute branch, cancellation and full completion. At 59, 60 and 61 elapsed minutes test interrupted long rests with the option off and on. With the option enabled, only 60 and 61 qualify for short-rest choices. Never reveal a study item on interruption. Exercise arrival, combat end, rest, Later, Dismiss and duplicate Reveal. Only selected viewers get the public text once. Journal candidates stay private until kept. | T-185, T-186, E-25, E-170 | B |
+| T-193 | Media and cue integration. Test valid and refused uploads, metadata removal for images, private preview, activation and direct reads after access is removed. Check DM audio range responses and denied player requests. Compare player projections with and without a hidden trigger. Manual cues neither consume nor fire the once-per-encounter movement cue. Neither cue runs a hazard or starts combat. | T-186, T-187, SEC-013, SEC-027, SEC-028 | B |
+| T-194 | Persistence integration. Checkpoint a pending choice, finish the rest, then restore the checkpoint. Compare the saved place, rolls, next legal choices, reminder dispositions and audience after restart. Reject a stale pre-restore form. Round-trip with matched owners through export and import. Separately import a campaign with a missing character owner and check T-171 before inviting anyone to rest. | T-171, T-183, T-184, FR-CHK-002 | B |
+| T-195 | Browser and component tests. Run T-182 to T-187 as DM and player. Deliver a stale fragment after the new one and check that old controls stay gone. Test keyboard focus, spoken state, phone layout, both themes and reduced motion. Verify audio requests, the three-second crossfade and playback order for Keep, Silence, track and Resume scene ambience, including no prior track, removal, pause, mute, rapid departure and reconnect. Sound requires DM opt-in. Players hear nothing. Reconnection repeats no effects. Repeat without media. | UX-044, UX-045, NFR-USA-002, FR-AST-007 | B |
+| T-196 | Mutation tests. Detect removed activation, ownership and audience guards, missing combat cleanup, repeated time advances, extra rolls, uncapped healing, duplicate commits, shifted reminder boundaries, inverted benefit eligibility, unguarded image reads, wrong ambience fallback and replayed audio. Record the test that detects each fault under Architecture 12.2. | T-182 to T-195 | B |
 
 ### 7.3 Release mapping
 
 | Release | Contents |
 | --- | --- |
 | A | All of Part A except 3.6. Screens SCR-ACC-001 to 005, SCR-DM-001 to 016, SCR-PLY-001 to 005, SCR-ADM-001 and 002. Parts C and D for those routes. Immersion acceptance: T-176, T-177 and T-180. |
-| B | The stream and live updates (3.6, FR-LIV), SCR-PLY-006 to 010, SCR-DM-017 to 019, pack upload and the enable, disable and delete controls on SCR-DM-005, SCR-DM-020 and SCR-DM-021 (maps, obstacle detection, placement, start areas and the full-screen map), export and import with the campaign's access data and the held characters on SCR-DM-019 and SCR-DM-004, the player side of reactions and rests, the setting decision flow. Tests T-132, T-136, T-151, T-155, T-166 (for maps), T-167, T-169, T-171 to T-174, T-178, T-179, T-181 to T-187 and the player side of T-133 |
+| B | The stream and live updates (3.6, FR-LIV), SCR-PLY-006 to 010, SCR-DM-017 to 019, pack upload and the enable, disable and delete controls on SCR-DM-005, SCR-DM-020 and SCR-DM-021 (maps, obstacle detection, placement, start areas and the full-screen map), export and import with the campaign's access data and the held characters on SCR-DM-019 and SCR-DM-004, the player side of reactions and rests, the setting decision flow. Tests T-132, T-136, T-151, T-155, T-166 (for maps), T-167, T-169, T-171 to T-174, T-178, T-179, T-181 to T-196 and the player side of T-133 |
 
 SCR-ACC-004 and FR-CAM-003 are both milestone A (UXQ-5, settled in the Requirements Specification).
 
@@ -1788,3 +1797,4 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.29 | 2026-12-07 | DEC-159 applied: 4.13 gains the card states (unconscious and dead, as data-card-state) and a second Music choice, When the fight ends. API-SND-003 gains endSoundId, and API-ENC-011 returns #sound-state when it is set. Tests T-180 and T-181, decision UXD-14, question UXQ-26, and the frame list adds the card states and the encounter builder's two Music fields. No new error code. |
 | 1.30 | 2026-12-21 | Local review draft. UX-045 makes the Step 16 per-die choice in E-32 explicit. |
 | 1.31 | 2026-12-22 | DEC-160 and UXD-15. Section 4.13, scene and rest routes, reminders, sound, live refresh and tests T-182 to T-187. UXQ-25 answered for B. UXQ-26 remains open. |
+| 1.32 | 2026-12-22 | Added T-188 to T-196 and linked the executable test requirements for DEC-160 to the acceptance scenarios and release B. |

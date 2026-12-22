@@ -1,4 +1,4 @@
-# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.68)
+# Tabletop RPG Simulator: Decision Log and Progress Tracker (v1.69)
 
 Oct 15, 2026 · @Samarth
 
@@ -232,14 +232,14 @@ Decision status: **Decided**, **Proposed** (needs confirmation), **Open**, **Sup
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Live player view (full) | In progress | Step 16. Audience-filtered streams on the local feature branch (65188af). Include scene continuity and live Hit Dice (E-32, DEC-160). |
+| Live player view (full) | In progress | Step 16. Audience-filtered streams on the local feature branch (65188af). Include scene continuity and live Hit Dice (E-32, DEC-160). See AI Build Brief 11 and Architecture 12.2 for test coverage. |
 | Journal and quests | Not started | Step 17, including private reminders and reviewed candidates (DEC-108, DEC-160). |
 | Campaign export and import | Not started | Order 3 |
 | Checkpoints | Not started | Order 4 |
 | JSON content-pack import | Not started | Order 5 |
 | Custom monsters and homebrew spells | Not started |  |
 | Levels 6 to 12 as data increments | Not started | Order 6 |
-| Scene and handout images, audio and private map cues | Not started | Step 17. Character portraits shipped in v1. Exploration movement and richer place history follow B (DEC-160). |
+| Scene and handout images, audio and private map cues | Not started | Step 17. Character portraits shipped in v1. Exploration movement and richer place history follow B (DEC-160). Include the Step 17 media, cue and playback tests in UX and API Specification 7.2. |
 | XP advancement option | Not started | Milestone is the default |
 
 ### v2 (stretch goals)
@@ -303,7 +303,7 @@ Measure each time: cold build, warm code-only rebuild, rebuild after a `pom.xml`
 
 ## Version and revision history
 
-Current version: **1.68**. This is a living document: the version number goes up with every batch of decisions or status changes.
+Current version: **1.69**. This is a living document: the version number goes up with every batch of decisions or status changes.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -378,6 +378,7 @@ Current version: **1.68**. This is a living document: the version number goes up
 | 1.66.1 | 2026-12-08 | Correction: the progress tables now match what shipped in v1.0.0. Every milestone A row is Done with its pull request, two rows record the production frontend and the immersion work, and the Grid and geometry row points at the Grid and Pathfinder Specification. The 1.59 to 1.66 rows are moved back under the revision table. No decision changed. |
 | 1.67 | 2026-12-21 | Local review draft. Step 16 progress and confirmation of live Hit Dice decisions under E-32. |
 | 1.68 | 2026-12-22 | DEC-160 records scene continuity and the milestone B split. UXQ-25 is settled for this milestone. |
+| 1.69 | 2026-12-22 | DEC-160 test coverage specified in T-188 to T-196. Implementation and execution remain with Steps 16 and 17. |
 
 ## Versioning policy
 
