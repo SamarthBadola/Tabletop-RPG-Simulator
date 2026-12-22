@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: Architecture (v5.23)
+# Tabletop RPG Simulator: Architecture (v5.24)
 
 Oct 16, 2026 · @Samarth
 
-How the system is built and why. Current version **5.23**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
+How the system is built and why. Current version **5.24**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
 
 ## 0. What changed in v5
 
@@ -45,7 +45,7 @@ How the system is built and why. Current version **5.23**; the revision history 
 | Release | Scope |
 | --- | --- |
 | **v1 (MVP, milestone A)** | DM-driven play for Fighter, Rogue, Paladin, Bard and Wizard at levels 1-5; characters with a multiclass-ready schema; dice; combat with reactions; curated tier-2 spells; the SRD 5.1 monsters as seed data, 18 of them fully automated (Ruleset Specification 12.10), with per-encounter rosters and artwork upload; square grid with the metric setting and movement; rests; sessions, scenes, game clock and audience in the schema with basic UI; LAN accounts with invites; single-step Docker. |
-| **v1.5 (achievable goals)** | Live player view with audience filtering; journal and quests; checkpoints; campaign export and import; JSON content-pack import; custom monsters and homebrew spells; levels 6-12 as data increments. |
+| **v1.5 (achievable goals)** | Live player view with audience filtering, scene continuity, live rest decisions, private reminders, scene and handout images, sound and map cues; journal and quests; checkpoints; campaign export and import; JSON content-pack import; custom monsters and homebrew spells; levels 6-12 as data increments. |
 | **v2 (stretch goals)** | Vision phases (radius, then SRD light and senses); players submitting actions; homebrew editor UI; Sorcerer and Warlock; multiclass rules and UI; hex geometry. |
 
 Proposed order inside v1.5, so unfinished items cut cleanly: live player view, journal, export/import, checkpoints, pack import, then levels 6-12.
@@ -281,6 +281,8 @@ All three tiers share one cast record (Ruleset Specification 10.2, E-69); the ti
 ### 4.10 Sessions, scenes, game clock and audience
 
 - **Hierarchy:** Campaign, then Session (one real-world play night), then Scene (a place and time, with a map, ambient light and participants), then Encounter (combat inside a scene). Exploration and social scenes need no encounter.
+- **Place and activity (B, DEC-160).** Starting initiative binds the current scene, including the case of no scene. Reject activation until combat ends. Preview reads only. Keep reaction guards. At end write survivors back and convert durations as below. Reuse recorded scene and map state under its existing owner, applying expiry and visibility on return. Ending a session clears the active scene but retains the last place and unfinished prompt privately. Reopening requires DM activation.
+- **Live table.** After commit send a campaign change to each audience whose visible activity changed, including entry to or exit from combat with no public log event. Keep the detailed end event DM-only. Rebuild from current state on connect (API-CMP-014). A private change alone never wakes a player.
 - **`GameClock`:** the campaign's in-game time, stored in seconds. It advances only when the DM advances it, a rest is taken, or travel is resolved, never with real time. In combat each completed round advances it by a DM-set amount (default 6 seconds). The rules constant of 6 seconds per round (10 rounds per minute) does not change; durations given in rounds count rounds, while time-based durations count on the clock. A scene's default light derives from the time of day, and the DM can override it. Time of day is derived (the campaign's start time of day plus the clock, modulo 86,400 seconds; a day is 24 hours) and the campaign has a dawn time. Advancing the clock (with a reason and a number of seconds) returns the effects that expired and the dawns crossed, in order. Rests (section 4.14) are the main source of clock advances.
 - **`Audience`:** `DM_ONLY`, `ALL`, or a set of players. Every combat event, journal entry, note, handout and chat message carries one. A secret roll is a roll with `DM_ONLY`. Player-facing responses are built by filtering on audience on the server.
 - **Duration kinds** on modifiers and effects: thirteen, listed in Ruleset E-155: `INSTANT`, `ROUNDS`, `CLOCK`, `CONCENTRATION`, `UNTIL_TURN_START` and `UNTIL_TURN_END` of a named creature, `UNTIL_DISPELLED`, `UNTIL_SHORT_OR_LONG_REST`, `UNTIL_LONG_REST`, `UNTIL_USED`, `PERMANENT`, `WHILE_EQUIPPED` and `WHILE_ATTUNED`. Game time is stored as an absolute end time in seconds. When an encounter ends, effects measured in rounds continue on the clock at 6 seconds per remaining round.
@@ -363,7 +365,11 @@ The rules are in the Ruleset Specification, Part C (section 8). A rest is a **ca
 | What if it fails halfway? | One short write transaction contains the clock, every participant, the effects and the log rows, so a failure leaves nothing applied. |
 | Who can change the same data at once? | In version 1 only the DM acts, but the command carries `expectedVersion`, checked against a version on `game_clock`; a mismatch is `CAMPAIGN_VERSION_CONFLICT`. Character rows keep their own `@Version`. |
 | Side effects? | None inside the transaction. After commit the application publishes 'campaign changed' to the SSE hub, as for encounters. No external calls and no outbox are needed. |
-| Order inside a rest | Fixed, so replays and tests are deterministic: check preconditions (a dead creature, or one at 0 hit points that is not stable, rejects the whole command; no duplicate participants and at most 30); advance the clock (at most 366 days; effects ending at or before the new time expire first, ordered by end time and then creation order; then one dawn trigger per dawn crossed); then for each participant in the listed order: exhaustion reduction (long rest), hit points restored to the maximum as it stands after that, Hit Dice spending by the participant's spend plan (a count, or until hit points reach a target, one die rolled at a time) or recovery, spell slot and resource recharge, temporary hit points end, concentration ends; then write the log. A second long rest inside the interval completes without benefit and logs long\_rest\_no\_benefit. |
+| Order inside a rest | Fixed, so replays and tests are deterministic: check preconditions (a dead creature, or one at 0 hit points that is not stable, rejects the whole command; no duplicate participants and at most 30); advance the clock (at most 366 days; effects ending at or before the new time expire first, ordered by end time and then creation order; then one dawn trigger per dawn crossed); then for each participant in the listed order: exhaustion reduction (long rest), hit points restored to the maximum as it stands after that, Hit Dice spending by the participant's spend plan (a count, a target or, from B, a choice after each die) or recovery, spell slot and resource recharge, temporary hit points end, concentration ends; then write the log. A second long rest inside the interval completes without benefit and logs long\_rest\_no\_benefit. |
+
+**Pending rest (B, E-32, DEC-160).** Allow one open rest per campaign. Collect plans without changing the world. At Apply revalidate the reviewed inputs, interrupt decision, settings and participant versions. Pin these and the ordered starting state. Resolve in the order above, pausing only at a live choice. In a short transaction persist the cursor, revealed rolls and next decision before replying. Resume the pure resolver from recorded results without drawing them again. Never hold a transaction across replies.
+
+Each write uses Key K. Check access before replay, serialize competing replies and accept only the current choice once. During resolution reject conflicting writes (including clock, participant changes, encounter start, scene activation, session end and restore) with `REST_PENDING`. Permit pause, resume and the DM stop for an absent player. The last decision closes the rest and commits all world changes and the log together, once. Publish only to the affected audiences.
 
 **Data** (additive; tight types; the schema enforces the invariants)
 
@@ -655,8 +661,8 @@ The server is stateless and every action is one transaction, so state is **autos
 | Group | Contents |
 | --- | --- |
 | Versions | state schema version; app and engine version; ruleset; enabled content packs with versions or hashes |
-| World | game clock; current scene with its map (the grid, the obstacle and difficult squares and the image by content hash), light and ambient level; explored cells per player; trap and secret states; shared handouts; journal and quests |
-| Settings | the campaign settings in section 4.13; without them the engine behaves differently on resume |
+| World | game clock; current scene with its map (the grid, the obstacle and difficult squares and the image by content hash), light and ambient level; explored cells per player; trap and secret states; shared handouts; journal and quests. In B include recorded scene changes, last place and prompt, reminder dispositions and any open rest with its pinned state, rolls and current choice. Recheck access on restore |
+| Settings | the campaign settings in section 4.15; without them the engine behaves differently on resume |
 | Characters | everything stored on the character, including long-duration effects with remaining game time, and concentration |
 | Mid-encounter | round number; initiative order and whose turn it is; per-combatant position, remaining action economy, reaction used, conditions with remaining duration and source; readied actions; zones; summoned creatures; the pending reaction (the open window with its action, recorded dice and decisions; a scene's open window belongs to the World group) |
 | History | the append-only event log with dice results and audience |
@@ -670,7 +676,7 @@ The server is stateless and every action is one transaction, so state is **autos
 - **Pin content versions.** An active encounter keeps the definition versions it started with (or a snapshot of the definitions it uses), so a pack update cannot change a spell mid-fight. The content set is cached under the ordered list of enabled pack hashes, so a change to the list gives a new set and nothing needs invalidating (CS-STO-009, CS-LIF-010).
 - **Checkpoint format:** JSON with a `schemaVersion`, covering the campaign aggregate (not derived data). Restore runs in one transaction, bumps versions, and tells connected viewers to refetch.
 - **Export layout:** `manifest.json` (app and schema version, ruleset, pack ids and hashes), `state.json`, `packs/` for homebrew, `assets/` for images. Import validates schema, sizes and versions, and regenerates IDs. Imports are untrusted input (section 10). The Access group is exported by username and leaves out invite codes. An import is owned by the importing DM and matches each username to an account on the instance; a matched member takes their role and characters. A member with no account is held as an intended owner name on the character, which the DM can keep until that person joins with the username or discard.
-- **Journal (v1.5)** supplies the recap on resume: DM-written entries and quests, plus notable events captured automatically (deaths, level-ups, scene changes, session start and end).
+- **Journal (v1.5)** supplies the recap on resume: DM-written entries and quests, plus notable events captured privately as candidates for DM review (deaths, level-ups, scene changes, session start and end). Reminders are separate DM records. Only a confirmed reveal shares their public text.
 
 ## 6. Data model and constraints
 
@@ -789,9 +795,9 @@ erDiagram
 
   Character portraits (DEC-158, milestone A): an asset of kind PORTRAIT, referenced by one optional column on the character. It goes through the same inspection, re-encoding, hashing and upload limit as a monster image, and it is served only to someone who may see that character (API-AST-003). Replacing or removing it clears the reference, and the file stays on the volume while another record uses it. The owner of the character sets and clears it, and the DM may clear it.
 
-  Sounds (DEC-158, milestone B): an asset of kind SOUND with a name, a type (music or effect), the result an effect plays on (hit, heal or miss), a length and a size, owned by the campaign. A track is MP3 or Ogg by its leading bytes and is stored as uploaded, without decoding. It is named by the hash of its bytes, counted in the shared upload limit, and served to the DM only, with Range support so the browser can seek. A scene, a trigger and an encounter may each point at one track, and an encounter may point at a second one for its end (DEC-159). Removing a track clears those pointers.
+  Sounds (DEC-158, milestone B): an asset of kind SOUND with a name, a type (music or effect), the result an effect plays on (hit, heal or miss), a length and a size, owned by the campaign. A track is MP3 or Ogg by its leading bytes and is stored as uploaded, without decoding. It is named by the hash of its bytes, counted in the shared upload limit, and served to the DM only, with Range support so the browser can seek. A scene, a trigger and an encounter may each point at one track, and an encounter may point at a second one for its end (DEC-159). Removing a track clears those pointers. The end choice also accepts `scene` (DEC-160). Resolve it on the DM device as specified in UX and API Specification 4.13.
 
-  Triggers (DEC-158, milestone B): a trigger belongs to a map and holds a name, its cells, an optional track, an optional encounter and a note. It is DM-only map data, so the player projection of a map, the stream and every player fragment are built without it (SEC-028). A trigger only produces a cue for the DM when a token enters one of its cells in a mapped encounter, once for each encounter. It never changes game state.
+  Triggers (DEC-158, milestone B): a trigger belongs to a map and holds a name, its cells, an optional track, an optional encounter and a note. It is DM-only map data, so the player projection of a map, the stream and every player fragment are built without it (SEC-028). A trigger automatically produces a cue for the DM when a token enters one of its cells in a mapped encounter, once for each encounter. It never changes game state. Outside encounters the DM may open the cue manually without recording an entry (UXQ-25).
 
 ## 7. Grid, geometry and pathfinding
 
@@ -876,7 +882,7 @@ public interface GridGeometry {
 
 - **Thymeleaf + HTMX**, self-hosted `htmx.js` (no CDN, so a strict CSP is possible). Controllers return **fragments** (combat log, grid, HP bars), not full pages, for interactive actions.
 - **Grid** is a CSS grid of cells or one inline SVG. Movement highlights come from `/v1/reach`.
-- **Live updates (v1.5):** SSE. The server pushes 'encounter changed' and viewers refetch the fragment. The event sent to the DM carries the new version. An event sent to a player names the scope and nothing else, because a version counter would show a player that the DM changed something hidden. The SSE hub lives in `platform` and is behind an `EncounterNotifier` interface so a different transport can replace it later.
+- **Live updates (v1.5):** SSE. The server sends `changed` for the affected scope (4.10) and viewers refetch the fragment. The event sent to the DM carries the new version. An event sent to a player names only the scope and its permitted id, because a version counter would show a player that the DM changed something hidden. The SSE hub lives in `platform` and is behind an `EncounterNotifier` interface so a different transport can replace it later.
 - **Known limit:** the SSE hub is in-memory, so this works for one app instance. Scaling out would need Postgres `LISTEN/NOTIFY` or Redis pub/sub (section 15).
 
   Random placement is chosen on the server from the obstacle map, using the engine's random source, so every screen shows one layout. The layout is written to the log when the encounter starts, so a replay places the same squares.
@@ -908,7 +914,8 @@ Every failure is either the **caller's fault** (4xx, no ERROR log, no alert) or 
 | `NOT_FOUND` | 404 | caller | also returned for resources in other campaigns (no enumeration) |
 | `SERVICE_UNAVAILABLE` | 503 | system | DB or critical dependency down |
 | `INTERNAL_ERROR` | 500 | system | bug; generic message to the user, full detail in logs |
-| ENCOUNTER\_ACTIVE | 409 | caller | a rest was requested while an encounter is active |
+| ENCOUNTER\_ACTIVE | 409 | caller | a rest or scene activation was requested while an encounter is active |
+| REST\_PENDING | 409 | caller | a change conflicts with a committed rest awaiting decisions |
 | REST\_NOT\_ALLOWED | 422 | caller | a rest rule is not met (for example no hit points at the start of a long rest) |
 | REST\_TOO\_SHORT | 422 | caller | the rest is shorter than the campaign's minimum |
 | HIT\_DICE\_UNAVAILABLE | 422 | caller | more Hit Dice were spent than the character has unspent |
@@ -962,7 +969,7 @@ Rules: catch only what you have a plan for; every catch either logs structured c
 - **Local network, plain HTTP.** Players connect to the DM's host over the LAN. Cookies are not `Secure` by default, so the project documents that the stack must not be port-forwarded to the internet without a reverse proxy providing HTTPS.
 - **Invite-only registration.** The first account becomes the instance administrator (typically the DM). Every later account needs a DM-issued invite code that is single-use or limited, expires, is stored hashed, and is rate-limited against guessing.
 - **Join screen.** It shows the address players should open, derived from the DM's own browser URL, with a warning when that URL is `localhost` (players cannot use it), and the invite code.
-- **Uploaded images are untrusted.** Check the declared and sniffed type (PNG, JPEG, WebP), cap the size (5 MB for a monster image or a character portrait, 20 MB for a map) and the dimensions (4096 pixels for a monster image or a character portrait; 8192 pixels and 40 million pixels for a map), reading the header dimensions before any decode, decode and re-encode to strip metadata and any embedded payload, name files by content hash, store them outside the web root, and serve them through an authenticated endpoint with `X-Content-Type-Options: nosniff`.
+- **Uploaded images are untrusted.** Check the declared and sniffed type (PNG, JPEG, WebP), cap the size (5 MB for a monster image, portrait, scene image or handout, 20 MB for a map) and the dimensions (4096 pixels for a monster image, portrait, scene image or handout; 8192 pixels and 40 million pixels for a map), reading the header dimensions before any decode, decode and re-encode to strip metadata and any embedded payload, name files by content hash, store them outside the web root, and serve them through an authenticated endpoint with `X-Content-Type-Options: nosniff`.
 - **Exports and checkpoints** are sensitive (they contain every campaign secret); only the DM can create, download or restore them.
 
 ## 11. Observability
@@ -1404,7 +1411,7 @@ Stays out of the 8 weeks unless time remains: the rest of v1.5 (journal, checkpo
 
 ## 19. Version and revision history
 
-Current version: **5.23**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
+Current version: **5.24**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -1436,3 +1443,4 @@ Current version: **5.23**. Earlier versions were circulated as the file `archite
 | 5.21 | 2026-12-05 | DEC-154 applies build-once and promote-by-digest to the version 1 delivery workflow. |
 | 5.22 | 2026-12-06 | DEC-158 immersion: character portraits (asset kind PORTRAIT, milestone A), the effects layer in the page script under the strict policy (milestone A), and audio tracks and trigger cells as DM-only data (milestone B). The upload rules cover a portrait. |
 | 5.23 | 2026-12-07 | DEC-159: an encounter may point at a second track for its end, the sound state is also returned when an encounter ends, and the server renders the card state (data-card-state) for the viewer's audience. No new table, route or event. |
+| 5.24 | 2026-12-22 | DEC-160. Sections 4.10 and 4.14 cover scene changes, audience updates and recoverable rests. Snapshot and sound rules follow the same boundaries. |
