@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>My reaction</title></head>
+<body>
+<section id="reaction" th:fragment="reaction">
+  <h2>My reaction</h2>
+  <p th:if="${playerReaction == null}">No reaction is waiting for you.</p>
+  <div th:if="${playerReaction != null}">
+    <div th:if="${playerReaction.disclosure != null}">
+      <p th:if="${playerReaction.disclosure.natural != null}" th:text="|Natural die ${playerReaction.disclosure.natural}|"></p>
+      <p th:if="${playerReaction.disclosure.total != null}" th:text="|Total ${playerReaction.disclosure.total}|"></p>
+      <p th:if="${playerReaction.disclosure.success != null}" th:text="${playerReaction.disclosure.success ? 'Succeeded' : 'Failed'}"></p>
+    </div>
+    <form method="post" th:action="@{/campaigns/{campaign}/reactions/{window}/{route}(campaign=${campaignId},window=${playerReaction.id},route=${playerReaction.followUp ? 'follow-ups' : 'answers'})}">
+      <input type="hidden" name="actionId" th:value="${playerReaction.actionId}">
+      <input type="hidden" name="expectedVersion" th:value="${playerReaction.version}">
+      <input type="hidden" name="deciderId" th:value="${playerReaction.decider}">
+      <label>Option
+        <select name="optionKey">
+          <option th:each="option : ${playerReaction.options}" th:value="${option.key}"
+                  th:text="${option.label + (option.reaction ? ' (reaction)' : '') + (option.units > 0 ? ' · ' + option.units + ' use(s)' : '')}"></option>
+        </select>
+      </label>
+      <button th:unless="${playerReaction.followUp}" type="submit" name="choice" value="use">Confirm</button>
+      <button th:if="${playerReaction.followUp}" type="submit">Confirm</button>
+    </form>
+    <form th:unless="${playerReaction.followUp}" method="post" th:action="@{/campaigns/{campaign}/reactions/{window}/answers(campaign=${campaignId},window=${playerReaction.id})}">
+      <input type="hidden" name="actionId" th:value="${playerReaction.actionId}">
+      <input type="hidden" name="expectedVersion" th:value="${playerReaction.version}">
+      <input type="hidden" name="deciderId" th:value="${playerReaction.decider}">
+      <button type="submit" name="choice" value="pass">Pass</button>
+    </form>
+  </div>
+</section>
+</body>
+</html>

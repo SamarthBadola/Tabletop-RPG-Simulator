@@ -53,6 +53,9 @@ public final class RestResolver {
     for (var plan : request.plans()) {
       var state = byId.get(plan.id());
       int available = availableHitDice(state);
+      if (plan.oneByOne()
+          && (benefit != Kind.SHORT || plan.spendCount() != null || plan.spendUntil() != null))
+        throw invalid("oneByOne", "INCORRECT");
       if ((plan.spendCount() != null && plan.spendCount() < 0)
           || (plan.spendUntil() != null && plan.spendUntil() <= 0)
           || (plan.spendCount() != null && plan.spendUntil() != null))
@@ -103,6 +106,17 @@ public final class RestResolver {
       Resolution advance,
       Settings rules,
       RandomSource random) {
+    return finish(start, request, preview, advance, rules, random, null);
+  }
+
+  public static Resolution finish(
+      long start,
+      Request request,
+      Preview preview,
+      Resolution advance,
+      Settings rules,
+      RandomSource random,
+      LiveChoice choice) {
     if (preview.end() != advance.end())
       throw new IllegalArgumentException("Clock ends before rest");
     var events = new ArrayList<Event>();
@@ -128,7 +142,8 @@ public final class RestResolver {
             rules,
             random,
             preview.end(),
-            events);
+            events,
+            choice);
       } else if (preview.benefit() == Kind.LONG) {
         if (preview.participants().get(i).warnings().isEmpty())
           longRest(state, plan, preview.end(), events, random);
@@ -303,11 +318,19 @@ public final class RestResolver {
       Settings rules,
       RandomSource random,
       long now,
-      List<Event> events) {
+      List<Event> events,
+      LiveChoice choice) {
     int dice = plan.spendCount() == null ? Integer.MAX_VALUE : plan.spendCount();
-    int target = plan.spendUntil() == null ? Integer.MAX_VALUE : plan.spendUntil();
+    int target =
+        plan.oneByOne()
+            ? state.health.maximum()
+            : plan.spendUntil() == null ? Integer.MAX_VALUE : plan.spendUntil();
     int spent = 0;
-    if (plan.spendCount() != null || plan.spendUntil() != null) {
+    int originalHp = state.health.current();
+    var revealed = new ArrayList<RollResult>();
+    if (plan.oneByOne() || plan.spendCount() != null || plan.spendUntil() != null) {
+      int available = availableHitDice(state.initial);
+      diceLoop:
       for (var die : new TreeMap<>(state.initial.hitDice()).descendingMap().entrySet()) {
         int size = die.getKey();
         while (state.spent.getOrDefault(size, 0) < die.getValue()
@@ -321,6 +344,7 @@ public final class RestResolver {
               new Event(
                   "HitDieSpent", now, state.initial.id(), Map.of("size", size, "roll", roll)));
           heal(state, Math.max(0, roll.total()), now, events);
+          if (plan.oneByOne()) revealed.add(roll);
           if (spent == 1 && song > 0) {
             var songRoll =
                 healingDie("Song of Rest", "song-of-rest", song, rules.fixedHitDice())
@@ -329,6 +353,22 @@ public final class RestResolver {
             events.add(
                 new Event("SongOfRestRolled", now, state.initial.id(), Map.of("roll", songRoll)));
             heal(state, songRoll.total(), now, events);
+            if (plan.oneByOne()) revealed.add(songRoll);
+          }
+          if (plan.oneByOne()
+              && spent < available
+              && state.health.current() < target
+              && !java.util.Objects.requireNonNull(choice)
+                  .rollAgain(
+                      new LiveRoll(
+                          plan.id(),
+                          spent,
+                          state.health.current(),
+                          state.health.maximum(),
+                          state.health.current() - originalHp,
+                          available - spent,
+                          revealed))) {
+            break diceLoop;
           }
         }
       }
@@ -598,6 +638,46 @@ public final class RestResolver {
       effects = List.copyOf(effects);
       conditions = Set.copyOf(conditions);
     }
+
+    public Participant withResources(List<Resource> replacement) {
+      return new Participant(
+          id,
+          health,
+          baseMaximumHp,
+          constitutionModifier,
+          exhaustion,
+          lastLongRest,
+          recoveryAt,
+          hitDice,
+          spentHitDice,
+          usedSlots,
+          replacement,
+          effects,
+          inspiration,
+          wizardLevel,
+          bardLevel,
+          arcaneRecoveryKey,
+          conditions,
+          recoveryOrder);
+    }
+  }
+
+  @FunctionalInterface
+  public interface LiveChoice {
+    boolean rollAgain(LiveRoll roll);
+  }
+
+  public record LiveRoll(
+      UUID character,
+      int diceSpent,
+      int hp,
+      int maximumHp,
+      int regained,
+      int diceLeft,
+      List<RollResult> rolls) {
+    public LiveRoll {
+      rolls = List.copyOf(rolls);
+    }
   }
 
   public record Plan(
@@ -606,7 +686,18 @@ public final class RestResolver {
       Integer spendUntil,
       boolean ateAndDrank,
       Map<Integer, Integer> recoverHitDice,
-      Map<Integer, Integer> arcaneRecovery) {
+      Map<Integer, Integer> arcaneRecovery,
+      boolean oneByOne) {
+    public Plan(
+        UUID id,
+        Integer spendCount,
+        Integer spendUntil,
+        boolean ateAndDrank,
+        Map<Integer, Integer> recoverHitDice,
+        Map<Integer, Integer> arcaneRecovery) {
+      this(id, spendCount, spendUntil, ateAndDrank, recoverHitDice, arcaneRecovery, false);
+    }
+
     public Plan {
       if (recoverHitDice != null) recoverHitDice = Map.copyOf(recoverHitDice);
       arcaneRecovery = Map.copyOf(arcaneRecovery);

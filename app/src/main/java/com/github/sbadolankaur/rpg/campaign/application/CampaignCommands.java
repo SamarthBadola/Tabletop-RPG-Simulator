@@ -97,6 +97,8 @@ public class CampaignCommands {
       }
       return new Reply(clock.version(), json.readTree(action.result()), true);
     }
+    if (kind != Kind.REST_DECIDE && kind != Kind.SESSION_PAUSE && kind != Kind.SESSION_RESUME)
+      requireRestIdle(campaign);
     if ((kind == Kind.CLOCK_ADVANCE
             || kind == Kind.REST
             || kind == Kind.PREPARE_SPELLS
@@ -171,6 +173,11 @@ public class CampaignCommands {
     return store.recentEvents(campaign, actor, member.role() == CampaignView.Role.DM);
   }
 
+  public void requireRestIdle(UUID campaign) {
+    if (restPlanning.resolving(campaign))
+      throw new CampaignException(CampaignException.Code.REST_PENDING);
+  }
+
   public void closeRestPlanning(UUID campaign) {
     restPlanning
         .discardPlanning(campaign)
@@ -191,6 +198,7 @@ public class CampaignCommands {
     REST_OPEN,
     REST_PLAN,
     REST_CANCEL,
+    REST_DECIDE,
     PREPARE_SPELLS,
     RITUAL_CAST,
     TIMED_SPELL_CAST,

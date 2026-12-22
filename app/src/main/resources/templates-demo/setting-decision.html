@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setting decision</title>
+  <script th:src="@{/js/live-demo/setting.js}" defer></script>
+</head>
+<body>
+<section id="setting-decision" th:if="${setting != null}" aria-labelledby="setting-label">
+  <h1 id="setting-label" th:text="${setting.label}">Setting decision</h1>
+  <p th:text="${setting.explanation}"></p>
+  <form method="post" th:action="@{/campaigns/{campaign}/settings/{key}/decisions(campaign=${campaignId},key=${setting.key})}">
+    <input type="hidden" name="actionId" th:value="${decisionActionId}">
+    <input type="hidden" name="expectedVersion" th:value="${version}">
+    <input type="hidden" name="heldActionId" th:value="${heldActionId}">
+    <fieldset>
+      <legend>Choose a campaign rule</legend>
+      <label th:each="option : ${setting.options}">
+        <input type="radio" name="value" th:value="${option.key}" th:checked="${option.key == setting.defaultValue.toString()}">
+        <span th:text="${option.value}"></span>
+        <small th:if="${option.key == setting.defaultValue.toString()}">Default</small>
+      </label>
+    </fieldset>
+    <button type="submit" name="mode" value="option">Use selected option</button>
+    <button type="submit" name="mode" value="once">Use default this time</button>
+    <button type="submit" name="mode" value="always">Always use defaults</button>
+  </form>
+</section>
+<form th:if="${retryPath != null}" id="resume-command" method="post" th:action="@{${retryPath}}">
+  <th:block th:each="field : ${retryFields}">
+    <input th:each="value : ${field.value}" type="hidden" th:name="${field.key}" th:value="${value}">
+  </th:block>
+  <button type="submit">Continue action</button>
+</form>
+</body>
+</html>

@@ -99,8 +99,11 @@ class LiveStreams {
                         ? new DmChange(scope, change.id(), version.version())
                         : new PlayerChange(scope, change.id());
                 synchronized (client) {
-                  if (connected(client)) {
+                  if (!connected(client)) continue;
+                  if (authorized(client)) {
                     send(client, SseEmitter.event().name("changed").data(body));
+                  } else {
+                    close(client);
                   }
                 }
               }
@@ -111,35 +114,43 @@ class LiveStreams {
     for (Connection client : snapshot()) {
       synchronized (client) {
         if (!connected(client)) continue;
-        try {
-          var session = sessions.findById(client.sessionId());
-          boolean validSession =
-              session != null
-                  && session.getCreationTime().plus(ABSOLUTE_SESSION_LIMIT).isAfter(Instant.now())
-                  && accounts
-                      .currentPrincipal(client.user())
-                      .filter(user -> !user.mustChangePassword())
-                      .isPresent();
-          if (!validSession
-              || campaigns.requireMember(client.campaign(), client.user().getId()).role()
-                  != client.role()) {
-            close(client);
-          } else {
-            send(client, SseEmitter.event().comment("heartbeat"));
-          }
-        } catch (RuntimeException error) {
-          // Fail closed when membership or session state cannot be verified.
+        if (authorized(client)) {
+          send(client, SseEmitter.event().comment("heartbeat"));
+        } else {
           close(client);
         }
       }
     }
   }
 
+  private boolean authorized(Connection client) {
+    try {
+      var session = sessions.findById(client.sessionId());
+      boolean validSession =
+          session != null
+              && session.getCreationTime().plus(ABSOLUTE_SESSION_LIMIT).isAfter(Instant.now())
+              && accounts
+                  .currentPrincipal(client.user())
+                  .filter(user -> !user.mustChangePassword())
+                  .isPresent();
+      return validSession
+          && campaigns.requireMember(client.campaign(), client.user().getId()).role()
+              == client.role();
+    } catch (RuntimeException error) {
+      return false;
+    }
+  }
+
+  long activeConnections(UUID campaign) {
+    return snapshot().stream().filter(client -> client.campaign().equals(campaign)).count();
+  }
+
   private void send(Connection client, SseEmitter.SseEventBuilder event) {
     try {
       client.emitter().send(event);
     } catch (IOException | IllegalStateException error) {
-      close(client);
+      // The container owns completion after a write fails.
+      remove(client);
     }
   }
 
@@ -163,7 +174,11 @@ class LiveStreams {
 
   private void close(Connection client) {
     remove(client);
-    client.emitter().complete();
+    try {
+      client.emitter().complete();
+    } catch (IllegalStateException alreadyClosed) {
+      // The client can disconnect between removing it and completing the response.
+    }
   }
 
   // Finish long-lived responses before the web server waits for requests to drain.

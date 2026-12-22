@@ -47,7 +47,13 @@ final class RestForm {
       String name = entry.getKey();
       if (List.of("_csrf", "actionId", "expectedVersion", "characterId").contains(name)) continue;
       String field = name.split("\\[", 2)[0];
-      if (!List.of("spendCount", "spendUntil", "studyItemId", "recoverHitDice", "arcaneRecovery")
+      if (!List.of(
+              "spendCount",
+              "spendUntil",
+              "studyItemId",
+              "recoverHitDice",
+              "arcaneRecovery",
+              "oneByOne")
           .contains(field)) throw invalid(name, "INCORRECT");
       boolean nested = field.equals("recoverHitDice") || field.equals("arcaneRecovery");
       if (!nested && name.equals(field)) {
@@ -67,6 +73,7 @@ final class RestForm {
   RestInput input() {
     var counts = new HashMap<UUID, Integer>();
     var targets = new HashMap<UUID, Integer>();
+    var live = new HashMap<UUID, Boolean>();
     var food = new HashMap<UUID, Boolean>();
     var dice = new HashMap<UUID, Map<Integer, Integer>>();
     var slots = new HashMap<UUID, Map<Integer, Integer>>();
@@ -78,6 +85,7 @@ final class RestForm {
         if (List.of(
                 "spendCount",
                 "spendUntil",
+                "oneByOne",
                 "ateAndDrank",
                 "recoverHitDice",
                 "arcaneRecovery",
@@ -89,6 +97,7 @@ final class RestForm {
       if (!List.of(
               "spendCount",
               "spendUntil",
+              "oneByOne",
               "ateAndDrank",
               "recoverHitDice",
               "arcaneRecovery",
@@ -102,6 +111,9 @@ final class RestForm {
       switch (field) {
         case "spendCount" -> put(counts, id, parse(field, value, Integer::valueOf), field);
         case "spendUntil" -> put(targets, id, parse(field, value, Integer::valueOf), field);
+        case "oneByOne" -> {
+          if (flag(name)) put(live, id, true, field);
+        }
         case "ateAndDrank" -> put(food, id, yesNo(field, value), field);
         case "recoverHitDice" -> nested(dice, id, match.group(3), value, field);
         case "arcaneRecovery" -> nested(slots, id, match.group(3), value, field);
@@ -126,7 +138,8 @@ final class RestForm {
         ids("songOfRestPerformerIds"),
         ids("songOfRestExcludedIds"),
         study,
-        ids("diseaseSaveIds"));
+        ids("diseaseSaveIds"),
+        live);
   }
 
   static Kind kind(String value) {

@@ -79,6 +79,17 @@ public class EncounterStore {
     notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, "ALL", null);
   }
 
+  public List<UUID> playerIds(UUID campaign) {
+    return jdbc.sql("SELECT user_id FROM campaign_member WHERE campaign_id = ? AND role = 'PLAYER'")
+        .param(campaign)
+        .query(UUID.class)
+        .list();
+  }
+
+  public void signalPlayerActivity(UUID encounter, UUID viewer) {
+    notifier.changed(EncounterNotifier.Scope.ENCOUNTER, encounter, "PLAYERS", viewer);
+  }
+
   public Optional<Table> find(UUID campaign, UUID encounter, boolean lock) {
     return jdbc.sql(
             "SELECT "
@@ -498,6 +509,35 @@ public class EncounterStore {
         .update();
     notifier.changed(EncounterNotifier.Scope.ENCOUNTER, encounter, audience, recipient);
     return id;
+  }
+
+  public Optional<Event> visibleLogEntry(UUID encounter, UUID reader, UUID entry) {
+    return jdbc.sql(
+            "SELECT "
+                + EVENT_COLUMNS
+                + " FROM combat_event AS event "
+                + """
+        WHERE encounter_id = ? AND id = ?
+          AND type = 'PlayerCombatLine' AND audience = 'PLAYERS' AND ? = ANY(player_ids)
+        """)
+        .params(encounter, entry, reader)
+        .query(this::event)
+        .optional();
+  }
+
+  public List<Event> playerLog(UUID encounter, UUID viewer, long before, int limit) {
+    return jdbc.sql(
+            "SELECT "
+                + EVENT_COLUMNS
+                + " FROM combat_event AS event "
+                + """
+        WHERE encounter_id = ? AND seq < ? AND type = 'PlayerCombatLine'
+          AND audience = 'PLAYERS' AND ? = ANY(player_ids)
+        ORDER BY seq DESC LIMIT ?
+        """)
+        .params(encounter, before, viewer, limit)
+        .query(this::event)
+        .list();
   }
 
   public List<Event> log(UUID encounter, UUID reader, boolean dm, long before, int limit) {

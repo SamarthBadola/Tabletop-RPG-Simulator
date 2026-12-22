@@ -72,6 +72,7 @@ public class RestPlans implements PlayerRestView {
           var previous = drafts.read(campaign).orElse(null);
           if (previous == null ? restId != null : !previous.id().equals(restId))
             throw new CampaignException(Code.REST_NOT_ALLOWED);
+          if (!input.oneByOne().isEmpty()) throw RestInput.invalid("oneByOne", "INCORRECT");
           var preview = rests.preview(campaign, actor, input).preview();
           var invites = new TreeMap<UUID, Invite>();
           if (preview.benefit() != null) {
@@ -86,12 +87,15 @@ public class RestPlans implements PlayerRestView {
                       .orElse(true)) continue;
               var old = previous == null ? null : previous.invites().get(participant.id());
               boolean retain =
-                  old != null && old.owner().equals(owner) && previous.input().equals(input);
+                  old != null
+                      && old.owner().equals(owner)
+                      && previous.input().equals(input)
+                      && previous.benefit() == preview.benefit();
               invites.put(participant.id(), retain ? old : new Invite(owner, null));
             }
           }
           UUID id = previous == null ? commands.newActionId() : previous.id();
-          var next = new Draft(id, input, invites);
+          var next = new Draft(id, input, invites, preview.benefit());
           drafts.save(campaign, next);
           var owners = new LinkedHashSet<>(next.owners());
           if (previous != null) owners.addAll(previous.owners());
@@ -126,7 +130,7 @@ public class RestPlans implements PlayerRestView {
           rests.preview(campaign, dm, draft.input().withPlan(character, plan));
           var invites = new TreeMap<>(draft.invites());
           invites.put(character, new Invite(actor, plan));
-          drafts.save(campaign, new Draft(restId, draft.input(), invites));
+          drafts.save(campaign, new Draft(restId, draft.input(), invites, draft.benefit()));
           signal(campaign, Audience.PLAYERS, actor);
           return Change.unchanged(clock, plan);
         });
@@ -152,7 +156,7 @@ public class RestPlans implements PlayerRestView {
   public List<Invitation> invitations(UUID campaign, UUID actor) {
     if (campaigns.requireMember(campaign, actor).role() != Role.PLAYER) return List.of();
     var draft = drafts.read(campaign).orElse(null);
-    if (draft == null) return List.of();
+    if (draft == null || drafts.resolving(campaign)) return List.of();
     long version = commands.readClock(campaign, actor).version();
     List<Invitation> result = new ArrayList<>();
     for (UUID character : draft.input().participantIds()) {
@@ -166,14 +170,59 @@ public class RestPlans implements PlayerRestView {
               draft.id(),
               character,
               header.name(),
-              draft.input().kind().name(),
+              (draft.benefit() == null ? draft.input().kind() : draft.benefit()).name(),
               plan == null ? null : plan.spendCount(),
               plan == null ? null : plan.spendUntil(),
               plan != null,
+              plan != null && plan.oneByOne(),
               version,
               commands.newActionId()));
     }
     return List.copyOf(result);
+  }
+
+  @Override
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public Progress progress(UUID campaign, UUID actor) {
+    var member = campaigns.requireMember(campaign, actor);
+    boolean dm = member.role() == Role.DM;
+    var execution = drafts.execution(campaign).orElse(null);
+    if (execution == null) return null;
+    var pending = execution.pending();
+    var invite = drafts.read(campaign).orElseThrow().invites().get(pending.roll().character());
+    if (!dm
+        && (!actor.equals(invite.owner())
+            || !drafts.stillOwnedBy(campaign, pending.roll().character(), actor))) return null;
+    return new Progress(
+        execution.restId(),
+        pending.id(),
+        pending.roll(),
+        commands.readClock(campaign, actor).version(),
+        commands.newActionId(),
+        dm,
+        member.sessionState()
+            != com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState.ACTIVE,
+        characters.find(campaign, pending.roll().character()).orElseThrow().name());
+  }
+
+  @Override
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public List<Result> results(UUID campaign, UUID actor) {
+    if (campaigns.requireMember(campaign, actor).role() != Role.PLAYER) return List.of();
+    return drafts.results(campaign, actor);
+  }
+
+  @Override
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public boolean waiting(UUID campaign, UUID actor) {
+    if (campaigns.requireMember(campaign, actor).role() != Role.PLAYER
+        || !drafts.resolving(campaign)) return false;
+    return drafts.read(campaign).stream()
+        .flatMap(draft -> draft.invites().entrySet().stream())
+        .anyMatch(
+            entry ->
+                actor.equals(entry.getValue().owner())
+                    && drafts.stillOwnedBy(campaign, entry.getKey(), actor));
   }
 
   private Draft requireDraft(UUID campaign, UUID id) {
@@ -213,6 +262,15 @@ public class RestPlans implements PlayerRestView {
                     commands.readClock(campaign, actor).version(),
                     commands.newActionId()))
         .orElse(null);
+  }
+
+  @Transactional(readOnly = true)
+  public RestInput original(UUID campaign, UUID actor) {
+    campaigns.requireDm(campaign, actor);
+    return drafts
+        .read(campaign)
+        .orElseThrow(() -> new CampaignException(Code.REST_NOT_ALLOWED))
+        .input();
   }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

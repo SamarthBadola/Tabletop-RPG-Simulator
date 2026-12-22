@@ -10,6 +10,7 @@ import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,16 +28,19 @@ class SettingsController {
   private final CampaignCommands commands;
   private final Campaigns campaigns;
   private final AccountDirectory accounts;
+  private final ObjectProvider<SettingDecisionPanel> decisions;
 
   SettingsController(
       CampaignSettings settings,
       CampaignCommands commands,
       Campaigns campaigns,
-      AccountDirectory accounts) {
+      AccountDirectory accounts,
+      ObjectProvider<SettingDecisionPanel> decisions) {
     this.settings = settings;
     this.commands = commands;
     this.campaigns = campaigns;
     this.accounts = accounts;
+    this.decisions = decisions;
   }
 
   @Value("${features.player-live-view:false}")
@@ -98,6 +102,13 @@ class SettingsController {
     return "demo-settings";
   }
 
+  @GetMapping("/settings/pending")
+  Object pending(@PathVariable UUID id, Principal principal, HttpServletRequest request) {
+    var panel = decisions.getIfAvailable();
+    if (panel == null) throw new CampaignException(CampaignException.Code.NOT_FOUND);
+    return panel.pending(request, id, CampaignWeb.actor(accounts, principal));
+  }
+
   @PostMapping({"/settings/{key}/decisions", "/settings/{key}/resets"})
   Object settingAction(
       @PathVariable UUID id,
@@ -113,6 +124,18 @@ class SettingsController {
     if (request.getServletPath().endsWith("/resets")
         || request.getRequestURI().endsWith("/resets")) {
       settings.reset(id, actor, form.envelope(), key);
+    } else if (form.heldActionId() != null && livePlayerView) {
+      return decisions
+          .getObject()
+          .decide(
+              request,
+              id,
+              actor,
+              key,
+              form.envelope(),
+              form.heldActionId(),
+              form.mode(),
+              form.value());
     } else {
       settings.decide(id, actor, form.envelope(), key, form.value());
     }
@@ -182,7 +205,8 @@ class SettingsController {
       String mode,
       Integer step,
       Boolean skip,
-      String nav) {
+      String nav,
+      UUID heldActionId) {
     CampaignCommands.Envelope envelope() {
       return new CommandForm(actionId, expectedVersion).envelope();
     }

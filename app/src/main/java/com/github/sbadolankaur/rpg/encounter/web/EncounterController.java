@@ -23,6 +23,8 @@ import com.github.sbadolankaur.rpg.encounter.application.EncounterState;
 import com.github.sbadolankaur.rpg.encounter.application.Encounters;
 import com.github.sbadolankaur.rpg.encounter.application.HazardInteractions;
 import com.github.sbadolankaur.rpg.encounter.application.MappedEncounters;
+import com.github.sbadolankaur.rpg.encounter.application.PlayerCombatLog;
+import com.github.sbadolankaur.rpg.encounter.application.PlayerReactions;
 import com.github.sbadolankaur.rpg.encounter.application.PlayerViewFilter;
 import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.DeathMode;
 import com.github.sbadolankaur.rpg.engine.combat.CombatRolls.Cover;
@@ -63,6 +65,8 @@ class EncounterController {
   private final CampaignSpellcasting spellbook;
   private final CombatOverrides overrides;
   private final AccountDirectory accounts;
+  private final PlayerReactions playerReactions;
+  private final PlayerCombatLog playerLog;
   private final BattleMaps maps;
   private final MappedEncounters mapped;
   private final PlayerViewFilter playerViews;
@@ -80,6 +84,8 @@ class EncounterController {
       CampaignSpellcasting spellbook,
       CombatOverrides overrides,
       AccountDirectory accounts,
+      PlayerReactions playerReactions,
+      PlayerCombatLog playerLog,
       BattleMaps maps,
       MappedEncounters mapped,
       PlayerViewFilter playerViews,
@@ -95,6 +101,8 @@ class EncounterController {
     this.spellbook = spellbook;
     this.overrides = overrides;
     this.accounts = accounts;
+    this.playerReactions = playerReactions;
+    this.playerLog = playerLog;
     this.maps = maps;
     this.mapped = mapped;
     this.playerViews = playerViews;
@@ -134,7 +142,12 @@ class EncounterController {
   String view(
       @PathVariable UUID campaign, @PathVariable UUID id, Principal principal, Model model) {
     String playerView = playerView(campaign, id, principal, model);
-    if (playerView != null) return playerView;
+    if (playerView != null) {
+      model.addAttribute(
+          "playerLog",
+          playerLog.page(campaign, id, CampaignWeb.actor(accounts, principal), null, 50));
+      return playerView;
+    }
     populate(campaign, id, dm(campaign, principal), model, Long.MAX_VALUE, 50);
     return "demo-encounter";
   }
@@ -152,19 +165,32 @@ class EncounterController {
       @PathVariable UUID campaign,
       @PathVariable UUID id,
       @PathVariable String region,
-      @RequestParam(defaultValue = "9223372036854775807") long before,
+      @RequestParam(required = false) String before,
       @RequestParam(defaultValue = "50") int limit,
       Principal principal,
       HttpServletRequest request,
       Model model) {
     String playerView = playerView(campaign, id, principal, model);
     if (playerView != null) {
+      if ("reaction".equals(region)) return "player-reaction :: reaction";
+      if ("log".equals(region)) {
+        model.addAttribute(
+            "playerLog",
+            playerLog.page(campaign, id, CampaignWeb.actor(accounts, principal), before, limit));
+        return CampaignWeb.htmx(request) ? "player-table :: log" : "player-combat-log";
+      }
       if (!Set.of("turn-order", "acting-panel").contains(region)) {
         throw new CampaignException(Code.NOT_FOUND);
       }
       return CampaignWeb.htmx(request) ? playerView + " :: " + region : playerView;
     }
-    populate(campaign, id, dm(campaign, principal), model, before, limit);
+    long cursor;
+    try {
+      cursor = before == null ? Long.MAX_VALUE : Long.parseLong(before);
+    } catch (NumberFormatException error) {
+      throw new CampaignException(new CampaignException.FieldError("before", "INCORRECT"));
+    }
+    populate(campaign, id, dm(campaign, principal), model, cursor, limit);
     return CampaignWeb.htmx(request) ? "demo-encounter :: " + region : "demo-encounter";
   }
 
@@ -174,6 +200,7 @@ class EncounterController {
     if (campaigns.requireMember(campaign, actor).role() == Role.DM) return null;
     model.addAttribute("campaignId", campaign);
     model.addAttribute("dm", false);
+    model.addAttribute("playerReaction", playerReactions.current(campaign, actor));
     model.addAttribute("table", playerViews.encounter(campaign, encounter, actor));
     return "player-table";
   }
@@ -1815,6 +1842,9 @@ class EncounterController {
                 .equals(settings.effective(campaign, actor).value("divineSmiteTiming")));
     model.addAttribute("campaignId", campaign);
     model.addAttribute("commandPath", path(campaign, id));
+    model.addAttribute("livePlayerView", livePlayerView);
+    model.addAttribute(
+        "liveEncounter", livePlayerView && view.table().phase() != EncounterState.Phase.SETUP);
     var campaignClock = campaignCommands.readClock(campaign, actor);
     model.addAttribute("gameSeconds", campaignClock.gameSeconds());
     model.addAttribute("campaignVersion", campaignClock.version());

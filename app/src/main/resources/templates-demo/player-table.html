@@ -4,11 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Table</title>
+  <script th:src="@{/js/theme.js}"></script>
   <link rel="stylesheet" th:href="@{/css/theme.css}">
   <link rel="stylesheet" th:href="@{/css/components.css}">
+  <script th:src="@{/js/live-demo/table.js}" defer></script>
 </head>
 <body>
-<main id="table" th:fragment="table">
+<p id="connection-status" role="status"></p>
+<main id="table" th:fragment="table"
+      th:data-events="@{/campaigns/{campaign}/events(campaign=${campaignId})}"
+      th:data-table="@{/campaigns/{campaign}/table(campaign=${campaignId})}">
+  <nav aria-label="Campaign">
+    <a th:href="@{/campaigns/{campaign}/settings(campaign=${campaignId})}">Campaign rules</a>
+  </nav>
   <h1>Table</h1>
   <section id="scene" th:if="${place != null}">
     <h2 th:text="${place.name}">Current location</h2>
@@ -22,9 +30,10 @@
   <p th:if="${dm and table.encounterId != null}">
     <a th:href="@{/campaigns/{campaign}/encounters/{id}(campaign=${campaignId},id=${table.encounterId})}">Open encounter</a>
   </p>
-  <div th:if="${restInvitations != null and !dm}">
+  <div th:if="${restProgress != null or (restInvitations != null and !dm)}">
     <section th:replace="~{live-rest :: my-rest}"></section>
   </div>
+  <div th:unless="${dm}"><section th:replace="~{player-reaction :: reaction}"></section></div>
   <section th:unless="${dm}" id="acting-panel" th:fragment="acting-panel">
     <p th:if="${table.yourTurn}">It is your turn.</p>
   </section>
@@ -44,6 +53,12 @@
     <ul>
       <li th:each="creature : ${table.creatures}" th:if="${creature.column != null}" th:text="|${creature.name} (${creature.column}, ${creature.row})|"></li>
     </ul>
+  </section>
+  <section id="log" th:fragment="log" th:if="${playerLog != null}">
+    <h2>Combat log</h2>
+    <ol><li th:each="entry : ${playerLog.entries}" th:text="${entry}"></li></ol>
+    <a th:if="${playerLog.nextCursor != null}"
+       th:href="@{/campaigns/{campaign}/encounters/{encounter}/log(campaign=${campaignId},encounter=${table.encounterId},before=${playerLog.nextCursor})}">Older entries</a>
   </section>
 </main>
 </body>

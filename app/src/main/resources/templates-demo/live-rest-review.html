@@ -8,7 +8,8 @@
   <p th:if="${restReview != null}" th:text="|${restReview.replied} of ${restReview.replies.size()} replies received|"></p>
   <form method="post" th:action="@{/campaigns/{campaign}/rests(campaign=${campaign.id})}">
     <div th:replace="~{fragments/command :: envelope}"></div>
-    <input type="hidden" name="restId" th:if="${restReview != null}" th:value="${restReview.id}">
+    <input type="hidden" name="restId" th:if="${restReview != null or reviseRestId != null}"
+           th:value="${restReview != null ? restReview.id : reviseRestId}">
     <input type="hidden" name="kind" th:value="${input.kind}">
     <input type="hidden" name="durationMinutes" th:value="${input.durationMinutes}">
     <input type="hidden" name="interrupted" th:if="${input.interrupted}" value="true">
@@ -21,6 +22,8 @@
       <p th:each="row : ${preview.participants}" th:if="${row.id == character.id}"
          th:text="|${row.hitDiceAvailable} Hit Dice available|"></p>
       <th:block th:if="${preview.benefit != null && preview.benefit.name() == 'SHORT'}">
+        <input type="hidden" th:if="${input.oneByOne.containsKey(character.id)}" th:name="|oneByOne[${character.id}]|" value="true">
+        <p th:if="${input.oneByOne.containsKey(character.id)}">One by one</p>
         <label>Hit Dice to spend <input type="number" min="0" th:name="|spendCount[${character.id}]|" th:value="${input.spendCount.get(character.id)}"></label>
         <label>Or stop at hit points <input type="number" min="1" th:name="|spendUntil[${character.id}]|" th:value="${input.spendUntil.get(character.id)}"></label>
       </th:block>
@@ -41,10 +44,10 @@
     <label th:if="${preview.requiresConfirmation()}">
       <input type="checkbox" name="confirmWarnings" value="true"> Continue with these warnings
     </label>
-    <button type="submit">Apply rest</button>
-    <button type="submit" th:if="${restReview == null}" th:formaction="@{/campaigns/{campaign}/rests/openings(campaign=${campaign.id})}">Ask for plans</button>
+    <button type="submit" th:if="${reviseRestId == null}">Apply rest</button>
+    <button type="submit" th:if="${restReview == null}" th:formaction="@{/campaigns/{campaign}/rests/openings(campaign=${campaign.id})}" th:text="${reviseRestId == null ? 'Ask for plans' : 'Update plan requests'}">Ask for plans</button>
   </form>
-  <a th:if="${restReview == null}" th:href="@{/campaigns/{campaign}/rests/new(campaign=${campaign.id})}">Revise rest</a>
+  <a th:href="@{/campaigns/{campaign}/rests/new(campaign=${campaign.id},revise=${restReview != null or reviseRestId != null})}">Revise rest</a>
 </section>
 </body>
 </html>

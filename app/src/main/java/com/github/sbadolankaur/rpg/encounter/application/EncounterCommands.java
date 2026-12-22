@@ -79,6 +79,7 @@ public class EncounterCommands {
   private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(EncounterCommands.class);
   private final Campaigns campaigns;
   private final CampaignCommands campaignCommands;
+  private final PlayerReactions playerReactions;
   private final CampaignSettings settings;
   private final CampaignTimeEffects timeEffects;
   private final CommandStore clocks;
@@ -98,6 +99,9 @@ public class EncounterCommands {
   private final boolean mappedHazardsEnabled;
   private final boolean mappedLightingEnabled;
 
+  @org.springframework.beans.factory.annotation.Value("${features.player-live-view:false}")
+  private boolean livePlayerView;
+
   public boolean mappedLightingEnabled() {
     return mappedLightingEnabled;
   }
@@ -107,6 +111,7 @@ public class EncounterCommands {
   EncounterCommands(
       Campaigns campaigns,
       CampaignCommands campaignCommands,
+      PlayerReactions playerReactions,
       CampaignSettings settings,
       CampaignTimeEffects timeEffects,
       CommandStore clocks,
@@ -130,6 +135,7 @@ public class EncounterCommands {
           boolean mappedLightingEnabled) {
     this.campaigns = campaigns;
     this.campaignCommands = campaignCommands;
+    this.playerReactions = playerReactions;
     this.settings = settings;
     this.timeEffects = timeEffects;
     this.clocks = clocks;
@@ -270,6 +276,11 @@ public class EncounterCommands {
 
   /** Called by campaign clock commands while holding the campaign lock. */
   public List<CampaignCommands.Event> activateAfflictions(UUID campaign, UUID actor, long end) {
+    return activateAfflictions(campaign, actor, end, random);
+  }
+
+  public List<CampaignCommands.Event> activateAfflictions(
+      UUID campaign, UUID actor, long end, RandomSource draws) {
     var due = afflictions.activatingInCampaign(campaign, end);
     if (due.isEmpty()) return List.of();
     var effective = settings.effective(campaign, actor);
@@ -293,6 +304,7 @@ public class EncounterCommands {
                     content,
                     store.entries(encounter));
               });
+      context.resolutionRandom = draws;
       context.activate(activation.target(), activation.instance());
       for (var event : context.events)
         audit.add(
@@ -666,6 +678,7 @@ public class EncounterCommands {
       }
       return new Reply(saved.version(), saved.result(), true);
     }
+    campaignCommands.requireRestIdle(campaign);
     if (reactions.forEncounter(campaign, encounter).isPresent()
         || ("start".equals(command) && reactions.campaignHasWindow(campaign)))
       throw new CampaignException(Code.REACTION_PENDING);
@@ -685,6 +698,9 @@ public class EncounterCommands {
             roster.content(campaign, actor),
             store.entries(encounter));
     context.preparedRoute = prepared;
+    context.rootActionId = envelope.actionId();
+    context.quiet = request instanceof CombatOverrides.Correction correction && correction.quiet();
+    capturePlayerViews(context);
     var transition = table.mapId() != null ? TurnTransition.forCommand(command, request) : null;
     boolean endTurn = "end-turn".equals(command);
     boolean deathSave = "death-saves".equals(command);
@@ -771,7 +787,7 @@ public class EncounterCommands {
     store.action(
         encounter,
         envelope.actionId(),
-        context.actor,
+        context.commandActor,
         hash,
         result,
         json.valueToTree(context.settingsRead),
@@ -810,8 +826,51 @@ public class EncounterCommands {
           context.seconds,
           Math.incrementExact(context.clockVersion));
     }
+    publishPlayerChanges(context, table, envelope.actionId(), secondsBefore);
     criticalWarnings(encounter, context.criticalWarnings, auditedWarnings);
     return new Reply(version, result, false);
+  }
+
+  private void capturePlayerViews(Context context) {
+    if (!livePlayerView || context.quiet || !running(context.table.phase())) return;
+    for (UUID viewer : store.playerIds(context.table.campaign())) {
+      context.playerViews.put(viewer, PlayerViewFilter.project(context, viewer, Map.of()));
+    }
+  }
+
+  private void publishPlayerChanges(Context context, Table table, UUID action, long secondsBefore) {
+    if (!running(context.table.phase())) return;
+    for (var view : context.playerViews.entrySet()) {
+      UUID viewer = view.getKey();
+      var current = PlayerViewFilter.project(context, viewer, Map.of());
+      var visible = PlayerCombatLog.visibleRows(current);
+      boolean viewChanged = !current.equals(view.getValue());
+      boolean signaled = false;
+      for (var event : context.events) {
+        if (!event.audience().equals("DM")) continue;
+        var data = json.<JsonNode>valueToTree(event.payload());
+        boolean undo =
+            event.type().equals("ActionUndone") || event.type().equals("CorrectionUndone");
+        String line =
+            undo && viewChanged && !data.path("quiet").asBoolean()
+                ? "The DM undid the last action."
+                : PlayerCombatLog.line(event.type(), data, visible);
+        if (line == null) continue;
+        store.event(
+            table.id(),
+            action,
+            event.gameSeconds(),
+            event.round(),
+            "PlayerCombatLine",
+            "PLAYERS",
+            viewer,
+            json.valueToTree(Map.of("text", line)));
+        signaled = true;
+      }
+      if (!signaled && (viewChanged || context.seconds != secondsBefore)) {
+        store.signalPlayerActivity(table.id(), viewer);
+      }
+    }
   }
 
   private static boolean running(EncounterState.Phase phase) {
@@ -852,12 +911,7 @@ public class EncounterCommands {
   @Transactional
   public Reply answer(
       UUID campaign, UUID windowId, UUID actor, Envelope envelope, ReactionAnswer answer) {
-    if (!campaigns.isMember(campaign, actor)
-        || campaigns.requireMember(campaign, actor).role() != CampaignView.Role.DM) {
-      metrics.counter("reaction.denied").increment();
-      LOG.warn("reaction.denied campaign={} window={} principal={}", campaign, windowId, actor);
-      throw new CampaignException(Code.REACTION_NOT_PERMITTED);
-    }
+    boolean dm = playerReactions.isDm(campaign, actor, answer);
     if (envelope.actionId() == null || envelope.expectedVersion() < 0 || answer == null)
       throw invalid();
     if (answer.reason() != null
@@ -865,12 +919,29 @@ public class EncounterCommands {
     byte[] hash = mac.sign("encounter-reaction:" + windowId, json.writeValueAsString(answer));
     var clock = clocks.clock(campaign, true);
     var receipt = store.reactionAction(campaign, windowId, envelope.actionId());
-    if (receipt.isPresent()) return replay(receipt.get(), actor, hash);
+    if (receipt.isPresent()) {
+      if (!dm)
+        playerReactions.requireOwner(
+            campaign,
+            UUID.fromString(receipt.get().result().path("encounterId").asString()),
+            answer.deciderId(),
+            actor);
+      return replay(receipt.get(), actor, hash);
+    }
     var window =
         reactions
             .findEncounterWindow(campaign, windowId)
-            .orElseThrow(() -> new CampaignException(Code.REACTION_OPTION_INVALID));
+            .orElseThrow(
+                () ->
+                    new CampaignException(
+                        dm ? Code.REACTION_OPTION_INVALID : Code.REACTION_NOT_PERMITTED));
     var table = require(campaign, window.encounter(), true);
+    if (!dm) {
+      playerReactions.requireOwner(campaign, table.id(), answer.deciderId(), actor);
+      if (!window.prompt().decider().equals(answer.deciderId()))
+        throw new CampaignException(Code.REACTION_NOT_PERMITTED);
+      playerReactions.requireVisibleChoice(window, actor, answer.optionKey());
+    }
     var previous = store.action(table.id(), envelope.actionId());
     if (previous.isPresent()) return replay(previous.get(), actor, hash);
     if (table.version() != envelope.expectedVersion()
@@ -904,12 +975,14 @@ public class EncounterCommands {
     var context =
         new Context(
             table,
-            actor,
+            dm ? actor : playerReactions.dm(campaign),
             clock.gameSeconds(),
             clock.version(),
             settings.pinned(saved.settings()),
             contentPacks.openPinned(saved.packHashes()),
             store.entries(table.id()));
+    context.commandActor = actor;
+    capturePlayerViews(context);
     var decision = new LinkedHashMap<String, Object>();
     decision.put("windowId", window.id());
     decision.put("deciderId", prompt.decider());
@@ -1049,7 +1122,7 @@ public class EncounterCommands {
     store.action(
         table.id(),
         envelope.actionId(),
-        context.actor,
+        context.commandActor,
         hash,
         result,
         json.valueToTree(context.settingsRead),
@@ -1327,6 +1400,7 @@ public class EncounterCommands {
     private final Map<UUID, EncounterUndo.Snapshot> originals = new LinkedHashMap<>();
     private boolean captureUndo = true;
     private final UUID actor;
+    private UUID commandActor;
     private final SettingsView effective;
     final ContentSet content;
     final EncounterGeometry geometry;
@@ -1345,6 +1419,8 @@ public class EncounterCommands {
 
     final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private final Map<UUID, Creature> profiles = new HashMap<>();
+    private final Map<UUID, PlayerViewFilter.Table> playerViews = new LinkedHashMap<>();
+    private boolean quiet;
     private final Map<UUID, Vitals> pendingVitals = new HashMap<>();
     private Map<UUID, FallStore.Event> pendingFalls;
     private final Map<UUID, HazardInstance> pendingHazards = new HashMap<>();
@@ -1441,6 +1517,7 @@ public class EncounterCommands {
     private boolean resuming;
     boolean scene;
     private ReactionReplay replay;
+    private RandomSource resolutionRandom = random;
     private final Map<String, Object> settingsRead = new LinkedHashMap<>();
     private final List<PendingEvent> events = new ArrayList<>();
     private final List<Delta> clockChanges = new ArrayList<>();
@@ -1461,6 +1538,7 @@ public class EncounterCommands {
       this.table = table;
       this.geometry = table.mapId() == null ? EncounterGeometry.UNMAPPED : EncounterGeometry.MAPPED;
       this.actor = actor;
+      this.commandActor = actor;
       this.seconds = seconds;
       this.clockVersion = clockVersion;
       this.effective = effective;
@@ -1473,7 +1551,7 @@ public class EncounterCommands {
     }
 
     RandomSource random() {
-      return replay == null ? random : replay.random();
+      return replay == null ? resolutionRandom : replay.random();
     }
 
     UUID spellEffectSource() {
@@ -1492,7 +1570,7 @@ public class EncounterCommands {
 
     void preflight(List<String> keys) {
       if (!resuming && (replay == null || replay.canAskSettings()))
-        settings.requireDecisions(table.campaign(), actor, keys);
+        settings.requireDecisions(table.campaign(), actor, keys, rootActionId);
     }
 
     private void write(Runnable operation) {
@@ -2081,6 +2159,10 @@ public class EncounterCommands {
     }
 
     void tell(String type, UUID recipient, String line) {
+      if (livePlayerView && "PlayerCorrection".equals(type)) {
+        dm(type, Map.of("text", line));
+        return;
+      }
       events.add(
           new PendingEvent(
               type,

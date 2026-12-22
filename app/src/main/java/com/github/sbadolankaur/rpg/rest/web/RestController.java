@@ -51,14 +51,44 @@ class RestController {
   @GetMapping("/new")
   String form(
       @PathVariable UUID id,
-      @RequestParam(defaultValue = "short") String kind,
+      @RequestParam(required = false) String kind,
+      @RequestParam(defaultValue = "false") boolean revise,
       Principal principal,
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     campaigns.requireDm(id, actor);
     var planner = livePlans.getIfAvailable();
     if (planner != null) {
+      var progress = planner.progress(id, actor);
+      if (progress != null) {
+        model.addAttribute("campaignId", id);
+        model.addAttribute("restProgress", progress);
+        return "live-rest";
+      }
       var review = planner.reviewInput(id, actor).orElse(null);
+      if (review != null && revise) {
+        var original = planner.original(id, actor);
+        var selected = kind == null ? original.kind() : RestForm.kind(kind);
+        var editable =
+            selected == original.kind()
+                ? original
+                : new RestInput(
+                    selected,
+                    rests.minimumMinutes(id, actor, selected),
+                    original.participantIds(),
+                    Map.of(),
+                    Map.of(),
+                    false,
+                    Map.of(),
+                    Map.of(),
+                    Map.of(),
+                    List.of(),
+                    List.of(),
+                    Map.of());
+        page(id, actor, editable, null, Map.of(), review.version(), model);
+        model.addAttribute("reviseRestId", review.id());
+        return "demo-rests";
+      }
       if (review != null) {
         var preview = rests.preview(id, actor, review.input());
         page(
@@ -73,7 +103,7 @@ class RestController {
         return "live-rest-review";
       }
     }
-    var initial = RestForm.kind(kind);
+    var initial = RestForm.kind(kind == null ? "short" : kind);
     var input =
         new RestInput(
             initial,
@@ -100,8 +130,10 @@ class RestController {
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     campaigns.requireDm(id, actor);
-    var input = new RestForm(fields).input();
+    var form = new RestForm(fields);
+    var input = form.input();
     var preview = rests.preview(id, actor, input);
+    model.addAttribute("reviseRestId", form.id("restId"));
     page(id, actor, input, preview.preview(), preview.studyItems(), preview.version(), model);
     return livePlans.getIfAvailable() == null
         ? "demo-rests :: rest-preview"
@@ -129,6 +161,11 @@ class RestController {
         rests.submit(
             id, actor, envelope, form.input(), form.flag("confirmWarnings"), form.id("restId"));
     model.addAttribute("campaign", campaigns.requireDm(id, actor));
+    if (result.data().path("pending").asBoolean(false)) {
+      model.addAttribute("campaignId", id);
+      model.addAttribute("restProgress", livePlans.getObject().progress(id, actor));
+      return "live-rest :: my-rest";
+    }
     model.addAttribute("result", result.data());
     model.addAttribute("version", result.version());
     return "demo-rests :: rest-result";

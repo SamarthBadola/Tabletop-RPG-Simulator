@@ -56,6 +56,27 @@ public class SettingsStore {
         .update();
   }
 
+  public void grantDefault(UUID campaign, UUID actor, UUID action, String key) {
+    jdbc.sql(
+            """
+        INSERT INTO campaign_setting_default_once (campaign_id, actor_id, action_id, setting_key)
+        VALUES (?,?,?,?) ON CONFLICT DO NOTHING
+        """)
+        .params(campaign, actor, action, key)
+        .update();
+  }
+
+  public boolean hasDefaultGrant(UUID campaign, UUID actor, UUID action, String key) {
+    return jdbc.sql(
+            """
+        SELECT EXISTS (SELECT 1 FROM campaign_setting_default_once
+        WHERE campaign_id = ? AND actor_id = ? AND action_id = ? AND setting_key = ?)
+        """)
+        .params(campaign, actor, action, key)
+        .query(Boolean.class)
+        .single();
+  }
+
   public void reset(UUID campaign, String key) {
     jdbc.sql("DELETE FROM campaign_setting WHERE campaign_id = ? AND key = ?")
         .params(campaign, key)

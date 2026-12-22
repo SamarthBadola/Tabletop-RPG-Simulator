@@ -1,6 +1,7 @@
 package com.github.sbadolankaur.rpg.campaign.persistence;
 
 import com.github.sbadolankaur.rpg.engine.reaction.ReactionReplay.Prompt;
+import com.github.sbadolankaur.rpg.platform.live.EncounterNotifier;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -18,9 +19,53 @@ public class ReactionStore {
   private final JdbcClient jdbc;
   private final JsonMapper json;
 
-  public ReactionStore(JdbcClient jdbc, JsonMapper json) {
+  private final EncounterNotifier notifier;
+
+  public ReactionStore(JdbcClient jdbc, JsonMapper json, EncounterNotifier notifier) {
     this.jdbc = jdbc;
     this.json = json;
+    this.notifier = notifier;
+  }
+
+  public java.util.List<Window> openWindows(UUID campaign) {
+    return jdbc.sql(
+            "SELECT "
+                + COLUMNS
+                + " FROM pending_reaction WHERE campaign_id = ? ORDER BY created_at, id")
+        .param(campaign)
+        .query(this::window)
+        .list();
+  }
+
+  public Optional<UUID> owner(UUID campaign, UUID encounter, UUID decider) {
+    if (encounter == null) {
+      return jdbc.sql(
+              """
+          SELECT owner_id FROM player_character WHERE campaign_id = ? AND id = ? AND owner_id IS NOT NULL
+          """)
+          .params(campaign, decider)
+          .query(UUID.class)
+          .optional();
+    }
+    return jdbc.sql(
+            """
+        SELECT CASE WHEN c.character_id IS NULL THEN c.controller_user_id ELSE pc.owner_id END
+        FROM combatant c JOIN encounter e ON e.id = c.encounter_id
+        LEFT JOIN player_character pc ON pc.id = c.character_id AND pc.campaign_id = e.campaign_id
+        WHERE e.campaign_id = ? AND e.id = ? AND c.id = ?
+          AND CASE WHEN c.character_id IS NULL THEN c.controller_user_id ELSE pc.owner_id END IS NOT NULL
+        """)
+        .params(campaign, encounter, decider)
+        .query(UUID.class)
+        .optional();
+  }
+
+  private void signal(Window window) {
+    owner(window.campaign(), window.encounter(), window.prompt().decider())
+        .ifPresent(
+            user ->
+                notifier.changed(
+                    EncounterNotifier.Scope.CAMPAIGN, window.campaign(), "PLAYERS", user));
   }
 
   public Optional<Window> forEncounter(UUID campaign, UUID encounter) {
@@ -106,6 +151,7 @@ public class ReactionStore {
             window.version(),
             window.createdAt())
         .update();
+    signal(window);
   }
 
   public void advance(Window previous, Window next) {
@@ -125,6 +171,8 @@ public class ReactionStore {
                 previous.id(),
                 previous.version())
             .update());
+    signal(previous);
+    if (!previous.prompt().decider().equals(next.prompt().decider())) signal(next);
   }
 
   public void close(Window window) {
@@ -132,6 +180,7 @@ public class ReactionStore {
         jdbc.sql("DELETE FROM pending_reaction WHERE id = ? AND version = ?")
             .params(window.id(), window.version())
             .update());
+    signal(window);
   }
 
   private static void requireUpdated(int rows) {

@@ -31,7 +31,41 @@ public record RestInput(
         Map<UUID, UUID> studyItemId,
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-        List<UUID> diseaseSaveIds) {
+        List<UUID> diseaseSaveIds,
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        Map<UUID, Boolean> oneByOne) {
+
+  public RestInput(
+      Kind kind,
+      int durationMinutes,
+      List<UUID> participantIds,
+      Map<UUID, Integer> spendCount,
+      Map<UUID, Integer> spendUntil,
+      boolean interrupted,
+      Map<UUID, Boolean> ateAndDrank,
+      Map<UUID, Map<Integer, Integer>> recoverHitDice,
+      Map<UUID, Map<Integer, Integer>> arcaneRecovery,
+      List<UUID> songOfRestPerformerIds,
+      List<UUID> songOfRestExcludedIds,
+      Map<UUID, UUID> studyItemId,
+      List<UUID> diseaseSaveIds) {
+    this(
+        kind,
+        durationMinutes,
+        participantIds,
+        spendCount,
+        spendUntil,
+        interrupted,
+        ateAndDrank,
+        recoverHitDice,
+        arcaneRecovery,
+        songOfRestPerformerIds,
+        songOfRestExcludedIds,
+        studyItemId,
+        diseaseSaveIds,
+        Map.of());
+  }
 
   public RestInput(
       Kind kind,
@@ -66,6 +100,7 @@ public record RestInput(
     participantIds = List.copyOf(participantIds);
     spendCount = sorted(spendCount);
     spendUntil = sorted(spendUntil);
+    oneByOne = sorted(oneByOne == null ? Map.of() : oneByOne);
     ateAndDrank = sorted(ateAndDrank);
     recoverHitDice = sortedChoices(recoverHitDice);
     arcaneRecovery = sortedChoices(arcaneRecovery);
@@ -84,9 +119,15 @@ public record RestInput(
       Integer spendUntil,
       Map<Integer, Integer> recoverHitDice,
       Map<Integer, Integer> arcaneRecovery,
-      UUID studyItemId) {
+      UUID studyItemId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+          Boolean oneByOne) {
     public PlayerPlan {
+      oneByOne = Boolean.TRUE.equals(oneByOne);
       if (spendCount != null && spendUntil != null) throw invalid("spendUntil", "INCORRECT");
+      if (oneByOne && (spendCount != null || spendUntil != null))
+        throw invalid("oneByOne", "INCORRECT");
       recoverHitDice = recoverHitDice == null ? null : sorted(recoverHitDice);
       arcaneRecovery = arcaneRecovery == null ? null : sorted(arcaneRecovery);
     }
@@ -97,7 +138,8 @@ public record RestInput(
           input.spendUntil().get(character),
           input.recoverHitDice().get(character),
           input.arcaneRecovery().get(character),
-          input.studyItemId().get(character));
+          input.studyItemId().get(character),
+          input.oneByOne().getOrDefault(character, false));
     }
 
     boolean empty() {
@@ -105,7 +147,8 @@ public record RestInput(
           && spendUntil == null
           && recoverHitDice == null
           && arcaneRecovery == null
-          && studyItemId == null;
+          && studyItemId == null
+          && !oneByOne;
     }
   }
 
@@ -123,7 +166,8 @@ public record RestInput(
         songOfRestPerformerIds,
         songOfRestExcludedIds,
         replace(studyItemId, character, plan.studyItemId()),
-        diseaseSaveIds);
+        diseaseSaveIds,
+        replace(oneByOne, character, plan.oneByOne() ? true : null));
   }
 
   private static <V> Map<UUID, V> replace(Map<UUID, V> choices, UUID character, V value) {
@@ -141,6 +185,7 @@ public record RestInput(
       throw invalid("participantIds", "INCORRECT");
     checkParticipants(participants, spendCount, "spendCount", spendAllowed);
     checkParticipants(participants, spendUntil, "spendUntil", spendAllowed);
+    checkParticipants(participants, oneByOne, "oneByOne", spendAllowed);
     checkParticipants(participants, ateAndDrank, "ateAndDrank", kind == Kind.LONG);
     checkParticipants(participants, recoverHitDice, "recoverHitDice", kind == Kind.LONG);
     checkParticipants(participants, arcaneRecovery, "arcaneRecovery", kind == Kind.SHORT);
@@ -160,7 +205,8 @@ public record RestInput(
                         spendUntil.get(id),
                         ateAndDrank.getOrDefault(id, true),
                         recoverHitDice.get(id),
-                        arcaneRecovery.getOrDefault(id, Map.of())))
+                        arcaneRecovery.getOrDefault(id, Map.of()),
+                        oneByOne.getOrDefault(id, false)))
             .toList();
     var songs = songOfRestPerformerIds.stream().map(id -> new Song(id, listeners)).toList();
     return new Request(kind, durationMinutes, interrupted, plans, songs);

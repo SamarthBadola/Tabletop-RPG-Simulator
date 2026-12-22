@@ -124,6 +124,23 @@ class RestResolverTest {
             "arcane-recovery",
             Set.of(),
             0);
+    var ready = List.of(wizard);
+    var shortPreview =
+        RestResolver.preview(
+            0,
+            new Request(Kind.SHORT, 60, false, List.of(Plan.noChoices(WIZARD)), List.of()),
+            ready,
+            STANDARD);
+    assertThat(shortPreview.participants().getFirst().arcaneRecoveryBudget()).isEqualTo(3);
+    assertThat(shortPreview.participants().getFirst().spendable()).isEqualTo(5);
+    var longPreview =
+        RestResolver.preview(
+            0,
+            new Request(Kind.LONG, 480, false, List.of(Plan.noChoices(WIZARD)), List.of()),
+            ready,
+            STANDARD);
+    assertThat(longPreview.participants().getFirst().arcaneRecoveryBudget()).isZero();
+    assertThat(longPreview.participants().getFirst().spendable()).isZero();
     var valid = new Plan(WIZARD, null, null, true, null, Map.of(2, 1, 1, 1));
     var invalid = new Plan(WIZARD, null, null, true, null, Map.of(6, 1));
     var resolved =
@@ -465,6 +482,211 @@ class RestResolverTest {
               assertThat(failure.field()).isEqualTo("songOfRestPerformerIds");
               assertThat(failure.fieldCode()).isEqualTo("INCORRECT");
             });
+  }
+
+  @Test
+  void liveChoicesCapHealingAndReplayTheSameOrderedParty() {
+    for (var rules : List.of(STANDARD, fixedDice())) {
+      for (int size = 1; size <= 30; size++) {
+        var party = new java.util.ArrayList<Participant>();
+        var live = new java.util.ArrayList<Plan>();
+        var count = new java.util.ArrayList<Plan>();
+        var target = new java.util.ArrayList<Plan>();
+        for (int member = 1; member <= size; member++) {
+          var id = new UUID(0, member);
+          int hp = member % 3 == 0 ? 31 : 27;
+          var state =
+              new Participant(
+                  id,
+                  CombatHealth.of(hp, 32, 0),
+                  32,
+                  0,
+                  0,
+                  null,
+                  null,
+                  Map.of(6, 1, 8, 2),
+                  Map.of(8, 1),
+                  Map.of(),
+                  List.of(),
+                  List.of(),
+                  null,
+                  0,
+                  0,
+                  null,
+                  Set.of(),
+                  0);
+          party.add(state);
+          boolean spend = member % 5 != 0;
+          live.add(new Plan(id, spend ? null : 0, null, true, null, Map.of(), spend));
+          count.add(new Plan(id, spend ? 2 : 0, null, true, null, Map.of()));
+          target.add(new Plan(id, spend ? null : 0, spend ? 32 : null, true, null, Map.of()));
+        }
+        var draws =
+            new com.github.sbadolankaur.rpg.engine.dice.ReplayingRandomSource(
+                List.of(), bound -> 1);
+        var request = new Request(Kind.SHORT, 60, false, live, List.of());
+        var preview = RestResolver.preview(0, request, party, rules);
+        var advance = RestResolver.advance(0, 3600, party, rules, draws);
+        var offers = new java.util.ArrayList<RestResolver.LiveRoll>();
+        var result =
+            RestResolver.finish(
+                0,
+                request,
+                preview,
+                advance,
+                rules,
+                draws,
+                roll -> {
+                  offers.add(roll);
+                  return true;
+                });
+        var replay =
+            new com.github.sbadolankaur.rpg.engine.dice.ReplayingRandomSource(
+                draws.draws(),
+                bound -> {
+                  throw new AssertionError("Unexpected die on replay");
+                });
+        assertThat(RestResolver.finish(0, request, preview, advance, rules, replay, roll -> true))
+            .isEqualTo(result);
+        assertThat(replay.draws()).isEqualTo(draws.draws());
+        assertThat(
+                RestResolver.resolve(
+                    0,
+                    new Request(Kind.SHORT, 60, false, target, List.of()),
+                    party,
+                    rules,
+                    bound -> 1))
+            .isEqualTo(result);
+        var countResult =
+            RestResolver.resolve(
+                0, new Request(Kind.SHORT, 60, false, count, List.of()), party, rules, bound -> 1);
+        assertThat(result.end()).isEqualTo(3600);
+        for (int i = 0; i < size; i++) {
+          var state = result.participants().get(i);
+          assertThat(state.health()).isEqualTo(countResult.participants().get(i).health());
+          assertThat(state.health().current()).isBetween(party.get(i).health().current(), 32);
+          assertThat(state.spentHitDice().getOrDefault(6, 0)).isBetween(0, 1);
+          assertThat(state.spentHitDice().get(8)).isBetween(1, 2);
+        }
+        assertThat(offers)
+            .allSatisfy(
+                roll -> {
+                  assertThat(roll.diceSpent()).isOne();
+                  assertThat(roll.diceLeft()).isOne();
+                  assertThat(roll.hp()).isLessThan(roll.maximumHp());
+                });
+        if (size == 1 && rules == STANDARD) {
+          assertThat(offers)
+              .singleElement()
+              .satisfies(
+                  roll -> {
+                    assertThat(roll.hp()).isEqualTo(29);
+                    assertThat(roll.regained()).isEqualTo(2);
+                  });
+          var stop =
+              RestResolver.finish(
+                  0, request, preview, advance, rules, new ForcedDice(2), roll -> false);
+          assertThat(stop.participants().getFirst().health().current()).isEqualTo(29);
+          assertThat(stop.events()).filteredOn(e -> e.type().equals("HitDieSpent")).hasSize(1);
+        }
+      }
+    }
+  }
+
+  @Test
+  void liveChoiceShowsEachHitDieAndTheSingleSongRollBeforeOfferingAnotherDie() {
+    var state = fighter(5, 0, 0, null, Map.of(10, 3), Map.of());
+    var party = List.of(state, bard(WIZARD, 9, Set.of()));
+    var live = new Plan(FIGHTER, null, null, true, null, Map.of(), true);
+    var request =
+        new Request(
+            Kind.SHORT,
+            60,
+            false,
+            List.of(live, Plan.noChoices(WIZARD)),
+            List.of(new RestResolver.Song(WIZARD, Set.of(FIGHTER))));
+    var draws = new ForcedDice(2, 3, 6);
+    var preview = RestResolver.preview(0, request, party, STANDARD);
+    var advance = RestResolver.advance(0, 3600, party, STANDARD, draws);
+    var offers = new java.util.ArrayList<RestResolver.LiveRoll>();
+    var result =
+        RestResolver.finish(
+            0,
+            request,
+            preview,
+            advance,
+            STANDARD,
+            draws,
+            roll -> {
+              offers.add(roll);
+              return roll.diceSpent() == 1;
+            });
+    draws.assertExhausted();
+    assertThat(offers).hasSize(2);
+    assertThat(offers.getFirst().rolls())
+        .extracting(com.github.sbadolankaur.rpg.engine.dice.RollResult::total)
+        .containsExactly(4, 3);
+    assertThat(offers.getLast().rolls())
+        .extracting(com.github.sbadolankaur.rpg.engine.dice.RollResult::total)
+        .containsExactly(4, 3, 8);
+    assertThat(result.events())
+        .filteredOn(event -> event.type().equals("SongOfRestRolled"))
+        .hasSize(1);
+    assertThat(result.events())
+        .filteredOn(event -> event.type().equals("HpRegained"))
+        .extracting(event -> event.data().get("amount"))
+        .containsExactly(4, 3, 8);
+    assertThat(result.participants().getFirst().health().current()).isEqualTo(20);
+  }
+
+  @Test
+  void liveRestStopsAtFullAndReportsOnlyActualHealing() {
+    var party = List.of(fighter(25, 0, 0, null, Map.of(10, 2), Map.of()));
+    var plan = new Plan(FIGHTER, null, null, true, null, Map.of(), true);
+    var request = new Request(Kind.SHORT, 60, false, List.of(plan), List.of());
+    var draws = new ForcedDice(5);
+    var preview = RestResolver.preview(0, request, party, STANDARD);
+    var advance = RestResolver.advance(0, 3600, party, STANDARD, draws);
+    var result =
+        RestResolver.finish(
+            0,
+            request,
+            preview,
+            advance,
+            STANDARD,
+            draws,
+            roll -> {
+              throw new AssertionError("There is no choice at full HP");
+            });
+    draws.assertExhausted();
+    assertThat(result.participants().getFirst().health().current()).isEqualTo(32);
+    assertThat(result.participants().getFirst().spentHitDice()).containsEntry(10, 1);
+    var count = new Plan(FIGHTER, 2, null, true, null, Map.of());
+    var capped =
+        RestResolver.resolve(
+            0,
+            new Request(Kind.SHORT, 60, false, List.of(count), List.of()),
+            party,
+            STANDARD,
+            new ForcedDice(5, 1));
+    assertThat(capped.events())
+        .filteredOn(event -> event.type().equals("HpRegained"))
+        .extracting(event -> event.data().get("amount"))
+        .containsExactly(7);
+    assertChoiceError(Kind.LONG, plan, party, "oneByOne", "INCORRECT");
+    assertThatThrownBy(
+            () ->
+                RestResolver.preview(
+                    0,
+                    new Request(
+                        Kind.SHORT,
+                        60,
+                        false,
+                        List.of(new Plan(FIGHTER, null, 0, true, null, Map.of())),
+                        List.of()),
+                    party,
+                    STANDARD))
+        .isInstanceOf(RestResolver.Rejected.class);
   }
 
   private static Settings fixedDice() {

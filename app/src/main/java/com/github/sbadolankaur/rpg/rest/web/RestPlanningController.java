@@ -1,7 +1,11 @@
 package com.github.sbadolankaur.rpg.rest.web;
 
+import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
+import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
+import com.github.sbadolankaur.rpg.rest.application.CampaignRests;
+import com.github.sbadolankaur.rpg.rest.application.CampaignRests.RestDecision;
 import com.github.sbadolankaur.rpg.rest.application.RestInput;
 import com.github.sbadolankaur.rpg.rest.application.RestPlans;
 import java.security.Principal;
@@ -20,11 +24,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{campaign}/rests")
 class RestPlanningController {
   private final RestPlans plans;
+  private final CampaignRests rests;
   private final AccountDirectory accounts;
+  private final Campaigns campaigns;
 
-  RestPlanningController(RestPlans plans, AccountDirectory accounts) {
+  RestPlanningController(
+      RestPlans plans, CampaignRests rests, AccountDirectory accounts, Campaigns campaigns) {
     this.plans = plans;
+    this.rests = rests;
     this.accounts = accounts;
+    this.campaigns = campaigns;
   }
 
   @PostMapping("/openings")
@@ -54,6 +63,45 @@ class RestPlanningController {
     model.addAttribute("campaignId", campaign);
     model.addAttribute("restInvitations", plans.invitations(campaign, actor));
     return "live-rest :: my-rest";
+  }
+
+  @PostMapping("/{restId}/decisions")
+  Object decide(
+      @PathVariable UUID campaign,
+      @PathVariable UUID restId,
+      @RequestParam MultiValueMap<String, String> fields,
+      Principal principal,
+      Model model,
+      jakarta.servlet.http.HttpServletRequest request) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    var form = new RestForm(fields);
+    UUID character = form.id("characterId");
+    UUID decisionId = form.id("decisionId");
+    if (character == null) throw RestInput.invalid("characterId", "REQUIRED");
+    if (decisionId == null) throw RestInput.invalid("decisionId", "REQUIRED");
+    String answer = form.single("decision", "decision");
+    if (!"roll".equals(answer) && !"stop".equals(answer))
+      throw RestInput.invalid("decision", answer == null ? "REQUIRED" : "INCORRECT");
+    var reply =
+        rests.decide(
+            campaign,
+            actor,
+            form.envelope(),
+            new RestDecision(
+                restId, character, decisionId, "roll".equals(answer), form.flag("confirm")));
+    model.addAttribute("campaignId", campaign);
+    if (CampaignWeb.htmx(request)
+        && campaigns.requireMember(campaign, actor).role() == Role.DM
+        && !reply.data().path("pending").asBoolean()) {
+      model.addAttribute("campaign", campaigns.requireDm(campaign, actor));
+      model.addAttribute("result", reply.data());
+      model.addAttribute("version", reply.version());
+      return "demo-rests :: rest-result";
+    }
+    model.addAttribute("restProgress", plans.progress(campaign, actor));
+    model.addAttribute("restResults", plans.results(campaign, actor));
+    model.addAttribute("restWaiting", plans.waiting(campaign, actor));
+    return CampaignWeb.region(request, "live-rest :: my-rest", "/campaigns/" + campaign + "/table");
   }
 
   @PostMapping("/{restId}/cancellations")

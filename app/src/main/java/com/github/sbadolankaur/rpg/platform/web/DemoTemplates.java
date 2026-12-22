@@ -4,12 +4,19 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.thymeleaf.spring6.templateresolver.SpringResourceTemplateResolver;
 import org.thymeleaf.templatemode.TemplateMode;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty("features.player-live-view")
-class DemoTemplates {
+class DemoTemplates implements WebMvcConfigurer {
+  @Override
+  public void addResourceHandlers(ResourceHandlerRegistry registry) {
+    registry.addResourceHandler("/js/live-demo/**").addResourceLocations("classpath:/static-demo/");
+  }
+
   @Bean
   SpringResourceTemplateResolver demoTemplateResolver(ApplicationContext context) {
     var resolver = new SpringResourceTemplateResolver();

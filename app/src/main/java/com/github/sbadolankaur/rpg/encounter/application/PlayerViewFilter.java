@@ -72,6 +72,11 @@ public class PlayerViewFilter implements MonsterImageVisibility {
             .dungeonMaster(campaign)
             .orElseThrow(() -> new CampaignException(CampaignException.Code.NOT_FOUND));
     var context = commands.mapContext(campaign, encounter, dm);
+    return project(context, viewer, assets.encounterImages(campaign, encounter));
+  }
+
+  static Table project(
+      EncounterCommands.Context context, UUID viewer, java.util.Map<UUID, String> images) {
     var ordered =
         context.entries.values().stream()
             .filter(Entry::present)
@@ -79,7 +84,6 @@ public class PlayerViewFilter implements MonsterImageVisibility {
             .map(entry -> context.creature(entry.id()))
             .toList();
     var observers = ordered.stream().filter(creature -> controls(viewer, creature)).toList();
-    var images = assets.encounterImages(campaign, encounter);
     var rows =
         ordered.stream()
             .flatMap(
@@ -105,7 +109,7 @@ public class PlayerViewFilter implements MonsterImageVisibility {
     boolean yourTurn =
         observers.stream()
             .anyMatch(creature -> creature.entry().id().equals(context.table.acting()));
-    return new Table(encounter, yourTurn, rows);
+    return new Table(context.table.id(), yourTurn, rows);
   }
 
   private static boolean controls(UUID viewer, Creature creature) {
@@ -126,6 +130,7 @@ public class PlayerViewFilter implements MonsterImageVisibility {
             : descriptor.portraitState;
     var position = creature.entry().position();
     return new Row(
+        creature.entry().id(),
         creature.name(),
         image,
         monster,
@@ -140,6 +145,7 @@ public class PlayerViewFilter implements MonsterImageVisibility {
   public record Table(UUID encounterId, boolean yourTurn, List<Row> creatures) {}
 
   public record Row(
+      UUID id,
       String name,
       String portraitAssetId,
       boolean monster,

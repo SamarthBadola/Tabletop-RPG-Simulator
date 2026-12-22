@@ -32,6 +32,9 @@ class PlayController {
   private final Campaigns campaigns;
   private final AccountDirectory accounts;
 
+  @org.springframework.beans.factory.annotation.Value("${features.player-live-view:false}")
+  private boolean livePlayerView;
+
   PlayController(
       CampaignPlay play,
       CampaignCommands commands,
@@ -48,6 +51,10 @@ class PlayController {
     UUID actor = CampaignWeb.actor(accounts, principal);
     workspace(id, actor, model);
     model.addAttribute("hasRulesContent", !campaigns.contentFor(id, actor).packHashes().isEmpty());
+    model.addAttribute("livePlayerView", livePlayerView);
+    if (livePlayerView && play.sharedPlace(id, actor).isEmpty()) {
+      model.addAttribute("lastPlace", play.lastPlace(id, actor).orElse(null));
+    }
     return "demo-campaign";
   }
 

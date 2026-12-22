@@ -6,7 +6,13 @@
 <header th:replace="~{fragments/shell :: header (heading=${fight.table.name + (fight.table.round > 0 ? ' · Round ' + fight.table.round : '')}, cid=${campaignId}, dm=true)}"></header>
 <div class="shell" th:attr="data-effects-enabled=${effectsEnabled},data-effects-key=${fight.table.id}">
 <nav th:replace="~{fragments/shell :: rail (navActive='encounters', cid=${campaignId})}"></nav>
-<main id="encounter" th:fragment="workspace" class="page workspace">
+<p id="connection-status" role="status" th:if="${liveEncounter == true}"></p>
+<main id="encounter" th:fragment="workspace" class="page workspace"
+      th:data-events="${liveEncounter == true} ? @{/campaigns/{campaign}/events(campaign=${campaignId})} : null"
+      th:data-table="${liveEncounter == true} ? @{/campaigns/{campaign}/encounters/{encounter}(campaign=${campaignId},encounter=${fight.table.id})} : null"
+      th:data-live-encounter="${liveEncounter == true} ? ${fight.table.id} : null"
+      th:data-encounter-version="${liveEncounter == true} ? ${fight.table.version} : null"
+      th:data-campaign-version="${liveEncounter == true} ? ${campaignVersion} : null">
     <div class="page-heading workspace__head">
         <div class="stack stack--tight">
             <a class="t-label-large" th:href="@{/campaigns/{id}/encounters(id=${campaignId})}">All encounters</a>
@@ -21,6 +27,7 @@
     </section>
     <section class="card" th:if="${fight.recap != null}">
         <h2>Encounter summary</h2>
+        <a th:if="${livePlayerView == true}" th:href="@{/campaigns/{id}(id=${campaignId})}">Back to table</a>
         <p th:text="|Rounds ${fight.table.round}|"></p>
         <h3>Creatures that fell</h3>
         <p th:if="${fight.recap.fallen.isEmpty()}">None</p>
