@@ -84,6 +84,13 @@
 
   const observer = new MutationObserver(() => {
     const next = lastSequence();
+    if (root.hasAttribute("data-skip-live-effects")) {
+      root.removeAttribute("data-skip-live-effects");
+      generation++;
+      seen = Math.max(seen, next);
+      remember(seen);
+      return;
+    }
     if (root.dataset.effectsEnabled !== "true") {
       generation++;
       for (const [anchor, effect] of active) remove(anchor, effect);

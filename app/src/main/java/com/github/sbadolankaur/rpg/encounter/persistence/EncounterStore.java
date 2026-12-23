@@ -11,6 +11,7 @@ import com.github.sbadolankaur.rpg.engine.affliction.Breath;
 import com.github.sbadolankaur.rpg.engine.combat.TurnBudget;
 import com.github.sbadolankaur.rpg.engine.grid.Adjacency.Cell;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
+import com.github.sbadolankaur.rpg.platform.live.EncounterNotifier;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -35,10 +36,12 @@ public class EncounterStore {
        AND undo.payload->>'entryId' = event.id::text ORDER BY undo.seq DESC LIMIT 1)
       """;
   private final JdbcClient jdbc;
+  private final EncounterNotifier notifier;
   private final JsonMapper json;
 
-  EncounterStore(JdbcClient jdbc, JsonMapper json) {
+  EncounterStore(JdbcClient jdbc, JsonMapper json, EncounterNotifier notifier) {
     this.jdbc = jdbc;
+    this.notifier = notifier;
     this.json = json;
   }
 
@@ -48,6 +51,43 @@ public class EncounterStore {
         .param(campaign)
         .query(this::table)
         .list();
+  }
+
+  public Optional<Table> running(UUID campaign) {
+    return jdbc.sql(
+            "SELECT "
+                + TABLE_COLUMNS
+                + " FROM encounter WHERE campaign_id = ? AND state IN ('INITIATIVE', 'ACTIVE')")
+        .param(campaign)
+        .query(this::table)
+        .optional();
+  }
+
+  public void bindCurrentPlace(UUID campaign, UUID encounter) {
+    jdbc.sql(
+            """
+        UPDATE encounter SET scene_id = (
+          SELECT id FROM scene WHERE campaign_id = :campaign AND active
+        ) WHERE id = :encounter AND campaign_id = :campaign
+        """)
+        .param("campaign", campaign)
+        .param("encounter", encounter)
+        .update();
+  }
+
+  public void signalActivity(UUID campaign) {
+    notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, "ALL", null);
+  }
+
+  public List<UUID> playerIds(UUID campaign) {
+    return jdbc.sql("SELECT user_id FROM campaign_member WHERE campaign_id = ? AND role = 'PLAYER'")
+        .param(campaign)
+        .query(UUID.class)
+        .list();
+  }
+
+  public void signalPlayerActivity(UUID encounter, UUID viewer) {
+    notifier.changed(EncounterNotifier.Scope.ENCOUNTER, encounter, "PLAYERS", viewer);
   }
 
   public Optional<Table> find(UUID campaign, UUID encounter, boolean lock) {
@@ -467,7 +507,37 @@ public class EncounterStore {
             recipient,
             payload.toString())
         .update();
+    notifier.changed(EncounterNotifier.Scope.ENCOUNTER, encounter, audience, recipient);
     return id;
+  }
+
+  public Optional<Event> visibleLogEntry(UUID encounter, UUID reader, UUID entry) {
+    return jdbc.sql(
+            "SELECT "
+                + EVENT_COLUMNS
+                + " FROM combat_event AS event "
+                + """
+        WHERE encounter_id = ? AND id = ?
+          AND type = 'PlayerCombatLine' AND audience = 'PLAYERS' AND ? = ANY(player_ids)
+        """)
+        .params(encounter, entry, reader)
+        .query(this::event)
+        .optional();
+  }
+
+  public List<Event> playerLog(UUID encounter, UUID viewer, long before, int limit) {
+    return jdbc.sql(
+            "SELECT "
+                + EVENT_COLUMNS
+                + " FROM combat_event AS event "
+                + """
+        WHERE encounter_id = ? AND seq < ? AND type = 'PlayerCombatLine'
+          AND audience = 'PLAYERS' AND ? = ANY(player_ids)
+        ORDER BY seq DESC LIMIT ?
+        """)
+        .params(encounter, before, viewer, limit)
+        .query(this::event)
+        .list();
   }
 
   public List<Event> log(UUID encounter, UUID reader, boolean dm, long before, int limit) {

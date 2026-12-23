@@ -70,6 +70,7 @@ public class SceneRolls {
   private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(SceneRolls.class);
   private final Campaigns campaigns;
   private final CampaignCommands commands;
+  private final PlayerReactions playerReactions;
   private final CampaignSettings settings;
   private final PlayStore scenes;
   private final CharacterStore store;
@@ -87,6 +88,7 @@ public class SceneRolls {
   SceneRolls(
       Campaigns campaigns,
       CampaignCommands commands,
+      PlayerReactions playerReactions,
       CampaignSettings settings,
       PlayStore scenes,
       CharacterStore store,
@@ -102,6 +104,7 @@ public class SceneRolls {
       MeterRegistry metrics) {
     this.campaigns = campaigns;
     this.commands = commands;
+    this.playerReactions = playerReactions;
     this.settings = settings;
     this.scenes = scenes;
     this.store = store;
@@ -172,7 +175,7 @@ public class SceneRolls {
           if (subjects.stream()
                   .anyMatch(subject -> !subject.forced() && subject.inspiration() != null)
               || !bards.isEmpty()) keys.add("rollDecisionInfo");
-          settings.requireDecisions(campaign, actor, keys);
+          settings.requireDecisions(campaign, actor, keys, envelope.actionId());
           var effective = settings.effective(campaign, actor);
           var read = new LinkedHashMap<String, String>();
           keys.forEach(key -> read.put(key, effective.get(key, String.class)));
@@ -341,16 +344,16 @@ public class SceneRolls {
         .isPresent();
   }
 
+  @Transactional
   public Reply answer(
       UUID campaign, UUID windowId, UUID actor, Envelope envelope, ReactionAnswer answer) {
-    if (!campaigns.isMember(campaign, actor)
-        || campaigns.requireMember(campaign, actor).role() != CampaignView.Role.DM) {
-      metrics.counter("reaction.denied").increment();
-      LOG.warn("reaction.denied campaign={} window={} principal={}", campaign, windowId, actor);
-      throw new CampaignException(Code.REACTION_NOT_PERMITTED);
+    boolean dm = playerReactions.isDm(campaign, actor, answer);
+    if (!dm) {
+      receipts.clock(campaign, true);
+      playerReactions.requireOwner(campaign, null, answer.deciderId(), actor);
     }
     try {
-      return commands.run(
+      return commands.runForMember(
           campaign,
           actor,
           envelope,
@@ -374,6 +377,8 @@ public class SceneRolls {
               return Change.at(clock, "ActionCancelled", Audience.DM, result, result);
             }
             var prompt = window.prompt();
+            if (!dm && !prompt.decider().equals(answer.deciderId()))
+              throw new CampaignException(Code.REACTION_NOT_PERMITTED);
             if (!prompt.decider().equals(answer.deciderId())
                 || prompt.followUp() != (answer.kind() == AnswerKind.FOLLOW_UP)
                 || !prompt.permits(answer.optionKey()))
@@ -384,7 +389,12 @@ public class SceneRolls {
                 || window.continuation().hasNonNull("hazardCheck")
                 || window.continuation().hasNonNull("poison"))
               return combat.resumeSceneAction(
-                  campaign, actor, envelope, clock, window, answer.optionKey());
+                  campaign,
+                  dm ? actor : playerReactions.dm(campaign),
+                  envelope,
+                  clock,
+                  window,
+                  answer.optionKey());
             return resolve(
                 campaign,
                 window.scene(),

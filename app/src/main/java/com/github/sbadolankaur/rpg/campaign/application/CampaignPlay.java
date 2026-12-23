@@ -12,12 +12,15 @@ import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Scene;
 import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Session;
 import com.github.sbadolankaur.rpg.engine.kernel.GameClock;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
+import com.github.sbadolankaur.rpg.platform.live.EncounterNotifier;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,9 @@ public class CampaignPlay {
   private final CampaignTimeEffects timeEffects;
   private final CampaignRecap recap;
   private final SceneHazardVisibility hazards;
+
+  private final EncounterNotifier notifier;
+  private final boolean liveTable;
   private final com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions;
 
   public CampaignPlay(
@@ -40,7 +46,9 @@ public class CampaignPlay {
       CampaignTimeEffects timeEffects,
       CampaignRecap recap,
       SceneHazardVisibility hazards,
-      com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions) {
+      com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions,
+      EncounterNotifier notifier,
+      @Value("${features.player-live-view:false}") boolean liveTable) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.settings = settings;
@@ -49,6 +57,9 @@ public class CampaignPlay {
     this.recap = recap;
     this.hazards = hazards;
     this.reactions = reactions;
+
+    this.notifier = notifier;
+    this.liveTable = liveTable;
   }
 
   @Transactional(readOnly = true)
@@ -59,7 +70,8 @@ public class CampaignPlay {
         LocalTime.parse(settings.effective(campaign, actor).get("startTimeOfDay", String.class));
     var timeOfDay =
         LocalTime.ofSecondOfDay(GameClock.timeOfDay(clock.gameSeconds(), start.toSecondOfDay()));
-    var scene = store.currentScene(campaign, view.role() == CampaignView.Role.DM).orElse(null);
+    var scene =
+        store.currentScene(campaign, view.role() == CampaignView.Role.DM, liveTable).orElse(null);
     var visibleHazards =
         scene == null
             ? List.<SceneHazardVisibility.Visible>of()
@@ -125,6 +137,7 @@ public class CampaignPlay {
           var end = transition == Transition.END ? OffsetDateTime.now(ZoneOffset.UTC) : null;
           store.updateSession(campaign, id, transition.state, end);
           if (transition == Transition.END) {
+            if (liveTable) store.rememberActivePlace(campaign, id);
             store.clearScene(campaign);
           }
           var result = sessionData(id, session.number(), transition.state, session.startedAt());
@@ -156,14 +169,35 @@ public class CampaignPlay {
 
   public Reply saveScene(
       UUID campaign, UUID actor, Envelope envelope, UUID id, SceneInput input, Boolean sunlit) {
+    return saveScene(campaign, actor, envelope, id, input, sunlit, null);
+  }
+
+  public Reply saveScene(
+      UUID campaign,
+      UUID actor,
+      Envelope envelope,
+      UUID id,
+      SceneInput input,
+      Boolean sunlit,
+      PlayStore.Presentation presentation) {
+    if (presentation != null) {
+      if (!liveTable) throw new CampaignException(CampaignException.Code.NOT_FOUND);
+      if (presentation.publicName() != null && presentation.publicName().strip().length() > 80)
+        throw new CampaignException(new CampaignException.FieldError("publicName", "OUT_OF_RANGE"));
+      if (presentation.introduction() != null && presentation.introduction().strip().length() > 300)
+        throw new CampaignException(
+            new CampaignException.FieldError("introduction", "OUT_OF_RANGE"));
+    }
     var request = new SceneEdit(id, input);
+    Object body = sunlit == null ? request : new SceneLightingEdit(request, sunlit);
+    if (presentation != null) body = new ScenePresentationEdit(body, presentation);
     Kind kind = id == null ? Kind.SCENE_CREATE : Kind.SCENE_EDIT;
     return commands.run(
         campaign,
         actor,
         envelope,
         kind,
-        sunlit == null ? request : new SceneLightingEdit(request, sunlit),
+        body,
         clock -> {
           var previous =
               id == null
@@ -193,6 +227,20 @@ public class CampaignPlay {
             }
             result = id;
           }
+          if (presentation != null) {
+            var current = store.presentation(campaign, result);
+            String publicName =
+                presentation.publicName() == null
+                    ? current.publicName()
+                    : optionalText(presentation.publicName());
+            String introduction =
+                presentation.introduction() == null
+                    ? current.introduction()
+                    : optionalText(presentation.introduction());
+            if (store.updatePresentation(campaign, result, publicName, introduction)) {
+              notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, "ALL", null);
+            }
+          }
           var data =
               Map.of(
                   "sceneId",
@@ -217,13 +265,61 @@ public class CampaignPlay {
         id,
         clock -> {
           var session = requireActive(campaign);
+          if (liveTable && store.hasRunningEncounter(campaign)) {
+            throw new CampaignException(CampaignException.Code.ENCOUNTER_ACTIVE);
+          }
+          boolean placeChanges =
+              store.currentScene(campaign, true).filter(scene -> scene.id().equals(id)).isEmpty();
           store.clearScene(campaign);
           if (!store.activateScene(campaign, id, session.id())) {
             throw new CampaignException(CampaignException.Code.NOT_FOUND);
           }
+          if (placeChanges) commands.closeRestPlanning(campaign);
           var data = Map.of("sceneId", id);
           return Change.at(clock, "SceneActivated", Audience.ALL, data, data);
         });
+  }
+
+  @Transactional(readOnly = true)
+  public ScenePreview previewScene(UUID campaign, UUID actor, UUID id) {
+    campaigns.requireDm(campaign, actor);
+    if (!liveTable) throw new CampaignException(CampaignException.Code.NOT_FOUND);
+    var scene =
+        store
+            .scene(campaign, id)
+            .orElseThrow(() -> new CampaignException(CampaignException.Code.NOT_FOUND));
+    return new ScenePreview(
+        scene.id(), scene.name(), scene.notes(), store.presentation(campaign, id));
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<LastPlace> lastPlace(UUID campaign, UUID actor) {
+    campaigns.requireDm(campaign, actor);
+    return liveTable
+        ? store.lastPlace(campaign).map(place -> new LastPlace(place.id(), place.name()))
+        : Optional.empty();
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<SharedPlace> sharedPlace(UUID campaign, UUID actor) {
+    campaigns.requireMember(campaign, actor);
+    return liveTable
+        ? store
+            .sharedPlace(campaign)
+            .map(place -> new SharedPlace(place.name(), place.introduction()))
+        : Optional.empty();
+  }
+
+  public record LastPlace(UUID id, String name) {}
+
+  public record SharedPlace(String name, String introduction) {}
+
+  public record ScenePreview(
+      UUID id, String name, String notes, PlayStore.Presentation presentation) {}
+
+  private static String optionalText(String text) {
+    String stripped = text.strip();
+    return stripped.isEmpty() ? null : stripped;
   }
 
   private Session requireActive(UUID campaign) {
@@ -271,6 +367,8 @@ public class CampaignPlay {
   private record SceneEdit(UUID id, SceneInput input) {}
 
   private record SceneLightingEdit(SceneEdit scene, boolean sunlit) {}
+
+  private record ScenePresentationEdit(Object scene, PlayStore.Presentation presentation) {}
 
   public record SceneInput(String name, String notes, Light light) {}
 

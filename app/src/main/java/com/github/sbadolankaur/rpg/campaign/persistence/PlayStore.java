@@ -74,12 +74,17 @@ public class PlayStore {
   }
 
   public Optional<Scene> currentScene(UUID campaign, boolean dm) {
+    return currentScene(campaign, dm, false);
+  }
+
+  public Optional<Scene> currentScene(UUID campaign, boolean dm, boolean liveTable) {
     return jdbc.sql(
             """
-        SELECT id, name, CASE WHEN ? THEN notes ELSE NULL END AS notes, ambient_light, active, sunlit, light_version
+        SELECT id, CASE WHEN ? THEN COALESCE(public_name, 'Current location') ELSE name END AS name,
+          CASE WHEN ? THEN notes END AS notes, ambient_light, active, sunlit, light_version
         FROM scene WHERE campaign_id = ? AND active
         """)
-        .params(dm, campaign)
+        .params(liveTable && !dm, dm, campaign)
         .query(PlayStore::scene)
         .optional();
   }
@@ -125,6 +130,88 @@ public class PlayStore {
             .update()
         == 1;
   }
+
+  public boolean hasRunningEncounter(UUID campaign) {
+    return jdbc.sql(
+            """
+        SELECT EXISTS (
+          SELECT 1 FROM encounter WHERE campaign_id = ? AND state IN ('INITIATIVE', 'ACTIVE')
+        )
+        """)
+        .param(campaign)
+        .query(Boolean.class)
+        .single();
+  }
+
+  public Optional<SharedPlace> sharedPlace(UUID campaign) {
+    return jdbc.sql(
+            """
+        SELECT COALESCE(public_name, 'Current location'), introduction
+        FROM scene WHERE campaign_id = ? AND active
+        """)
+        .param(campaign)
+        .query((row, index) -> new SharedPlace(row.getString(1), row.getString(2)))
+        .optional();
+  }
+
+  public boolean updatePresentation(UUID campaign, UUID scene, String name, String introduction) {
+    return jdbc.sql(
+            """
+        UPDATE scene SET public_name = :name, introduction = :introduction
+        WHERE campaign_id = :campaign AND id = :scene AND
+          (public_name IS DISTINCT FROM :name OR introduction IS DISTINCT FROM :introduction)
+        RETURNING active
+        """)
+        .param("name", name, java.sql.Types.VARCHAR)
+        .param("introduction", introduction, java.sql.Types.VARCHAR)
+        .param("campaign", campaign)
+        .param("scene", scene)
+        .query(Boolean.class)
+        .optional()
+        .orElse(false);
+  }
+
+  public Presentation presentation(UUID campaign, UUID scene) {
+    return jdbc.sql(
+            """
+        SELECT public_name, introduction FROM scene WHERE campaign_id = ? AND id = ?
+        """)
+        .params(campaign, scene)
+        .query((row, index) -> new Presentation(row.getString(1), row.getString(2)))
+        .single();
+  }
+
+  public void rememberActivePlace(UUID campaign, UUID session) {
+    jdbc.sql(
+            """
+        UPDATE game_session SET last_scene_id = (
+          SELECT id FROM scene WHERE campaign_id = :campaign AND active
+        ) WHERE campaign_id = :campaign AND id = :session
+        """)
+        .param("campaign", campaign)
+        .param("session", session)
+        .update();
+  }
+
+  public Optional<LastPlace> lastPlace(UUID campaign) {
+    return jdbc.sql(
+            """
+        SELECT scene.id, scene.name
+        FROM game_session AS session
+        JOIN scene ON scene.id = session.last_scene_id AND scene.campaign_id = session.campaign_id
+        WHERE session.campaign_id = ? AND session.status = 'ENDED'
+        ORDER BY session.number DESC LIMIT 1
+        """)
+        .param(campaign)
+        .query((row, index) -> new LastPlace(row.getObject(1, UUID.class), row.getString(2)))
+        .optional();
+  }
+
+  public record Presentation(String publicName, String introduction) {}
+
+  public record SharedPlace(String name, String introduction) {}
+
+  public record LastPlace(UUID id, String name) {}
 
   public Map<UUID, Light> lightOverrides(UUID scene) {
     return jdbc.sql(

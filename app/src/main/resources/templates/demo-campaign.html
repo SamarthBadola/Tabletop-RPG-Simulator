@@ -8,6 +8,10 @@
 <div th:class="${isDm} ? 'shell'">
     <th:block th:if="${isDm}"><nav th:replace="~{fragments/shell :: rail (navActive='table', cid=${campaign.id})}"></nav></th:block>
     <main id="main" th:class="${isDm} ? 'page page--stack' : 'player-page stack'">
+        <a th:if="${livePlayerView}" th:href="@{/campaigns/{id}/table(id=${campaign.id})}">Open live table</a>
+        <a th:if="${isDm and lastPlace != null}"
+           th:href="@{/campaigns/{id}/scenes(id=${campaign.id},previewSceneId=${lastPlace.id})}"
+           th:text="|Review last place ${lastPlace.name}|">Review last place</a>
 
         <th:block th:fragment="resumed-session" th:if="${sessionResult != null}">
             <section th:replace="~{demo-campaign :: session-bar}"></section>

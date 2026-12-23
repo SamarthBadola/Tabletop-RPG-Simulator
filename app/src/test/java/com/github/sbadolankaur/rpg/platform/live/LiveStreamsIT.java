@@ -1,0 +1,1111 @@
+package com.github.sbadolankaur.rpg.platform.live;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.github.sbadolankaur.rpg.RpgApplication;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Audience;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Change;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Event;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Kind;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.SceneInput;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPlay.Transition;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
+import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light;
+import com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Presentation;
+import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore;
+import com.github.sbadolankaur.rpg.character.persistence.CharacterStore;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.MonsterState;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Tactics;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
+import com.github.sbadolankaur.rpg.encounter.application.Encounters;
+import com.github.sbadolankaur.rpg.encounter.application.SceneRolls;
+import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
+import com.github.sbadolankaur.rpg.engine.combat.BardicInspiration;
+import com.github.sbadolankaur.rpg.engine.combat.CombatHealth;
+import com.github.sbadolankaur.rpg.engine.combat.CombatHealth.State;
+import com.github.sbadolankaur.rpg.engine.combat.ConditionInstance;
+import com.github.sbadolankaur.rpg.engine.kernel.Ability;
+import com.github.sbadolankaur.rpg.engine.kernel.DurationKind;
+import com.github.sbadolankaur.rpg.identity.application.RegistrationService;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
+
+@Testcontainers
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "features.player-live-view=true")
+class LiveStreamsIT {
+  private static final String PASSWORD = "Browser-test-pass-29";
+  private static final String INSTANCE_KEY =
+      HexFormat.of().formatHex(new SecureRandom().generateSeed(32));
+
+  @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.15");
+
+  @DynamicPropertySource
+  static void database(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+    registry.add("app.instance-key", () -> INSTANCE_KEY);
+  }
+
+  @LocalServerPort private int port;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private Campaigns campaigns;
+  @Autowired private RegistrationService registration;
+  @Autowired private CampaignCommands commands;
+  @Autowired private LiveStreams streams;
+  @Autowired private EncounterStore encounters;
+  @Autowired private Encounters combat;
+  @Autowired private CampaignPlay play;
+  @Autowired private JsonMapper json;
+  @Autowired private CharacterStore characters;
+  @Autowired private SceneRolls sceneRolls;
+  @Autowired private ReactionStore reactions;
+  @Autowired private CampaignSettings settings;
+
+  @Test
+  @Timeout(50)
+  void filtersChangesAndReloadsStateOnReconnect() throws Exception {
+    try (var dm = register("streamdm");
+        var player = register("streamplayer");
+        var outsider = register("streamoutsider")) {
+      UUID owner = userId("streamdm");
+      UUID viewer = userId("streamplayer");
+      UUID campaign = campaigns.create(owner, "Live table").id();
+      jdbc.update(
+          """
+          INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+          VALUES (?,?,'PLAYER',now())
+          """,
+          campaign,
+          viewer);
+      String campaignPath = "/campaigns/" + campaign;
+      String path = campaignPath + "/events";
+      var rules =
+          player.send(get(campaignPath + "/settings"), HttpResponse.BodyHandlers.ofString());
+      assertThat(rules.statusCode()).isEqualTo(200);
+      assertThat(rules.body())
+          .contains("Campaign rules", "Diagonal distance")
+          .doesNotContain("expectedVersion", "streamdm");
+      var notFound = connect(outsider, path);
+      assertThat(notFound.statusCode()).isEqualTo(404);
+      try (var response = notFound.body()) {
+        assertThat(new String(response.readAllBytes(), StandardCharsets.UTF_8))
+            .contains("NOT_FOUND");
+      }
+      try (var dmConnection = body(connect(dm, path));
+          var playerConnection = body(connect(player, path))) {
+        assertThat(event(dmConnection)).contains("event:state", "\"campaignVersion\":0");
+        assertThat(event(playerConnection))
+            .contains("event:state", "\"encounterId\":null")
+            .doesNotContain("Version");
+
+        write(
+            campaign,
+            owner,
+            List.of(new Event("SettingDecided", 0, Audience.DM, Map.of("text", "DM secret"))));
+        assertThat(event(dmConnection))
+            .contains("event:changed", "\"version\":1")
+            .doesNotContain("DM secret");
+        streams.heartbeat();
+        assertThat(frame(playerConnection)).startsWith(":heartbeat");
+        assertThat(frame(dmConnection)).startsWith(":heartbeat");
+
+        write(
+            campaign,
+            owner,
+            List.of(
+                new Event(
+                    "SettingDecided", 0, Audience.PLAYERS, Map.of(), userId("streamoutsider")),
+                new Event("SettingDecided", 0, Audience.PLAYERS, Map.of(), viewer)));
+        assertThat(event(playerConnection))
+            .contains("event:changed", "\"scope\":\"campaign\"")
+            .doesNotContain("version", "streamplayer");
+        streams.heartbeat();
+        assertThat(frame(playerConnection)).startsWith(":heartbeat");
+
+        jdbc.update(
+            "DELETE FROM campaign_member WHERE campaign_id = ? AND user_id = ?", campaign, viewer);
+        streams.heartbeat();
+        assertThat(playerConnection.readLine()).isNull();
+      }
+      write(campaign, owner, List.of(new Event("SettingDecided", 0, Audience.ALL, Map.of())));
+      try (var reconnected = body(connect(dm, path))) {
+        assertThat(event(reconnected)).contains("event:state", "\"campaignVersion\":3");
+      }
+    }
+  }
+
+  @Test
+  @Timeout(50)
+  void capsStreamsAcrossBrowserSessionsForOneUser() throws Exception {
+    try (var dm = register("streamlimit");
+        var secondSession = login("streamlimit")) {
+      UUID owner = userId("streamlimit");
+      String path = "/campaigns/" + campaigns.create(owner, "Stream limit").id() + "/events";
+      List<BufferedReader> connections = new ArrayList<>();
+      try {
+        for (int i = 0; i < 5; i++) {
+          var connection = body(connect(dm, path));
+          connections.add(connection);
+          assertThat(event(connection)).contains("event:state");
+        }
+        var refused = connect(secondSession, path);
+        try (var response = refused.body()) {
+          assertThat(refused.statusCode()).isEqualTo(429);
+          assertThat(new String(response.readAllBytes(), StandardCharsets.UTF_8))
+              .contains("RATE_LIMITED");
+        }
+      } finally {
+        for (var connection : connections) connection.close();
+      }
+    }
+  }
+
+  @Test
+  @Timeout(40)
+  void projectsMonsterHealthForThePlayerWithoutRevealingHiddenCreatures() throws Exception {
+    try (var dm = register("healthdm");
+        var player = register("healthplayer");
+        var otherPlayer = register("healthother")) {
+      UUID owner = userId("healthdm");
+      UUID viewer = userId("healthplayer");
+      UUID campaign = campaigns.create(owner, "Health table").id();
+      play.start(campaign, owner, key(campaign, owner));
+      for (String username : List.of("healthplayer", "healthother")) {
+        jdbc.update(
+            """
+            INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+            VALUES (?,?,'PLAYER',now())
+            """,
+            campaign,
+            userId(username));
+      }
+      UUID encounter = UUID.randomUUID();
+      encounters.create(campaign, encounter, "Test encounter", false, null);
+      UUID observer = UUID.randomUUID();
+      encounters.add(
+          encounter,
+          new Entry(
+              observer,
+              null,
+              "srd-5.1:wolf",
+              1,
+              18,
+              null,
+              Tactics.initial(1, false, List.of()),
+              new Vitals(CombatHealth.of(9, 11, 0), null, Set.of()),
+              new MonsterState(null, 0, viewer, true, false, false, false, Map.of(), null)));
+      UUID goblin = UUID.randomUUID();
+      addMonster(encounter, goblin, "srd-5.1:goblin", 2, CombatHealth.of(3, 7, 40), 1);
+      UUID troll = UUID.randomUUID();
+      addMonster(
+          encounter, troll, "srd-5.1:troll", 3, new CombatHealth(0, 84, 0, State.STABLE, 0, 0), 1);
+      UUID zombie = UUID.randomUUID();
+      addMonster(
+          encounter, zombie, "srd-5.1:zombie", 4, new CombatHealth(0, 22, 0, State.DEAD, 0, 3), 1);
+      UUID hidden = UUID.randomUUID();
+      addMonster(encounter, hidden, "srd-5.1:orc", 5, CombatHealth.of(6, 15, 0), 1);
+      jdbc.update(
+          "UPDATE combatant SET tactics = tactics || CAST(? AS jsonb) WHERE id = ?",
+          "{\"hidden\":true}",
+          hidden);
+      addMonster(
+          encounter,
+          UUID.randomUUID(),
+          "srd-5.1:imp",
+          6,
+          CombatHealth.of(9, 10, 0),
+          Integer.MAX_VALUE);
+      jdbc.update(
+          "UPDATE encounter SET state = 'ACTIVE', round = 1, acting_id = ? WHERE id = ?",
+          observer,
+          encounter);
+
+      String path = "/campaigns/" + campaign + "/encounters/" + encounter;
+      String page = html(player, path);
+      assertThat(page)
+          .contains(
+              "It is your turn",
+              "Wolf",
+              "Wounded",
+              "Unconscious",
+              "Dead",
+              "data-card-state=\"down\"",
+              "data-card-state=\"dead\"")
+          .doesNotContain("3 of 7", "84 HP", "22 HP", ">Orc<", ">Imp<", "notes", "expectedVersion");
+      assertThat(page.indexOf("Goblin")).isLessThan(page.indexOf("Troll"));
+      assertThat(html(otherPlayer, path)).doesNotContain("Goblin", "Troll", "Wounded", "Dead");
+      assertThat(html(dm, path)).contains("Goblin", "Troll", "Orc");
+
+      jdbc.update(
+          "UPDATE combatant SET npc_vitals = CAST(? AS jsonb) WHERE id = ?",
+          json.writeValueAsString(new Vitals(CombatHealth.of(3, 7, 40).heal(1), null, Set.of())),
+          goblin);
+      String healed = html(player, path);
+      assertThat(healed).contains("Goblin", "Steady").doesNotContain("Wounded", "4 of 7");
+
+      String events = "/campaigns/" + campaign + "/events";
+      try (var seen = body(connect(player, events));
+          var unseen = body(connect(otherPlayer, events))) {
+        assertThat(event(seen)).contains("event:state");
+        assertThat(event(unseen)).contains("event:state");
+        var changed =
+            post(
+                dm,
+                path + "/overrides",
+                "kind=SET_HIT_POINTS&combatantId=" + goblin + "&amount=3&reason=Test",
+                new Envelope(commands.newActionId(), 0));
+        assertThat(changed.statusCode()).as(changed.body()).isEqualTo(303);
+        assertThat(event(seen)).contains("event:changed").doesNotContain("Version");
+        assertThat(html(player, path))
+            .contains("Wounded", "The DM corrected Goblin")
+            .doesNotContain("3 of 7", "Test");
+        streams.heartbeat();
+        assertThat(frame(unseen)).startsWith(":heartbeat");
+
+        var quiet =
+            post(
+                dm,
+                path + "/overrides",
+                "kind=SET_HIT_POINTS&combatantId="
+                    + hidden
+                    + "&amount=2&reason=Hidden+test&visibility=quiet",
+                new Envelope(commands.newActionId(), 1));
+        assertThat(quiet.statusCode()).as(quiet.body()).isEqualTo(303);
+        streams.heartbeat();
+        assertThat(frame(seen)).startsWith(":heartbeat");
+        assertThat(frame(unseen)).startsWith(":heartbeat");
+        assertThat(html(player, path)).doesNotContain("Orc", "Hidden test");
+      }
+    }
+  }
+
+  @Test
+  @Timeout(50)
+  void plansARealRestWithTheInvitedOwnerBeforeApplyingExactlyOnce() throws Exception {
+    try (var dm = register("restdm");
+        var player = register("restplayer");
+        var other = register("restother")) {
+      UUID owner = userId("restdm");
+      UUID viewer = userId("restplayer");
+      UUID campaign = campaigns.create(owner, "Rest planning").id();
+      for (String username : List.of("restplayer", "restother")) {
+        jdbc.update(
+            """
+            INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+            VALUES (?,?,'PLAYER',now())
+            """,
+            campaign,
+            userId(username));
+      }
+      play.start(campaign, owner, key(campaign, owner));
+      UUID character = restCharacter(campaign, viewer);
+      String base = "/campaigns/" + campaign;
+      String rests = base + "/rests";
+      String fields = "kind=short&durationMinutes=60&participantIds=" + character;
+      String inbox = base + "/table";
+      try (var invited = body(connect(player, base + "/events"));
+          var uninvited = body(connect(other, base + "/events"))) {
+        assertThat(event(invited)).contains("event:state");
+        assertThat(event(uninvited)).contains("event:state");
+
+        assertThat(post(dm, rests + "/previews", fields, key(campaign, owner)).body())
+            .contains("Ask for plans", "Apply rest");
+        var opened = post(dm, rests + "/openings", fields, key(campaign, owner));
+        assertThat(opened.statusCode()).as(opened.body()).isEqualTo(200);
+        assertThat(opened.body()).contains("0 of 1 replies received");
+        assertThat(nextCampaignChange(invited)).doesNotContain("restId", "Rest Hero", "version");
+        streams.heartbeat();
+        assertThat(frame(uninvited)).startsWith(":heartbeat");
+        String invitedPage = html(player, inbox);
+        assertThat(invitedPage).contains("Rest Hero", "Waiting for your plan");
+        assertThat(html(other, inbox)).doesNotContain("Rest Hero", "/plans");
+        var restId =
+            UUID.fromString(
+                jdbc.queryForObject(
+                    "SELECT body->>'id' FROM live_rest_plan WHERE campaign_id = ?",
+                    String.class,
+                    campaign));
+        String planPath = rests + "/" + restId + "/plans";
+        String choice = "characterId=" + character + "&spendCount=0";
+        var oldReview = key(campaign, owner);
+        assertThat(post(dm, rests, fields + "&restId=" + restId, oldReview).statusCode())
+            .isEqualTo(422);
+        assertThat(post(other, planPath, choice, key(campaign, owner)).statusCode()).isEqualTo(403);
+        assertThat(
+                post(player, planPath, choice + "&durationMinutes=1", key(campaign, owner))
+                    .statusCode())
+            .isEqualTo(400);
+        var planned = post(player, planPath, choice, key(campaign, owner));
+        assertThat(planned.statusCode()).isEqualTo(200);
+        assertThat(planned.body()).contains("Plan sent", "value=\"0\"");
+        assertThat(html(dm, rests + "/new")).contains("1 of 1 replies received", "Apply rest");
+        assertThat(post(dm, rests, fields + "&restId=" + restId, oldReview).statusCode())
+            .isEqualTo(409);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT hp_current FROM player_character WHERE id = ?",
+                    Integer.class,
+                    character))
+            .isEqualTo(5);
+
+        var appliedKey = key(campaign, owner);
+        var applied = post(dm, rests, fields + "&restId=" + restId, appliedKey);
+        assertThat(applied.statusCode()).isEqualTo(200);
+        assertThat(post(dm, rests, fields + "&restId=" + restId, appliedKey).statusCode())
+            .isEqualTo(200);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+        assertThat(html(player, inbox)).contains("Rest complete", "5 of 10 HP");
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT spent FROM pc_hit_dice WHERE player_character_id = ?",
+                    Integer.class,
+                    character))
+            .isZero();
+
+        assertThat(post(dm, rests + "/openings", fields, key(campaign, owner)).statusCode())
+            .isEqualTo(200);
+        var cancelled =
+            jdbc.queryForObject(
+                "SELECT body->>'id' FROM live_rest_plan WHERE campaign_id = ?",
+                String.class,
+                campaign);
+        assertThat(
+                post(dm, rests + "/" + cancelled + "/cancellations", "", key(campaign, owner))
+                    .statusCode())
+            .isEqualTo(200);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+
+        UUID camp = scene(campaign, owner, "Camp", null, null);
+        UUID road = scene(campaign, owner, "Road", null, null);
+        play.activateScene(campaign, owner, key(campaign, owner), camp);
+        assertThat(post(dm, rests + "/openings", fields, key(campaign, owner)).statusCode())
+            .isEqualTo(200);
+        play.activateScene(campaign, owner, key(campaign, owner), camp);
+        assertThat(html(player, inbox)).contains("Waiting for your plan");
+        play.activateScene(campaign, owner, key(campaign, owner), road);
+        assertThat(html(player, inbox)).contains("Rest complete", "5 of 10 HP");
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+      }
+    }
+  }
+
+  @Test
+  @Timeout(100)
+  void commitsARevealedHitDieOnceAfterReconnect() throws Exception {
+    try (var dm = register("liverestowner");
+        var player = register("liverestplayer");
+        var other = register("liverestother")) {
+      UUID owner = userId("liverestowner");
+      UUID viewer = userId("liverestplayer");
+      UUID campaign = campaigns.create(owner, "Live rest").id();
+      join(campaign, viewer);
+      join(campaign, userId("liverestother"));
+      play.start(campaign, owner, key(campaign, owner));
+      UUID character = restCharacter(campaign, viewer);
+      jdbc.update("UPDATE pc_class SET level = 3 WHERE player_character_id = ?", character);
+      for (int level : List.of(2, 3)) {
+        jdbc.update(
+            """
+            INSERT INTO pc_class_level
+               (player_character_id,class_key,class_level,character_level,raw_hit_points)
+            VALUES (?,'srd-5.1:fighter',?,?,10)
+            """,
+            character,
+            level,
+            level);
+      }
+
+      String base = "/campaigns/" + campaign;
+      String rests = base + "/rests";
+      String fields = "kind=short&durationMinutes=60&participantIds=" + character;
+      assertThat(post(dm, rests + "/openings", fields, key(campaign, owner)).statusCode())
+          .isEqualTo(200);
+      String rest =
+          jdbc.queryForObject(
+              "SELECT body->>'id' FROM live_rest_plan WHERE campaign_id = ?",
+              String.class,
+              campaign);
+      assertThat(
+              post(
+                      player,
+                      rests + "/" + rest + "/plans",
+                      "characterId=" + character + "&oneByOne=true",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(200);
+      var applyKey = key(campaign, owner);
+      var applied = post(dm, rests, fields + "&restId=" + rest, applyKey);
+      assertThat(applied.statusCode()).as(applied.body()).isEqualTo(200);
+      assertThat(applied.body()).contains("Pending HP", "Finish for Rest Hero");
+      var pendingPage = html(player, base + "/table");
+      assertThat(pendingPage).contains("Roll 1 more Hit Die", "Constitution", "Pending HP");
+      assertThat(html(other, base + "/table")).doesNotContain(rest, "Pending HP", "Stop here");
+      String decision = input(pendingPage, "decisionId");
+      assertThat(post(dm, rests, fields + "&restId=" + rest, applyKey).body()).contains(decision);
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, character))
+          .isEqualTo(5);
+      assertThatThrownBy(() -> write(campaign, owner, List.of()))
+          .isInstanceOfSatisfying(
+              CampaignException.class,
+              failure -> assertThat(failure.code()).isEqualTo(CampaignException.Code.REST_PENDING));
+      assertThat(
+              post(dm, rests + "/" + rest + "/cancellations", "", key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(409);
+
+      int firstPort = port;
+      try (var restarted =
+          new SpringApplicationBuilder(RpgApplication.class)
+              .run(
+                  "--server.port=0",
+                  "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                  "--spring.datasource.username=" + POSTGRES.getUsername(),
+                  "--spring.datasource.password=" + POSTGRES.getPassword(),
+                  "--app.instance-key=" + INSTANCE_KEY,
+                  "--features.player-live-view=true")) {
+        port = ((ServletWebServerApplicationContext) restarted).getWebServer().getPort();
+        try (var restartedPlayer = login("liverestplayer")) {
+          assertThat(html(restartedPlayer, base + "/table")).contains(decision, "Pending HP");
+        }
+      } finally {
+        port = firstPort;
+      }
+
+      try (var reconnected = login("liverestplayer");
+          var stream = body(connect(reconnected, base + "/events"))) {
+        assertThat(event(stream)).contains("event:state").doesNotContain("Version", decision);
+        assertThat(html(reconnected, base + "/table")).contains(decision);
+        String actions = rests + "/" + rest + "/decisions";
+        String choice = "characterId=" + character + "&decisionId=" + decision + "&decision=stop";
+        assertThat(post(other, actions, choice, key(campaign, owner)).statusCode()).isEqualTo(403);
+        var playerStop = key(campaign, owner);
+        String held =
+            jdbc.queryForObject(
+                "SELECT execution::text FROM live_rest_plan WHERE campaign_id = ?",
+                String.class,
+                campaign);
+        jdbc.execute(
+            "ALTER TABLE player_rest_result ADD CONSTRAINT reject_live_result CHECK (character_id <> '"
+                + character
+                + "')");
+        try {
+          assertThat(post(reconnected, actions, choice, playerStop).statusCode()).isEqualTo(500);
+        } finally {
+          jdbc.execute("ALTER TABLE player_rest_result DROP CONSTRAINT reject_live_result");
+        }
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT execution::text FROM live_rest_plan WHERE campaign_id = ?",
+                    String.class,
+                    campaign))
+            .isEqualTo(held);
+
+        var rollKey = key(campaign, owner);
+        var stopKey = key(campaign, owner);
+        String roll = choice.replace("decision=stop", "decision=roll");
+        String dmStop = choice + "&confirm=true";
+        int rolled;
+        try (var work = Executors.newVirtualThreadPerTaskExecutor()) {
+          var ready = new java.util.concurrent.CyclicBarrier(2);
+          var a =
+              work.submit(
+                  () -> {
+                    ready.await(5, TimeUnit.SECONDS);
+                    return post(reconnected, actions, roll, rollKey).statusCode();
+                  });
+          var b =
+              work.submit(
+                  () -> {
+                    ready.await(5, TimeUnit.SECONDS);
+                    return post(dm, actions, dmStop, stopKey).statusCode();
+                  });
+          rolled = a.get(10, TimeUnit.SECONDS);
+          assertThat(List.of(rolled, b.get(10, TimeUnit.SECONDS)))
+              .containsExactlyInAnyOrder(303, 409);
+        }
+        int spent = 1;
+        if (rolled == 303) {
+          String next = input(html(reconnected, base + "/table"), "decisionId");
+          assertThat(next).isNotEqualTo(decision);
+          var stop = key(campaign, owner);
+          String finalChoice = choice.replace(decision, next);
+          assertThat(post(reconnected, actions, finalChoice, stop).statusCode()).isEqualTo(303);
+          assertThat(post(reconnected, actions, finalChoice, stop).statusCode()).isEqualTo(303);
+          spent = 2;
+        } else {
+          assertThat(post(dm, actions, dmStop, stopKey).statusCode()).isEqualTo(303);
+        }
+        assertThat(html(reconnected, base + "/table"))
+            .contains("Rest complete", "Constitution")
+            .doesNotContain("Pending HP", "Stop here");
+        assertThat(html(other, base + "/table")).doesNotContain("Rest complete", "Constitution");
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT spent FROM pc_hit_dice WHERE player_character_id = ?",
+                    Integer.class,
+                    character))
+            .isEqualTo(spent);
+      }
+    }
+  }
+
+  @Test
+  @Timeout(50)
+  void letsOnlyTheReactingPlayerAnswerAndReplayThePrompt() throws Exception {
+    try (var dm = register("reactdm");
+        var player = register("reactplayer");
+        var other = register("reactother")) {
+      UUID owner = userId("reactdm");
+      UUID viewer = userId("reactplayer");
+      UUID campaign = campaigns.create(owner, "Reactions").id();
+      join(campaign, viewer);
+      join(campaign, userId("reactother"));
+      UUID character = restCharacter(campaign, viewer);
+      play.start(campaign, owner, key(campaign, owner));
+      UUID scene = scene(campaign, owner, "Public scene", "Private notes", null);
+      characters.setBardicInspiration(character, new BardicInspiration(6, 600));
+      String base = "/campaigns/" + campaign;
+      try (var observing = body(connect(player, base + "/events"));
+          var unrelated = body(connect(other, base + "/events"))) {
+        assertThat(event(observing)).contains("event:state");
+        assertThat(event(unrelated)).contains("event:state");
+        sceneRolls.start(
+            campaign,
+            scene,
+            owner,
+            key(campaign, owner),
+            new SceneRolls.Test(
+                Ability.WIS, null, 30, false, List.of(character), null, null, null));
+        var window = reactions.openWindows(campaign).getFirst();
+        assertThat(nextCampaignChange(observing)).doesNotContain(window.id().toString(), "Version");
+        streams.heartbeat();
+        assertThat(frame(unrelated)).startsWith(":heartbeat");
+        var page = html(player, base + "/table");
+        assertThat(page)
+            .contains("Bardic Inspiration", window.id().toString(), "Pass")
+            .doesNotContain("Private notes", "settingsRead");
+        assertThat(html(other, base + "/table")).doesNotContain(window.id().toString());
+        var answer = base + "/reactions/" + window.id() + "/answers";
+        var fields = "deciderId=" + character + "&choice=pass";
+        var key = new Envelope(commands.newActionId(), window.version());
+        assertThat(post(other, answer, fields, key).statusCode()).isEqualTo(403);
+        assertThat(post(player, answer, fields, key).statusCode()).isEqualTo(303);
+        assertThat(post(player, answer, fields, key).statusCode()).isEqualTo(303);
+        assertThat(reactions.openWindows(campaign)).isEmpty();
+        assertThat(html(player, base + "/table")).doesNotContain(window.id().toString());
+      }
+    }
+  }
+
+  @Test
+  @Timeout(50)
+  void keepsTheOriginalActionIdWhenUsingADefaultOnce() throws Exception {
+    try (var dm = register("settingdm")) {
+      UUID owner = userId("settingdm");
+      UUID campaign = campaigns.create(owner, "Decision table").id();
+      UUID character = restCharacter(campaign, owner);
+      play.start(campaign, owner, key(campaign, owner));
+      UUID scene = scene(campaign, owner, "Check scene", null, null);
+      settings.mode(campaign, owner, key(campaign, owner), "ASK_AS_NEEDED");
+      String base = "/campaigns/" + campaign;
+      String route = base + "/scenes/" + scene + "/ability-checks";
+      String fields = "ability=WIS&dc=20&subjectIds=" + character;
+      var original = key(campaign, owner);
+      var refused = post(dm, route, fields, original);
+      assertThat(refused.statusCode()).as(refused.body()).isEqualTo(409);
+      assertThat(refused.body()).contains("Use default this time", "Always use defaults");
+      assertThat(input(refused.body(), "heldActionId")).isEqualTo(original.actionId().toString());
+      var decision =
+          new Envelope(
+              UUID.fromString(input(refused.body(), "actionId")),
+              Long.parseLong(input(refused.body(), "expectedVersion")));
+      var accepted =
+          post(
+              dm,
+              base + "/settings/autoOutcomeOnNat20Checks/decisions",
+              "heldActionId=" + original.actionId() + "&mode=once",
+              decision);
+      assertThat(accepted.statusCode()).as(accepted.body()).isEqualTo(200);
+      assertThat(accepted.body()).contains("Continue action");
+      assertThat(input(accepted.body(), "actionId")).isEqualTo(original.actionId().toString());
+      var resume =
+          new Envelope(
+              original.actionId(), Long.parseLong(input(accepted.body(), "expectedVersion")));
+      assertThat(post(dm, route, fields, resume).statusCode()).isEqualTo(303);
+      assertThat(post(dm, route, fields, resume).statusCode()).isEqualTo(303);
+      assertThat(post(dm, route, fields, key(campaign, owner)).statusCode()).isEqualTo(409);
+      assertThat(
+              settings.panel(campaign, owner).rows().stream()
+                  .filter(row -> row.definition().key().equals("autoOutcomeOnNat20Checks"))
+                  .findFirst()
+                  .orElseThrow()
+                  .decidedBy())
+          .isNull();
+    }
+  }
+
+  @Test
+  @Timeout(70)
+  void measuresActionAndDeliveryLatencyAndClosesRevokedStreams() throws Exception {
+    try (var dm = register("benchdm");
+        var player = register("benchplayer")) {
+      UUID owner = userId("benchdm");
+      UUID viewer = userId("benchplayer");
+      UUID campaign = campaigns.create(owner, "Live benchmark").id();
+      play.start(campaign, owner, key(campaign, owner));
+      String base = "/campaigns/" + campaign;
+      var actionTimes = new ArrayList<Long>();
+      var deliveryTimes = new ArrayList<Long>();
+      streams.heartbeat();
+      long baseline = streams.activeConnections(campaign);
+      long peak = baseline;
+
+      for (int run = 0; run < 5; run++) {
+        join(campaign, viewer);
+        try (var reader = body(connect(player, base + "/events"))) {
+          assertThat(event(reader)).contains("event:state");
+          peak = Math.max(peak, streams.activeConnections(campaign));
+          assertThat(streams.activeConnections(campaign)).isEqualTo(baseline + 1);
+          for (int i = 0; i < 7; i++) {
+            long begin = System.nanoTime();
+            play.advance(campaign, owner, key(campaign, owner), 1, CampaignPlay.ClockUnit.MINUTES);
+            long committed = System.nanoTime();
+            assertThat(event(reader)).contains("event:changed");
+            long delivered = System.nanoTime();
+            if (i >= 2) {
+              actionTimes.add(committed - begin);
+              deliveryTimes.add(delivered - begin);
+            }
+          }
+          streams.heartbeat();
+          assertThat(frame(reader)).startsWith(":heartbeat");
+          jdbc.update(
+              "DELETE FROM campaign_member WHERE campaign_id = ? AND user_id = ?",
+              campaign,
+              viewer);
+          play.advance(campaign, owner, key(campaign, owner), 1, CampaignPlay.ClockUnit.MINUTES);
+          assertThat(frame(reader)).isEmpty();
+          assertThat(streams.activeConnections(campaign)).isEqualTo(baseline);
+        }
+      }
+      double action = p95Millis(actionTimes);
+      double delivery = p95Millis(deliveryTimes);
+      System.out.printf(
+          java.util.Locale.ROOT,
+          "Step 16 p95 (%d samples): action %.2f ms, commit and delivery %.2f ms, streams %d/%d/%d%n",
+          actionTimes.size(),
+          action,
+          delivery,
+          baseline,
+          peak,
+          streams.activeConnections(campaign));
+      assertThat(action).isLessThan(150);
+    }
+  }
+
+  private static double p95Millis(List<Long> times) {
+    var sorted = times.stream().sorted().toList();
+    return sorted.get((int) Math.ceil(sorted.size() * 0.95) - 1) / 1_000_000d;
+  }
+
+  private void join(UUID campaign, UUID player) {
+    jdbc.update(
+        """
+        INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+        VALUES (?,?,'PLAYER',now())
+        """,
+        campaign,
+        player);
+  }
+
+  private UUID restCharacter(UUID campaign, UUID owner) {
+    UUID character = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO player_character (id,campaign_id,owner_id,name,species_key,fighting_style_key,hp_current)
+        VALUES (?,?,?,'Rest Hero','srd-5.1:human','srd-5.1:defense',5)
+        """,
+        character,
+        campaign,
+        owner);
+    for (String ability : List.of("STR", "DEX", "CON", "INT", "WIS", "CHA")) {
+      jdbc.update(
+          "INSERT INTO pc_ability (player_character_id,ability,score) VALUES (?,?,10)",
+          character,
+          ability);
+    }
+    jdbc.update(
+        "INSERT INTO pc_class (player_character_id,class_key,level) VALUES (?,'srd-5.1:fighter',1)",
+        character);
+    jdbc.update(
+        """
+        INSERT INTO pc_class_level (player_character_id,class_key,class_level,character_level,raw_hit_points)
+        VALUES (?,'srd-5.1:fighter',1,1,10)
+        """,
+        character);
+    jdbc.update("INSERT INTO pc_hit_dice (player_character_id,die_size) VALUES (?,10)", character);
+    return character;
+  }
+
+  private HttpResponse<String> post(HttpClient client, String path, String fields, Envelope key)
+      throws Exception {
+    String csrf = input(html(client, "/account"), "_csrf");
+    String body =
+        "actionId="
+            + key.actionId()
+            + "&expectedVersion="
+            + key.expectedVersion()
+            + "&_csrf="
+            + encode(csrf)
+            + (fields.isEmpty() ? "" : "&" + fields);
+    return client.send(
+        HttpRequest.newBuilder(uri(path))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("Accept", "text/html")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  @Test
+  @Timeout(50)
+  void preservesTheActivePlaceThroughQuietCombatAndOffersTheLastPlacePrivately() throws Exception {
+    try (var dm = register("placedm");
+        var player = register("placeplayer")) {
+      UUID owner = userId("placedm");
+      UUID viewer = userId("placeplayer");
+      UUID campaign = campaigns.create(owner, "Scene continuity").id();
+      jdbc.update(
+          """
+          INSERT INTO campaign_member (campaign_id,user_id,role,joined_at)
+          VALUES (?,?,'PLAYER',now())
+          """,
+          campaign,
+          viewer);
+      UUID session =
+          UUID.fromString(
+              play.start(campaign, owner, key(campaign, owner))
+                  .data()
+                  .path("sessionId")
+                  .asString());
+      UUID hall =
+          scene(
+              campaign,
+              owner,
+              "Private hall title",
+              "Private hall note",
+              new Presentation("Old Hall", "An echo in the hall."));
+      UUID vault = scene(campaign, owner, "Private vault title", "Private vault note", null);
+      String base = "/campaigns/" + campaign;
+      String table = base + "/table";
+      play.activateScene(campaign, owner, key(campaign, owner), hall);
+      assertThat(html(player, table))
+          .contains("Old Hall", "An echo in the hall.")
+          .doesNotContain("Private hall");
+      String previewPath = base + "/scenes?previewSceneId=" + vault;
+      var beforePreview = commands.readClock(campaign, owner);
+      try (var browsing = body(connect(player, base + "/events"))) {
+        assertThat(event(browsing)).contains("event:state");
+        assertThat(html(dm, previewPath)).contains("Private vault title", "Private vault note");
+        assertThat(
+                player.send(get(previewPath), HttpResponse.BodyHandlers.discarding()).statusCode())
+            .isEqualTo(403);
+        assertThat(commands.readClock(campaign, owner)).isEqualTo(beforePreview);
+        streams.heartbeat();
+        assertThat(frame(browsing)).startsWith(":heartbeat");
+
+        UUID encounter = UUID.randomUUID();
+        encounters.create(campaign, encounter, "Private encounter name", false, null);
+        UUID wolf = UUID.randomUUID();
+        UUID goblin = UUID.randomUUID();
+        addMonster(encounter, wolf, "srd-5.1:wolf", 1, CombatHealth.of(11, 11, 0), 1);
+        addMonster(encounter, goblin, "srd-5.1:goblin", 2, CombatHealth.of(7, 7, 0), 1);
+        var started =
+            combat.start(
+                campaign, encounter, owner, new Envelope(commands.newActionId(), 0), Set.of());
+        String activity = nextCampaignChange(browsing);
+        assertThat(activity).doesNotContain("Private encounter name", "rounds", "version");
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT scene_id FROM encounter WHERE id = ?", UUID.class, encounter))
+            .isEqualTo(hall);
+        assertThatThrownBy(() -> play.activateScene(campaign, owner, key(campaign, owner), vault))
+            .isInstanceOfSatisfying(
+                CampaignException.class,
+                error ->
+                    assertThat(error.code()).isEqualTo(CampaignException.Code.ENCOUNTER_ACTIVE));
+        var current = encounters.find(campaign, encounter, false).orElseThrow();
+        if (current.phase() == Phase.INITIATIVE) {
+          started =
+              combat.ties(
+                  campaign,
+                  encounter,
+                  owner,
+                  new Envelope(commands.newActionId(), started.version()),
+                  new Encounters.Tie(List.of(wolf, goblin), false));
+        }
+        UUID surviving = restCharacter(campaign, viewer);
+        UUID token = UUID.randomUUID();
+        encounters.add(
+            encounter,
+            new Entry(
+                token, surviving, null, 3, 25, null, Tactics.initial(1, false, List.of()), null));
+        var timed =
+            new ConditionInstance(
+                "srd-5.1:poisoned",
+                UUID.randomUUID(),
+                ConditionInstance.End.turn(DurationKind.ROUNDS, current.round() + 2L, token));
+        characters.setConditionEffects(surviving, List.of(timed));
+        combat.finish(
+            campaign, encounter, owner, new Envelope(commands.newActionId(), started.version()));
+        assertThat(characters.combatMetadata(surviving).effects())
+            .singleElement()
+            .satisfies(
+                effect -> assertThat(effect.end()).isEqualTo(ConditionInstance.End.clock(12)));
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT hp_current FROM player_character WHERE id = ?",
+                    Integer.class,
+                    surviving))
+            .isEqualTo(5);
+        assertThat(html(dm, base + "/encounters/" + encounter))
+            .contains("Encounter summary", "Back to table");
+        assertThat(nextCampaignChange(browsing)).doesNotContain("fallen", "recap", "version");
+        assertThat(html(player, table))
+            .contains("Old Hall", "No encounter is running.")
+            .doesNotContain("Private encounter name", "Turn order");
+      }
+
+      play.transition(campaign, owner, key(campaign, owner), session, Transition.END);
+      play.start(campaign, owner, key(campaign, owner));
+      assertThat(html(dm, table)).contains("Review last place Private hall title");
+      assertThat(html(player, table))
+          .doesNotContain("Old Hall", "Private hall title", "Review last place");
+      play.activateScene(campaign, owner, key(campaign, owner), hall);
+      assertThat(html(player, table)).contains("Old Hall");
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+      play.activateScene(campaign, owner, key(campaign, owner), vault);
+      var travel = key(campaign, owner);
+      play.advance(campaign, owner, travel, 1, CampaignPlay.ClockUnit.MINUTES);
+      play.advance(campaign, owner, travel, 1, CampaignPlay.ClockUnit.MINUTES);
+      play.activateScene(campaign, owner, key(campaign, owner), hall);
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(60);
+      assertThat(html(player, table)).contains("Old Hall").doesNotContain("Private vault");
+    }
+  }
+
+  private String nextCampaignChange(BufferedReader reader) throws Exception {
+    for (int i = 0; i < 8; i++) {
+      String next = event(reader);
+      if (next.contains("\"scope\":\"campaign\"")) return next;
+    }
+    throw new AssertionError("Campaign activity did not reach the player");
+  }
+
+  private UUID scene(
+      UUID campaign, UUID owner, String title, String note, Presentation presentation) {
+    var saved =
+        play.saveScene(
+            campaign,
+            owner,
+            key(campaign, owner),
+            null,
+            new SceneInput(title, note, Light.BRIGHT),
+            false,
+            presentation);
+    return UUID.fromString(saved.data().path("sceneId").asString());
+  }
+
+  private Envelope key(UUID campaign, UUID actor) {
+    return new Envelope(commands.newActionId(), commands.readClock(campaign, actor).version());
+  }
+
+  private void addMonster(
+      UUID encounter, UUID id, String key, int order, CombatHealth health, int firstRound) {
+    encounters.add(
+        encounter,
+        new Entry(
+            id,
+            null,
+            key,
+            order,
+            18 - order,
+            null,
+            Tactics.initial(firstRound, false, List.of()),
+            new Vitals(health, null, Set.of())));
+  }
+
+  private String html(HttpClient client, String path) throws Exception {
+    var response = client.send(get(path), HttpResponse.BodyHandlers.ofString());
+    assertThat(response.statusCode()).isEqualTo(200);
+    return response.body();
+  }
+
+  private void write(UUID campaign, UUID owner, List<Event> events) {
+    commands.run(
+        campaign,
+        owner,
+        new Envelope(commands.newActionId(), commands.readClock(campaign, owner).version()),
+        Kind.SETTING_DECIDE,
+        Map.of(),
+        clock ->
+            new Change(
+                clock.gameSeconds(), null, Audience.DM, Map.of(), Map.of(), Map.of(), events));
+  }
+
+  private HttpClient register(String username) throws Exception {
+    if (!registration.tryFirstAccount(username, null, PASSWORD)) {
+      registration.registerInvited(username, null, PASSWORD);
+    }
+    return login(username);
+  }
+
+  private HttpClient login(String username) throws Exception {
+    var client =
+        HttpClient.newBuilder()
+            .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+    var form = client.send(get("/login"), HttpResponse.BodyHandlers.ofString());
+    String payload =
+        "username="
+            + username
+            + "&password="
+            + encode(PASSWORD)
+            + "&_csrf="
+            + encode(input(form.body(), "_csrf"));
+    var created =
+        client.send(
+            HttpRequest.newBuilder(uri("/login"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(payload))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    assertThat(created.statusCode()).isEqualTo(303);
+    return client;
+  }
+
+  private UUID userId(String username) {
+    return jdbc.queryForObject("SELECT id FROM app_user WHERE username = ?", UUID.class, username);
+  }
+
+  private HttpResponse<InputStream> connect(HttpClient client, String path) throws Exception {
+    return client.send(
+        HttpRequest.newBuilder(uri(path))
+            .timeout(Duration.ofSeconds(5))
+            .header("Accept", "text/event-stream")
+            .GET()
+            .build(),
+        HttpResponse.BodyHandlers.ofInputStream());
+  }
+
+  private HttpRequest get(String path) {
+    return HttpRequest.newBuilder(uri(path)).timeout(Duration.ofSeconds(5)).GET().build();
+  }
+
+  private URI uri(String path) {
+    return URI.create("http://127.0.0.1:" + port + path);
+  }
+
+  private static BufferedReader body(HttpResponse<InputStream> response) {
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.headers().firstValue("Content-Type"))
+        .hasValueSatisfying(value -> assertThat(value).startsWith("text/event-stream"));
+    return new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8));
+  }
+
+  private static String event(BufferedReader reader) throws Exception {
+    String frame;
+    do {
+      frame = frame(reader);
+    } while (frame.startsWith(":"));
+    return frame;
+  }
+
+  private static String frame(BufferedReader reader) throws Exception {
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var pending =
+          executor.submit(
+              () -> {
+                var frame = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null && !line.isEmpty()) {
+                  frame.append(line).append('\n');
+                }
+                return frame.toString();
+              });
+      try {
+        return pending.get(5, TimeUnit.SECONDS);
+      } finally {
+        pending.cancel(true);
+      }
+    }
+  }
+
+  private static String input(String body, String name) {
+    var tags = Pattern.compile("<input\\b[^>]*>").matcher(body);
+    while (tags.find()) {
+      if (tags.group().contains("name=\"" + name + "\"")) {
+        var value = Pattern.compile("value=\"([^\"]+)\"").matcher(tags.group());
+        if (value.find()) return value.group(1);
+      }
+    }
+    throw new AssertionError("Form input is missing: " + name);
+  }
+
+  private static String encode(String value) {
+    return URLEncoder.encode(value, StandardCharsets.UTF_8);
+  }
+}

@@ -4,6 +4,7 @@ import com.github.sbadolankaur.rpg.campaign.persistence.CommandStore;
 import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore;
 import com.github.sbadolankaur.rpg.platform.InstanceMac;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
+import com.github.sbadolankaur.rpg.platform.live.EncounterNotifier;
 import java.security.MessageDigest;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -24,18 +25,24 @@ public class CampaignCommands {
   private final InstanceMac mac;
   private final JsonMapper json;
   private final ReactionStore reactions;
+  private final RestPlanningLifecycle restPlanning;
+  private final EncounterNotifier notifier;
 
   public CampaignCommands(
       Campaigns campaigns,
       CommandStore store,
       InstanceMac mac,
       JsonMapper json,
-      ReactionStore reactions) {
+      ReactionStore reactions,
+      RestPlanningLifecycle restPlanning,
+      EncounterNotifier notifier) {
     this.campaigns = campaigns;
     this.store = store;
     this.mac = mac;
     this.json = json;
     this.reactions = reactions;
+    this.restPlanning = restPlanning;
+    this.notifier = notifier;
   }
 
   @Transactional(readOnly = true)
@@ -90,6 +97,8 @@ public class CampaignCommands {
       }
       return new Reply(clock.version(), json.readTree(action.result()), true);
     }
+    if (kind != Kind.REST_DECIDE && kind != Kind.SESSION_PAUSE && kind != Kind.SESSION_RESUME)
+      requireRestIdle(campaign);
     if ((kind == Kind.CLOCK_ADVANCE
             || kind == Kind.REST
             || kind == Kind.PREPARE_SPELLS
@@ -109,6 +118,7 @@ public class CampaignCommands {
       throw new CampaignException(CampaignException.Code.CAMPAIGN_VERSION_CONFLICT);
     }
     Change change = mutation.apply(clock);
+    if (kind == Kind.SESSION_END) closeRestPlanning(campaign);
     long next = Math.incrementExact(clock.version());
     var now = OffsetDateTime.now(ZoneOffset.UTC);
     store.saveAction(
@@ -163,6 +173,20 @@ public class CampaignCommands {
     return store.recentEvents(campaign, actor, member.role() == CampaignView.Role.DM);
   }
 
+  public void requireRestIdle(UUID campaign) {
+    if (restPlanning.resolving(campaign))
+      throw new CampaignException(CampaignException.Code.REST_PENDING);
+  }
+
+  public void closeRestPlanning(UUID campaign) {
+    restPlanning
+        .discardPlanning(campaign)
+        .forEach(
+            owner ->
+                notifier.changed(
+                    EncounterNotifier.Scope.CAMPAIGN, campaign, Audience.PLAYERS.name(), owner));
+  }
+
   public enum Kind {
     SETUP,
     SESSION_START,
@@ -171,6 +195,10 @@ public class CampaignCommands {
     SESSION_END,
     CLOCK_ADVANCE,
     REST,
+    REST_OPEN,
+    REST_PLAN,
+    REST_CANCEL,
+    REST_DECIDE,
     PREPARE_SPELLS,
     RITUAL_CAST,
     TIMED_SPELL_CAST,

@@ -10,8 +10,11 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignSettings;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignTimeEffects;
+import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.persistence.CampaignStore;
+import com.github.sbadolankaur.rpg.campaign.persistence.CommandStore;
 import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore;
 import com.github.sbadolankaur.rpg.character.application.CharacterSheets.View;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterDice;
@@ -24,6 +27,8 @@ import com.github.sbadolankaur.rpg.encounter.persistence.EncounterStore;
 import com.github.sbadolankaur.rpg.engine.combat.CombatConditions;
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.engine.dice.RandomSource;
+import com.github.sbadolankaur.rpg.engine.dice.ReplayingRandomSource;
+import com.github.sbadolankaur.rpg.engine.dice.RollResult;
 import com.github.sbadolankaur.rpg.engine.kernel.GameClock;
 import com.github.sbadolankaur.rpg.engine.kernel.SettingsView;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver;
@@ -33,6 +38,10 @@ import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Preview;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Request;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Resolution;
 import com.github.sbadolankaur.rpg.engine.rest.RestResolver.Settings;
+import com.github.sbadolankaur.rpg.platform.live.EncounterNotifier;
+import com.github.sbadolankaur.rpg.rest.persistence.RestDraftStore;
+import com.github.sbadolankaur.rpg.rest.persistence.RestDraftStore.Execution;
+import com.github.sbadolankaur.rpg.rest.persistence.RestDraftStore.Pending;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,9 +49,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class CampaignRests implements CampaignTimeEffects {
@@ -53,6 +65,16 @@ public class CampaignRests implements CampaignTimeEffects {
   private final EncounterStore encounters;
   private final AfflictionStore afflictions;
   private final RestParty party;
+  private final RestDraftStore drafts;
+
+  @org.springframework.beans.factory.annotation.Value("${features.player-live-view:false}")
+  private boolean livePlayerView;
+
+  private final CampaignStore members;
+  private final CommandStore clocks;
+  private final JdbcTemplate jdbc;
+  private final JsonMapper json;
+  private final EncounterNotifier notifier;
   private final EncounterDice random;
   private final com.github.sbadolankaur.rpg.encounter.application.EncounterCommands environment;
 
@@ -64,6 +86,12 @@ public class CampaignRests implements CampaignTimeEffects {
       EncounterStore encounters,
       AfflictionStore afflictions,
       RestParty party,
+      RestDraftStore drafts,
+      CampaignStore members,
+      CommandStore clocks,
+      JdbcTemplate jdbc,
+      JsonMapper json,
+      EncounterNotifier notifier,
       EncounterDice random,
       @org.springframework.context.annotation.Lazy
           com.github.sbadolankaur.rpg.encounter.application.EncounterCommands environment) {
@@ -74,6 +102,12 @@ public class CampaignRests implements CampaignTimeEffects {
     this.encounters = encounters;
     this.afflictions = afflictions;
     this.party = party;
+    this.drafts = drafts;
+    this.members = members;
+    this.clocks = clocks;
+    this.jdbc = jdbc;
+    this.json = json;
+    this.notifier = notifier;
     this.random = random;
     this.environment = environment;
   }
@@ -95,7 +129,7 @@ public class CampaignRests implements CampaignTimeEffects {
   public PreviewResult preview(UUID campaign, UUID actor, RestInput input) {
     campaigns.requireDm(campaign, actor);
     var clock = commands.readClock(campaign, actor);
-    var prepared = prepare(campaign, actor, clock.gameSeconds(), input);
+    var prepared = prepare(campaign, actor, clock.gameSeconds(), input, null);
     return new PreviewResult(prepared.preview(), prepared.studyItems(), clock.version());
   }
 
@@ -105,78 +139,366 @@ public class CampaignRests implements CampaignTimeEffects {
 
   public Reply submit(
       UUID campaign, UUID actor, Envelope envelope, RestInput input, boolean confirmWarnings) {
+    return submit(campaign, actor, envelope, input, confirmWarnings, null);
+  }
+
+  public Reply submit(
+      UUID campaign,
+      UUID actor,
+      Envelope envelope,
+      RestInput input,
+      boolean confirmWarnings,
+      UUID restId) {
+    var submission = new Submission(input, confirmWarnings);
     return commands.run(
         campaign,
         actor,
         envelope,
         CampaignCommands.Kind.REST,
-        new Submission(input, confirmWarnings),
+        restId == null ? submission : new PlannedSubmission(restId, submission),
         clock -> {
-          var prepared = prepare(campaign, actor, clock.gameSeconds(), input);
+          var reviewed = reviewedPlan(campaign, restId, input);
+          var prepared =
+              prepare(campaign, actor, clock.gameSeconds(), reviewed, envelope.actionId());
+          if (restId != null
+              && drafts.read(campaign).orElseThrow().benefit() != prepared.preview().benefit())
+            throw new CampaignException(Code.CAMPAIGN_VERSION_CONFLICT);
           if (!confirmWarnings && prepared.preview().requiresConfirmation())
             throw RestInput.invalid("confirmWarnings", "REQUIRED");
-          var timeline = resolveRest(campaign, actor, clock.gameSeconds(), prepared);
-          var result = timeline.result();
-          var onset = timeline.onset();
-          var completed =
-              prepared.preview().benefit() == Kind.LONG
-                  ? prepared.preview().participants().stream()
-                      .filter(row -> row.warnings().isEmpty())
-                      .map(RestResolver.PreviewRow::id)
-                      .toList()
-                  : List.<UUID>of();
-          var progression =
-              completed.isEmpty()
-                  ? List.<Event>of()
-                  : environment.diseasesAfterRest(
-                      campaign, actor, result.end(), completed, Set.copyOf(input.diseaseSaveIds()));
-          var expiry = expireCampaign(campaign, result);
-          result = expiry.result();
-          var equipmentEvents =
-              new ArrayList<>(
-                  party.rechargeItems(
-                      campaigns.contentFor(campaign, actor),
-                      prepared.party(),
-                      result.events(),
-                      random));
-          equipmentEvents.addAll(onset);
-          equipmentEvents.addAll(progression);
-          equipmentEvents.sort(java.util.Comparator.comparingLong(Event::seconds));
-          var reportEvents = new ArrayList<>(result.events());
-          long end = result.end();
-          prepared
-              .studyItems()
-              .forEach(
-                  (character, study) -> {
-                    if (study.reveals()) {
-                      party.revealStudyItem(study.item());
-                      var data =
-                          Map.<String, Object>of(
-                              "itemId", study.item(), "characterId", character, "source", "STUDY");
-                      equipmentEvents.add(new Event("ItemIdentified", end, Audience.DM, data));
-                      reportEvents.add(
-                          new RestResolver.Event("ItemIdentified", end, character, data));
-                    }
-                  });
-          var report =
-              Map.of(
-                  "gameTimeSeconds", result.end(),
-                  "timeOfDaySeconds",
-                      GameClock.timeOfDay(result.end(), prepared.rules().startTimeOfDay()),
-                  "events", reportEvents,
-                  "interruptionOutcome", prepared.preview().interruptionOutcome());
-          return change(result, report, prepared.reads(), expiry.npcIds(), equipmentEvents);
+          if (!reviewed.oneByOne().isEmpty()) {
+            return runLive(
+                campaign,
+                actor,
+                clock,
+                new Execution(
+                    restId,
+                    reviewed,
+                    json.valueToTree(
+                        new RestSnapshot(
+                            prepared.party().stream()
+                                .map(member -> member.withResources(List.of()))
+                                .toList(),
+                            prepared.rules(),
+                            prepared.preview(),
+                            prepared.reads(),
+                            prepared.studyItems())),
+                    List.of(),
+                    Map.of(),
+                    null));
+          }
+          return complete(campaign, actor, clock, reviewed, prepared, restId, random, null);
         });
   }
 
+  private Change complete(
+      UUID campaign,
+      UUID actor,
+      CampaignCommands.Clock clock,
+      RestInput input,
+      Prepared prepared,
+      UUID restId,
+      RandomSource draws,
+      RestResolver.LiveChoice choice) {
+    var timeline = resolveRest(campaign, actor, clock.gameSeconds(), prepared, draws, choice);
+    var result = timeline.result();
+    var onset = timeline.onset();
+    var completed =
+        prepared.preview().benefit() == Kind.LONG
+            ? prepared.preview().participants().stream()
+                .filter(row -> row.warnings().isEmpty())
+                .map(RestResolver.PreviewRow::id)
+                .toList()
+            : List.<UUID>of();
+    var progression =
+        completed.isEmpty()
+            ? List.<Event>of()
+            : environment.diseasesAfterRest(
+                campaign, actor, result.end(), completed, Set.copyOf(input.diseaseSaveIds()));
+    var expiry = expireCampaign(campaign, result);
+    result = expiry.result();
+    var equipmentEvents =
+        new ArrayList<>(
+            party.rechargeItems(
+                campaigns.contentFor(campaign, actor), prepared.party(), result.events(), draws));
+    equipmentEvents.addAll(onset);
+    equipmentEvents.addAll(progression);
+    equipmentEvents.sort(java.util.Comparator.comparingLong(Event::seconds));
+    var reportEvents = new ArrayList<>(result.events());
+    long end = result.end();
+    prepared
+        .studyItems()
+        .forEach(
+            (character, study) -> {
+              if (study.reveals()) {
+                party.revealStudyItem(study.item());
+                var data =
+                    Map.<String, Object>of(
+                        "itemId", study.item(), "characterId", character, "source", "STUDY");
+                equipmentEvents.add(new Event("ItemIdentified", end, Audience.DM, data));
+                reportEvents.add(new RestResolver.Event("ItemIdentified", end, character, data));
+              }
+            });
+    var report =
+        Map.of(
+            "gameTimeSeconds", result.end(),
+            "timeOfDaySeconds",
+                GameClock.timeOfDay(result.end(), prepared.rules().startTimeOfDay()),
+            "events", reportEvents,
+            "interruptionOutcome", prepared.preview().interruptionOutcome());
+    if (livePlayerView) savePlayerResults(campaign, input, result);
+    if (restId != null) {
+      var draft = drafts.read(campaign).orElseThrow();
+      drafts.complete(campaign);
+      draft.owners().forEach(owner -> signal(campaign, owner));
+    }
+    return change(result, report, prepared.reads(), expiry.npcIds(), equipmentEvents);
+  }
+
+  private void savePlayerResults(UUID campaign, RestInput input, Resolution result) {
+    for (var participant : result.participants()) {
+      UUID character = participant.id();
+      if (!input.participantIds().contains(character)) continue;
+      var ownEvents =
+          result.events().stream().filter(e -> character.equals(e.character())).toList();
+      var rolls =
+          ownEvents.stream()
+              .filter(e -> e.type().equals("HitDieSpent") || e.type().equals("SongOfRestRolled"))
+              .map(e -> e.data().get("roll"))
+              .filter(RollResult.class::isInstance)
+              .map(RollResult.class::cast)
+              .toList();
+      int healed =
+          ownEvents.stream()
+              .filter(e -> e.type().equals("HpRegained"))
+              .mapToInt(e -> (int) e.data().get("amount"))
+              .sum();
+      int diceLeft =
+          participant.hitDice().values().stream().mapToInt(Integer::intValue).sum()
+              - participant.spentHitDice().values().stream().mapToInt(Integer::intValue).sum();
+      drafts.saveResult(
+          campaign,
+          new com.github.sbadolankaur.rpg.campaign.application.PlayerRestView.Result(
+              character,
+              participant.health().current(),
+              participant.health().maximum(),
+              healed,
+              diceLeft,
+              rolls));
+    }
+  }
+
+  private RestInput reviewedPlan(UUID campaign, UUID restId, RestInput requested) {
+    var draft = drafts.read(campaign).orElse(null);
+    if (draft == null && restId == null) {
+      if (!requested.oneByOne().isEmpty()) throw RestInput.invalid("oneByOne", "INCORRECT");
+      return requested;
+    }
+    if (draft == null || !draft.id().equals(restId))
+      throw new CampaignException(Code.REST_NOT_ALLOWED);
+    if (!draft.invites().keySet().containsAll(requested.oneByOne().keySet()))
+      throw RestInput.invalid("oneByOne", "INCORRECT");
+    var invitation = draft.input();
+    if (requested.kind() != invitation.kind()
+        || requested.durationMinutes() != invitation.durationMinutes()
+        || requested.interrupted() != invitation.interrupted()
+        || !requested.participantIds().equals(invitation.participantIds())) {
+      throw new CampaignException(Code.REST_NOT_ALLOWED);
+    }
+    var reviewed = requested;
+    for (var entry : draft.invites().entrySet()) {
+      UUID character = entry.getKey();
+      var player = entry.getValue();
+      var submitted = new RestInput.PlayerPlan(requested, character);
+      if (!drafts.stillOwnedBy(campaign, character, player.owner()))
+        throw new CampaignException(Code.CAMPAIGN_VERSION_CONFLICT);
+      if (player.plan() == null) {
+        boolean explicitLongPlan =
+            requested.kind() == Kind.LONG && requested.ateAndDrank().containsKey(character);
+        if (submitted.empty() && !explicitLongPlan)
+          throw new CampaignException(Code.REST_NOT_ALLOWED);
+      } else {
+        if (!submitted.empty() && !submitted.equals(player.plan()))
+          throw new CampaignException(Code.CAMPAIGN_VERSION_CONFLICT);
+        reviewed = reviewed.withPlan(character, player.plan());
+      }
+    }
+    if (reviewed.oneByOne().keySet().stream()
+        .anyMatch(
+            character ->
+                draft.invites().get(character).plan() == null
+                    || !draft.invites().get(character).plan().oneByOne()))
+      throw RestInput.invalid("oneByOne", "INCORRECT");
+    return reviewed;
+  }
+
+  @Transactional
+  public Reply decide(UUID campaign, UUID actor, Envelope key, RestDecision decision) {
+    var membership = campaigns.requireMember(campaign, actor);
+    clocks.clock(campaign, true);
+    boolean dm = membership.role() == Role.DM;
+    if (dm && (decision.roll() || !decision.confirm())
+        || !dm
+            && (decision.confirm() || !drafts.stillOwnedBy(campaign, decision.character(), actor)))
+      throw new CampaignException(Code.FORBIDDEN);
+    return commands.runForMember(
+        campaign,
+        actor,
+        key,
+        CampaignCommands.Kind.REST_DECIDE,
+        decision,
+        clock -> {
+          var execution =
+              drafts
+                  .execution(campaign)
+                  .filter(current -> current.restId().equals(decision.restId()))
+                  .orElseThrow(() -> new CampaignException(Code.REST_NOT_ALLOWED));
+          var pending = execution.pending();
+          if (!decision.id().equals(pending.id())
+              || !decision.character().equals(pending.roll().character()))
+            throw new CampaignException(Code.CAMPAIGN_VERSION_CONFLICT);
+          if (!dm
+              && !actor.equals(
+                  drafts.read(campaign).orElseThrow().invites().get(decision.character()).owner()))
+            throw new CampaignException(Code.FORBIDDEN);
+          if (membership.sessionState() != SessionState.ACTIVE && !dm)
+            throw new CampaignException(Code.SESSION_NOT_ACTIVE);
+          var choices = new java.util.TreeMap<>(execution.choices());
+          var answers = new ArrayList<>(choices.getOrDefault(decision.character(), List.of()));
+          answers.add(decision.roll());
+          choices.put(decision.character(), List.copyOf(answers));
+          UUID operator =
+              dm
+                  ? actor
+                  : members
+                      .dungeonMaster(campaign)
+                      .orElseThrow(() -> new CampaignException(Code.FORBIDDEN));
+          return runLive(
+              campaign,
+              operator,
+              clock,
+              new Execution(
+                  execution.restId(),
+                  execution.input(),
+                  execution.prepared(),
+                  execution.draws(),
+                  choices,
+                  pending));
+        });
+  }
+
+  private Change runLive(
+      UUID campaign, UUID dm, CampaignCommands.Clock clock, Execution execution) {
+    var draws = new ReplayingRandomSource(execution.draws(), random);
+    var snapshot = json.treeToValue(execution.prepared(), RestSnapshot.class);
+    // The installed definitions supply the executable recharge rules for the pinned party.
+    var resources =
+        participants(campaign, dm).stream()
+            .collect(java.util.stream.Collectors.toMap(Participant::id, Participant::resources));
+    var frozenParty =
+        snapshot.party().stream()
+            .map(
+                member ->
+                    member.withResources(
+                        java.util.Objects.requireNonNull(resources.get(member.id()))))
+            .toList();
+    var prepared =
+        new Prepared(
+            execution.input().toRequest(true),
+            frozenParty,
+            snapshot.rules(),
+            snapshot.preview(),
+            snapshot.reads(),
+            snapshot.studyItems());
+    return jdbc.execute(
+        (ConnectionCallback<Change>)
+            connection -> {
+              // Clock effects can touch storage before the first Hit Die. Restore that work when
+              // play pauses.
+              var savepoint = connection.setSavepoint();
+              try {
+                var result =
+                    complete(
+                        campaign,
+                        dm,
+                        clock,
+                        execution.input(),
+                        prepared,
+                        execution.restId(),
+                        draws,
+                        roll -> {
+                          var previous =
+                              execution.choices().getOrDefault(roll.character(), List.of());
+                          int index = roll.diceSpent() - 1;
+                          if (index < previous.size()) return previous.get(index);
+                          throw new WaitForRestChoice(roll);
+                        });
+                draws.draws();
+                connection.releaseSavepoint(savepoint);
+                return result;
+              } catch (WaitForRestChoice waiting) {
+                connection.rollback(savepoint);
+                connection.releaseSavepoint(savepoint);
+                var pending = new Pending(commands.newActionId(), waiting.roll);
+                drafts.saveExecution(
+                    campaign,
+                    new Execution(
+                        execution.restId(),
+                        execution.input(),
+                        execution.prepared(),
+                        draws.draws(),
+                        execution.choices(),
+                        pending));
+                var draft = drafts.read(campaign).orElseThrow();
+                signal(campaign, draft.invites().get(pending.roll().character()).owner());
+                if (execution.pending() != null
+                    && !execution.pending().roll().character().equals(pending.roll().character())) {
+                  signal(
+                      campaign,
+                      draft.invites().get(execution.pending().roll().character()).owner());
+                }
+                return Change.unchanged(
+                    clock, Map.of("pending", true, "restId", execution.restId()));
+              }
+            });
+  }
+
+  private void signal(UUID campaign, UUID owner) {
+    notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, Audience.PLAYERS.name(), owner);
+  }
+
+  public record RestDecision(UUID restId, UUID character, UUID id, boolean roll, boolean confirm) {}
+
+  private static final class WaitForRestChoice extends RuntimeException {
+    private final RestResolver.LiveRoll roll;
+
+    WaitForRestChoice(RestResolver.LiveRoll roll) {
+      super(null, null, false, false);
+      this.roll = roll;
+    }
+  }
+
+  private record PlannedSubmission(UUID restId, Submission submission) {}
+
   private record RestTimeline(Resolution result, List<Event> onset) {}
 
-  private RestTimeline resolveRest(UUID campaign, UUID actor, long start, Prepared prepared) {
+  private RestTimeline resolveRest(
+      UUID campaign,
+      UUID actor,
+      long start,
+      Prepared prepared,
+      RandomSource draws,
+      RestResolver.LiveChoice choice) {
     long end = prepared.preview().end();
     if (afflictions.activatingInCampaign(campaign, end).isEmpty()) {
       var result =
-          RestResolver.resolve(
-              start, prepared.request(), prepared.party(), prepared.rules(), random);
+          RestResolver.finish(
+              start,
+              prepared.request(),
+              prepared.preview(),
+              RestResolver.advance(start, end - start, prepared.party(), prepared.rules(), draws),
+              prepared.rules(),
+              draws,
+              choice);
       party.save(prepared.party(), result.participants());
       return new RestTimeline(result, List.of());
     }
@@ -186,13 +508,13 @@ public class CampaignRests implements CampaignTimeEffects {
     long now = start;
     do {
       long deadline = nextAfflictionDeadline(campaign, now, end);
-      var pulse = RestResolver.advance(now, deadline - now, states, prepared.rules(), random);
+      var pulse = RestResolver.advance(now, deadline - now, states, prepared.rules(), draws);
       party.save(states, pulse.participants());
       var expiry = expireCampaign(campaign, pulse).result();
       expiry.events().stream()
           .filter(event -> !event.type().equals("ClockAdvanced"))
           .forEach(clockEvents::add);
-      onset.addAll(environment.activateAfflictions(campaign, actor, deadline));
+      onset.addAll(environment.activateAfflictions(campaign, actor, deadline, draws));
       states = participants(campaign, actor);
       now = deadline;
     } while (now < end);
@@ -203,7 +525,8 @@ public class CampaignRests implements CampaignTimeEffects {
             prepared.preview(),
             new Resolution(end, states, clockEvents),
             prepared.rules(),
-            random);
+            draws,
+            choice);
     party.save(states, rest.participants());
     return new RestTimeline(rest, onset);
   }
@@ -241,7 +564,7 @@ public class CampaignRests implements CampaignTimeEffects {
         .toList();
   }
 
-  private Prepared prepare(UUID campaign, UUID actor, long start, RestInput input) {
+  private Prepared prepare(UUID campaign, UUID actor, long start, RestInput input, UUID actionId) {
     if (reactions.campaignHasWindow(campaign)) throw new CampaignException(Code.REACTION_PENDING);
     if (encounters.hasRunning(campaign)) throw new CampaignException(Code.ENCOUNTER_ACTIVE);
     if (campaigns.requireDm(campaign, actor).sessionState() != SessionState.ACTIVE)
@@ -284,9 +607,10 @@ public class CampaignRests implements CampaignTimeEffects {
             .anyMatch(
                 plan ->
                     plan.spendUntil() != null
+                        || plan.oneByOne()
                         || plan.spendCount() != null && plan.spendCount() > 0))
       reads.add("hitDiceMethod");
-    settings.requireDecisions(campaign, actor, reads);
+    if (actionId != null) settings.requireDecisions(campaign, actor, reads, actionId);
     var studies = new LinkedHashMap<UUID, StudyItem>();
     if (!input.studyItemId().isEmpty()) {
       var content = campaigns.contentFor(campaign, actor);
@@ -662,6 +986,13 @@ public class CampaignRests implements CampaignTimeEffects {
   }
 
   private record Submission(RestInput input, boolean confirmWarnings) {}
+
+  private record RestSnapshot(
+      List<Participant> party,
+      Settings rules,
+      Preview preview,
+      Map<String, Object> reads,
+      Map<UUID, StudyItem> studyItems) {}
 
   private record Prepared(
       Request request,

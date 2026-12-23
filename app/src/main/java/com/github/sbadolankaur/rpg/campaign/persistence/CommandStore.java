@@ -1,6 +1,7 @@
 package com.github.sbadolankaur.rpg.campaign.persistence;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Clock;
+import com.github.sbadolankaur.rpg.platform.live.EncounterNotifier;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -11,9 +12,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CommandStore {
   private final JdbcClient jdbc;
+  private final EncounterNotifier notifier;
 
-  public CommandStore(JdbcClient jdbc) {
+  public CommandStore(JdbcClient jdbc, EncounterNotifier notifier) {
     this.jdbc = jdbc;
+    this.notifier = notifier;
   }
 
   public Clock clock(UUID campaign, boolean lock) {
@@ -125,6 +128,7 @@ public class CommandStore {
         """)
         .params(campaign, sequence, id, type, seconds, audience, payload, now, recipient, recipient)
         .update();
+    notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, audience, recipient);
   }
 
   public List<EventSummary> recentEvents(UUID campaign, UUID actor, boolean dm) {

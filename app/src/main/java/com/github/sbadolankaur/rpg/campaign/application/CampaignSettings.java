@@ -74,6 +74,25 @@ public class CampaignSettings {
                 null));
   }
 
+  public Reply useDefaultOnce(
+      UUID campaign, UUID actor, Envelope envelope, String key, UUID pendingAction) {
+    return commands.run(
+        campaign,
+        actor,
+        envelope,
+        Kind.SETTING_DECIDE,
+        new DefaultOnce(key, pendingAction),
+        clock -> {
+          var definition = SettingsRegistry.require(key);
+          if (definition.tier() != SettingsRegistry.Tier.ASK_ON_FIRST_USE
+              || pendingAction == null) {
+            throw new CampaignException(CampaignException.Code.SETTING_INVALID);
+          }
+          store.grantDefault(campaign, actor, pendingAction, key);
+          return Change.unchanged(clock, Map.of("key", key, "value", definition.defaultValue()));
+        });
+  }
+
   public Reply reset(UUID campaign, UUID actor, Envelope envelope, String key) {
     return commands.run(
         campaign,
@@ -219,7 +238,7 @@ public class CampaignSettings {
     return snapshot(campaign);
   }
 
-  public void requireDecisions(UUID campaign, UUID actor, List<String> used) {
+  public void requireDecisions(UUID campaign, UUID actor, List<String> used, UUID actionId) {
     campaigns.requireDm(campaign, actor);
     if (used.isEmpty() || !"ASK_AS_NEEDED".equals(store.setup(campaign).mode())) return;
     var decisions = store.decisions(campaign);
@@ -230,10 +249,33 @@ public class CampaignSettings {
                 key ->
                     SettingsRegistry.require(key).tier() == SettingsRegistry.Tier.ASK_ON_FIRST_USE)
             .filter(key -> !decisions.containsKey(key))
+            .filter(
+                key -> actionId == null || !store.hasDefaultGrant(campaign, actor, actionId, key))
             .toList();
     if (!missing.isEmpty()) {
       throw new CampaignException(
-          CampaignException.Code.SETTING_DECISION_REQUIRED, Map.of("settingKeys", missing));
+          CampaignException.Code.SETTING_DECISION_REQUIRED,
+          Map.of(
+              "settingKeys",
+              missing,
+              "settings",
+              missing.stream()
+                  .map(SettingsRegistry::require)
+                  .map(this::availableOptions)
+                  .map(
+                      definition ->
+                          Map.of(
+                              "key",
+                              definition.key(),
+                              "label",
+                              definition.label(),
+                              "default",
+                              definition.defaultValue(),
+                              "options",
+                              definition.options(),
+                              "explanation",
+                              definition.explanation()))
+                  .toList()));
     }
   }
 
@@ -287,9 +329,39 @@ public class CampaignSettings {
 
   private record Input(String key, String value) {}
 
+  private record DefaultOnce(String key, UUID actionId) {}
+
   private record SetupInput(int step, boolean skip, String value) {}
 
   private record SetupMove(int step, boolean forward) {}
+
+  @Transactional(readOnly = true)
+  public List<PublicRule> publicRules(UUID campaign, UUID actor) {
+    campaigns.requireMember(campaign, actor);
+    var decisions = store.decisions(campaign);
+    return SettingsRegistry.all().stream()
+        .map(
+            definition -> {
+              var row = row(definition, decisions);
+              String description = definition.options().get(row.text());
+              if (description == null) {
+                String value =
+                    switch (row.text()) {
+                      case "true" -> "Yes";
+                      case "false" -> "No";
+                      default -> row.text();
+                    };
+                description = value + ". " + definition.explanation();
+              }
+              return new PublicRule(
+                  definition.label(),
+                  description,
+                  row.isDefault() ? "Default rule" : "Campaign rule");
+            })
+        .toList();
+  }
+
+  public record PublicRule(String label, String description, String source) {}
 
   public record Panel(int setupStep, String mode, List<SettingRow> rows) {}
 

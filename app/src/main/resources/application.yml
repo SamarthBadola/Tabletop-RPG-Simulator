@@ -35,6 +35,9 @@ app:
   instance-key: ${APP_INSTANCE_KEY}
   asset-dir: ${APP_ASSET_DIR:/data/assets}
 
+features:
+  player-live-view: ${FEATURES_PLAYER_LIVE_VIEW:false}
+
 pathfinder:
   mode: ${PATHFINDER_MODE:auto}
   url: ${PATHFINDER_URL:}

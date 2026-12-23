@@ -8,8 +8,8 @@
     <nav th:replace="~{fragments/shell :: rail (navActive='table', cid=${campaign.id})}"></nav>
     <main id="main" class="page page--narrow page--stack">
     <ul class="tabs" aria-label="Rest kind">
-        <li><a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='short')}" th:attr="aria-current=${!longRest} ? 'page'">Short rest</a></li>
-        <li><a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='long')}" th:attr="aria-current=${longRest} ? 'page'">Long rest</a></li>
+        <li><a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='short',revise=${reviseRestId != null})}" th:attr="aria-current=${!longRest} ? 'page'">Short rest</a></li>
+        <li><a th:href="@{/campaigns/{id}/rests/new(id=${campaign.id},kind='long',revise=${reviseRestId != null})}" th:attr="aria-current=${longRest} ? 'page'">Long rest</a></li>
     </ul>
     <section id="rest-preview" class="card" th:fragment="rest-preview">
         <h2 class="t-title-large" th:text="${longRest ? 'Long rest' : 'Short rest'}">Rest</h2>
@@ -18,6 +18,7 @@
         <form class="cmd" th:unless="${#lists.isEmpty(characters)}" method="post"
               th:action="@{/campaigns/{id}/rests/previews(id=${campaign.id})}">
             <div th:replace="~{fragments/command :: envelope}"></div>
+            <input type="hidden" name="restId" th:if="${reviseRestId != null}" th:value="${reviseRestId}">
             <input type="hidden" name="kind" th:value="${longRest ? 'long' : 'short'}">
             <label>Duration in minutes
                 <input type="number" name="durationMinutes" min="1" max="527040" required

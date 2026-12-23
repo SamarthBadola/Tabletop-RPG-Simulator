@@ -1,9 +1,11 @@
 package com.github.sbadolankaur.rpg.campaign.web;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import java.security.Principal;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -14,9 +16,31 @@ import org.springframework.web.servlet.ModelAndView;
 
 @ControllerAdvice
 class CampaignErrorAdvice {
+  private final ObjectProvider<SettingDecisionPanel> settings;
+
+  CampaignErrorAdvice(ObjectProvider<SettingDecisionPanel> settings) {
+    this.settings = settings;
+  }
+
   @ExceptionHandler(exception = CampaignException.class, produces = "text/html")
   ModelAndView browserError(
-      CampaignException failure, HttpServletResponse response, Principal principal) {
+      CampaignException failure,
+      HttpServletRequest request,
+      HttpServletResponse response,
+      Principal principal) {
+    if (failure.code() == CampaignException.Code.SETTING_DECISION_REQUIRED) {
+      var panel = settings.getIfAvailable();
+      if (panel != null) {
+        var view = panel.hold(request, principal, failure);
+        if (view != null) {
+          if (CampaignWeb.htmx(request)) {
+            response.setHeader(
+                "HX-Redirect", request.getContextPath() + view.getModel().get("pendingUrl"));
+          }
+          return view;
+        }
+      }
+    }
     retryHeader(failure, response);
     ProblemDetail problem = asProblem(failure);
     var view = new ModelAndView("demo-campaign-error");
@@ -36,9 +60,10 @@ class CampaignErrorAdvice {
   }
 
   @ExceptionHandler(exception = MaxUploadSizeExceededException.class, produces = "text/html")
-  ModelAndView browserUploadTooLarge(HttpServletResponse response, Principal principal) {
+  ModelAndView browserUploadTooLarge(
+      HttpServletRequest request, HttpServletResponse response, Principal principal) {
     return browserError(
-        new CampaignException(CampaignException.Code.ASSET_INVALID), response, principal);
+        new CampaignException(CampaignException.Code.ASSET_INVALID), request, response, principal);
   }
 
   @ExceptionHandler(
@@ -72,6 +97,7 @@ class CampaignErrorAdvice {
               ENCOUNTER_VERSION_CONFLICT,
               MANUAL_MOVE_NOT_ALLOWED,
               REACTION_PENDING,
+              REST_PENDING,
               SETTING_DECISION_REQUIRED,
               LAST_ADMINISTRATOR ->
               HttpStatus.CONFLICT;
@@ -148,6 +174,7 @@ class CampaignErrorAdvice {
               "This spell cannot be combined with the caster's other spell this turn.";
           case TOTAL_COVER -> "This target is behind total cover.";
           case INVALID_TARGET -> "Choose another target.";
+          case REST_PENDING -> "Finish the pending rest before changing the campaign.";
           case REST_NOT_ALLOWED -> "A selected character cannot rest in their current state.";
           case REST_TOO_SHORT -> "Increase the duration to the minimum for this rest.";
           case HIT_DICE_UNAVAILABLE -> "Choose a number of Hit Dice the character has left.";

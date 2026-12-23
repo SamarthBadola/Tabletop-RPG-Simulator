@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Rest plans</title></head>
+<body>
+<section id="my-rest" th:fragment="my-rest">
+  <h2>My rest</h2>
+  <p th:if="${restProgress == null and restWaiting == true}">Waiting for the rest to finish.</p>
+  <p th:if="${restProgress == null and restWaiting != true and (restInvitations == null or restInvitations.isEmpty()) and (restResults == null or restResults.isEmpty())}">No rest is open for your characters.</p>
+  <section th:each="result : ${restResults}" th:if="${restWaiting != true and (restInvitations == null or restInvitations.isEmpty())}">
+    <h3>Rest complete</h3>
+    <p th:text="|${result.hp} of ${result.maximumHp} HP. ${result.regained} HP regained. ${result.diceLeft} dice left.|"></p>
+    <ul th:replace="~{live-rest :: roll-details(${result.rolls})}"></ul>
+  </section>
+  <div th:if="${restProgress != null}">
+    <h3 th:text="${restProgress.name}">Character</h3>
+    <p th:if="${restProgress.paused}">The session is paused.</p>
+    <p th:text="|Pending HP ${restProgress.roll.hp} of ${restProgress.roll.maximumHp}. ${restProgress.roll.regained} HP regained. ${restProgress.roll.diceLeft} dice left.|"></p>
+    <ul th:replace="~{live-rest :: roll-details(${restProgress.roll.rolls})}"></ul>
+    <form th:if="${restProgress.dm or !restProgress.paused}" method="post" th:action="@{/campaigns/{campaign}/rests/{rest}/decisions(campaign=${campaignId},rest=${restProgress.restId})}">
+      <input type="hidden" name="characterId" th:value="${restProgress.roll.character}">
+      <input type="hidden" name="decisionId" th:value="${restProgress.decisionId}">
+      <input type="hidden" name="actionId" th:value="${restProgress.actionId}">
+      <input type="hidden" name="expectedVersion" th:value="${restProgress.expectedVersion}">
+      <label th:if="${restProgress.dm}"><input type="checkbox" name="confirm" value="true" required> Confirm finish for this player</label>
+      <button type="submit" name="decision" value="roll" th:unless="${restProgress.dm}">Roll 1 more Hit Die</button>
+      <button type="submit" name="decision" value="stop" th:text="${restProgress.dm ? 'Finish for ' + restProgress.name : 'Stop here'}">Stop here</button>
+    </form>
+  </div>
+  <form th:each="invite : ${restInvitations}" method="post"
+        th:action="@{/campaigns/{campaign}/rests/{rest}/plans(campaign=${campaignId},rest=${invite.restId})}">
+    <h3 th:text="${invite.name}">Character</h3>
+    <input type="hidden" name="characterId" th:value="${invite.characterId}">
+    <input type="hidden" name="actionId" th:value="${invite.actionId}">
+    <input type="hidden" name="expectedVersion" th:value="${invite.expectedVersion}">
+    <p th:text="${invite.replied ? 'Plan sent' : 'Waiting for your plan'}"></p>
+    <div th:if="${invite.kind == 'SHORT'}">
+      <label>Hit Dice to spend <input type="number" name="spendCount" min="0" th:value="${invite.spendCount}"></label>
+      <label>Or stop at hit points <input type="number" name="spendUntil" min="1" th:value="${invite.spendUntil}"></label>
+      <label><input type="checkbox" name="oneByOne" value="true" th:checked="${invite.oneByOne}"> One by one</label>
+    </div>
+    <button type="submit">Send plan</button>
+  </form>
+</section>
+<ul th:fragment="roll-details(rolls)" th:unless="${rolls.isEmpty()}">
+  <li th:each="roll : ${rolls}">
+    <span th:text="|Roll total ${roll.total}|"></span>
+    <ul>
+      <li th:each="term : ${roll.terms}">
+        <span th:text="|${term.label}: ${term.subtotal}|"></span>
+        <span th:each="die : ${term.dice}" th:text="| (${die.value})|"></span>
+      </li>
+    </ul>
+  </li>
+</ul>
+<section id="rest-status" th:fragment="rest-status">
+  <h2>Rest plans</h2>
+  <p th:if="${closed}">Planning cancelled.</p>
+  <th:block th:if="${restStatus != null}">
+    <p th:text="|${restStatus.replied} of ${restStatus.replies.size()} replies received|"></p>
+    <a th:href="@{/campaigns/{campaign}/rests/new(campaign=${campaignId})}">Review rest</a>
+    <form method="post" th:action="@{/campaigns/{campaign}/rests/{rest}/cancellations(campaign=${campaignId},rest=${restStatus.id})}">
+      <input type="hidden" name="actionId" th:value="${restStatus.actionId}">
+      <input type="hidden" name="expectedVersion" th:value="${restStatus.version}">
+      <button type="submit">Cancel planning</button>
+    </form>
+  </th:block>
+</section>
+</body>
+</html>

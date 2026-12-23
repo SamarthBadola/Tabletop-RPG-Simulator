@@ -15,6 +15,7 @@ import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /** Monster stat block images (FR-AST-001, FR-AST-003): one image serves every copy of a monster. */
@@ -24,13 +25,22 @@ public class MonsterImages {
   private final Campaigns campaigns;
   private final AssetStore store;
   private final ImageUploads uploads;
+  private final MonsterImageVisibility playerViews;
+  private final boolean livePlayerView;
 
   MonsterImages(
-      CampaignCommands commands, Campaigns campaigns, AssetStore store, ImageUploads uploads) {
+      CampaignCommands commands,
+      Campaigns campaigns,
+      AssetStore store,
+      ImageUploads uploads,
+      MonsterImageVisibility playerViews,
+      @Value("${features.player-live-view:false}") boolean livePlayerView) {
     this.commands = commands;
     this.campaigns = campaigns;
     this.store = store;
     this.uploads = uploads;
+    this.playerViews = playerViews;
+    this.livePlayerView = livePlayerView;
   }
 
   public Reply upload(UUID campaign, UUID dm, Envelope envelope, String monsterKey, byte[] upload) {
@@ -92,7 +102,10 @@ public class MonsterImages {
                 (dm
                         && (!"PORTRAIT".equals(asset.kind())
                             || store.isMonsterImage(campaign, assetId)))
-                    || store.visiblePortrait(campaign, user, dm, assetId))
+                    || store.visiblePortrait(campaign, user, dm, assetId)
+                    || (livePlayerView
+                        && "MONSTER".equals(asset.kind())
+                        && playerViews.canSeeMonsterImage(campaign, user, assetId)))
         .map(asset -> new Served(asset.mediaType(), store.read(assetId)));
   }
 
