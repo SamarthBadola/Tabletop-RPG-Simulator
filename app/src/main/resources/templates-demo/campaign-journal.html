@@ -10,6 +10,25 @@
   </nav>
   <h1>Journal and quests</h1>
   <section id="journal-list" th:fragment="journal-list">
+    <section th:if="${dm and !candidates.isEmpty()}">
+      <h2>Pending journal candidates</h2>
+      <ul>
+        <li th:each="candidate : ${candidates}">
+          <p th:text="|${candidate.origin().title()} · ${@words.gameTime(candidate.gameTime())}|"></p>
+          <form method="post"
+                th:action="@{/campaigns/{id}/journal/candidates/{candidateId}/decisions(id=${campaign.id},candidateId=${candidate.id()})}">
+            <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+            <th:block th:replace="~{campaign-journal :: audience(null)}"></th:block>
+            <button type="submit" name="decision" value="keep">Keep</button>
+          </form>
+          <form method="post"
+                th:action="@{/campaigns/{id}/journal/candidates/{candidateId}/decisions(id=${campaign.id},candidateId=${candidate.id()})}">
+            <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+            <button type="submit" name="decision" value="dismiss">Dismiss</button>
+          </form>
+        </li>
+      </ul>
+    </section>
     <form th:if="${dm}" method="post" th:action="@{/campaigns/{id}/journal/entries(id=${campaign.id})}">
       <h2>New entry</h2>
       <th:block th:replace="~{campaign-journal :: fields(null)}"></th:block>

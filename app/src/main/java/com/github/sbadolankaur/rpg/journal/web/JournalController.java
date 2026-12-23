@@ -10,6 +10,8 @@ import com.github.sbadolankaur.rpg.campaign.web.CommandForm;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import com.github.sbadolankaur.rpg.journal.application.Journal;
 import com.github.sbadolankaur.rpg.journal.application.JournalAudience;
+import com.github.sbadolankaur.rpg.journal.application.JournalCandidate;
+import com.github.sbadolankaur.rpg.journal.application.JournalCandidates;
 import com.github.sbadolankaur.rpg.journal.application.JournalEntry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
@@ -30,13 +32,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{campaign}/journal")
 class JournalController {
   private final Journal journal;
+  private final JournalCandidates candidates;
   private final Campaigns campaigns;
   private final CampaignCommands commands;
   private final AccountDirectory accounts;
 
   JournalController(
-      Journal journal, Campaigns campaigns, CampaignCommands commands, AccountDirectory accounts) {
+      Journal journal,
+      JournalCandidates candidates,
+      Campaigns campaigns,
+      CampaignCommands commands,
+      AccountDirectory accounts) {
     this.journal = journal;
+    this.candidates = candidates;
     this.campaigns = campaigns;
     this.commands = commands;
     this.accounts = accounts;
@@ -87,6 +95,33 @@ class JournalController {
         request, "campaign-journal :: journal-list", "/campaigns/" + campaign + "/journal");
   }
 
+  @PostMapping("/candidates/{candidateId}/decisions")
+  Object decideCandidate(
+      @PathVariable UUID campaign,
+      @PathVariable UUID candidateId,
+      @ModelAttribute CandidateForm form,
+      BindingResult errors,
+      Principal principal,
+      HttpServletRequest request,
+      Model model) {
+    UUID actor = CampaignWeb.actor(accounts, principal);
+    campaigns.requireDm(campaign, actor);
+    inputErrors(errors);
+    var review =
+        new JournalCandidate.Review(
+            choice("decision", form.decision(), JournalCandidate.Decision.class),
+            JournalAudience.fromForm(form.audience(), form.playerIds()));
+    candidates.decide(
+        campaign,
+        actor,
+        new CommandForm(form.actionId(), form.expectedVersion()).envelope(),
+        candidateId,
+        review);
+    populate(campaign, actor, null, 50, null, null, model);
+    return CampaignWeb.region(
+        request, "campaign-journal :: journal-list", "/campaigns/" + campaign + "/journal");
+  }
+
   private void populate(
       UUID campaign,
       UUID actor,
@@ -112,6 +147,7 @@ class JournalController {
     model.addAttribute("status", status);
     model.addAttribute("limit", limit);
     if (dm) {
+      model.addAttribute("candidates", candidates.pending(campaign, actor));
       model.addAttribute("players", journal.players(campaign, actor));
       model.addAttribute("version", commands.readClock(campaign, actor).version());
       model.addAttribute("ids", commands);
@@ -132,6 +168,13 @@ class JournalController {
       throw new CampaignException(new FieldError(errors.getFieldError().getField(), "INCORRECT"));
     }
   }
+
+  record CandidateForm(
+      UUID actionId,
+      Long expectedVersion,
+      String decision,
+      String audience,
+      List<UUID> playerIds) {}
 
   record EntryForm(
       UUID actionId,

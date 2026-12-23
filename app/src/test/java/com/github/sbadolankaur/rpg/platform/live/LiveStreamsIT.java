@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -843,6 +844,203 @@ class LiveStreamsIT {
       assertThat(html(first, path)).doesNotContain("Find the gate", "Gate found");
       assertThat(html(dm, path)).contains("Gate found", "Quest done");
     }
+  }
+
+  @Test
+  @Timeout(60)
+  void reviewsJournalCandidatesAtomicallyAndSignalsOnlyTheSelectedAudience() throws Exception {
+    try (var dm = register("candidatedm");
+        var chosen = register("candidatechosen");
+        var other = register("candidateother")) {
+      UUID owner = userId("candidatedm");
+      UUID viewer = userId("candidatechosen");
+      UUID campaign = campaigns.create(owner, "Candidate table").id();
+      UUID unrelatedCampaign = campaigns.create(owner, "Other table").id();
+      join(campaign, viewer);
+      join(campaign, userId("candidateother"));
+      var session = play.start(campaign, owner, key(campaign, owner));
+      write(
+          campaign,
+          owner,
+          List.of(
+              new Event(
+                  "SceneSpellEvent",
+                  123,
+                  Audience.DM,
+                  Map.of("eventType", "CreatureDied", "displayName", "Private mimic"))));
+      String path = "/campaigns/" + campaign;
+      String journal = path + "/journal";
+      UUID death = journalCandidate(campaign, "SceneSpellEvent");
+      UUID start = journalCandidate(campaign, "SessionStarted");
+      String review = journal + "/candidates/" + death + "/decisions";
+      assertThat(html(dm, journal))
+          .contains("Pending journal candidates", "Creature death", "Session started");
+      assertThat(html(chosen, journal))
+          .doesNotContain(death.toString(), "Creature death", "Pending journal candidates");
+      assertThat(post(chosen, review, "decision=keep", key(campaign, owner)).statusCode())
+          .isEqualTo(403);
+      assertThat(
+              post(
+                      dm,
+                      "/campaigns/"
+                          + unrelatedCampaign
+                          + "/journal/candidates/"
+                          + death
+                          + "/decisions",
+                      "decision=keep",
+                      key(unrelatedCampaign, owner))
+                  .statusCode())
+          .isEqualTo(404);
+      assertThat(post(dm, review, "", key(campaign, owner)).statusCode()).isEqualTo(400);
+      assertThat(
+              post(
+                      dm,
+                      review,
+                      "decision=keep&audience=named-players&playerIds=" + owner,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(400);
+
+      try (var viewing = body(connect(chosen, path + "/events"));
+          var bystander = body(connect(other, path + "/events"))) {
+        assertThat(event(viewing)).contains("event:state");
+        assertThat(event(bystander)).contains("event:state");
+        String keep = "decision=keep&audience=named-players&playerIds=" + viewer;
+        var action = key(campaign, owner);
+        long sequence = death.getLeastSignificantBits();
+        jdbc.execute(
+            "ALTER TABLE journal_candidate_review ADD CONSTRAINT reject_candidate_test "
+                + "CHECK (source_sequence <> "
+                + sequence
+                + ")");
+        try {
+          assertThat(post(dm, review, keep, action).statusCode()).isEqualTo(500);
+        } finally {
+          jdbc.execute(
+              "ALTER TABLE journal_candidate_review DROP CONSTRAINT reject_candidate_test");
+        }
+        assertThat(html(chosen, journal)).doesNotContain("Creature death");
+        streams.heartbeat();
+        assertThat(frame(viewing)).startsWith(":heartbeat");
+        assertThat(frame(bystander)).startsWith(":heartbeat");
+
+        assertThat(post(dm, review, keep, action).statusCode()).isEqualTo(303);
+        assertThat(event(viewing))
+            .contains("event:changed")
+            .doesNotContain(death.toString(), "Private mimic");
+        assertThat(post(dm, review, keep, action).statusCode()).isEqualTo(303);
+        streams.heartbeat();
+        assertThat(frame(viewing)).startsWith(":heartbeat");
+        assertThat(frame(bystander)).startsWith(":heartbeat");
+      }
+
+      assertThat(html(chosen, journal))
+          .contains("A creature died during play.")
+          .doesNotContain("Private mimic", death.toString());
+      assertThat(html(other, journal)).doesNotContain("Creature death");
+      assertThat(
+              jdbc.queryForObject(
+                  """
+          SELECT e.game_time_seconds FROM journal_candidate_review r JOIN journal_entry e
+            ON e.id = r.journal_entry_id
+          WHERE r.campaign_id = ? AND r.source_sequence = ? AND r.decision = 'KEEP'
+          """,
+                  Long.class,
+                  campaign,
+                  death.getLeastSignificantBits()))
+          .isEqualTo(123L);
+      assertThat(post(dm, review, "decision=dismiss", key(campaign, owner)).statusCode())
+          .isEqualTo(422);
+
+      String close = journal + "/candidates/" + start + "/decisions";
+      var action = key(campaign, owner);
+      assertThat(post(dm, close, "decision=dismiss", action).statusCode()).isEqualTo(303);
+      assertThat(post(dm, close, "decision=dismiss", action).statusCode()).isEqualTo(303);
+      assertThat(html(dm, journal)).doesNotContain("Pending journal candidates", "Session started");
+      assertThat(
+              jdbc.queryForObject(
+                  """
+          SELECT journal_entry_id IS NULL FROM journal_candidate_review
+          WHERE campaign_id = ? AND source_sequence = ? AND decision = 'DISMISS'
+          """,
+                  Boolean.class,
+                  campaign,
+                  start.getLeastSignificantBits()))
+          .isTrue();
+      assertThat(post(dm, close, "decision=keep", key(campaign, owner)).statusCode())
+          .isEqualTo(422);
+
+      play.transition(
+          campaign,
+          owner,
+          key(campaign, owner),
+          UUID.fromString(session.data().path("sessionId").asText()),
+          Transition.END);
+      String end =
+          journal + "/candidates/" + journalCandidate(campaign, "SessionEnded") + "/decisions";
+      assertThat(post(dm, end, "decision=keep", key(campaign, owner)).statusCode()).isEqualTo(303);
+      assertThat(html(dm, journal)).contains("The group ended a session.");
+      assertThat(html(chosen, journal)).doesNotContain("Session ended");
+    }
+  }
+
+  @Test
+  @Timeout(60)
+  void concurrentCandidateDecisionsCommitOneTerminalResult() throws Exception {
+    try (var dm = register("candidateracedm");
+        var otherSession = login("candidateracedm");
+        var player = register("candidateraceplayer");
+        var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      UUID owner = userId("candidateracedm");
+      UUID campaign = campaigns.create(owner, "Candidate race").id();
+      join(campaign, userId("candidateraceplayer"));
+      play.start(campaign, owner, key(campaign, owner));
+      UUID candidate = journalCandidate(campaign, "SessionStarted");
+      String journal = "/campaigns/" + campaign + "/journal";
+      String review = journal + "/candidates/" + candidate + "/decisions";
+      var keepKey = key(campaign, owner);
+      var dismissKey = key(campaign, owner);
+      var ready = new CyclicBarrier(2);
+      var keep =
+          executor.submit(
+              () -> {
+                ready.await(10, TimeUnit.SECONDS);
+                return post(dm, review, "decision=keep", keepKey).statusCode();
+              });
+      var dismiss =
+          executor.submit(
+              () -> {
+                ready.await(10, TimeUnit.SECONDS);
+                return post(otherSession, review, "decision=dismiss", dismissKey).statusCode();
+              });
+      int kept = keep.get(20, TimeUnit.SECONDS);
+      assertThat(List.of(kept, dismiss.get(20, TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder(303, 409);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT decision FROM journal_candidate_review WHERE campaign_id = ?",
+                  String.class,
+                  campaign))
+          .isEqualTo(kept == 303 ? "KEEP" : "DISMISS");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM journal_entry WHERE campaign_id = ?",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(kept == 303 ? 1 : 0);
+      assertThat(html(player, journal)).doesNotContain("Session started");
+      assertThat(html(dm, journal)).doesNotContain("Pending journal candidates");
+    }
+  }
+
+  private UUID journalCandidate(UUID campaign, String type) {
+    return new UUID(
+        0,
+        jdbc.queryForObject(
+            "SELECT log_sequence FROM campaign_event WHERE campaign_id = ? AND type = ?",
+            Long.class,
+            campaign,
+            type));
   }
 
   @Test

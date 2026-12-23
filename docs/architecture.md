@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: Architecture (v5.25)
+# Tabletop RPG Simulator: Architecture (v5.26)
 
 Oct 16, 2026 · @Samarth
 
-How the system is built and why. Current version **5.25**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
+How the system is built and why. Current version **5.26**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
 
 ## 0. What changed in v5
 
@@ -1138,6 +1138,12 @@ Use independent fixtures and bounded waits for observable states. Do not use sle
 
 For T-196 report the targets, killed and surviving mutants, uncovered code and the tests detecting the listed faults. A surviving critical fault needs a stronger assertion even if the score passes. For browser behaviour and faults PIT cannot generate, introduce one fault at a time locally, verify that the named test fails, restore the original and verify it passes. Keep these results separate from the PIT score.
 
+#### Journal candidate review (B, DEC-108 and DEC-160)
+
+Source events retain their game time and sequence. A campaign-scoped, terminal review links a kept candidate to its journal entry. The campaign command transaction writes the entry, review and audit together. A dismissed candidate has no entry. Only the DM can read candidates or decide them. A shared entry uses server-owned text without names, coordinates, rolls or private source payloads. The existing journal audience controls delivery after commit.
+
+Run the API-JRN-003 PostgreSQL and HTTP tests with separate sessions. `reviewsJournalCandidatesAtomicallyAndSignalsOnlyTheSelectedAudience` checks campaign isolation, unchanged state and stream silence after rollback, one entry on replay, terminal state and filtered delivery. `concurrentCandidateDecisionsCommitOneTerminalResult` checks two independent requests racing to decide the same candidate. Target PIT at `JournalCandidate$Review` with `JournalCandidateReviewTest` for required decisions, Keep versus Dismiss, source time and explicit audience.
+
 ## 13. CI/CD
 
 **Principles:** the main branch is always deployable; branches live at most a few days; **build once, promote the same image** through environments; every change is verified automatically before a human looks at it; rollback is 'deploy the previous image tag'. The workflow files themselves (`ci.yml`, `release.yml`, `dependabot.yml`) are in the AI Build Brief, section 10.
@@ -1427,7 +1433,7 @@ Stays out of the 8 weeks unless time remains: the rest of v1.5 (journal, checkpo
 
 ## 19. Version and revision history
 
-Current version: **5.25**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
+Current version: **5.26**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -1461,3 +1467,4 @@ Current version: **5.25**. Earlier versions were circulated as the file `archite
 | 5.23 | 2026-12-07 | DEC-159: an encounter may point at a second track for its end, the sound state is also returned when an encounter ends, and the server renders the card state (data-card-state) for the viewer's audience. No new table, route or event. |
 | 5.24 | 2026-12-22 | DEC-160. Sections 4.10 and 4.14 cover scene changes, audience updates and recoverable rests. Snapshot and sound rules follow the same boundaries. |
 | 5.25 | 2026-12-22 | Section 12.2 assigns DEC-160 tests to the fast, integration, browser, smoke and mutation suites. Section 13.3 includes the nightly targets. |
+| 5.26 | 2026-12-23 | Section 12.2 records the Step 17 journal candidate transaction, audience and verification under DEC-108 and DEC-160. |
