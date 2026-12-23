@@ -100,6 +100,8 @@ class RestController {
             review.version(),
             model);
         model.addAttribute("restReview", review);
+        model.addAttribute("restPlanning", true);
+        model.addAttribute("reminderCrossings", preview.reminderCrossings());
         return "live-rest-review";
       }
     }
@@ -134,10 +136,13 @@ class RestController {
     var input = form.input();
     var preview = rests.preview(id, actor, input);
     model.addAttribute("reviseRestId", form.id("restId"));
+    model.addAttribute("reminderCrossings", preview.reminderCrossings());
     page(id, actor, input, preview.preview(), preview.studyItems(), preview.version(), model);
-    return livePlans.getIfAvailable() == null
-        ? "demo-rests :: rest-preview"
-        : "live-rest-review :: rest-preview";
+    boolean restPlanning = livePlans.getIfAvailable() != null;
+    model.addAttribute("restPlanning", restPlanning);
+    return restPlanning || !preview.reminderCrossings().isEmpty()
+        ? "live-rest-review :: rest-preview"
+        : "demo-rests :: rest-preview";
   }
 
   @PostMapping

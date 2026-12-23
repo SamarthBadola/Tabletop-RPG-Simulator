@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Private reminders')}"></head>
+<body>
+<main class="page page--stack">
+  <a th:href="@{/campaigns/{id}/journal(id=${campaign.id})}">Journal and quests</a>
+  <h1>Private reminders</h1>
+  <section id="reminders" th:fragment="reminders">
+    <section th:if="${view.next() != null}" aria-labelledby="next-reminder">
+      <h2 id="next-reminder">Next reminder</h2>
+      <th:block th:replace="~{story-reminders :: decision(${view.next()})}"></th:block>
+    </section>
+    <h2>Available reminders</h2>
+    <ul>
+      <li th:each="reminder : ${view.available()}"
+          th:unless="${view.next() != null and view.next().id().equals(reminder.id())}">
+        <th:block th:replace="~{story-reminders :: decision(${reminder})}"></th:block>
+      </li>
+    </ul>
+    <form method="post" th:action="@{/campaigns/{id}/reminders(id=${campaign.id})}">
+      <h2>New reminder</h2>
+      <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+      <label>Trigger
+        <select name="trigger">
+          <option value="arrival">Arrival</option>
+          <option value="combat-end">Combat end</option>
+          <option value="rest">Rest</option>
+          <option value="time">Game time</option>
+        </select>
+      </label>
+      <label>Scene
+        <select name="sceneId">
+          <option value="">Any scene</option>
+          <option th:each="scene : ${view.scenes()}" th:value="${scene.id()}" th:text="${scene.name()}"></option>
+        </select>
+      </label>
+      <label>Game time in seconds <input name="gameTime" type="number" min="0"></label>
+      <label>Private note <textarea name="note" required maxlength="2000"></textarea></label>
+      <label>Public text for Reveal <textarea name="publicText" maxlength="2000"></textarea></label>
+      <th:block th:replace="~{campaign-journal :: audience(null)}"></th:block>
+      <button type="submit">Save reminder</button>
+    </form>
+  </section>
+</main>
+<th:block th:if="${false}">
+<th:block th:fragment="decision(reminder)">
+  <p th:text="${reminder.draft().note()}"></p>
+  <p th:if="${reminder.draft().gameTime() != null}" th:text="|Game time ${@words.gameTime(reminder.draft().gameTime())}|"></p>
+  <p th:unless="${reminder.draft().publicText().isEmpty()}" th:text="|Public text: ${reminder.draft().publicText()}|"></p>
+  <form method="post"
+        th:action="@{/campaigns/{id}/reminders/{reminderId}/decisions(id=${campaign.id},reminderId=${reminder.id()})}">
+    <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+    <button th:if="${!reminder.draft().publicText().isEmpty() and reminder.draft().audience().scope().name() != 'DM'}"
+            type="submit" name="decision" value="reveal">Reveal</button>
+    <button th:unless="${reminder.status().name() == 'LATER'}" type="submit" name="decision" value="later">Later</button>
+    <button type="submit" name="decision" value="dismiss">Dismiss</button>
+  </form>
+</th:block>
+</th:block>
+</body>
+</html>

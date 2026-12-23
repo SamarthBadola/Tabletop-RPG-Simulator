@@ -16,6 +16,7 @@
       th:data-table="@{/campaigns/{campaign}/table(campaign=${campaignId})}">
   <nav aria-label="Campaign">
     <a th:href="@{/campaigns/{campaign}/settings(campaign=${campaignId})}">Campaign rules</a>
+    <a th:href="@{/campaigns/{campaign}/journal(campaign=${campaignId})}">Journal</a>
   </nav>
   <h1>Table</h1>
   <section id="scene" th:if="${place != null}">

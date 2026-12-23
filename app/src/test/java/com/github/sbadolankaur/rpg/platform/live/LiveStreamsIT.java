@@ -760,6 +760,186 @@ class LiveStreamsIT {
     return sorted.get((int) Math.ceil(sorted.size() * 0.95) - 1) / 1_000_000d;
   }
 
+  @Test
+  @Timeout(60)
+  void journalFiltersEntriesAndCursorAnchorsByAudience() throws Exception {
+    try (var dm = register("journaldm");
+        var first = register("journalfirst");
+        var second = register("journalsecond")) {
+      UUID owner = userId("journaldm");
+      UUID campaign = campaigns.create(owner, "Journal table").id();
+      UUID viewer = userId("journalfirst");
+      join(campaign, viewer);
+      join(campaign, userId("journalsecond"));
+      String path = "/campaigns/" + campaign + "/journal";
+      assertThat(
+              post(first, path + "/entries", "kind=entry&title=Forged", key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(403);
+      assertThat(
+              post(
+                      dm,
+                      path + "/entries",
+                      "kind=entry&title=Hidden+map&body=Private+text",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      path + "/entries",
+                      "kind=quest&title=Find+the+gate&body=Follow+the+road&audience=named-players&gameTime=20&playerIds="
+                          + viewer,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      path + "/entries",
+                      "kind=entry&title=Public+arrival&body="
+                          + encode("<strong>Plain text</strong>")
+                          + "&audience=all-players&gameTime=10",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+
+      String page = html(first, path);
+      assertThat(page)
+          .contains("Find the gate", "Quest open", "Public arrival", "&lt;strong&gt;Plain text")
+          .doesNotContain(
+              "Hidden map", "Private text", "<strong>Plain text</strong>", "Chosen players");
+      assertThat(page.indexOf("Find the gate")).isLessThan(page.indexOf("Public arrival"));
+      assertThat(html(second, path))
+          .contains("Public arrival")
+          .doesNotContain("Find the gate", "Hidden map");
+      assertThat(html(dm, path))
+          .contains("Hidden map", "Chosen players", "Private text", "Edit entry");
+      UUID hidden =
+          jdbc.queryForObject(
+              "SELECT id FROM journal_entry WHERE campaign_id = ? AND title = ?",
+              UUID.class,
+              campaign,
+              "Hidden map");
+      assertThat(
+              second
+                  .send(get(path + "?before=" + hidden), HttpResponse.BodyHandlers.discarding())
+                  .statusCode())
+          .isEqualTo(400);
+      UUID quest =
+          jdbc.queryForObject(
+              "SELECT id FROM journal_entry WHERE campaign_id = ? AND title = ?",
+              UUID.class,
+              campaign,
+              "Find the gate");
+      assertThat(html(first, path + "?before=" + quest))
+          .contains("Public arrival")
+          .doesNotContain("Find the gate");
+      var edit = key(campaign, owner);
+      String editUrl = path + "/entries/" + quest + "/edits";
+      String editing = "kind=quest&title=Gate+found&status=done&audience=dm-only";
+      assertThat(post(dm, editUrl, editing, edit).statusCode()).isEqualTo(303);
+      assertThat(post(dm, editUrl, editing, edit).statusCode()).isEqualTo(303);
+      assertThat(html(first, path)).doesNotContain("Find the gate", "Gate found");
+      assertThat(html(dm, path)).contains("Gate found", "Quest done");
+    }
+  }
+
+  @Test
+  @Timeout(60)
+  void previewsRestCrossingsAndRevealsOnlyThePublicTextOnce() throws Exception {
+    try (var dm = register("reminderdm");
+        var first = register("reminderfirst");
+        var second = register("remindersecond")) {
+      UUID owner = userId("reminderdm");
+      UUID viewer = userId("reminderfirst");
+      UUID campaign = campaigns.create(owner, "Watch table").id();
+      join(campaign, viewer);
+      join(campaign, userId("remindersecond"));
+      play.start(campaign, owner, key(campaign, owner));
+      UUID character = restCharacter(campaign, viewer);
+      String path = "/campaigns/" + campaign;
+      String reminders = path + "/reminders";
+      assertThat(first.send(get(reminders), HttpResponse.BodyHandlers.discarding()).statusCode())
+          .isEqualTo(403);
+      assertThat(
+              post(dm, reminders, "trigger=time&gameTime=0&note=At+the+start", key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      reminders,
+                      "trigger=time&gameTime=2340&note=Private+watch+change"
+                          + "&publicText=The+guard+has+changed&audience=named-players&playerIds="
+                          + viewer,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      reminders,
+                      "trigger=time&gameTime=3600&note=At+the+end",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      String rest = "kind=short&durationMinutes=60&participantIds=" + character;
+      var preview = post(dm, path + "/rests/previews", rest, key(campaign, owner));
+      assertThat(preview.statusCode()).as(preview.body()).isEqualTo(200);
+      assertThat(preview.body())
+          .contains("After 39 min", "Private watch change", "At the end", "confirmWarnings")
+          .doesNotContain("At the start");
+      assertThat(post(dm, path + "/rests", rest, key(campaign, owner)).statusCode()).isEqualTo(400);
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+      var interrupted =
+          post(
+              dm,
+              path + "/rests",
+              "kind=short&durationMinutes=39&interrupted=true&confirmWarnings=true&participantIds="
+                  + character,
+              key(campaign, owner));
+      assertThat(interrupted.statusCode()).as(interrupted.body()).isEqualTo(200);
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(2340);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT spent FROM pc_hit_dice WHERE player_character_id = ?",
+                  Integer.class,
+                  character))
+          .isZero();
+      assertThat(html(dm, reminders)).contains("Next reminder", "Private watch change");
+      assertThat(html(first, path + "/journal"))
+          .doesNotContain("Private watch change", "The guard has changed");
+      UUID id =
+          jdbc.queryForObject(
+              "SELECT id FROM story_reminder WHERE campaign_id = ? AND game_time_seconds = 2340",
+              UUID.class,
+              campaign);
+      String decide = reminders + "/" + id + "/decisions";
+      assertThat(post(first, decide, "decision=reveal", key(campaign, owner)).statusCode())
+          .isEqualTo(403);
+      assertThat(post(dm, decide, "decision=later", key(campaign, owner)).statusCode())
+          .isEqualTo(303);
+      assertThat(html(dm, reminders))
+          .contains("Private watch change")
+          .doesNotContain("Next reminder");
+      var action = key(campaign, owner);
+      assertThat(post(dm, decide, "decision=reveal", action).statusCode()).isEqualTo(303);
+      assertThat(post(dm, decide, "decision=reveal", action).statusCode()).isEqualTo(303);
+      assertThat(post(dm, decide, "decision=reveal", key(campaign, owner)).statusCode())
+          .isEqualTo(303);
+      assertThat(html(first, path + "/journal"))
+          .contains("The guard has changed")
+          .doesNotContain("Private watch change");
+      assertThat(html(second, path + "/journal"))
+          .doesNotContain("The guard has changed", "Private watch change");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM journal_entry WHERE campaign_id = ?", Long.class, campaign))
+          .isEqualTo(1L);
+    }
+  }
+
   private void join(UUID campaign, UUID player) {
     jdbc.update(
         """

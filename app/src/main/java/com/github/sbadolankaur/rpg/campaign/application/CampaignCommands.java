@@ -229,7 +229,11 @@ public class CampaignCommands {
     MONSTER_IMAGE_SET,
     MONSTER_IMAGE_REMOVE,
     PORTRAIT_SET,
-    PORTRAIT_REMOVE
+    PORTRAIT_REMOVE,
+    JOURNAL_CREATE,
+    JOURNAL_EDIT,
+    REMINDER_CREATE,
+    REMINDER_DECIDE
   }
 
   public enum Audience {

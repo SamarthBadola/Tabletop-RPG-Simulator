@@ -13,6 +13,7 @@ import com.github.sbadolankaur.rpg.campaign.application.CampaignTimeEffects;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.SessionState;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.application.ReminderPreview;
 import com.github.sbadolankaur.rpg.campaign.persistence.CampaignStore;
 import com.github.sbadolankaur.rpg.campaign.persistence.CommandStore;
 import com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore;
@@ -66,6 +67,7 @@ public class CampaignRests implements CampaignTimeEffects {
   private final AfflictionStore afflictions;
   private final RestParty party;
   private final RestDraftStore drafts;
+  private final ReminderPreview reminders;
 
   @org.springframework.beans.factory.annotation.Value("${features.player-live-view:false}")
   private boolean livePlayerView;
@@ -87,6 +89,7 @@ public class CampaignRests implements CampaignTimeEffects {
       AfflictionStore afflictions,
       RestParty party,
       RestDraftStore drafts,
+      ReminderPreview reminders,
       CampaignStore members,
       CommandStore clocks,
       JdbcTemplate jdbc,
@@ -103,6 +106,7 @@ public class CampaignRests implements CampaignTimeEffects {
     this.afflictions = afflictions;
     this.party = party;
     this.drafts = drafts;
+    this.reminders = reminders;
     this.members = members;
     this.clocks = clocks;
     this.jdbc = jdbc;
@@ -130,10 +134,18 @@ public class CampaignRests implements CampaignTimeEffects {
     campaigns.requireDm(campaign, actor);
     var clock = commands.readClock(campaign, actor);
     var prepared = prepare(campaign, actor, clock.gameSeconds(), input, null);
-    return new PreviewResult(prepared.preview(), prepared.studyItems(), clock.version());
+    return new PreviewResult(
+        prepared.preview(),
+        prepared.studyItems(),
+        clock.version(),
+        reminders.crossings(campaign, actor, clock.gameSeconds(), prepared.preview().end()));
   }
 
-  public record PreviewResult(Preview preview, Map<UUID, StudyItem> studyItems, long version) {}
+  public record PreviewResult(
+      Preview preview,
+      Map<UUID, StudyItem> studyItems,
+      long version,
+      List<ReminderPreview.Crossing> reminderCrossings) {}
 
   public record StudyItem(UUID item, String name, boolean reveals) {}
 
@@ -163,8 +175,11 @@ public class CampaignRests implements CampaignTimeEffects {
           if (restId != null
               && drafts.read(campaign).orElseThrow().benefit() != prepared.preview().benefit())
             throw new CampaignException(Code.CAMPAIGN_VERSION_CONFLICT);
-          if (!confirmWarnings && prepared.preview().requiresConfirmation())
-            throw RestInput.invalid("confirmWarnings", "REQUIRED");
+          if (!confirmWarnings
+              && (prepared.preview().requiresConfirmation()
+                  || !reminders
+                      .crossings(campaign, actor, clock.gameSeconds(), prepared.preview().end())
+                      .isEmpty())) throw RestInput.invalid("confirmWarnings", "REQUIRED");
           if (!reviewed.oneByOne().isEmpty()) {
             return runLive(
                 campaign,

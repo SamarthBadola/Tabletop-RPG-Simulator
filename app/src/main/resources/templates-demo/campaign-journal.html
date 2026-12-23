@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head (pageTitle='Journal and quests')}"></head>
+<body>
+<main class="page page--stack">
+  <nav aria-label="Campaign">
+    <a th:href="@{/campaigns/{id}(id=${campaign.id})}">Campaign table</a>
+    <a th:if="${dm}" th:href="@{/campaigns/{id}/log(id=${campaign.id})}">Event log</a>
+    <a th:if="${dm}" th:href="@{/campaigns/{id}/reminders(id=${campaign.id})}">Private reminders</a>
+  </nav>
+  <h1>Journal and quests</h1>
+  <section id="journal-list" th:fragment="journal-list">
+    <form th:if="${dm}" method="post" th:action="@{/campaigns/{id}/journal/entries(id=${campaign.id})}">
+      <h2>New entry</h2>
+      <th:block th:replace="~{campaign-journal :: fields(null)}"></th:block>
+      <button type="submit">Add entry</button>
+    </form>
+    <p th:if="${page.entries().isEmpty()}">There are no entries to show.</p>
+    <ol th:unless="${page.entries().isEmpty()}">
+      <li th:each="entry : ${page.entries()}">
+        <h2 th:text="${entry.title()}"></h2>
+        <p th:text="|Game time ${@words.gameTime(entry.gameTime())}|"></p>
+        <p th:if="${entry.status() != null}" th:text="${entry.status().name() == 'OPEN' ? 'Quest open' : 'Quest done'}"></p>
+        <p th:if="${dm}" th:text="${entry.audience().scope().label()}"></p>
+        <p th:text="${entry.body()}"></p>
+        <details th:if="${dm}">
+          <summary>Edit entry</summary>
+          <form method="post"
+                th:action="@{/campaigns/{id}/journal/entries/{entryId}/edits(id=${campaign.id},entryId=${entry.id()})}">
+            <th:block th:replace="~{campaign-journal :: fields(${entry})}"></th:block>
+            <button type="submit">Save entry</button>
+          </form>
+        </details>
+      </li>
+    </ol>
+    <a th:if="${page.nextCursor() != null}"
+       th:href="@{/campaigns/{id}/journal(id=${campaign.id},before=${page.nextCursor()},limit=${limit},kind=${kind},status=${status})}">Older entries</a>
+  </section>
+</main>
+<th:block th:if="${false}">
+<th:block th:fragment="fields(entry)">
+  <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+  <label>Kind
+    <select name="kind">
+      <option value="entry">Entry</option>
+      <option value="quest" th:selected="${entry != null and entry.kind().name() == 'QUEST'}">Quest</option>
+    </select>
+  </label>
+  <label>Title <input name="title" required maxlength="120" th:value="${entry == null ? '' : entry.title()}"></label>
+  <label>Text <textarea name="body" maxlength="20000" th:text="${entry == null ? '' : entry.body()}"></textarea></label>
+  <label>Game time in seconds <input type="number" name="gameTime" min="0" th:value="${entry == null ? '' : entry.gameTime()}"></label>
+  <label>Quest status
+    <select name="status">
+      <option value="">Default</option>
+      <option value="open" th:selected="${entry != null and entry.status() != null and entry.status().name() == 'OPEN'}">Open</option>
+      <option value="done" th:selected="${entry != null and entry.status() != null and entry.status().name() == 'DONE'}">Done</option>
+    </select>
+  </label>
+  <th:block th:replace="~{campaign-journal :: audience(${entry == null ? null : entry.audience()})}"></th:block>
+</th:block>
+<th:block th:fragment="audience(selected)">
+  <label>Audience
+    <select name="audience">
+      <option value="dm-only">DM only</option>
+      <option value="all-players" th:selected="${selected != null and selected.scope().name() == 'ALL'}">Everyone</option>
+      <option value="named-players" th:selected="${selected != null and selected.scope().name() == 'PLAYERS'}">Chosen players</option>
+    </select>
+  </label>
+  <fieldset th:unless="${players.isEmpty()}">
+    <legend>Chosen players</legend>
+    <label th:each="player : ${players}">
+      <input type="checkbox" name="playerIds" th:value="${player.id()}"
+             th:checked="${selected != null and selected.players().contains(player.id())}">
+      <span th:text="${player.username()}"></span>
+    </label>
+  </fieldset>
+</th:block>
+</th:block>
+</body>
+</html>
