@@ -2,7 +2,7 @@
 
 Last reconciled on 8 December 2026. [v1.0.0](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/releases/tag/v1.0.0) is the Milestone A release. Step 15 merged in [PR #62](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/62), including the production frontend and the portrait, card-state, and combat effects work. See [the deployment guide](../deploy/README.md) for installation.
 
-The build brief places **Step 16, live player view**, next in Milestone B. Check the current branch, PRs, and CI before starting a new step. Follow the approved scope and ask the owner to resolve any implementation-critical differences between specifications. Use decision IDs supplied by the owner.
+Step 16, live player view, merged in [PR #76](https://github.com/SamarthBadola/Tabletop-RPG-Simulator/pull/76). The build brief places **Step 17, campaign tools**, next in Milestone B. Check the current branch, PRs, and CI before starting a new step. Follow the approved scope and ask the owner to resolve any implementation-critical differences between specifications. Use decision IDs supplied by the owner.
 
 ## Approved specifications
 
@@ -21,6 +21,12 @@ Keep the approved wording and version history in these documents. The more speci
 - Pin versions in build manifests and Dockerfiles. Never float a dependency to `latest`; take updates as reviewed Dependabot pull requests.
 - Comments say why, not what: document public contracts, guarantees, failure modes and non-obvious reasoning, and keep them short and in step with the code. Existing comments carry specification ids, so keep them.
 - Open focused, signed-off PRs, update the documentation in the same PR, and leave merges to the owner. See [repository governance](REPOSITORY-GOVERNANCE.md).
+
+## Step 17 decisions confirmed by the owner
+
+- Keep the newest 30 automatic and pre-restore checkpoints per campaign. Keep up to 10 separate manual save slots. When the manual slots are full, the DM chooses which one to replace. Automatic checkpoints never replace them.
+- A checkpoint restore preserves current campaign access, including membership, roles and invite state. Recheck character ownership against current access when restoring campaign state.
+- Accept up to 300 audio tracks in each campaign, with a limit of 25 MB per track.
 
 ## Known gaps in v1
 

@@ -653,7 +653,7 @@ The server is stateless and every action is one transaction, so state is **autos
 | --- | --- | --- |
 | Autosave | Every resolved action is persisted before it is acknowledged. | v1 |
 | Session pause and resume | A session is `ACTIVE`, `PAUSED` or `ENDED`. Resuming shows a recap: current scene, whose turn it is, party HP and resources, and the last events. | v1 (basic recap from the event log) |
-| Checkpoints | Full serialized snapshots taken before each encounter, at session end, and on demand; the last N are kept. Restore first saves a checkpoint of the current state, so it can be undone, then replaces the current state atomically and is logged. | v1.5 |
+| Checkpoints | Full serialized snapshots taken before each encounter, at session end and on demand. Keep the newest 30 automatic and pre-restore snapshots and 10 separate manual slots. Restore first saves a checkpoint of the current state so it can be undone. It preserves current access, replaces the campaign state atomically and logs the restore. | v1.5 |
 | Export and import | One file with the state, homebrew packs, assets and a manifest. It doubles as backup and as a way to move between instances. | v1.5 |
 
 **What the state must contain to resume exactly**
