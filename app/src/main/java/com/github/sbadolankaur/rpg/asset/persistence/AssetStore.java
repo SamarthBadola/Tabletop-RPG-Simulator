@@ -1,5 +1,7 @@
 package com.github.sbadolankaur.rpg.asset.persistence;
 
+import com.github.sbadolankaur.rpg.journal.application.HandoutView.Handout;
+import com.github.sbadolankaur.rpg.journal.application.JournalAudience;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -79,6 +81,10 @@ public class AssetStore {
         .optional();
   }
 
+  public org.springframework.core.io.Resource resource(String hash) {
+    return new org.springframework.core.io.FileSystemResource(path(hash));
+  }
+
   public byte[] read(String hash) {
     try {
       return Files.readAllBytes(path(hash));
@@ -139,6 +145,74 @@ public class AssetStore {
         .params(campaign, character)
         .query(AssetStore::asset)
         .optional();
+  }
+
+  public boolean hasScene(UUID campaign, UUID scene) {
+    return jdbc.sql("SELECT EXISTS (SELECT 1 FROM scene WHERE campaign_id = ? AND id = ?)")
+        .params(campaign, scene)
+        .query(Boolean.class)
+        .single();
+  }
+
+  public void setSceneImage(UUID campaign, UUID scene, String hash) {
+    jdbc.sql("UPDATE scene SET preview_image_id = ? WHERE campaign_id = ? AND id = ?")
+        .params(hash, campaign, scene)
+        .update();
+  }
+
+  public boolean handoutRecipients(UUID campaign, java.util.List<UUID> players) {
+    if (players.isEmpty()) return true;
+    return jdbc.sql(
+                """
+        SELECT count(*) FROM campaign_member WHERE campaign_id = :campaign AND role = 'PLAYER'
+          AND user_id IN (:players)
+        """)
+            .param("campaign", campaign)
+            .param("players", players)
+            .query(Integer.class)
+            .single()
+        == players.size();
+  }
+
+  public void addHandout(
+      UUID campaign, UUID id, String title, String hash, JournalAudience audience) {
+    String players =
+        audience.players().stream()
+            .map(UUID::toString)
+            .collect(java.util.stream.Collectors.joining(","));
+    jdbc.sql(
+            """
+        INSERT INTO handout (campaign_id, id, title, content_hash, audience, player_ids)
+        VALUES (?, ?, ?, ?, ?, CAST(string_to_array(?, ',') AS uuid[]))
+        """)
+        .params(campaign, id, title, hash, audience.scope().name(), players)
+        .update();
+  }
+
+  public java.util.List<Handout> visibleHandouts(UUID campaign, UUID viewer, boolean dm) {
+    return jdbc.sql(
+            """
+        SELECT title, content_hash FROM handout WHERE campaign_id = ?
+          AND (? OR audience = 'ALL' OR (audience = 'PLAYERS' AND ? = ANY(player_ids)))
+        ORDER BY created_at DESC, id DESC LIMIT 200
+        """)
+        .params(campaign, dm, viewer)
+        .query((row, index) -> new Handout(row.getString("title"), row.getString("content_hash")))
+        .list();
+  }
+
+  public boolean visibleSharedImage(UUID campaign, UUID viewer, String hash) {
+    return jdbc.sql(
+            """
+        SELECT EXISTS (SELECT 1 FROM scene WHERE campaign_id = :campaign AND active AND shared_image_id = :hash)
+        OR EXISTS (SELECT 1 FROM handout WHERE campaign_id = :campaign AND content_hash = :hash
+            AND (audience = 'ALL' OR (audience = 'PLAYERS' AND :viewer = ANY(player_ids))))
+        """)
+        .param("campaign", campaign)
+        .param("hash", hash)
+        .param("viewer", viewer)
+        .query(Boolean.class)
+        .single();
   }
 
   public boolean isMonsterImage(UUID campaign, String hash) {

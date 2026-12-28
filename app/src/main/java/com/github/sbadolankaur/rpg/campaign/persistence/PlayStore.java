@@ -146,11 +146,12 @@ public class PlayStore {
   public Optional<SharedPlace> sharedPlace(UUID campaign) {
     return jdbc.sql(
             """
-        SELECT COALESCE(public_name, 'Current location'), introduction
+        SELECT COALESCE(public_name, 'Current location'), introduction, shared_image_id
         FROM scene WHERE campaign_id = ? AND active
         """)
         .param(campaign)
-        .query((row, index) -> new SharedPlace(row.getString(1), row.getString(2)))
+        .query(
+            (row, index) -> new SharedPlace(row.getString(1), row.getString(2), row.getString(3)))
         .optional();
   }
 
@@ -209,7 +210,7 @@ public class PlayStore {
 
   public record Presentation(String publicName, String introduction) {}
 
-  public record SharedPlace(String name, String introduction) {}
+  public record SharedPlace(String name, String introduction, String imageId) {}
 
   public record LastPlace(UUID id, String name) {}
 
@@ -265,10 +266,19 @@ public class PlayStore {
         .update();
   }
 
+  public String previewImage(UUID campaign, UUID scene) {
+    return jdbc.sql("SELECT preview_image_id FROM scene WHERE campaign_id = ? AND id = ?")
+        .params(campaign, scene)
+        .query(String.class)
+        .optional()
+        .orElse(null);
+  }
+
   public boolean activateScene(UUID campaign, UUID id, UUID session) {
     return jdbc.sql(
                 """
-        UPDATE scene SET active = TRUE, session_id = ? WHERE campaign_id = ? AND id = ?
+        UPDATE scene SET active = TRUE, session_id = ?, shared_image_id = preview_image_id
+        WHERE campaign_id = ? AND id = ?
         """)
             .params(session, campaign, id)
             .update()

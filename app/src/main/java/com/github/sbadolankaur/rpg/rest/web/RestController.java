@@ -32,6 +32,7 @@ class RestController {
   private final Campaigns campaigns;
   private final CampaignCommands commands;
   private final CampaignRests rests;
+  private final com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders;
   private final AccountDirectory accounts;
   private final ObjectProvider<RestPlans> livePlans;
 
@@ -39,11 +40,13 @@ class RestController {
       Campaigns campaigns,
       CampaignCommands commands,
       CampaignRests rests,
+      com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders,
       AccountDirectory accounts,
       ObjectProvider<RestPlans> livePlans) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.rests = rests;
+    this.reminders = reminders;
     this.accounts = accounts;
     this.livePlans = livePlans;
   }
@@ -146,7 +149,7 @@ class RestController {
   }
 
   @PostMapping
-  String submit(
+  Object submit(
       @PathVariable UUID id,
       @RequestParam MultiValueMap<String, String> fields,
       Principal principal,
@@ -173,7 +176,13 @@ class RestController {
     }
     model.addAttribute("result", result.data());
     model.addAttribute("version", result.version());
-    return "demo-rests :: rest-result";
+    var pending = reminders.next(id, actor);
+    if (pending.isEmpty()) return "demo-rests :: rest-result";
+    model.addAttribute("storyPrompt", pending.get());
+    model.addAttribute("reminderCampaignId", id);
+    return org.springframework.web.servlet.view.FragmentsRendering.with("demo-rests :: rest-result")
+        .fragment("fragments/story-prompt :: prompt")
+        .build();
   }
 
   private void page(

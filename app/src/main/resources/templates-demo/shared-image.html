@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section id="shared-image" th:fragment="result">
+  <p th:if="${result.has('title')}" th:text="${result.path('title').asString()}"></p>
+  <p th:unless="${result.has('title')}">Scene preview. Activate the scene to share this image.</p>
+  <img th:src="@{/campaigns/{campaign}/assets/{asset}(campaign=${campaignId},asset=${result.path('assetId').asString()})}"
+       th:alt="${result.path('title').asString('Scene preview')}">
+  <a th:href="@{/campaigns/{id}/journal(id=${campaignId})}">Journal</a>
+</section>
+</body>
+</html>

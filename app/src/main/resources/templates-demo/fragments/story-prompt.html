@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside id="story-prompt" th:fragment="prompt" hx-swap-oob="true" aria-live="polite">
+  <p th:if="${storyPrompt != null}" th:text="${storyPrompt.note}"></p>
+  <a th:if="${storyPrompt != null}"
+     th:href="@{/campaigns/{id}/reminders(id=${reminderCampaignId})}">Review reminder</a>
+</aside>
+</body>
+</html>

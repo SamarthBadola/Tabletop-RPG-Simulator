@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{campaign}/journal")
 class JournalController {
   private final Journal journal;
+  private final com.github.sbadolankaur.rpg.journal.application.HandoutView handouts;
   private final JournalCandidates candidates;
   private final Campaigns campaigns;
   private final CampaignCommands commands;
@@ -39,11 +40,13 @@ class JournalController {
 
   JournalController(
       Journal journal,
+      com.github.sbadolankaur.rpg.journal.application.HandoutView handouts,
       JournalCandidates candidates,
       Campaigns campaigns,
       CampaignCommands commands,
       AccountDirectory accounts) {
     this.journal = journal;
+    this.handouts = handouts;
     this.candidates = candidates;
     this.campaigns = campaigns;
     this.commands = commands;
@@ -134,6 +137,7 @@ class JournalController {
     boolean dm = member.role() == Role.DM;
     model.addAttribute("campaign", member);
     model.addAttribute("dm", dm);
+    model.addAttribute("handouts", handouts.handouts(campaign, actor));
     model.addAttribute(
         "page",
         journal.page(

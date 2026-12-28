@@ -36,10 +36,19 @@ public class CharacterStore {
   }
 
   public List<Header> list(UUID campaign, UUID actor, boolean dm) {
-    return jdbc.sql(HEADER + " WHERE campaign_id = ? AND (? OR owner_id = ?) ORDER BY name, id")
+    return jdbc.sql(
+            HEADER
+                + " WHERE campaign_id = ? AND held_owner_username IS NULL AND (? OR owner_id = ?) ORDER BY name, id")
         .params(campaign, dm, actor)
         .query(CharacterStore::header)
         .list();
+  }
+
+  public Optional<Header> findPlayable(UUID campaign, UUID character) {
+    return jdbc.sql(HEADER + " WHERE campaign_id = ? AND id = ? AND held_owner_username IS NULL")
+        .params(campaign, character)
+        .query(CharacterStore::header)
+        .optional();
   }
 
   public Optional<Header> find(UUID campaign, UUID character) {

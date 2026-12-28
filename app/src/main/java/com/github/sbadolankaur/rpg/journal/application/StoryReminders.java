@@ -55,6 +55,16 @@ public class StoryReminders implements ReminderPreview {
     return store.crossings(campaign, start, end);
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public java.util.Optional<Offer> next(UUID campaign, UUID actor) {
+    campaigns.requireDm(campaign, actor);
+    long now = commands.readClock(campaign, actor).gameSeconds();
+    return store
+        .next(campaign, now)
+        .map(reminder -> new Offer(reminder.id(), reminder.draft().note()));
+  }
+
   public Reply create(UUID campaign, UUID actor, Envelope envelope, Draft draft) {
     return commands.run(
         campaign,

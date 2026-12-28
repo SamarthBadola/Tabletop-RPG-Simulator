@@ -51,6 +51,12 @@ class JournalCandidateReviewTest {
   }
 
   @Test
+  void candidateIdUsesItsOriginalLogSequence() {
+    assertThat(source.id()).isEqualTo(new UUID(0, 79));
+    assertThat(source.origin().title()).isEqualTo("Creature death");
+  }
+
+  @Test
   void decisionIsRequired() {
     assertThatThrownBy(() -> new Review(null, dmOnly)).isInstanceOf(CampaignException.class);
   }

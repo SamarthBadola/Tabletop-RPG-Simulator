@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class CampaignCommands {
   private final Campaigns campaigns;
   private final CommandStore store;
+  private final com.github.sbadolankaur.rpg.campaign.persistence.CheckpointStore checkpoints;
   private final InstanceMac mac;
   private final JsonMapper json;
   private final ReactionStore reactions;
@@ -31,6 +32,7 @@ public class CampaignCommands {
   public CampaignCommands(
       Campaigns campaigns,
       CommandStore store,
+      com.github.sbadolankaur.rpg.campaign.persistence.CheckpointStore checkpoints,
       InstanceMac mac,
       JsonMapper json,
       ReactionStore reactions,
@@ -38,6 +40,7 @@ public class CampaignCommands {
       EncounterNotifier notifier) {
     this.campaigns = campaigns;
     this.store = store;
+    this.checkpoints = checkpoints;
     this.mac = mac;
     this.json = json;
     this.reactions = reactions;
@@ -97,8 +100,11 @@ public class CampaignCommands {
       }
       return new Reply(clock.version(), json.readTree(action.result()), true);
     }
-    if (kind != Kind.REST_DECIDE && kind != Kind.SESSION_PAUSE && kind != Kind.SESSION_RESUME)
-      requireRestIdle(campaign);
+    if (kind != Kind.REST_DECIDE
+        && kind != Kind.SESSION_PAUSE
+        && kind != Kind.SESSION_RESUME
+        && kind != Kind.CHECKPOINT_SAVE
+        && kind != Kind.CHECKPOINT_RESTORE) requireRestIdle(campaign);
     if ((kind == Kind.CLOCK_ADVANCE
             || kind == Kind.REST
             || kind == Kind.PREPARE_SPELLS
@@ -110,7 +116,11 @@ public class CampaignCommands {
             || kind == Kind.SCENE_EDIT
             || kind == Kind.SCENE_LIGHT_OVERRIDE
             || kind == Kind.MAP_SQUARES
-            || kind == Kind.SESSION_END)
+            || kind == Kind.MAP_TRIGGER_ADD
+            || kind == Kind.MAP_TRIGGER_REMOVE
+            || kind == Kind.SESSION_END
+            || kind == Kind.PACK_LIFECYCLE
+            || kind == Kind.PACK_UPGRADE)
         && reactions.campaignHasWindow(campaign)) {
       throw new CampaignException(CampaignException.Code.REACTION_PENDING);
     }
@@ -157,6 +167,8 @@ public class CampaignCommands {
       }
     }
     store.updateClock(campaign, clock.gameSeconds(), change.gameSeconds(), next);
+    if (kind == Kind.SESSION_END)
+      checkpoints.save(campaign, null, "session-end", null, change.gameSeconds());
     return new Reply(next, json.valueToTree(change.result()), false);
   }
 
@@ -234,7 +246,17 @@ public class CampaignCommands {
     JOURNAL_EDIT,
     JOURNAL_CANDIDATE_DECIDE,
     REMINDER_CREATE,
-    REMINDER_DECIDE
+    REMINDER_DECIDE,
+    SOUND_UPLOAD,
+    SOUND_REMOVE,
+    SCENE_IMAGE_SET,
+    HANDOUT_UPLOAD,
+    CHECKPOINT_SAVE,
+    CHECKPOINT_RESTORE,
+    PACK_LIFECYCLE,
+    MAP_TRIGGER_ADD,
+    MAP_TRIGGER_REMOVE,
+    HELD_DISCARD
   }
 
   public enum Audience {

@@ -62,16 +62,23 @@ class CampaignErrorAdvice {
   @ExceptionHandler(exception = MaxUploadSizeExceededException.class, produces = "text/html")
   ModelAndView browserUploadTooLarge(
       HttpServletRequest request, HttpServletResponse response, Principal principal) {
-    return browserError(
-        new CampaignException(CampaignException.Code.ASSET_INVALID), request, response, principal);
+    return browserError(uploadFailure(request), request, response, principal);
   }
 
   @ExceptionHandler(
       exception = MaxUploadSizeExceededException.class,
       produces = "application/problem+json")
   @ResponseBody
-  ProblemDetail uploadTooLarge(HttpServletResponse response) {
-    return campaignError(new CampaignException(CampaignException.Code.ASSET_INVALID), response);
+  ProblemDetail uploadTooLarge(HttpServletRequest request, HttpServletResponse response) {
+    return campaignError(uploadFailure(request), response);
+  }
+
+  private static CampaignException uploadFailure(HttpServletRequest request) {
+    String path = request.getRequestURI();
+    if ("/imports".equals(path) || path.matches("/campaigns/[0-9a-f-]{36}/packs"))
+      return new CampaignException(
+          CampaignException.Code.CONTENT_INVALID, java.util.Map.of("rule", "size"));
+    return new CampaignException(CampaignException.Code.ASSET_INVALID);
   }
 
   private static void retryHeader(CampaignException failure, HttpServletResponse response) {

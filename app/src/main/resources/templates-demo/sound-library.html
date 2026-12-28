@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Sound library</title>
+  <script defer th:src="@{/js/media-demo/sound.js}"></script></head>
+<body>
+<main id="sounds" th:fragment="sounds">
+  <h1>Sound library</h1>
+  <a th:href="@{/campaigns/{id}/scenes(id=${campaign.id})}">Scenes</a>
+  <form th:action="@{/campaigns/{id}/sounds(id=${campaign.id})}" method="post" enctype="multipart/form-data">
+    <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+    <label>Track name <input name="name" required maxlength="80"></label>
+    <label>Kind <select name="kind"><option value="music">Music</option><option value="effect">Effect</option></select></label>
+    <label>Plays on <select name="playsOn"><option value="">None</option><option value="hit">Hit</option>
+      <option value="heal">Heal</option><option value="miss">Miss</option></select></label>
+    <label>File <input type="file" name="file" required accept="audio/mpeg,audio/ogg"></label>
+    <button type="submit">Upload track</button>
+  </form>
+  <section data-sound-bar aria-label="Sound controls" th:attr="data-state-url=@{/campaigns/{id}/sounds(id=${campaign.id})},data-events-url=@{/campaigns/{id}/events(id=${campaign.id})}">
+    <button type="button" data-enable>Enable sound</button>
+    <span data-playing aria-live="polite">Sound is off on this device</span>
+    <button type="button" data-pause data-on disabled>Pause</button>
+    <button type="button" data-mute data-on disabled aria-pressed="false">Mute</button>
+    <label>Music <input data-music data-on disabled type="range" min="0" max="1" step="0.01" value="0.75"><output>75%</output></label>
+    <label>Effects <input data-effects data-on disabled type="range" min="0" max="1" step="0.01" value="0.75"><output>75%</output></label>
+  </section>
+  <div th:replace="~{fragments/sound-state :: state}"></div>
+  <details>
+    <summary>Scene and encounter music</summary>
+    <form th:each="scene : ${scenes}" method="post"
+          th:action="@{/campaigns/{id}/scenes/{scene}/edits(id=${campaign.id},scene=${scene.id})}">
+      <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+      <input type="hidden" name="name" th:value="${scene.name}">
+      <input type="hidden" name="notes" th:value="${scene.notes}">
+      <input type="hidden" name="light" th:value="${scene.light}">
+      <label th:text="${scene.name}" th:for="|music-${scene.id}|"></label>
+      <select name="soundId" th:id="|music-${scene.id}|">
+        <option value="">Keep what is playing</option><option value="none">Silence</option>
+        <option th:each="track : ${soundChoices}" th:value="${track.id}" th:text="${track.name}"></option>
+      </select>
+      <button type="submit">Save scene music</button>
+    </form>
+    <form method="post" th:action="@{/campaigns/{id}/encounters(id=${campaign.id})}">
+      <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+      <label>Encounter name <input name="name" required maxlength="80"></label>
+      <label>Encounter music <select name="soundId"><option value="">Keep what is playing</option>
+        <option value="none">Silence</option>
+        <option th:each="track : ${soundChoices}" th:value="${track.id}" th:text="${track.name}"></option>
+      </select></label>
+      <label>When the fight ends <select name="endSoundId"><option value="">Keep what is playing</option>
+        <option value="none">Silence</option><option value="scene">Resume scene ambience</option>
+        <option th:each="track : ${soundChoices}" th:value="${track.id}" th:text="${track.name}"></option>
+      </select></label>
+      <button type="submit">Create encounter</button>
+    </form>
+  </details>
+  <ul>
+    <li th:each="track : ${tracks}">
+      <strong th:text="${track.name}"></strong>
+      <span th:text="${track.kind}"></span>
+      <span th:text="|${track.durationMillis / 1000} seconds, ${track.sizeBytes} bytes|"></span>
+      <button type="button" data-on disabled th:attr="data-preview-sound=@{/campaigns/{id}/sounds/{track}(id=${campaign.id},track=${track.id})}">Preview</button>
+      <form th:action="@{/campaigns/{id}/sounds/{track}/removals(id=${campaign.id},track=${track.id})}" method="post">
+        <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+        <button type="submit">Remove</button>
+      </form>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

@@ -19,6 +19,9 @@ class DemoTemplates implements WebMvcConfigurer {
 
   @Override
   public void addResourceHandlers(ResourceHandlerRegistry registry) {
+    registry
+        .addResourceHandler("/js/media-demo/**")
+        .addResourceLocations("classpath:/static-demo/media/");
     if (livePlayerView)
       registry
           .addResourceHandler("/js/live-demo/**")

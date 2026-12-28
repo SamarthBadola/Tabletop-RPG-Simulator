@@ -66,6 +66,10 @@ public class BattleMapStore {
       this.cover = cover;
     }
 
+    public boolean blocksMovement() {
+      return terrain == Terrain.OBSTACLE;
+    }
+
     public boolean door() {
       return this == DOOR_CLOSED || this == DOOR_OPEN;
     }
@@ -79,6 +83,24 @@ public class BattleMapStore {
       Structure structure,
       boolean hidden,
       Fog fog) {}
+
+  public boolean hasTrigger(UUID map, List<Cell> obstacles) {
+    if (obstacles.isEmpty()) return false;
+    var cells =
+        obstacles.stream()
+            .map(cell -> "[" + cell.column() + "," + cell.row() + "]")
+            .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+    return jdbc.sql(
+            """
+        SELECT EXISTS (
+          SELECT 1 FROM map_trigger_cell c, jsonb_array_elements(CAST(:cells AS jsonb)) x
+          WHERE c.map_id = :map AND c.column_number = (x->>0)::integer AND c.row_number = (x->>1)::integer)
+        """)
+        .param("map", map)
+        .param("cells", cells)
+        .query(Boolean.class)
+        .single();
+  }
 
   public record SquareTraits(CostGrid movement, Map<Cell, Mark> markings) {
     public boolean blocksSight(int column, int row) {

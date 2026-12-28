@@ -74,6 +74,11 @@ public class FormTokens {
     return new Submission<>(created.location(), created.firstResponseValue(), false);
   }
 
+  @Transactional
+  public boolean isFor(String sessionId, String purpose, UUID token) {
+    return store.lock(token, digest(sessionId), purpose).isPresent();
+  }
+
   public record Created<T>(String location, T firstResponseValue) {}
 
   public record Submission<T>(String location, T firstResponseValue, boolean replay) {}

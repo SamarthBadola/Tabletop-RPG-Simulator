@@ -340,6 +340,8 @@ public class MappedEncounters {
       CombatActions.spend(context, budget -> budget.moveScaled(cost, currentSpeed, nextParity));
       context.update(current.entry().position(next));
       completed.add(next);
+      context.triggerSteps.add(
+          new MapTriggers.Step(current.name(), previous, next, GridSpace.spanOf(size(current))));
       spent += cost;
       if (MappedHazards.entered(context, request.actorId(), previous, next)) {
         var after = context.creature(request.actorId());

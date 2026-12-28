@@ -28,6 +28,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{id}")
 class PlayController {
   private final CampaignPlay play;
+  private final com.github.sbadolankaur.rpg.campaign.application.MapCueView cues;
+  private final com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders;
+  private final com.github.sbadolankaur.rpg.campaign.application.CampaignAmbience ambience;
   private final CampaignCommands commands;
   private final Campaigns campaigns;
   private final AccountDirectory accounts;
@@ -37,10 +40,16 @@ class PlayController {
 
   PlayController(
       CampaignPlay play,
+      com.github.sbadolankaur.rpg.campaign.application.MapCueView cues,
+      com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders,
+      com.github.sbadolankaur.rpg.campaign.application.CampaignAmbience ambience,
       CampaignCommands commands,
       Campaigns campaigns,
       AccountDirectory accounts) {
     this.play = play;
+    this.cues = cues;
+    this.reminders = reminders;
+    this.ambience = ambience;
     this.commands = commands;
     this.campaigns = campaigns;
     this.accounts = accounts;
@@ -148,6 +157,12 @@ class PlayController {
             parse(ClockUnit.class, form.unit()));
     workspace(id, actor, model);
     model.addAttribute("clockResult", reply.data());
+    if (CampaignWeb.htmx(request)) {
+      addPrompt(id, actor, model);
+      return org.springframework.web.servlet.view.FragmentsRendering.with("demo-campaign :: clock")
+          .fragment("fragments/story-prompt :: prompt")
+          .build();
+    }
     return CampaignWeb.region(request, "demo-campaign :: clock", "/campaigns/" + id);
   }
 
@@ -161,6 +176,7 @@ class PlayController {
     if (previewSceneId != null) {
       model.addAttribute("campaignId", id);
       model.addAttribute("preview", play.previewScene(id, actor, previewSceneId));
+      model.addAttribute("manualCues", cues.forScene(id, actor, previewSceneId));
       model.addAttribute("expectedVersion", commands.readClock(id, actor).version());
       model.addAttribute("actionId", commands.newActionId());
       return "scene-preview";
@@ -196,7 +212,8 @@ class PlayController {
         form.publicName() == null && form.introduction() == null
             ? null
             : new com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Presentation(
-                form.publicName(), form.introduction()));
+                form.publicName(), form.introduction()),
+        form.soundId());
     sceneList(id, actor, model);
     return CampaignWeb.region(request, "demo-scenes :: scene-list", "/campaigns/" + id + "/scenes");
   }
@@ -214,7 +231,22 @@ class PlayController {
     validate(errors);
     play.activateScene(id, actor, form.envelope(), sceneId);
     sceneList(id, actor, model);
+    if (CampaignWeb.htmx(request)) {
+      model.addAttribute("soundState", ambience.view(id, actor));
+      model.addAttribute("soundCampaignId", id);
+      addPrompt(id, actor, model);
+      return org.springframework.web.servlet.view.FragmentsRendering.with(
+              "demo-scenes :: scene-list")
+          .fragment("fragments/sound-state :: state")
+          .fragment("fragments/story-prompt :: prompt")
+          .build();
+    }
     return CampaignWeb.region(request, "demo-scenes :: scene-list", "/campaigns/" + id + "/scenes");
+  }
+
+  private void addPrompt(UUID campaign, UUID actor, Model model) {
+    model.addAttribute("storyPrompt", reminders.next(campaign, actor).orElse(null));
+    model.addAttribute("reminderCampaignId", campaign);
   }
 
   private UUID dm(UUID id, Principal principal) {
@@ -273,5 +305,6 @@ class PlayController {
       String light,
       Boolean sunlit,
       String publicName,
-      String introduction) {}
+      String introduction,
+      String soundId) {}
 }

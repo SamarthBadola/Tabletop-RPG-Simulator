@@ -33,6 +33,13 @@ public class InviteStore {
         == 1;
   }
 
+  public Optional<UUID> campaignForHash(byte[] hash) {
+    return jdbc.sql("SELECT campaign_id FROM invite WHERE code_hash = ?")
+        .param(hash)
+        .query(UUID.class)
+        .optional();
+  }
+
   public Optional<LockedInvite> lock(byte[] hash) {
     return jdbc.sql(
             """
@@ -76,7 +83,7 @@ public class InviteStore {
   public List<InviteRow> list(UUID campaign) {
     return jdbc.sql(
             """
-        SELECT id, created_at, expires_at, uses_left, revoked_at FROM invite
+        SELECT id, created_at, expires_at, uses_left, revoked_at, imported_state FROM invite
         WHERE campaign_id = ? ORDER BY created_at DESC, id
         """)
         .param(campaign)
@@ -87,7 +94,8 @@ public class InviteStore {
                     r.getObject("created_at", OffsetDateTime.class),
                     r.getObject("expires_at", OffsetDateTime.class),
                     r.getInt("uses_left"),
-                    r.getObject("revoked_at", OffsetDateTime.class)))
+                    r.getObject("revoked_at", OffsetDateTime.class),
+                    r.getString("imported_state")))
         .list();
   }
 
@@ -117,7 +125,8 @@ public class InviteStore {
       OffsetDateTime createdAt,
       OffsetDateTime expiresAt,
       int usesLeft,
-      OffsetDateTime revokedAt) {}
+      OffsetDateTime revokedAt,
+      String importedState) {}
 
   public record MemberRow(String username, String role, OffsetDateTime joinedAt) {}
 }

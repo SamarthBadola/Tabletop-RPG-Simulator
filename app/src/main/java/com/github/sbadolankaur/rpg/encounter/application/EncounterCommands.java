@@ -20,6 +20,7 @@ import com.github.sbadolankaur.rpg.encounter.application.CombatActions.Check;
 import com.github.sbadolankaur.rpg.encounter.application.CombatActions.ManualMove;
 import com.github.sbadolankaur.rpg.encounter.application.CombatRoster.Creature;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Entry;
+import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Phase;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Table;
 import com.github.sbadolankaur.rpg.encounter.application.EncounterState.Vitals;
 import com.github.sbadolankaur.rpg.encounter.persistence.AfflictionStore;
@@ -84,6 +85,9 @@ public class EncounterCommands {
   private final CampaignTimeEffects timeEffects;
   private final CommandStore clocks;
   private final EncounterStore store;
+  private final MapTriggers mapTriggers;
+  private final com.github.sbadolankaur.rpg.campaign.persistence.CheckpointStore checkpoints;
+  private final com.github.sbadolankaur.rpg.campaign.application.CampaignAmbience ambience;
   private final CombatRoster roster;
   private final InstanceMac mac;
   private final JsonMapper json;
@@ -116,6 +120,9 @@ public class EncounterCommands {
       CampaignTimeEffects timeEffects,
       CommandStore clocks,
       EncounterStore store,
+      MapTriggers mapTriggers,
+      com.github.sbadolankaur.rpg.campaign.persistence.CheckpointStore checkpoints,
+      com.github.sbadolankaur.rpg.campaign.application.CampaignAmbience ambience,
       CombatRoster roster,
       InstanceMac mac,
       JsonMapper json,
@@ -140,6 +147,9 @@ public class EncounterCommands {
     this.timeEffects = timeEffects;
     this.clocks = clocks;
     this.store = store;
+    this.mapTriggers = mapTriggers;
+    this.checkpoints = checkpoints;
+    this.ambience = ambience;
     this.roster = roster;
     this.mac = mac;
     this.json = json;
@@ -601,25 +611,45 @@ public class EncounterCommands {
 
   public Reply create(
       UUID campaign, UUID actor, Envelope envelope, String name, boolean inLair, UUID mapId) {
+    return create(campaign, actor, envelope, name, inLair, mapId, null, null);
+  }
+
+  public Reply create(
+      UUID campaign,
+      UUID actor,
+      Envelope envelope,
+      String name,
+      boolean inLair,
+      UUID mapId,
+      String soundId,
+      String endSoundId) {
     campaigns.requireDm(campaign, actor);
     String title = name == null ? "" : name.strip();
     if (title.isEmpty() || title.codePointCount(0, title.length()) > 80) throw invalid();
+    Object details =
+        mapId != null
+            ? Map.of("name", title, "inLair", inLair, "mapId", mapId)
+            : inLair ? Map.of("name", title, "inLair", true) : title;
     return campaignCommands.run(
         campaign,
         actor,
         envelope,
         CampaignCommands.Kind.ENCOUNTER_CREATE,
-        mapId != null
-            ? Map.of("name", title, "inLair", inLair, "mapId", mapId)
-            : inLair ? Map.of("name", title, "inLair", true) : title,
+        soundId == null && endSoundId == null
+            ? details
+            : new SoundChoices(details, soundId, endSoundId),
         clock -> {
           UUID id = ServerIds.at(Instant.now());
           if (mapId != null && maps.ready(campaign, mapId).isEmpty())
             throw CombatSpellcasting.invalid("mapId", "UNKNOWN_VALUE");
           store.create(campaign, id, title, inLair, mapId);
+          if (soundId != null || endSoundId != null)
+            ambience.encounterChoice(campaign, id, soundId, endSoundId);
           return CampaignCommands.Change.unchanged(clock, Map.of("encounterId", id));
         });
   }
+
+  private record SoundChoices(Object request, String soundId, String endSoundId) {}
 
   @Transactional
   Reply run(
@@ -697,6 +727,8 @@ public class EncounterCommands {
             settings.effective(campaign, actor),
             roster.content(campaign, actor),
             store.entries(encounter));
+    if ("start".equals(command) && table.phase() == Phase.SETUP)
+      checkpoints.save(campaign, null, "before-encounter", null, clock.gameSeconds());
     context.preparedRoute = prepared;
     context.rootActionId = envelope.actionId();
     context.quiet = request instanceof CombatOverrides.Correction correction && correction.quiet();
@@ -782,6 +814,21 @@ public class EncounterCommands {
       int auditedEvents,
       int auditedWarnings) {
     UUID encounter = table.id();
+    if (table.phase() == Phase.SETUP
+        && context.table.phase() != Phase.SETUP
+        && context.table.phase() != Phase.FINISHED) {
+      ambience.encounterStarted(table.campaign(), encounter);
+      context.result("soundStateChanged", true);
+    }
+    if (table.phase() != Phase.FINISHED
+        && context.table.phase() == Phase.FINISHED
+        && ambience.encounterEnded(table.campaign(), encounter))
+      context.result("soundStateChanged", true);
+    if (table.mapId() != null && !context.triggerSteps.isEmpty()) {
+      var cues =
+          mapTriggers.entered(table.campaign(), table.mapId(), encounter, context.triggerSteps);
+      if (!cues.isEmpty()) context.result("triggerCues", cues);
+    }
     long version = Math.incrementExact(table.version());
     JsonNode result = json.valueToTree(context.result);
     store.action(
@@ -1397,6 +1444,7 @@ public class EncounterCommands {
     final long clockVersion;
     MappedEncounters.PreparedRoute preparedRoute;
     List<Cell> mappedPath;
+    final List<MapTriggers.Step> triggerSteps = new ArrayList<>();
     private final Map<UUID, EncounterUndo.Snapshot> originals = new LinkedHashMap<>();
     private boolean captureUndo = true;
     private final UUID actor;

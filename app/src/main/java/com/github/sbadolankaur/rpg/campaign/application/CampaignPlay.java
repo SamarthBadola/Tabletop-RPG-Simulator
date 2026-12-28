@@ -32,6 +32,7 @@ public class CampaignPlay {
   private final PlayStore store;
   private final CampaignTimeEffects timeEffects;
   private final CampaignRecap recap;
+  private final CampaignAmbience ambience;
   private final SceneHazardVisibility hazards;
 
   private final EncounterNotifier notifier;
@@ -45,6 +46,7 @@ public class CampaignPlay {
       PlayStore store,
       CampaignTimeEffects timeEffects,
       CampaignRecap recap,
+      CampaignAmbience ambience,
       SceneHazardVisibility hazards,
       com.github.sbadolankaur.rpg.campaign.persistence.ReactionStore reactions,
       EncounterNotifier notifier,
@@ -55,6 +57,7 @@ public class CampaignPlay {
     this.store = store;
     this.timeEffects = timeEffects;
     this.recap = recap;
+    this.ambience = ambience;
     this.hazards = hazards;
     this.reactions = reactions;
 
@@ -180,6 +183,18 @@ public class CampaignPlay {
       SceneInput input,
       Boolean sunlit,
       PlayStore.Presentation presentation) {
+    return saveScene(campaign, actor, envelope, id, input, sunlit, presentation, null);
+  }
+
+  public Reply saveScene(
+      UUID campaign,
+      UUID actor,
+      Envelope envelope,
+      UUID id,
+      SceneInput input,
+      Boolean sunlit,
+      PlayStore.Presentation presentation,
+      String soundId) {
     if (presentation != null) {
       if (!liveTable) throw new CampaignException(CampaignException.Code.NOT_FOUND);
       if (presentation.publicName() != null && presentation.publicName().strip().length() > 80)
@@ -191,6 +206,7 @@ public class CampaignPlay {
     var request = new SceneEdit(id, input);
     Object body = sunlit == null ? request : new SceneLightingEdit(request, sunlit);
     if (presentation != null) body = new ScenePresentationEdit(body, presentation);
+    if (soundId != null) body = new SceneSoundEdit(body, soundId);
     Kind kind = id == null ? Kind.SCENE_CREATE : Kind.SCENE_EDIT;
     return commands.run(
         campaign,
@@ -241,6 +257,7 @@ public class CampaignPlay {
               notifier.changed(EncounterNotifier.Scope.CAMPAIGN, campaign, "ALL", null);
             }
           }
+          if (soundId != null) ambience.sceneChoice(campaign, result, soundId);
           var data =
               Map.of(
                   "sceneId",
@@ -275,6 +292,7 @@ public class CampaignPlay {
             throw new CampaignException(CampaignException.Code.NOT_FOUND);
           }
           if (placeChanges) commands.closeRestPlanning(campaign);
+          ambience.sceneActivated(campaign, id);
           var data = Map.of("sceneId", id);
           return Change.at(clock, "SceneActivated", Audience.ALL, data, data);
         });
@@ -289,7 +307,11 @@ public class CampaignPlay {
             .scene(campaign, id)
             .orElseThrow(() -> new CampaignException(CampaignException.Code.NOT_FOUND));
     return new ScenePreview(
-        scene.id(), scene.name(), scene.notes(), store.presentation(campaign, id));
+        scene.id(),
+        scene.name(),
+        scene.notes(),
+        store.presentation(campaign, id),
+        store.previewImage(campaign, id));
   }
 
   @Transactional(readOnly = true)
@@ -306,16 +328,16 @@ public class CampaignPlay {
     return liveTable
         ? store
             .sharedPlace(campaign)
-            .map(place -> new SharedPlace(place.name(), place.introduction()))
+            .map(place -> new SharedPlace(place.name(), place.introduction(), place.imageId()))
         : Optional.empty();
   }
 
   public record LastPlace(UUID id, String name) {}
 
-  public record SharedPlace(String name, String introduction) {}
+  public record SharedPlace(String name, String introduction, String imageId) {}
 
   public record ScenePreview(
-      UUID id, String name, String notes, PlayStore.Presentation presentation) {}
+      UUID id, String name, String notes, PlayStore.Presentation presentation, String imageId) {}
 
   private static String optionalText(String text) {
     String stripped = text.strip();
@@ -367,6 +389,8 @@ public class CampaignPlay {
   private record SceneEdit(UUID id, SceneInput input) {}
 
   private record SceneLightingEdit(SceneEdit scene, boolean sunlit) {}
+
+  private record SceneSoundEdit(Object scene, String soundId) {}
 
   private record ScenePresentationEdit(Object scene, PlayStore.Presentation presentation) {}
 
