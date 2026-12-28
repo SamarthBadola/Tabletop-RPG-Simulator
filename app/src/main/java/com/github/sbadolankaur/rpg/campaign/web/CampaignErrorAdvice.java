@@ -74,8 +74,7 @@ class CampaignErrorAdvice {
   }
 
   private static CampaignException uploadFailure(HttpServletRequest request) {
-    String path = request.getRequestURI();
-    if ("/imports".equals(path) || path.matches("/campaigns/[0-9a-f-]{36}/packs"))
+    if (ArchiveMultipartFilter.archiveRoute(request))
       return new CampaignException(
           CampaignException.Code.CONTENT_INVALID, java.util.Map.of("rule", "size"));
     return new CampaignException(CampaignException.Code.ASSET_INVALID);
@@ -87,7 +86,7 @@ class CampaignErrorAdvice {
     }
   }
 
-  private static ProblemDetail asProblem(CampaignException failure) {
+  static ProblemDetail asProblem(CampaignException failure) {
     HttpStatus status =
         switch (failure.code()) {
           case NOT_FOUND -> HttpStatus.NOT_FOUND;

@@ -97,6 +97,10 @@ class LiveStreamsIT {
   @LocalServerPort private int port;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private Campaigns campaigns;
+
+  @Autowired
+  private com.github.sbadolankaur.rpg.campaign.application.CampaignExports archiveService;
+
   @Autowired private RegistrationService registration;
   @Autowired private CampaignCommands commands;
   @Autowired private LiveStreams streams;
@@ -1398,6 +1402,227 @@ class LiveStreamsIT {
               jdbc.queryForObject(
                   "SELECT count(*) FROM journal_entry WHERE campaign_id = ?", Long.class, campaign))
           .isEqualTo(1L);
+    }
+  }
+
+  @Test
+  @Timeout(90)
+  void streamsLargeArchivesOnTheTwoAuthorizedRoutes(
+      @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    try (var dm = register("largearchivedm");
+        var player = register("largearchiveplayer")) {
+      UUID owner = userId("largearchivedm");
+      UUID campaign = campaigns.create(owner, "Large archive test").id();
+      join(campaign, userId("largearchiveplayer"));
+      String base = "/campaigns/" + campaign;
+      String packs = base + "/packs";
+      String form = html(dm, packs);
+      var fields = Map.of("formToken", input(form, "formToken"), "_csrf", input(form, "_csrf"));
+
+      var pack = dir.resolve("pack.zip");
+      try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(pack))) {
+        var sample = java.nio.file.Path.of("src/test/resources/content-fixtures/sample-v1");
+        try (var contents = java.nio.file.Files.walk(sample)) {
+          for (var file : contents.filter(java.nio.file.Files::isRegularFile).toList()) {
+            zip.putNextEntry(
+                new java.util.zip.ZipEntry(
+                    sample.relativize(file).toString().replace((char) 92, '/')));
+            java.nio.file.Files.copy(file, zip);
+            zip.closeEntry();
+          }
+        }
+        byte[] padding = new byte[64 * 1024];
+        for (int entry = 0; entry < 304; entry++) stored(zip, "__MACOSX/" + entry, padding);
+      }
+      var installed = uploadArchive(dm, packs, fields, pack);
+      assertThat(installed.statusCode()).as(installed.body()).isEqualTo(200);
+      assertThat(installed.body()).contains("Example test pack");
+      assertThat(
+              jdbc.queryForObject(
+                  """
+          SELECT octet_length(bytes) FROM content_pack_archive a JOIN content_pack p ON p.id = a.pack_id
+          WHERE p.pack_key = 'sample-pack'
+          """,
+                  Long.class))
+          .isEqualTo(java.nio.file.Files.size(pack));
+
+      var archive = dir.resolve("campaign.zip");
+      try (var source = archiveService.create(campaign, owner);
+          var original = new java.util.zip.ZipFile(source.path().toFile());
+          var zip =
+              new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(archive))) {
+        try (var manifest = original.getInputStream(original.getEntry("manifest.json"))) {
+          stored(zip, "manifest.json", manifest.readAllBytes());
+        }
+        try (var state = original.getInputStream(original.getEntry("state.json"))) {
+          byte[] document = state.readAllBytes();
+          byte[] padded = java.util.Arrays.copyOf(document, 27 * 1024 * 1024);
+          java.util.Arrays.fill(padded, document.length, padded.length, (byte) ' ');
+          stored(zip, "state.json", padded);
+        }
+      }
+      String importForm = html(dm, "/imports");
+      var importFields =
+          Map.of(
+              "formToken",
+              input(importForm, "formToken"),
+              "_csrf",
+              input(importForm, "_csrf"),
+              "name",
+              "Large archive imported");
+      var preview = uploadArchive(dm, "/imports", importFields, archive);
+      assertThat(preview.statusCode()).as(preview.body()).isEqualTo(200);
+      assertThat(preview.body()).contains("Review import", "Large archive imported");
+      var confirmation =
+          Map.of(
+              "formToken",
+              input(preview.body(), "formToken"),
+              "_csrf",
+              input(preview.body(), "_csrf"),
+              "name",
+              "Large archive imported");
+      assertThat(uploadArchive(dm, "/imports", confirmation, archive).statusCode()).isEqualTo(303);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign WHERE name = 'Large archive imported'",
+                  Integer.class))
+          .isEqualTo(1);
+
+      assertThat(earlyArchiveResponse(player, packs, java.nio.file.Files.size(pack), null))
+          .contains("403", "FORBIDDEN");
+      var noCsrf =
+          uploadArchive(
+              dm, "/imports", Map.of("formToken", input(importForm, "formToken")), archive);
+      assertThat(noCsrf.statusCode()).isEqualTo(403);
+      assertThat(noCsrf.body()).contains("CSRF_INVALID");
+      var wrongCsrf =
+          uploadArchive(
+              dm,
+              "/imports",
+              Map.of("formToken", input(importForm, "formToken"), "_csrf", "wrong"),
+              archive);
+      assertThat(wrongCsrf.statusCode()).isEqualTo(403);
+      assertThat(wrongCsrf.body()).contains("CSRF_INVALID");
+      assertThat(earlyArchiveResponse(dm, base + "/sounds", 27L * 1024 * 1024, fields.get("_csrf")))
+          .contains("422", "ASSET_INVALID");
+      assertThat(earlyArchiveResponse(dm, packs, 21L * 1024 * 1024, null))
+          .contains("422", "CONTENT_INVALID");
+      assertThat(earlyArchiveResponse(dm, "/imports", 257L * 1024 * 1024, null))
+          .contains("422", "CONTENT_INVALID");
+
+      var oversized = dir.resolve("oversized.zip");
+      try (var file = new java.io.RandomAccessFile(oversized.toFile(), "rw")) {
+        file.setLength(20L * 1024 * 1024 + 1);
+      }
+      var overFileLimit = uploadArchive(dm, packs, fields, oversized, false);
+      assertThat(overFileLimit.statusCode()).as(overFileLimit.body()).isEqualTo(422);
+      assertThat(overFileLimit.body()).contains("CONTENT_INVALID");
+    }
+  }
+
+  private static void stored(java.util.zip.ZipOutputStream zip, String name, byte[] bytes)
+      throws java.io.IOException {
+    var crc = new java.util.zip.CRC32();
+    crc.update(bytes);
+    var entry = new java.util.zip.ZipEntry(name);
+    entry.setMethod(java.util.zip.ZipEntry.STORED);
+    entry.setSize(bytes.length);
+    entry.setCrc(crc.getValue());
+    zip.putNextEntry(entry);
+    zip.write(bytes);
+    zip.closeEntry();
+  }
+
+  private HttpResponse<String> uploadArchive(
+      HttpClient client, String path, Map<String, String> fields, java.nio.file.Path file)
+      throws Exception {
+    return uploadArchive(client, path, fields, file, true);
+  }
+
+  private HttpResponse<String> uploadArchive(
+      HttpClient client,
+      String path,
+      Map<String, String> fields,
+      java.nio.file.Path file,
+      boolean declareLength)
+      throws Exception {
+    String boundary = "RpgArchiveTestBoundary";
+    String start =
+        "--"
+            + boundary
+            + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"archive.zip\"\r\n"
+            + "Content-Type: application/zip\r\n\r\n";
+    var end = new StringBuilder();
+    fields.forEach(
+        (field, value) ->
+            end.append("\r\n--")
+                .append(boundary)
+                .append("\r\nContent-Disposition: form-data; name=\"")
+                .append(field)
+                .append("\"\r\n\r\n")
+                .append(value));
+    end.append("\r\n--").append(boundary).append("--\r\n");
+    var request =
+        HttpRequest.newBuilder(uri(path))
+            .timeout(Duration.ofSeconds(30))
+            .expectContinue(true)
+            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+            .header("Accept", "text/html, application/problem+json");
+    var body =
+        HttpRequest.BodyPublishers.concat(
+            HttpRequest.BodyPublishers.ofString(start),
+            HttpRequest.BodyPublishers.ofFile(file),
+            HttpRequest.BodyPublishers.ofString(end.toString()));
+    var publisher = declareLength ? body : HttpRequest.BodyPublishers.fromPublisher(body);
+    return client.send(request.POST(publisher).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private String earlyArchiveResponse(HttpClient client, String path, long length, String csrf)
+      throws Exception {
+    try (var socket = new java.net.Socket("127.0.0.1", port)) {
+      socket.setSoTimeout(5_000);
+      var headers =
+          new StringBuilder()
+              .append("POST ")
+              .append(path)
+              .append(" HTTP/1.1\r\n")
+              .append("Host: 127.0.0.1:")
+              .append(port)
+              .append("\r\n")
+              .append("Connection: close\r\nExpect: 100-continue\r\n")
+              .append("Accept: application/problem+json\r\n")
+              .append("Content-Type: multipart/form-data; boundary=RpgArchiveTestBoundary\r\n")
+              .append("Content-Length: ")
+              .append(length)
+              .append("\r\n");
+      if (csrf != null) headers.append("X-CSRF-TOKEN: ").append(csrf).append("\r\n");
+      client
+          .cookieHandler()
+          .orElseThrow()
+          .get(uri(path), Map.of())
+          .forEach(
+              (header, values) ->
+                  headers
+                      .append(header)
+                      .append(": ")
+                      .append(String.join("; ", values))
+                      .append("\r\n"));
+      socket
+          .getOutputStream()
+          .write(headers.append("\r\n").toString().getBytes(StandardCharsets.US_ASCII));
+      var wire =
+          new java.io.BufferedReader(
+              new java.io.InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+      String status = wire.readLine();
+      if (status != null && status.startsWith("HTTP/1.1 100")) {
+        String header;
+        do {
+          header = wire.readLine();
+        } while (header != null && !header.isEmpty());
+        status = wire.readLine();
+      }
+      assertThat(status).startsWith("HTTP/1.1 ");
+      return status + "\n" + String.join("\n", wire.lines().toList());
     }
   }
 

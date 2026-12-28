@@ -112,7 +112,7 @@ public class CampaignPackUpgrades {
     return lifecycle.maximumBytes();
   }
 
-  public UUID upload(UUID campaign, UUID actor, byte[] zip) {
+  public UUID upload(UUID campaign, UUID actor, java.nio.file.Path zip) {
     campaigns.requireDm(campaign, actor);
     return imports.importFile(
         actor,

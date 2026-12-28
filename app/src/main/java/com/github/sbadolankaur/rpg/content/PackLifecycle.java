@@ -2,17 +2,29 @@ package com.github.sbadolankaur.rpg.content;
 
 import com.github.sbadolankaur.rpg.engine.content.ContentSet;
 import com.github.sbadolankaur.rpg.platform.BoundedZip;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.support.SqlBinaryValue;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PackLifecycle {
+  private static final BoundedZip.Limits ZIP_LIMITS =
+      new BoundedZip.Limits(
+          PackLimits.ZIP_BYTES,
+          PackLimits.PACK_BYTES,
+          PackLimits.PACK_FILES,
+          PackLimits.PATH_LENGTH,
+          PackLimits.ENTRY_RATIO);
   private final ContentPacks packs;
   private final PackLoader loader;
   private final JdbcClient jdbc;
@@ -24,12 +36,25 @@ public class PackLifecycle {
   }
 
   public int maximumBytes() {
-    return PackLimits.PACK_BYTES;
+    return PackLimits.ZIP_BYTES;
   }
 
   @Transactional
   public UUID install(UUID actor, byte[] archive) {
-    var entries = readArchive(archive);
+    return install(actor, readArchive(archive), archive);
+  }
+
+  @Transactional
+  public UUID install(UUID actor, Path archive) {
+    var entries = readArchive(() -> BoundedZip.read(archive, ZIP_LIMITS, PackInput::fileLimit));
+    try (var stream = Files.newInputStream(archive)) {
+      return install(actor, entries, new SqlBinaryValue(stream, Files.size(archive)));
+    } catch (IOException failure) {
+      throw new java.io.UncheckedIOException(failure);
+    }
+  }
+
+  private UUID install(UUID actor, Map<String, byte[]> entries, Object archive) {
     List<ContentPack> available =
         jdbc
             .sql("SELECT hash FROM content_pack WHERE state = 'loaded' ORDER BY loaded_at, id")
@@ -53,15 +78,13 @@ public class PackLifecycle {
   }
 
   static Map<String, byte[]> readArchive(byte[] archive) {
+    return readArchive(() -> BoundedZip.read(archive, ZIP_LIMITS, PackInput::fileLimit));
+  }
+
+  private static Map<String, byte[]> readArchive(Supplier<Map<String, byte[]>> read) {
     Map<String, byte[]> entries;
     try {
-      entries =
-          BoundedZip.read(
-              archive,
-              PackLimits.PACK_BYTES,
-              PackLimits.PACK_FILES,
-              PackLimits.PATH_LENGTH,
-              PackInput::fileLimit);
+      entries = read.get();
     } catch (BoundedZip.Invalid invalid) {
       throw new ContentInvalid(
           List.of(
@@ -69,7 +92,11 @@ public class PackLifecycle {
                   "",
                   "",
                   "CS-SEC-001",
-                  "The ZIP exceeds a limit or contains an unsupported entry")));
+                  switch (invalid.getMessage()) {
+                    case "compression-ratio" -> "The ZIP exceeds the compression ratio limit";
+                    case "size" -> "The ZIP exceeds a size or file count limit";
+                    default -> "The ZIP contains an invalid or unsupported entry";
+                  })));
     }
     for (var entry : entries.values())
       if (entry.length >= 4 && entry[0] == 'P' && entry[1] == 'K' && entry[2] == 3 && entry[3] == 4)

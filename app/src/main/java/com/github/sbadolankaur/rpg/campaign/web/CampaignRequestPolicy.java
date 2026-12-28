@@ -32,7 +32,7 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
         .addPathPatterns("/campaigns", "/campaigns/**", "/join", "/register", "/imports");
   }
 
-  private static void checkOrigin(HttpServletRequest request) {
+  static void checkOrigin(HttpServletRequest request) {
     String origin = request.getHeader("Origin");
     if (origin == null) {
       return;
@@ -72,7 +72,7 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
         return;
       }
       if (MediaType.MULTIPART_FORM_DATA.includes(type)
-          && UPLOAD.matcher(request.getRequestURI()).matches()) {
+          && UPLOAD.matcher(ArchiveMultipartFilter.path(request)).matches()) {
         return;
       }
     } catch (IllegalArgumentException ignored) {

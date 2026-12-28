@@ -1,5 +1,8 @@
 package com.github.sbadolankaur.rpg.platform.security;
 
+import com.github.sbadolankaur.rpg.campaign.application.CampaignPackUpgrades;
+import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.web.ArchiveMultipartFilter;
 import com.github.sbadolankaur.rpg.platform.account.AccountSettings;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
@@ -37,10 +40,19 @@ public class SecurityConfiguration {
       HttpSecurity http,
       LoginAttemptLimiter loginAttemptLimiter,
       AccountSettings accounts,
-      MeterRegistry meters)
+      MeterRegistry meters,
+      Campaigns campaigns,
+      CampaignPackUpgrades packs,
+      @org.springframework.beans.factory.annotation.Qualifier("handlerExceptionResolver")
+          org.springframework.beans.factory.ObjectProvider<
+                  org.springframework.web.servlet.HandlerExceptionResolver>
+              errors,
+      org.springframework.beans.factory.ObjectProvider<org.springframework.web.servlet.ViewResolver>
+          views)
       throws Exception {
     LoginRateLimitFilter loginRateLimitFilter = new LoginRateLimitFilter(loginAttemptLimiter);
     var requestCache = new HttpSessionRequestCache();
+    var archiveUploads = new ArchiveMultipartFilter(accounts, campaigns, packs, errors, views);
 
     http.authorizeHttpRequests(
             authorize ->
@@ -108,6 +120,8 @@ public class SecurityConfiguration {
                                 + "form-action 'self'; object-src 'none'; "
                                 + "style-src 'self'; script-src 'self'; img-src 'self' data:")))
         .addFilterAfter(new RequestObservationFilter(meters), SecurityContextHolderFilter.class)
+        .exceptionHandling(handling -> handling.accessDeniedHandler(archiveUploads::deny))
+        .addFilterBefore(archiveUploads, org.springframework.security.web.csrf.CsrfFilter.class)
         .addFilterBefore(loginRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(new CurrentAccountFilter(accounts), AuthorizationFilter.class);
 

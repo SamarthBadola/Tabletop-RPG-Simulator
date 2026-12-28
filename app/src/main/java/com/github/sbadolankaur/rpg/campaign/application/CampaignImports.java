@@ -9,6 +9,7 @@ import com.github.sbadolankaur.rpg.campaign.persistence.CommandStore;
 import com.github.sbadolankaur.rpg.content.PackLifecycle;
 import com.github.sbadolankaur.rpg.platform.BoundedZip;
 import com.github.sbadolankaur.rpg.platform.ServerIds;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -72,12 +74,20 @@ public class CampaignImports {
   }
 
   public Review review(byte[] bytes) {
-    var archive = parse(bytes);
+    return review(
+        parse(() -> BoundedZip.read(bytes, MAX_BYTES, 5000, 200, this::entryLimit)), bytes.length);
+  }
+
+  public Review review(Path path, int compressedBytes) {
+    return review(parse(path), compressedBytes);
+  }
+
+  private Review review(Archive archive, int compressedBytes) {
     var owners = match(archive.saved().access());
     return new Review(
         archive.saved().name(),
         archive.manifest().formatVersion(),
-        bytes.length,
+        compressedBytes,
         archive.manifest().packs(),
         archive.saved().access().members().stream()
             .map(member -> new OwnerMatch(member.username(), owners.containsKey(member.username())))
@@ -86,7 +96,18 @@ public class CampaignImports {
 
   @Transactional
   public UUID create(UUID importer, String name, byte[] bytes) {
-    var archive = parse(bytes);
+    return create(
+        importer,
+        name,
+        parse(() -> BoundedZip.read(bytes, MAX_BYTES, 5000, 200, this::entryLimit)));
+  }
+
+  @Transactional
+  public UUID create(UUID importer, String name, Path path) {
+    return create(importer, name, parse(path));
+  }
+
+  private UUID create(UUID importer, String name, Archive archive) {
     String title = name == null || name.isBlank() ? archive.saved().name() : name.strip();
     if (title.isBlank() || title.codePointCount(0, title.length()) > 80) throw invalid("schema");
     try {
@@ -360,21 +381,21 @@ public class CampaignImports {
     for (var row : ordered) row.put(field, numbers.next());
   }
 
-  private Archive parse(byte[] bytes) {
+  private Archive parse(Path path) {
+    return parse(() -> BoundedZip.read(path, MAX_BYTES, 5000, 200, this::entryLimit));
+  }
+
+  private int entryLimit(String filename) {
+    if ("manifest.json".equals(filename)) return 1024 * 1024;
+    if (filename.startsWith("assets/")) return 25 * 1024 * 1024;
+    if (filename.startsWith("packs/")) return packs.maximumBytes();
+    return MAX_BYTES;
+  }
+
+  private Archive parse(Supplier<Map<String, byte[]>> read) {
     Map<String, byte[]> files;
     try {
-      files =
-          BoundedZip.read(
-              bytes,
-              MAX_BYTES,
-              5000,
-              200,
-              filename -> {
-                if ("manifest.json".equals(filename)) return 1024 * 1024;
-                if (filename.startsWith("assets/")) return 25 * 1024 * 1024;
-                if (filename.startsWith("packs/")) return 100 * 1024 * 1024;
-                return MAX_BYTES;
-              });
+      files = read.get();
     } catch (BoundedZip.Invalid invalid) {
       throw invalid(invalid.getMessage());
     }

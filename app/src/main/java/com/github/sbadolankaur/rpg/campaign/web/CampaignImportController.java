@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
@@ -66,9 +67,32 @@ class CampaignImportController {
     String title = name == null ? "" : name.strip();
     if (title.codePointCount(0, title.length()) > 80)
       throw new CampaignException(new FieldError("name", "OUT_OF_RANGE"));
-    byte[] archive = file.getBytes();
+    try (var archive = ArchiveUpload.open(request, file)) {
+      return submit(
+          actor,
+          formToken,
+          title,
+          request,
+          session,
+          model,
+          archive.path(),
+          archive.digest(),
+          Math.toIntExact(file.getSize()));
+    }
+  }
+
+  private Object submit(
+      UUID actor,
+      UUID formToken,
+      String title,
+      HttpServletRequest request,
+      HttpSession session,
+      Model model,
+      Path archive,
+      String archiveHash,
+      int compressedBytes) {
     String formSession = CampaignWeb.formSession(session);
-    String input = digest(archive) + ":" + title;
+    String input = archiveHash + ":" + title;
     String confirmation =
         "campaign-import-confirm:" + actor + ":" + digest(input.getBytes(StandardCharsets.UTF_8));
     if (tokens.isFor(formSession, confirmation, formToken)) {
@@ -93,7 +117,7 @@ class CampaignImportController {
                 limiter.importFile(
                     actor,
                     () -> {
-                      var review = imports.review(archive);
+                      var review = imports.review(archive, compressedBytes);
                       UUID next = tokens.issue(formSession, confirmation);
                       return new FormTokens.Created<>(next.toString(), review);
                     }));
@@ -101,7 +125,7 @@ class CampaignImportController {
     model.addAttribute(
         "review",
         issued.replay()
-            ? limiter.importFile(actor, () -> imports.review(archive))
+            ? limiter.importFile(actor, () -> imports.review(archive, compressedBytes))
             : issued.firstResponseValue());
     model.addAttribute("requestedName", title);
     return "campaign-import";

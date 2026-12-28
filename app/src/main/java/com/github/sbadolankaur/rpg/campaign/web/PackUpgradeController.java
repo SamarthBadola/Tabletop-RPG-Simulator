@@ -11,10 +11,7 @@ import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -88,8 +85,21 @@ class PackUpgradeController {
     campaigns.requireDm(id, actor);
     if (file.getSize() > upgrades.maximumUpload())
       throw new CampaignException(Code.CONTENT_INVALID, Map.of("rule", "size"));
-    byte[] bytes = file.getBytes();
-    String hash = archiveHash(bytes);
+    try (var archive = ArchiveUpload.open(request, file)) {
+      return upload(id, actor, archive, formToken, request, session, model);
+    }
+  }
+
+  private String upload(
+      UUID id,
+      UUID actor,
+      ArchiveUpload archive,
+      UUID formToken,
+      HttpServletRequest request,
+      HttpSession session,
+      Model model)
+      throws IOException {
+    String hash = archive.digest();
     FormTokens.Submission<Void> saved;
     try {
       saved =
@@ -99,7 +109,7 @@ class PackUpgradeController {
               formToken,
               hash,
               () -> {
-                String pack = upgrades.upload(id, actor, bytes).toString();
+                String pack = upgrades.upload(id, actor, archive.path()).toString();
                 upgrades.recordUpload(id, actor, hash, "INSTALLED", Map.of("packId", pack));
                 return new FormTokens.Created<>(pack, null);
               });
@@ -249,13 +259,5 @@ class PackUpgradeController {
 
   private static String uploadPurpose(UUID campaign, UUID actor) {
     return "pack-upload:" + campaign + ":" + actor;
-  }
-
-  private static String archiveHash(byte[] bytes) {
-    try {
-      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-    } catch (NoSuchAlgorithmException impossible) {
-      throw new IllegalStateException(impossible);
-    }
   }
 }

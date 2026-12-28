@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: UX and API Specification (v1.34)
+# Tabletop RPG Simulator: UX and API Specification (v1.35)
 
 Nov 21, 2026 · @Samarth
 
-**Status:** **version 1.34.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4). DEC-160 accepts UXD-15 and answers UXQ-25 for B. UXQ-26 remains open.
+**Status:** **version 1.35.** All four parts are accepted by the owner: Part A (section 3) and Part B (section 4), with the screens as drawn in Figma, and Parts C and D on 2026-11-21 after a last pass. So are the decisions UXD-1 to UXD-12 and the questions UXQ-1 to UXQ-24 (7.5). UXD-11 and UXQ-24, with rules UX-059 to UX-061, were accepted on 2026-11-22 and their frames are drawn in Figma. The changes the other documents needed are applied (7.4). DEC-160 accepts UXD-15 and answers UXQ-25 for B. UXQ-26 remains open.
 
 This document specifies what the people at the table see and do (the screens and how they behave) and what the browser may ask of the server (the routes, their checks and their failures). It also holds the threat model of the web layer. It does not restate rules, content or engine contracts. It names them by id and says how a screen or a route reaches them.
 
@@ -1365,14 +1365,16 @@ A list route never returns more than 100 rows when it takes no paging parameters
 | Form body | 64 KB | UXQ-20 |
 | Map image | 20 MB; each side at most 8192 pixels and at most 40 million pixels in all; route body limit 21 MB | UXQ-10, UXQ-20 |
 | Monster image, portrait, scene image or handout | 5 MB; each side at most 4096 pixels | SEC-013 |
-| Pack file | The Content Schema's size, entry, depth and value caps | SEC-014 |
-| Import file | 256 MB; at most 5000 entries; read as a stream, and no entry is written under a name taken from the file | UXQ-20, SEC-014 |
+| Pack file | 20 MiB compressed and 100 MiB expanded. The Content Schema's entry, per-entry ratio, depth and value caps also apply. | SEC-014, Content Schema §16 |
+| Import file | 256 MiB; at most 5000 entries; read as a stream, and no entry is written under a name taken from the file | UXQ-20, SEC-014 |
 | Map size | 200 by 200 squares | FR-GRD-001 |
 | Participants in a rest | 30 | Architecture 4.14 |
 | Targets in one command | 30 | UXQ-20 |
 | Creatures added in one request | 20 | UXQ-20 |
 | Squares in one save of the map editor (the body of this route is limited to 1 MB) | 40000 | Follows from 200 by 200. 40000 values of up to 19 characters each is about 760 KB |
 | Text fields | The lengths in 5.17 to 5.20 | UXQ-20 |
+
+The pack upload and campaign import routes stream the uploaded ZIP into a temporary file with a server-assigned name. They apply their own file limits and refuse oversized archives with CONTENT_INVALID. The archive entry names never determine temporary file paths.
 
 **Rate limits this part adds to 3.8**. Map and monster image uploads share the image upload counter, 20 an hour for each user. A pack upload and an import share the pack counter, 5 an hour for each user. Starting a detection is 30 an hour for each user, and the instance runs at most 3 detections at once.
 
@@ -1802,3 +1804,4 @@ All of these are applied. Each changed document has its own version and a histor
 | 1.32 | 2026-12-22 | Added T-188 to T-196 and linked the executable test requirements for DEC-160 to the acceptance scenarios and release B. |
 | 1.33 | 2026-12-23 | Added the Step 17 journal candidate list and review command API-JRN-003 under DEC-108 and DEC-160. |
 | 1.34 | 2026-12-23 | API-CHK-001 records explicit manual slots, lowest-free allocation and overwrite by current checkpoint ID. API-EXP-002 uses the existing form token to bind the import review to the same file and name. |
+| 1.35 | 2026-12-28 | Section 5.21 records the approved streaming archive handling and distinguishes the compressed and expanded Content Schema limits for packs from the campaign archive limit. |
