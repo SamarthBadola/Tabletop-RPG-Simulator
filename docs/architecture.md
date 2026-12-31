@@ -1,8 +1,8 @@
-# Tabletop RPG Simulator: Architecture (v5.26)
+# Tabletop RPG Simulator: Architecture (v5.27)
 
 Oct 16, 2026 · @Samarth
 
-How the system is built and why. Current version **5.26**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
+How the system is built and why. Current version **5.27**; the revision history is at the end. Companion documents: Requirements Specification (what it must do), Ruleset Specification (the D&D mechanics), Decision Log and Progress Tracker (decisions and status), AI Build Brief (setup, CI/CD, compose and Dockerfiles, full DDL and the build order), Grid and Pathfinder Specification (the pathfinder contract), Project Design Guide (plain-language overview). This document holds the design and its reasons; code that the Build Brief already contains (CI workflows, compose file, schema DDL) is not repeated here, so there is one source of truth. Diagrams are written as Mermaid source.
 
 ## 0. What changed in v5
 
@@ -1144,6 +1144,23 @@ Source events retain their game time and sequence. A campaign-scoped, terminal r
 
 Run the API-JRN-003 PostgreSQL and HTTP tests with separate sessions. `reviewsJournalCandidatesAtomicallyAndSignalsOnlyTheSelectedAudience` checks campaign isolation, unchanged state and stream silence after rollback, one entry on replay, terminal state and filtered delivery. `concurrentCandidateDecisionsCommitOneTerminalResult` checks two independent requests racing to decide the same candidate. Target PIT at `JournalCandidate$Review` with `JournalCandidateReviewTest` for required decisions, Keep versus Dismiss, source time and explicit audience.
 
+#### Step 17 acceptance evidence (T-171, T-173, T-187 and T-191 to T-196)
+
+| Fault or boundary | Tests |
+| --- | --- |
+| Imported access or archived invites overgrant privileges | `ApplicationFlowIT.campaignExportRoundTripsStateAndMatchesOrHoldsOwners` imports into a fresh database, matches owners, holds unmatched characters, demotes the original DM when another user imports, and refuses the original invite code. `LiveStreamsIT.heldCharactersTransferOnJoinAndOnlyTheDmCanDiscardThem` checks the subsequent handover. |
+| Archive inputs bypass the shared limit | `LiveStreamsIT.streamsLargeArchivesOnTheTwoAuthorizedRoutes` exhausts the five-attempt budget across both routes and checks the same refusal on each. The archive round trip also refuses truncated, future-version, excessive-entry and invalid-path archives. |
+| An ownership or audience guard is removed, or a command commits twice | `LiveStreamsIT.letsOnlyTheReactingPlayerAnswerAndReplayThePrompt`, `reviewsJournalCandidatesAtomicallyAndSignalsOnlyTheSelectedAudience`, and `concurrentCandidateDecisionsCommitOneTerminalResult` cover the owning player, bystander, cross-campaign IDs, rollback and retry, and competing requests. |
+| Reminder crossings shift, or Apply uses an outdated preview | `LiveStreamsIT.previewsRestCrossingsAndRevealsOnlyThePublicTextOnce` compares adjacent intervals at their shared endpoint, rejects an Apply after a new reminder crosses the period, and checks the interrupted and completed paths and the private arrival and rest prompts. |
+| A rest grants benefits below the minimum, repeats a roll or advances time twice | `RestResolverTest.interruptedLongRestOnlyGrantsShortRestBenefitsAtOrAfterTheMinimumAndWhenEnabled` checks 59, 60 and 61 minutes with both settings. `LiveStreamsIT.commitsARevealedHitDieOnceAfterReconnect` checks the pending roll, exact stored execution, legal choices, place, reminder disposition and audience after restore and restart. It also rejects the stale form and checks the final dice and time. |
+| Private images or map cues reach the wrong viewer | `ApplicationFlowIT.scenePreviewsStayPrivateAndHandoutsAreFilteredByAudience` checks image metadata removal, preview and publication boundaries, named viewers and access revocation. `LiveStreamsIT.manualExplorationCueDoesNotAdvanceTheClockOrStartAnEncounter` checks the player page and stream plus the absence of automatic cue use when opening the DM preview. The movement path is covered by `ApplicationFlowIT.markedMapCellCuesOnlyTheDmOnceAcrossMovementAndRetries`. |
+| Combat cleanup or end ambience picks the wrong state | `ApplicationFlowIT.encounterEndChoosesOneFinalAmbience` checks the exact revision and track for Keep, explicit track, scene track, scene silence, removal, no scene and no prior playback. `deploy/scripts/smoke.py` ends a fight with no media and verifies the active place, unchanged clock and private combat-end reminder. |
+| Reconnect replays an effect, an old response takes over, or a fade overlaps its replacement | `sound.test.cjs` checks the 3-second fade, rapid replacement, pause, mute, disposal, reduced motion and reconnect. `live-table.test.cjs` checks reordered table responses. The Edge walkthrough checks actual HTTP audio requests, DM opt-in, keyboard focus, live status announcements, phone width, both themes and player isolation. It controls the browser's Audio constructor to count requests. |
+
+Run the client checks with `node --test app/src/test/js/*.test.cjs`. On a fresh local stack with `features.player-live-view=true`, run `node deploy/scripts/step17-browser.cjs http://127.0.0.1:8080`. Set `RPG_BROWSER` to the Edge or Chromium executable when it is outside PATH. The script creates disposable DM and player accounts and a campaign.
+
+Targeted PIT results were 190 of 229 killed for `RestResolver` (83%, 33 surviving and six without coverage, 306 of 320 lines covered), and five of five killed for `JournalCandidate$Review` (100%, no surviving or uncovered mutations, eight of nine lines covered). The browser component tests separately detected advancing a fade in one second, replaying an effect on reconnect and accepting a superseded response.
+
 ## 13. CI/CD
 
 **Principles:** the main branch is always deployable; branches live at most a few days; **build once, promote the same image** through environments; every change is verified automatically before a human looks at it; rollback is 'deploy the previous image tag'. The workflow files themselves (`ci.yml`, `release.yml`, `dependabot.yml`) are in the AI Build Brief, section 10.
@@ -1433,7 +1450,7 @@ Stays out of the 8 weeks unless time remains: the rest of v1.5 (journal, checkpo
 
 ## 19. Version and revision history
 
-Current version: **5.26**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
+Current version: **5.27**. Earlier versions were circulated as the file `architecture.md`; this Claude Doc replaces it, and 5.0 supersedes the file marked v4.
 
 | Version | Date | Changes |
 | --- | --- | --- |
@@ -1468,3 +1485,4 @@ Current version: **5.26**. Earlier versions were circulated as the file `archite
 | 5.24 | 2026-12-22 | DEC-160. Sections 4.10 and 4.14 cover scene changes, audience updates and recoverable rests. Snapshot and sound rules follow the same boundaries. |
 | 5.25 | 2026-12-22 | Section 12.2 assigns DEC-160 tests to the fast, integration, browser, smoke and mutation suites. Section 13.3 includes the nightly targets. |
 | 5.26 | 2026-12-23 | Section 12.2 records the Step 17 journal candidate transaction, audience and verification under DEC-108 and DEC-160. |
+| 5.27 | 2026-12-31 | Section 12.2 records Step 17 acceptance tests and fault coverage. |
