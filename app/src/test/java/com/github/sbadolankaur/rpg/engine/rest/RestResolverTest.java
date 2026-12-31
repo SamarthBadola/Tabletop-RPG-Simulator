@@ -259,6 +259,31 @@ class RestResolverTest {
   }
 
   @Test
+  void interruptedLongRestOnlyGrantsShortRestBenefitsAtOrAfterTheMinimumAndWhenEnabled() {
+    var participant = fighter(7, 5, 2, null, Map.of(10, 2), Map.of());
+    for (boolean enabled : List.of(false, true)) {
+      var rules = new Settings(60, 480, 24, enabled, false, 28800, 21600);
+      for (int minutes : List.of(59, 60, 61)) {
+        var request =
+            new Request(Kind.LONG, minutes, true, List.of(Plan.noChoices(FIGHTER)), List.of());
+        boolean benefits = enabled && minutes >= 60;
+        var preview = RestResolver.preview(0, request, List.of(participant), rules);
+        assertThat(preview.benefit()).isEqualTo(benefits ? Kind.SHORT : null);
+        assertThat(preview.requiresConfirmation()).isEqualTo(!benefits);
+        var result =
+            RestResolver.resolve(0, request, List.of(participant), rules, new ForcedDice());
+        assertThat(result.end()).isEqualTo(minutes * 60L);
+        var rested = result.participants().getFirst();
+        assertThat(rested.health()).isEqualTo(participant.health());
+        assertThat(rested.lastLongRest()).isNull();
+        assertThat(rested.resources())
+            .extracting(Resource::used)
+            .containsExactly(benefits ? 0 : 1, 1);
+      }
+    }
+  }
+
+  @Test
   void concentrationEndsOnlyOnABenefitingLongRest() {
     var effect =
         new ConditionInstance(

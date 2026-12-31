@@ -118,13 +118,14 @@
 
   async function refreshState(audible) {
     refresh?.abort();
-    refresh = new AbortController();
+    const request = new AbortController();
+    refresh = request;
     try {
-      const response = await fetch(bar.dataset.stateUrl, {signal: refresh.signal, cache: "no-store"});
+      const response = await fetch(bar.dataset.stateUrl, {signal: request.signal, cache: "no-store"});
       if (!response.ok) return;
       const next = new DOMParser().parseFromString(await response.text(), "text/html")
         .getElementById("sound-state");
-      if (!next || Number(next.dataset.revision) < revision) return;
+      if (request.signal.aborted || !next || Number(next.dataset.revision) < revision) return;
       document.getElementById("sound-state")?.replaceWith(next);
       setTrack(next);
       applyEffects(next, audible);

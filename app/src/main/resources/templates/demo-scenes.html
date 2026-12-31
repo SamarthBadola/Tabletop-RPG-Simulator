@@ -11,6 +11,7 @@
             <h2 class="t-headline-small">Scenes and light</h2>
             <a class="btn btn--tonal btn--sm" th:href="@{/campaigns/{id}(id=${campaign.id})}">Open campaign</a>
         </div>
+        <aside th:replace="~{fragments/story-prompt :: prompt}"></aside>
         <section id="scene-list" class="stack" th:fragment="scene-list">
             <ul class="list-grid">
                 <li class="card" th:each="scene : ${scenes}">

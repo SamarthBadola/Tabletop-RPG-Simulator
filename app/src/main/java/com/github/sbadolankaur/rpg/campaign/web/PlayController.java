@@ -158,7 +158,6 @@ class PlayController {
     workspace(id, actor, model);
     model.addAttribute("clockResult", reply.data());
     if (CampaignWeb.htmx(request)) {
-      addPrompt(id, actor, model);
       return org.springframework.web.servlet.view.FragmentsRendering.with("demo-campaign :: clock")
           .fragment("fragments/story-prompt :: prompt")
           .build();
@@ -234,7 +233,6 @@ class PlayController {
     if (CampaignWeb.htmx(request)) {
       model.addAttribute("soundState", ambience.view(id, actor));
       model.addAttribute("soundCampaignId", id);
-      addPrompt(id, actor, model);
       return org.springframework.web.servlet.view.FragmentsRendering.with(
               "demo-scenes :: scene-list")
           .fragment("fragments/sound-state :: state")
@@ -265,7 +263,9 @@ class PlayController {
     model.addAttribute("visibleHazards", view.hazards());
     model.addAttribute("trapBoard", view.trapBoard());
     model.addAttribute("recap", view.recap());
-    model.addAttribute("isDm", view.campaign().role() == CampaignView.Role.DM);
+    boolean isDm = view.campaign().role() == CampaignView.Role.DM;
+    model.addAttribute("isDm", isDm);
+    if (isDm) addPrompt(id, actor, model);
     model.addAttribute("events", commands.recentEvents(id, actor));
     model.addAttribute("version", view.clock().version());
     model.addAttribute("ids", commands);
@@ -274,6 +274,7 @@ class PlayController {
   private void sceneList(UUID id, UUID actor, Model model) {
     model.addAttribute("campaign", campaigns.requireDm(id, actor));
     model.addAttribute("scenes", play.scenes(id, actor));
+    addPrompt(id, actor, model);
     model.addAttribute("version", commands.readClock(id, actor).version());
     model.addAttribute("ids", commands);
   }

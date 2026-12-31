@@ -111,6 +111,34 @@ def verify_rests(opener, base_url):
     return campaign
 
 
+def verify_no_media_scene_return(opener, campaign):
+    scenes = campaign + "/scenes"
+    _, listing = command(opener, scenes, scenes, name="Quiet archive", light="BRIGHT")
+    scene = re.search(r'(/campaigns/[a-f0-9-]+/scenes/[a-f0-9-]+)/activations"', listing)
+    if not scene:
+        raise RuntimeError("The quiet scene could not be activated.")
+    activation = urllib.parse.urljoin(campaign, scene.group(1) + "/activations")
+    command(opener, scenes, activation)
+
+    reminders = campaign + "/reminders"
+    command(opener, reminders, reminders, trigger="combat-end", note="Count the shelves")
+    encounters = campaign + "/encounters"
+    encounter, _ = command(opener, encounters, encounters, name="Quiet archive fight")
+    for _ in range(2):
+        mapped_command(opener, encounter, encounter + "/combatants", monsterKey="srd-5.1:goblin")
+    _, started = mapped_command(opener, encounter, encounter + "/start")
+    if "/initiative-ties\"" in started:
+        mapped_command(opener, encounter, encounter + "/initiative-ties", rollOff="true")
+    mapped_command(opener, encounter, encounter + "/end")
+
+    _, home = page(opener, campaign)
+    if not all(text in home for text in (
+        "Quiet archive", 'id="story-prompt"', "Count the shelves", "32400",
+    )):
+        raise RuntimeError("Ending combat without media did not restore the scene and its DM reminder.")
+    print("No-media combat returned to the scene at the same game time and offered the DM reminder.")
+
+
 def mapped_command(opener, encounter, route, trace_id=None, **fields):
     action = urllib.parse.urlsplit(route).path
     inputs = form_tokens(opener, encounter, action)
@@ -240,6 +268,7 @@ def run(base_url, compose_project=None):
             raise RuntimeError("The authenticated campaign list did not render.")
     print("Login and authenticated workspace passed.")
     campaign = verify_rests(opener, base_url)
+    verify_no_media_scene_return(opener, campaign)
     if compose_project:
         verify_cpp_fallback(opener, base_url, campaign, compose_project)
 

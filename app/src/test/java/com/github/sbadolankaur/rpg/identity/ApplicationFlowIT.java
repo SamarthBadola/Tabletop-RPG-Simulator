@@ -89,6 +89,8 @@ class ApplicationFlowIT {
   }
 
   @Autowired private MockMvc mockMvc;
+  @Autowired private com.github.sbadolankaur.rpg.campaign.application.Invites invites;
+  @Autowired private com.github.sbadolankaur.rpg.campaign.application.CampaignAmbience ambience;
 
   @Autowired private EncounterCommands combatCommands;
 
@@ -10030,6 +10032,8 @@ class ApplicationFlowIT {
             "Archive notes",
             unrelatedPack.hash(),
             com.github.sbadolankaur.rpg.campaign.persistence.PlayStore.Light.BRIGHT));
+    String code = invites.issue(bout.campaign(), bout.dm(), 2, 7);
+    UUID formerDm = characterAccount("archive-importer", false);
     String path = "/campaigns/" + bout.campaign() + "/exports";
     mockMvc
         .perform(post(path).with(user("combat-one")).with(csrf()))
@@ -10055,7 +10059,8 @@ class ApplicationFlowIT {
     String state = new String(files.get("state.json"), java.nio.charset.StandardCharsets.UTF_8);
     assertThat(state)
         .contains("combat-dm", "combat-one", "combat-two")
-        .doesNotContain(bout.dm().toString(), "\"code_hash\"", "password_hash", "spring_session");
+        .doesNotContain(
+            bout.dm().toString(), code, "\"code_hash\"", "password_hash", "spring_session");
     assertThat(new String(files.get("manifest.json"), java.nio.charset.StandardCharsets.UTF_8))
         .contains("\"formatVersion\":1", "\"schemaVersion\":1", "srd-5.1")
         .doesNotContain(unrelatedPack.hash());
@@ -10157,16 +10162,46 @@ class ApplicationFlowIT {
         .isInstanceOfSatisfying(
             com.github.sbadolankaur.rpg.campaign.application.CampaignException.class,
             refused -> assertThat(refused.details().get("rule")).isEqualTo("schema"));
+    var json = new tools.jackson.databind.json.JsonMapper();
+    var future = new java.util.LinkedHashMap<>(files);
+    var manifest =
+        (tools.jackson.databind.node.ObjectNode) json.readTree(files.get("manifest.json"));
+    manifest.put("formatVersion", 2);
+    future.put("manifest.json", json.writeValueAsBytes(manifest));
+    assertThatThrownBy(() -> imports.review(archive(future)))
+        .isInstanceOfSatisfying(
+            com.github.sbadolankaur.rpg.campaign.application.CampaignException.class,
+            refused -> assertThat(refused.details().get("rule")).isEqualTo("format-version"));
+    var crowded = new java.util.LinkedHashMap<>(files);
+    for (int entry = 0; entry < 5000; entry++) crowded.put("entries/" + entry, new byte[] {});
+    assertThatThrownBy(() -> imports.review(archive(crowded)))
+        .isInstanceOfSatisfying(
+            com.github.sbadolankaur.rpg.campaign.application.CampaignException.class,
+            refused -> assertThat(refused.code().name()).isEqualTo("CONTENT_INVALID"));
     changed.put("../outside.txt", new byte[] {1});
     byte[] invalidEntry = archive(changed);
     assertThatThrownBy(() -> imports.review(invalidEntry))
         .isInstanceOfSatisfying(
             com.github.sbadolankaur.rpg.campaign.application.CampaignException.class,
             refused -> assertThat(refused.details().get("rule")).isEqualTo("schema"));
-    verifyFreshInstall(complete);
+    UUID otherImport = imports.create(formerDm, "Different importer", complete);
+    assertThat(invites.members(otherImport, formerDm))
+        .anySatisfy(
+            member -> {
+              assertThat(member.username()).isEqualTo("combat-dm");
+              assertThat(member.role()).isEqualTo("PLAYER");
+            });
+    assertThat(invites.list(otherImport, formerDm))
+        .singleElement()
+        .satisfies(
+            invite -> {
+              assertThat(invite.state()).isEqualTo("Imported active (unusable)");
+              assertThat(invite.usesLeft()).isEqualTo(2);
+            });
+    verifyFreshInstall(complete, code);
   }
 
-  private static void verifyFreshInstall(byte[] archive) {
+  private static void verifyFreshInstall(byte[] archive, String originalInvite) {
     try (var database = new PostgreSQLContainer(DockerImageName.parse("postgres:16.15"))) {
       database.start();
       var instanceKey = HexFormat.of().formatHex(new SecureRandom().generateSeed(32));
@@ -10206,6 +10241,20 @@ class ApplicationFlowIT {
                     UUID.class,
                     campaign))
             .containsExactlyInAnyOrder(accounts.get("combat-one"), accounts.get("combat-two"));
+        var freshInvites =
+            fresh.getBean(com.github.sbadolankaur.rpg.campaign.application.Invites.class);
+        assertThat(freshInvites.list(campaign, owner))
+            .singleElement()
+            .satisfies(
+                invite -> assertThat(invite.state()).isEqualTo("Imported active (unusable)"));
+        assertThatThrownBy(() -> freshInvites.join(accounts.get("combat-one"), originalInvite))
+            .isInstanceOfSatisfying(
+                com.github.sbadolankaur.rpg.campaign.application.CampaignException.class,
+                refused ->
+                    assertThat(refused.code())
+                        .isEqualTo(
+                            com.github.sbadolankaur.rpg.campaign.application.CampaignException.Code
+                                .INVITE_INVALID));
         var clock = freshCommands.readClock(campaign, owner);
         var envelope =
             new com.github.sbadolankaur.rpg.campaign.application.CampaignCommands.Envelope(
@@ -10247,14 +10296,24 @@ class ApplicationFlowIT {
     UUID scene = UUID.fromString(saved.data().path("sceneId").asString());
     String scenePath = campaign + "/scenes/" + scene;
     mockMvc
-        .perform(sharedImageUpload(bout, scenePath + "/images", png(23, 23)))
+        .perform(sharedImageUpload(bout, scenePath + "/images", pngWithText()))
         .andExpect(status().isOk());
     String image =
         jdbcTemplate.queryForObject(
             "SELECT preview_image_id FROM scene WHERE id = ?", String.class, scene);
     assertThat(image).isNotBlank();
     String asset = campaign + "/assets/" + image;
-    mockMvc.perform(get(asset).with(user("combat-dm"))).andExpect(status().isOk());
+    byte[] normalized =
+        mockMvc
+            .perform(get(asset).with(user("combat-dm")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(normalized)).getWidth())
+        .isEqualTo(23);
+    assertThat(new String(normalized, java.nio.charset.StandardCharsets.ISO_8859_1))
+        .doesNotContain("Private image metadata");
     mockMvc.perform(get(asset).with(user("combat-one"))).andExpect(status().isNotFound());
     mockMvc
         .perform(action(scenePath + "/activations", "combat-dm", bout.campaign(), bout.dm()))
@@ -10273,9 +10332,8 @@ class ApplicationFlowIT {
         .andExpect(status().isNotFound());
     mockMvc.perform(get(asset).with(user("combat-one"))).andExpect(status().isOk());
 
-    UUID viewer =
-        jdbcTemplate.queryForObject(
-            "SELECT id FROM app_user WHERE username = 'combat-one'", UUID.class);
+    UUID viewer = characterAccount("handout-viewer", false);
+    joinFixture(bout.campaign(), viewer);
     mockMvc
         .perform(
             sharedImageUpload(bout, campaign + "/handouts", png(25, 25))
@@ -10289,11 +10347,40 @@ class ApplicationFlowIT {
             String.class,
             bout.campaign());
     mockMvc
-        .perform(get(campaign + "/assets/" + handout).with(user("combat-one")))
+        .perform(get(campaign + "/assets/" + handout).with(user("handout-viewer")))
         .andExpect(status().isOk());
     mockMvc
         .perform(get(campaign + "/assets/" + handout).with(user("combat-two")))
         .andExpect(status().isNotFound());
+    jdbcTemplate.update(
+        "DELETE FROM campaign_member WHERE campaign_id = ? AND user_id = ?",
+        bout.campaign(),
+        viewer);
+    mockMvc.perform(get(asset).with(user("handout-viewer"))).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(campaign + "/assets/" + handout).with(user("handout-viewer")))
+        .andExpect(status().isNotFound());
+  }
+
+  private static byte[] pngWithText() throws Exception {
+    byte[] image = png(23, 23);
+    byte[] data =
+        "Comment\0Private image metadata".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    byte[] type = "tEXt".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    var crc = new java.util.zip.CRC32();
+    crc.update(type);
+    crc.update(data);
+    int endChunk = image.length - 12;
+    var bytes = new java.io.ByteArrayOutputStream();
+    try (var output = new java.io.DataOutputStream(bytes)) {
+      output.write(image, 0, endChunk);
+      output.writeInt(data.length);
+      output.write(type);
+      output.write(data);
+      output.writeInt((int) crc.getValue());
+      output.write(image, endChunk, 12);
+    }
+    return bytes.toByteArray();
   }
 
   private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder
@@ -10604,6 +10691,107 @@ class ApplicationFlowIT {
     mockMvc
         .perform(get(library + "/" + track).with(user("combat-dm")))
         .andExpect(status().isNotFound());
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(
+      strings = {"scene", "silence", "removed", "no scene", "no prior", "keep", "end track"})
+  void encounterEndChoosesOneFinalAmbience(String setting) throws Exception {
+    var bout = combatFixture(false);
+    String base = "/campaigns/" + bout.campaign();
+    String library = base + "/sounds";
+    byte[] frame = new byte[417];
+    frame[0] = (byte) 0xff;
+    frame[1] = (byte) 0xfb;
+    frame[2] = (byte) 0x90;
+    for (String name : List.of("Prior music", "Scene music", "Fight music")) {
+      mockMvc
+          .perform(
+              soundUpload(bout, library, frame)
+                  .param("kind", "music")
+                  .with(
+                      request -> {
+                        request.setParameter("name", name);
+                        return request;
+                      }))
+          .andExpect(status().isSeeOther());
+    }
+    var tracks = new java.util.HashMap<String, UUID>();
+    ambience
+        .music(bout.campaign(), bout.dm())
+        .forEach(track -> tracks.put(track.name(), track.id()));
+    UUID prior = tracks.get("Prior music");
+    UUID sceneTrack = tracks.get("Scene music");
+    UUID fight = tracks.get("Fight music");
+    if (!setting.equals("no prior")) activateAmbience(bout, "Preliminary", prior.toString());
+    switch (setting) {
+      case "scene", "removed" -> activateAmbience(bout, "Current place", sceneTrack.toString());
+      case "silence" -> activateAmbience(bout, "Quiet place", "none");
+      case "no scene" ->
+          jdbcTemplate.update(
+              "UPDATE scene SET active = false WHERE campaign_id = ?", bout.campaign());
+      default -> {}
+    }
+    String ending =
+        switch (setting) {
+          case "keep" -> null;
+          case "end track" -> sceneTrack.toString();
+          default -> "scene";
+        };
+    ambience.encounterChoice(bout.campaign(), bout.id(), fight.toString(), ending);
+    forceCombatDice(18, 12);
+    submitBout(bout, "/start");
+    var fighting = ambience.view(bout.campaign(), bout.dm());
+    assertThat(fighting.soundId()).isEqualTo(fight);
+    if (setting.equals("removed")) {
+      mockMvc
+          .perform(
+              action(
+                  library + "/" + sceneTrack + "/removals",
+                  "combat-dm",
+                  bout.campaign(),
+                  bout.dm()))
+          .andExpect(status().isSeeOther());
+      assertThat(ambience.view(bout.campaign(), bout.dm())).isEqualTo(fighting);
+    }
+    String end = bout.url() + "/end";
+    var finish = combatAction(end, bout.id());
+    mockMvc.perform(finish).andExpect(status().isSeeOther());
+    UUID expected =
+        switch (setting) {
+          case "scene", "end track" -> sceneTrack;
+          case "no scene" -> prior;
+          case "keep" -> fight;
+          default -> null;
+        };
+    var finalState = ambience.view(bout.campaign(), bout.dm());
+    assertThat(finalState.soundId()).isEqualTo(expected);
+    assertThat(finalState.revision())
+        .isEqualTo(fighting.revision() + (setting.equals("keep") ? 0 : 1));
+    mockMvc.perform(finish).andExpect(status().isSeeOther());
+    assertThat(ambience.view(bout.campaign(), bout.dm())).isEqualTo(finalState);
+    mockMvc.perform(get(library).with(user("combat-one"))).andExpect(status().isForbidden());
+  }
+
+  private void activateAmbience(CombatFixture bout, String name, String sound) throws Exception {
+    String base = "/campaigns/" + bout.campaign() + "/scenes";
+    mockMvc
+        .perform(
+            action(base, "combat-dm", bout.campaign(), bout.dm())
+                .param("name", name)
+                .param("light", "BRIGHT")
+                .param("soundId", sound))
+        .andExpect(status().isSeeOther());
+    UUID scene =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM scene WHERE campaign_id = ? AND name = ?",
+            UUID.class,
+            bout.campaign(),
+            name);
+    mockMvc
+        .perform(
+            action(base + "/" + scene + "/activations", "combat-dm", bout.campaign(), bout.dm()))
+        .andExpect(status().isSeeOther());
   }
 
   private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder

@@ -1,7 +1,13 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><title>Sound library</title>
-  <script defer th:src="@{/js/media-demo/sound.js}"></script></head>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sound library</title>
+  <script th:src="@{/js/theme.js}"></script>
+  <link rel="stylesheet" th:href="@{/css/theme.css}">
+  <script defer th:src="@{/js/media-demo/sound.js}"></script>
+</head>
 <body>
 <main id="sounds" th:fragment="sounds">
   <h1>Sound library</h1>
