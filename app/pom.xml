@@ -27,7 +27,7 @@
         <pitest.classes>com.github.sbadolankaur.rpg.engine.dice.*</pitest.classes>
         <pitest.tests>com.github.sbadolankaur.rpg.engine.dice.*Test</pitest.tests>
         <bouncycastle.version>1.87</bouncycastle.version>
-        <zxing.version>3.5.4</zxing.version>
+        <zxing.version>3.6.0</zxing.version>
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <resilience4j.version>2.4.0</resilience4j.version>
