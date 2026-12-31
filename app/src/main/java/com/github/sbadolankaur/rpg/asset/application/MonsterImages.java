@@ -97,12 +97,14 @@ public class MonsterImages {
     if (!assetId.matches("[0-9a-f]{64}")) return Optional.empty();
     return store
         .find(campaign, assetId)
+        .filter(asset -> !"AUDIO".equals(asset.kind()))
         .filter(
             asset ->
                 (dm
                         && (!"PORTRAIT".equals(asset.kind())
                             || store.isMonsterImage(campaign, assetId)))
                     || store.visiblePortrait(campaign, user, dm, assetId)
+                    || store.visibleSharedImage(campaign, user, assetId)
                     || (livePlayerView
                         && "MONSTER".equals(asset.kind())
                         && playerViews.canSeeMonsterImage(campaign, user, assetId)))

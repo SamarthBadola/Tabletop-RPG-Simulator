@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Import a campaign</title></head>
+<body>
+<main>
+  <h1>Import a campaign</h1>
+  <a th:href="@{/campaigns}">Campaigns</a>
+  <section th:if="${review != null}">
+    <h2>Review import</h2>
+    <p th:text="|${requestedName.isEmpty() ? review.name : requestedName}, format ${review.formatVersion}, ${review.compressedBytes} bytes|"></p>
+    <ul>
+      <li th:each="pack : ${review.packs}" th:text="|${pack.key} ${pack.version}|"></li>
+    </ul>
+    <ul>
+      <li th:each="owner : ${review.owners}" th:text="|${owner.username} · ${owner.matched ? 'Matched' : 'Account missing'}|"></li>
+    </ul>
+    <p>Select the same archive again to create a separate campaign.</p>
+  </section>
+  <form method="post" th:action="@{/imports}" enctype="multipart/form-data">
+    <input type="hidden" name="formToken" th:value="${formToken}">
+    <label>Campaign ZIP <input type="file" name="file" accept=".zip,application/zip" required></label>
+    <label th:if="${review == null}">Campaign name <input name="name" maxlength="80"></label>
+    <input th:if="${review != null}" type="hidden" name="name" th:value="${requestedName}">
+    <button type="submit" th:text="${review == null ? 'Review archive' : 'Confirm import'}">Review archive</button>
+  </form>
+</main>
+</body>
+</html>

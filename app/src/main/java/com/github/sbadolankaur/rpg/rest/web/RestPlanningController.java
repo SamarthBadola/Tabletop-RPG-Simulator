@@ -2,6 +2,7 @@ package com.github.sbadolankaur.rpg.rest.web;
 
 import com.github.sbadolankaur.rpg.campaign.application.CampaignView.Role;
 import com.github.sbadolankaur.rpg.campaign.application.Campaigns;
+import com.github.sbadolankaur.rpg.campaign.application.ReminderPreview;
 import com.github.sbadolankaur.rpg.campaign.web.CampaignWeb;
 import com.github.sbadolankaur.rpg.identity.application.AccountDirectory;
 import com.github.sbadolankaur.rpg.rest.application.CampaignRests;
@@ -27,13 +28,19 @@ class RestPlanningController {
   private final CampaignRests rests;
   private final AccountDirectory accounts;
   private final Campaigns campaigns;
+  private final ReminderPreview reminders;
 
   RestPlanningController(
-      RestPlans plans, CampaignRests rests, AccountDirectory accounts, Campaigns campaigns) {
+      RestPlans plans,
+      CampaignRests rests,
+      AccountDirectory accounts,
+      Campaigns campaigns,
+      ReminderPreview reminders) {
     this.plans = plans;
     this.rests = rests;
     this.accounts = accounts;
     this.campaigns = campaigns;
+    this.reminders = reminders;
   }
 
   @PostMapping("/openings")
@@ -96,7 +103,12 @@ class RestPlanningController {
       model.addAttribute("campaign", campaigns.requireDm(campaign, actor));
       model.addAttribute("result", reply.data());
       model.addAttribute("version", reply.version());
-      return "demo-rests :: rest-result";
+      model.addAttribute("storyPrompt", reminders.next(campaign, actor).orElse(null));
+      model.addAttribute("reminderCampaignId", campaign);
+      return org.springframework.web.servlet.view.FragmentsRendering.with(
+              "demo-rests :: rest-result")
+          .fragment("fragments/story-prompt :: prompt")
+          .build();
     }
     model.addAttribute("restProgress", plans.progress(campaign, actor));
     model.addAttribute("restResults", plans.results(campaign, actor));

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Campaign players</title></head>
+<body>
+<main>
+  <h1>Campaign players</h1>
+  <a th:href="@{/campaigns/{id}(id=${campaignId})}">Campaign table</a>
+  <section th:replace="~{demo-players :: invites}"></section>
+  <section id="held-characters" th:fragment="held-characters">
+    <h2>Account missing</h2>
+    <p th:if="${heldCharacters.isEmpty()}">There are no held characters.</p>
+    <ul>
+      <li th:each="character : ${heldCharacters}">
+        <a th:text="${character.name}" th:href="@{/campaigns/{id}/characters/{character}(id=${campaignId},character=${character.id})}"></a>
+        <span th:text="|${character.classes} · Level ${character.level} · ${character.username}|"></span>
+        <form method="post"
+              th:action="@{/campaigns/{id}/characters/{character}/discards(id=${campaignId},character=${character.id})}">
+          <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+          <label>Type the character name <input name="confirmName" required></label>
+          <button type="submit">Discard held character</button>
+        </form>
+      </li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

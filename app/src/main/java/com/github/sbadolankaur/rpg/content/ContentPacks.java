@@ -17,20 +17,46 @@ import org.springframework.transaction.annotation.Transactional;
 public class ContentPacks {
   private static final int CACHE_ENTRIES = 64;
   private final JdbcClient jdbc;
+  private final PackLoader loader;
   private final Map<List<String>, ContentSet> cache = new LinkedHashMap<>(16, 0.75f, true);
 
-  ContentPacks(JdbcClient jdbc) {
+  ContentPacks(JdbcClient jdbc, PackLoader loader) {
     this.jdbc = jdbc;
+    this.loader = loader;
   }
 
   @Transactional
   public void seed(ContentPack bundled) {
+    var inserted = insertVersion(bundled, null);
+    if (inserted.isEmpty()) return;
+    // Seed installation is atomic with backfilling campaigns created before Step 5.
+    jdbc.sql(
+            """
+        INSERT INTO campaign_pack(campaign_id, pack_id, pack_key, position)
+        SELECT c.id, ?, ?, 0 FROM campaign c
+        WHERE NOT EXISTS (SELECT 1 FROM campaign_pack p WHERE p.campaign_id = c.id)
+        """)
+        .params(inserted.get(), bundled.key())
+        .update();
+  }
+
+  UUID install(ContentPack pack, UUID actor) {
+    return insertVersion(pack, actor)
+        .orElseGet(
+            () ->
+                jdbc.sql("SELECT id FROM content_pack WHERE pack_key = ? AND version = ?")
+                    .params(pack.key(), pack.version())
+                    .query(UUID.class)
+                    .single());
+  }
+
+  private java.util.Optional<UUID> insertVersion(ContentPack bundled, UUID actor) {
     UUID packId = ServerIds.at(Instant.now());
     var inserted =
         jdbc.sql(
                 """
-        INSERT INTO content_pack(id, pack_key, version, hash, ruleset, manifest, notice, warnings)
-        VALUES (?, ?, ?, ?, ?, CAST(? AS JSONB), ?, CAST(? AS JSONB))
+        INSERT INTO content_pack(id, pack_key, version, hash, ruleset, manifest, notice, warnings, loaded_by)
+        VALUES (?, ?, ?, ?, ?, CAST(? AS JSONB), ?, CAST(? AS JSONB), ?)
         ON CONFLICT (pack_key, version) DO NOTHING
         RETURNING id
         """)
@@ -42,7 +68,8 @@ public class ContentPacks {
                 bundled.ruleset(),
                 bundled.manifestJson(),
                 bundled.notice(),
-                PackJson.MAPPER.writeValueAsString(bundled.warnings()))
+                PackJson.MAPPER.writeValueAsString(bundled.warnings()),
+                actor)
             .query(UUID.class)
             .optional();
     if (inserted.isEmpty()) {
@@ -52,19 +79,27 @@ public class ContentPacks {
               .query(String.class)
               .single();
       if (!installed.equals(bundled.hash())) {
+        if (actor != null)
+          throw new ContentInvalid(
+              List.of(
+                  new ContentFinding(
+                      "manifest.json",
+                      "/version",
+                      "CS-PKG-019",
+                      "The installed version has a different hash")));
         throw new IllegalStateException(
             "Bundled SRD 5.1 "
                 + bundled.version()
                 + " differs from the installed hash. Publish the changed pack under a new version.");
       }
-      return;
+      return java.util.Optional.empty();
     }
     for (Definition definition : bundled.definitions()) {
       jdbc.sql(
               """
           INSERT INTO content_definition
-              (id, pack_id, kind, key, name, ruleset, license, hash, overrides, body)
-          VALUES (:id,:pack,:kind,:key,:name,:ruleset,:license,:hash,:overrides,CAST(:body AS JSONB))
+              (id, pack_id, kind, key, name, ruleset, license, hash, overrides, body, loaded_by)
+          VALUES (:id,:pack,:kind,:key,:name,:ruleset,:license,:hash,:overrides,CAST(:body AS JSONB),:actor)
           """)
           .param("id", ServerIds.at(Instant.now()))
           .param("pack", packId)
@@ -76,17 +111,19 @@ public class ContentPacks {
           .param("hash", definition.hash())
           .param("overrides", definition.overrides())
           .param("body", PackJson.MAPPER.writeValueAsString(definition.fields()))
+          .param("actor", actor)
           .update();
     }
-    // Seed installation is atomic with backfilling campaigns created before Step 5.
-    jdbc.sql(
-            """
-        INSERT INTO campaign_pack(campaign_id, pack_id, pack_key, position)
-        SELECT c.id, ?, ?, 0 FROM campaign c
-        WHERE NOT EXISTS (SELECT 1 FROM campaign_pack p WHERE p.campaign_id = c.id)
-        """)
-        .params(packId, bundled.key())
-        .update();
+    for (String dependency : bundled.dependencyHashes()) {
+      jdbc.sql(
+              """
+          INSERT INTO content_pack_dependency (pack_id, dependency_id, loaded_by)
+          SELECT ?, id, ? FROM content_pack WHERE hash = ?
+          """)
+          .params(packId, actor, dependency)
+          .update();
+    }
+    return java.util.Optional.of(packId);
   }
 
   public void enableSeed(UUID campaign, UUID actor) {
@@ -133,12 +170,49 @@ public class ContentPacks {
       var available = cache.get(hashes);
       if (available != null) return available;
     }
-    var snapshot = ContentResolution.resolve(hashes.stream().map(this::readPack).toList());
+    var snapshot =
+        ContentResolution.resolve(revalidate(hashes.stream().map(this::readPack).toList()));
     synchronized (cache) {
       var result = cache.computeIfAbsent(hashes, ignored -> snapshot);
       if (cache.size() > CACHE_ENTRIES) cache.remove(cache.keySet().iterator().next());
       return result;
     }
+  }
+
+  List<ContentPack> revalidate(List<ContentPack> ordered) {
+    var result = new java.util.ArrayList<ContentPack>();
+    var hashes = new java.util.HashSet<String>();
+    for (var candidate : ordered) {
+      ContentPack validated = candidate;
+      if (!hashes.containsAll(candidate.dependencyHashes())) {
+        byte[] archive =
+            jdbc.sql(
+                    """
+            SELECT a.bytes FROM content_pack_archive a JOIN content_pack p ON p.id = a.pack_id
+            WHERE p.hash = ?
+            """)
+                .param(candidate.hash())
+                .query(byte[].class)
+                .optional()
+                .orElseThrow(() -> dependencyUnavailable(candidate));
+        var checked = loader.load(PackLifecycle.readArchive(archive), false, result);
+        if (!candidate.hash().equals(checked.hash())) throw dependencyUnavailable(candidate);
+        validated = checked;
+      }
+      result.add(validated);
+      hashes.add(candidate.hash());
+    }
+    return List.copyOf(result);
+  }
+
+  private static ContentInvalid dependencyUnavailable(ContentPack pack) {
+    return new ContentInvalid(
+        List.of(
+            new ContentFinding(
+                "manifest.json",
+                "/dependencies",
+                "CS-OVR-005",
+                "Cannot revalidate dependencies for " + pack.key() + " " + pack.version())));
   }
 
   public List<SrdVersion> bundledVersions(UUID campaign) {
@@ -167,10 +241,10 @@ public class ContentPacks {
                count(*) FILTER (WHERE d.kind = 'monster'), count(*) FILTER (WHERE d.kind = 'spell'),
                count(*) FILTER (WHERE d.kind = 'item')
         FROM content_pack AS p LEFT JOIN content_definition AS d ON d.pack_id = p.id
-        WHERE p.id = ? AND p.pack_key = ?
+        WHERE p.id = ?
         GROUP BY p.id
         """)
-        .params(pack, BundledContent.PACK_KEY)
+        .param(pack)
         .query(
             (row, index) ->
                 new PackDetail(
@@ -204,7 +278,29 @@ public class ContentPacks {
 
   public java.util.Optional<UpgradeReview> reviewUpgrade(
       UUID campaign, UUID source, String targetVersion) {
-    var versions = bundledVersions(campaign);
+    var key =
+        jdbc.sql("SELECT pack_key FROM content_pack WHERE id = ?")
+            .param(source)
+            .query(String.class)
+            .optional();
+    if (key.isEmpty()) return java.util.Optional.empty();
+    var versions =
+        jdbc.sql(
+                """
+        SELECT p.id, p.version, p.hash, cp.pack_id IS NOT NULL AS enabled
+        FROM content_pack p LEFT JOIN campaign_pack cp ON cp.pack_id = p.id AND cp.campaign_id = :campaign
+        WHERE p.pack_key = :key AND (p.state = 'loaded' OR cp.pack_id IS NOT NULL)
+        """)
+            .param("campaign", campaign)
+            .param("key", key.get())
+            .query(
+                (row, index) ->
+                    new SrdVersion(
+                        row.getObject("id", UUID.class),
+                        row.getString("version"),
+                        row.getString("hash"),
+                        row.getBoolean("enabled")))
+            .list();
     var before =
         versions.stream()
             .filter(version -> version.id().equals(source) && version.enabled())
@@ -214,7 +310,8 @@ public class ContentPacks {
             .filter(
                 version ->
                     version.version().equals(targetVersion)
-                        && version.version().equals(BundledContent.VERSION)
+                        && (!key.get().equals(BundledContent.PACK_KEY)
+                            || version.version().equals(BundledContent.VERSION))
                         && !version.enabled())
             .findFirst();
     if (before.isEmpty() || target.isEmpty()) return java.util.Optional.empty();
@@ -234,9 +331,50 @@ public class ContentPacks {
     if (!removals.isEmpty()) groups.put("removals", List.copyOf(removals));
     if (!changes.isEmpty()) groups.put("changed", List.copyOf(changes));
     var blockers = new java.util.ArrayList<String>();
-    if (hasDependents(campaign, source)) blockers.add("An enabled pack depends on this version");
-    if (!removals.isEmpty() && references(campaign).stream().anyMatch(removals::contains)) {
-      blockers.add("Campaign characters still refer to removed definitions");
+    List<String> active =
+        jdbc.sql(
+                """
+        SELECT p.hash FROM content_pack p JOIN campaign_pack cp ON cp.pack_id = p.id
+        WHERE cp.campaign_id = ? ORDER BY cp.position
+        """)
+            .param(campaign)
+            .query(String.class)
+            .list();
+    try {
+      var existing = openPinned(active);
+      var ordered =
+          active.stream().map(hash -> hash.equals(from.hash()) ? to : readPack(hash)).toList();
+      var checked = revalidate(ordered);
+      var proposed = ContentResolution.resolve(checked);
+      var used = references(campaign);
+      existing.index().keySet().stream()
+          .filter(
+              definition ->
+                  !proposed.index().containsKey(definition) && used.contains(definition.key()))
+          .map(ContentSet.Key::key)
+          .distinct()
+          .sorted()
+          .forEach(reference -> blockers.add("Campaign state still uses " + reference));
+      var rebound = new java.util.ArrayList<String>();
+      for (int i = 0; i < checked.size(); i++) {
+        if (!ordered.get(i).dependencyHashes().equals(checked.get(i).dependencyHashes()))
+          rebound.add(checked.get(i).key());
+      }
+      if (!rebound.isEmpty()) groups.put("dependencies", List.copyOf(rebound));
+      var previousOverrides = overrides(existing);
+      var nextOverrides = overrides(proposed);
+      var gained =
+          nextOverrides.stream().filter(value -> !previousOverrides.contains(value)).toList();
+      var lost =
+          previousOverrides.stream().filter(value -> !nextOverrides.contains(value)).toList();
+      if (!gained.isEmpty()) groups.put("overrides-gained", gained);
+      if (!lost.isEmpty()) groups.put("overrides-lost", lost);
+    } catch (ContentInvalid invalid) {
+      invalid.findings().stream()
+          .map(ContentFinding::message)
+          .distinct()
+          .limit(100)
+          .forEach(blockers::add);
     }
     String reviewHash =
         PackJson.hash(
@@ -247,6 +385,7 @@ public class ContentPacks {
                     from.hash(),
                     target.get().id(),
                     to.hash(),
+                    active,
                     groups,
                     blockers)));
     return java.util.Optional.of(
@@ -272,22 +411,18 @@ public class ContentPacks {
         == 1;
   }
 
-  private boolean hasDependents(UUID campaign, UUID source) {
-    return jdbc.sql(
-            """
-        SELECT EXISTS (SELECT 1 FROM campaign_pack cp
-          JOIN content_pack_dependency d ON d.pack_id = cp.pack_id
-          WHERE cp.campaign_id = ? AND d.dependency_id = ?)
-        """)
-        .params(campaign, source)
-        .query(Boolean.class)
-        .single();
+  private static List<String> overrides(ContentSet content) {
+    return content.index().values().stream()
+        .filter(value -> value.overrides() != null)
+        .map(value -> value.key() + " → " + value.overrides())
+        .sorted()
+        .toList();
   }
 
-  private List<String> references(UUID campaign) {
+  List<String> references(UUID campaign) {
     return jdbc.sql(
             """
-        WITH characters AS (SELECT * FROM player_character WHERE campaign_id = ?)
+        WITH characters AS (SELECT * FROM player_character WHERE campaign_id = :campaign)
         SELECT species_key FROM characters
         UNION SELECT background_key FROM characters WHERE background_key IS NOT NULL
         UNION SELECT fighting_style_key FROM characters
@@ -298,8 +433,16 @@ public class ContentPacks {
         UNION SELECT c.condition_key FROM pc_condition c JOIN characters p ON p.id = c.player_character_id
         UNION SELECT a.feat_key FROM pc_asi a JOIN characters p ON p.id = a.player_character_id WHERE a.feat_key IS NOT NULL
         UNION SELECT s.spell_key FROM pc_spell s JOIN characters p ON p.id = s.player_character_id
+        UNION SELECT c.monster_key FROM combatant c JOIN encounter e ON e.id = c.encounter_id
+            WHERE e.campaign_id = :campaign AND c.monster_key IS NOT NULL
+        UNION SELECT monster_key FROM queued_creature WHERE campaign_id = :campaign
+        UNION SELECT h.definition_key FROM hazard_instance h JOIN scene s ON s.id = h.scene_id
+            WHERE s.campaign_id = :campaign
+        UNION SELECT i.item_key FROM inventory_item i LEFT JOIN scene s ON s.id = i.ground_scene_id
+            LEFT JOIN encounter e ON e.id = i.ground_encounter_id
+            WHERE s.campaign_id = :campaign OR e.campaign_id = :campaign
         """)
-        .param(campaign)
+        .param("campaign", campaign)
         .query(String.class)
         .list();
   }
@@ -316,7 +459,7 @@ public class ContentPacks {
       String previousHash,
       String nextHash) {}
 
-  private ContentPack readPack(String hash) {
+  ContentPack readPack(String hash) {
     var pack =
         jdbc.sql(
                 """

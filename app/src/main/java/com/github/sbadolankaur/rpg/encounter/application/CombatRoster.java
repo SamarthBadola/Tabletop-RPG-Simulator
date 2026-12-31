@@ -110,7 +110,11 @@ class CombatRoster {
     var character = creature.entry().character();
     if (character == null) return true;
     return proficientArmor(
-        characterStore.read(characterStore.find(campaign, character).orElseThrow()), content);
+        characterStore.read(
+            characterStore
+                .findPlayable(campaign, character)
+                .orElseThrow(() -> new CampaignException(CampaignException.Code.NOT_FOUND))),
+        content);
   }
 
   static boolean proficientArmor(CharacterStore.State state, ContentSet content) {

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<body>
+<section th:fragment="reminder-crossings"
+         th:if="${reminderCrossings != null and !reminderCrossings.isEmpty()}">
+  <h3>Private reminders during this rest</h3>
+  <ol>
+    <li th:each="crossing : ${reminderCrossings}">
+      <span th:text="|After ${crossing.elapsedSeconds() / 60} min ${crossing.elapsedSeconds() % 60} sec|"></span>
+      <span th:text="${crossing.note()}"></span>
+    </li>
+  </ol>
+  <p>Confirm to continue, or revise the rest and record the time that actually passed.</p>
+</section>
+</body>
+</html>

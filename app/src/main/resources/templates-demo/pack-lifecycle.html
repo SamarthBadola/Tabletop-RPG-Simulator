@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Content packs</title></head>
+<body>
+<main>
+  <h1>Content packs</h1>
+  <a th:href="@{/campaigns/{id}(id=${campaignId})}">Campaign table</a>
+  <section id="pack-list" th:fragment="pack-list">
+    <form method="post" enctype="multipart/form-data"
+          th:action="@{/campaigns/{id}/packs(id=${campaignId})}">
+      <input type="hidden" name="formToken" th:value="${packUploadToken}">
+      <label>Pack ZIP <input type="file" name="file" accept=".zip,application/zip" required></label>
+      <button type="submit">Upload pack</button>
+    </form>
+    <ul>
+      <li th:each="pack : ${availablePacks}">
+        <a th:text="|${pack.name} ${pack.version}|" th:href="@{/campaigns/{id}/packs/{pack}(id=${campaignId},pack=${pack.id})}"></a>
+        <span th:text="${pack.enabled ? 'Enabled' : 'Disabled'}"></span>
+        <form method="post" th:action="@{/campaigns/{id}/packs/{pack}/reviews(id=${campaignId},pack=${pack.id})}">
+          <button th:if="${pack.enabled}" name="action" value="disable">Review disablement</button>
+          <button th:unless="${pack.enabled}" name="action" value="enable">Review enablement</button>
+          <button name="action" value="delete">Review deletion</button>
+          <label th:if="${pack.enabled}">Upgrade to
+            <select name="targetVersion">
+              <option value="">Choose a version</option>
+              <th:block th:each="candidate : ${availablePacks}">
+                <option th:if="${candidate.key == pack.key and !candidate.enabled and (pack.key != 'srd-5.1' or candidate.version == currentVersion)}"
+                        th:value="${candidate.version}" th:text="${candidate.version}"></option>
+              </th:block>
+            </select>
+          </label>
+          <button th:if="${pack.enabled}" name="action" value="upgrade">Review upgrade</button>
+        </form>
+      </li>
+    </ul>
+  </section>
+  <section th:if="${packDetail != null}">
+    <div th:replace="~{demo-pack-upgrade :: pack-detail}"></div>
+  </section>
+  <section th:if="${review != null}">
+    <div th:replace="~{demo-pack-upgrade :: pack-review}"></div>
+  </section>
+  <section th:if="${lifecycleReview != null}">
+    <div th:replace="~{pack-lifecycle :: pack-review}"></div>
+  </section>
+</main>
+<th:block th:if="${false}">
+<section id="pack-review" th:fragment="pack-review">
+  <h2 th:text="|Review ${lifecycleReview.action.toString().toLowerCase()} · ${lifecycleReview.pack.name}|"></h2>
+  <ul th:unless="${lifecycleReview.blockers.isEmpty()}">
+    <li th:each="problem : ${lifecycleReview.blockers}" th:text="${problem}"></li>
+  </ul>
+  <form method="post" th:action="@{/campaigns/{id}/packs/{pack}/{endpoint}(id=${campaignId},pack=${lifecycleReview.pack.id},endpoint=${lifecycleEndpoint})}">
+    <th:block th:replace="~{fragments/command :: fields}"></th:block>
+    <input type="hidden" name="reviewHash" th:value="${lifecycleReview.hash}">
+    <fieldset th:each="group : ${lifecycleReview.groups}">
+      <legend th:text="${group.key}"></legend>
+      <ul>
+        <li th:each="item : ${#lists.size(group.value) > 100 ? group.value.subList(0, 100) : group.value}" th:text="${item}"></li>
+      </ul>
+      <label><input name="confirmGroups" type="checkbox" required th:value="${group.key}"> Confirm this group</label>
+    </fieldset>
+    <label th:if="${lifecycleEndpoint == 'deletions'}">Type the pack name <input name="confirmName" required></label>
+    <button type="submit" th:disabled="${!lifecycleReview.blockers.isEmpty()}">Apply</button>
+  </form>
+</section>
+</th:block>
+</body>
+</html>

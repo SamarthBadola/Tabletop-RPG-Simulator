@@ -1,6 +1,8 @@
 package com.github.sbadolankaur.rpg.content;
 
 final class PackLimits {
+  static final int ZIP_BYTES = 20 * 1024 * 1024;
+  static final int ENTRY_RATIO = 100;
   static final int PACK_BYTES = 100 * 1024 * 1024;
   static final int PACK_FILES = 10_000;
   static final int DEFINITION_BYTES = 256 * 1024;

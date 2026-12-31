@@ -23,18 +23,21 @@ public class Invites {
   private final Campaigns campaigns;
   private final RegistrationService registration;
   private final CampaignCommands commands;
+  private final HeldCharacters held;
 
   public Invites(
       InstanceMac mac,
       InviteStore store,
       Campaigns campaigns,
       RegistrationService registration,
-      CampaignCommands commands) {
+      CampaignCommands commands,
+      HeldCharacters held) {
     this.mac = mac;
     this.store = store;
     this.campaigns = campaigns;
     this.registration = registration;
     this.commands = commands;
+    this.held = held;
   }
 
   @Transactional
@@ -76,6 +79,7 @@ public class Invites {
     checkSeats(invite);
     if (store.addPlayer(invite.campaign(), user, now)) {
       store.consume(invite.id());
+      held.handOver(invite.campaign(), user);
     }
     return invite.campaign();
   }
@@ -89,6 +93,7 @@ public class Invites {
     UUID user = registration.registerInvited(username, displayName, password);
     store.addPlayer(invite.campaign(), user, now);
     store.consume(invite.id());
+    held.handOver(invite.campaign(), user);
     return invite.campaign();
   }
 
@@ -104,11 +109,13 @@ public class Invites {
                     row.createdAt(),
                     row.expiresAt(),
                     row.usesLeft(),
-                    row.revokedAt() != null
-                        ? "revoked"
-                        : !row.expiresAt().isAfter(now)
-                            ? "expired"
-                            : row.usesLeft() == 0 ? "used-up" : "active"))
+                    row.importedState() != null
+                        ? "Imported " + row.importedState().toLowerCase(Locale.ROOT) + " (unusable)"
+                        : row.revokedAt() != null
+                            ? "revoked"
+                            : !row.expiresAt().isAfter(now)
+                                ? "expired"
+                                : row.usesLeft() == 0 ? "used-up" : "active"))
         .toList();
   }
 
@@ -143,6 +150,7 @@ public class Invites {
       throw invalid();
     }
     byte[] expected = hash(code.toUpperCase(Locale.ROOT));
+    store.campaignForHash(expected).ifPresent(held::lockForJoin);
     var row = store.lock(expected);
     byte[] actual = row.map(InviteStore.LockedInvite::hash).orElseGet(() -> new byte[32]);
     if (!MessageDigest.isEqual(expected, actual) || row.isEmpty()) {

@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 @Controller
 class InviteController {
   private final Invites invites;
+  private final com.github.sbadolankaur.rpg.campaign.application.HeldCharacters held;
   private final InviteAttempts attempts;
   private final Campaigns campaigns;
   private final AccountDirectory accounts;
@@ -36,12 +37,14 @@ class InviteController {
 
   InviteController(
       Invites invites,
+      com.github.sbadolankaur.rpg.campaign.application.HeldCharacters held,
       InviteAttempts attempts,
       Campaigns campaigns,
       AccountDirectory accounts,
       FormTokens tokens,
       CampaignCommands commands) {
     this.invites = invites;
+    this.held = held;
     this.attempts = attempts;
     this.campaigns = campaigns;
     this.accounts = accounts;
@@ -91,7 +94,13 @@ class InviteController {
       Model model) {
     UUID actor = CampaignWeb.actor(accounts, principal);
     populate(id, actor, request, session, model);
-    return "demo-players";
+    var characters = held.list(id, actor);
+    if (characters.isEmpty()) return "demo-players";
+    model.addAttribute("campaignId", id);
+    model.addAttribute("heldCharacters", characters);
+    model.addAttribute("ids", commands);
+    model.addAttribute("version", commands.readClock(id, actor).version());
+    return "held-players";
   }
 
   @PostMapping("/campaigns/{id}/invites")

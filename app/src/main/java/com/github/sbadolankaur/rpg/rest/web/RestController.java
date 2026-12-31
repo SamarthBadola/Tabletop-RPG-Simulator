@@ -32,6 +32,7 @@ class RestController {
   private final Campaigns campaigns;
   private final CampaignCommands commands;
   private final CampaignRests rests;
+  private final com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders;
   private final AccountDirectory accounts;
   private final ObjectProvider<RestPlans> livePlans;
 
@@ -39,11 +40,13 @@ class RestController {
       Campaigns campaigns,
       CampaignCommands commands,
       CampaignRests rests,
+      com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders,
       AccountDirectory accounts,
       ObjectProvider<RestPlans> livePlans) {
     this.campaigns = campaigns;
     this.commands = commands;
     this.rests = rests;
+    this.reminders = reminders;
     this.accounts = accounts;
     this.livePlans = livePlans;
   }
@@ -100,6 +103,8 @@ class RestController {
             review.version(),
             model);
         model.addAttribute("restReview", review);
+        model.addAttribute("restPlanning", true);
+        model.addAttribute("reminderCrossings", preview.reminderCrossings());
         return "live-rest-review";
       }
     }
@@ -134,14 +139,17 @@ class RestController {
     var input = form.input();
     var preview = rests.preview(id, actor, input);
     model.addAttribute("reviseRestId", form.id("restId"));
+    model.addAttribute("reminderCrossings", preview.reminderCrossings());
     page(id, actor, input, preview.preview(), preview.studyItems(), preview.version(), model);
-    return livePlans.getIfAvailable() == null
-        ? "demo-rests :: rest-preview"
-        : "live-rest-review :: rest-preview";
+    boolean restPlanning = livePlans.getIfAvailable() != null;
+    model.addAttribute("restPlanning", restPlanning);
+    return restPlanning || !preview.reminderCrossings().isEmpty()
+        ? "live-rest-review :: rest-preview"
+        : "demo-rests :: rest-preview";
   }
 
   @PostMapping
-  String submit(
+  Object submit(
       @PathVariable UUID id,
       @RequestParam MultiValueMap<String, String> fields,
       Principal principal,
@@ -168,7 +176,13 @@ class RestController {
     }
     model.addAttribute("result", result.data());
     model.addAttribute("version", result.version());
-    return "demo-rests :: rest-result";
+    var pending = reminders.next(id, actor);
+    if (pending.isEmpty()) return "demo-rests :: rest-result";
+    model.addAttribute("storyPrompt", pending.get());
+    model.addAttribute("reminderCampaignId", id);
+    return org.springframework.web.servlet.view.FragmentsRendering.with("demo-rests :: rest-result")
+        .fragment("fragments/story-prompt :: prompt")
+        .build();
   }
 
   private void page(

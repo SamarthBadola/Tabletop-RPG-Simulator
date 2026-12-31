@@ -13,6 +13,12 @@
            th:href="@{/campaigns/{id}/scenes(id=${campaign.id},previewSceneId=${lastPlace.id})}"
            th:text="|Review last place ${lastPlace.name}|">Review last place</a>
 
+        <th:block th:if="${isDm}">
+            <aside th:replace="~{fragments/story-prompt :: prompt}"></aside>
+            <nav aria-label="Campaign tools">
+                <a th:href="@{/campaigns/{id}/journal(id=${campaign.id})}">Journal and quests</a>
+            </nav>
+        </th:block>
         <th:block th:fragment="resumed-session" th:if="${sessionResult != null}">
             <section th:replace="~{demo-campaign :: session-bar}"></section>
             <section th:replace="~{demo-campaign :: recap}"></section>

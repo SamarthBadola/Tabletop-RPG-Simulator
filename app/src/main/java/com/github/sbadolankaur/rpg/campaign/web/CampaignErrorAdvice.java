@@ -62,16 +62,22 @@ class CampaignErrorAdvice {
   @ExceptionHandler(exception = MaxUploadSizeExceededException.class, produces = "text/html")
   ModelAndView browserUploadTooLarge(
       HttpServletRequest request, HttpServletResponse response, Principal principal) {
-    return browserError(
-        new CampaignException(CampaignException.Code.ASSET_INVALID), request, response, principal);
+    return browserError(uploadFailure(request), request, response, principal);
   }
 
   @ExceptionHandler(
       exception = MaxUploadSizeExceededException.class,
       produces = "application/problem+json")
   @ResponseBody
-  ProblemDetail uploadTooLarge(HttpServletResponse response) {
-    return campaignError(new CampaignException(CampaignException.Code.ASSET_INVALID), response);
+  ProblemDetail uploadTooLarge(HttpServletRequest request, HttpServletResponse response) {
+    return campaignError(uploadFailure(request), response);
+  }
+
+  private static CampaignException uploadFailure(HttpServletRequest request) {
+    if (ArchiveMultipartFilter.archiveRoute(request))
+      return new CampaignException(
+          CampaignException.Code.CONTENT_INVALID, java.util.Map.of("rule", "size"));
+    return new CampaignException(CampaignException.Code.ASSET_INVALID);
   }
 
   private static void retryHeader(CampaignException failure, HttpServletResponse response) {
@@ -80,7 +86,7 @@ class CampaignErrorAdvice {
     }
   }
 
-  private static ProblemDetail asProblem(CampaignException failure) {
+  static ProblemDetail asProblem(CampaignException failure) {
     HttpStatus status =
         switch (failure.code()) {
           case NOT_FOUND -> HttpStatus.NOT_FOUND;

@@ -55,6 +55,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{campaign}/encounters")
 class EncounterController {
   private final Campaigns campaigns;
+  private final com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders;
+  private final com.github.sbadolankaur.rpg.campaign.application.CampaignAmbience ambience;
   private final CampaignCommands campaignCommands;
   private final CampaignSettings settings;
   private final EncounterCommands commands;
@@ -74,6 +76,8 @@ class EncounterController {
 
   EncounterController(
       Campaigns campaigns,
+      com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminders,
+      com.github.sbadolankaur.rpg.campaign.application.CampaignAmbience ambience,
       CampaignCommands campaignCommands,
       CampaignSettings settings,
       EncounterCommands commands,
@@ -91,6 +95,8 @@ class EncounterController {
       PlayerViewFilter playerViews,
       @Value("${features.player-live-view:false}") boolean livePlayerView) {
     this.campaigns = campaigns;
+    this.reminders = reminders;
+    this.ambience = ambience;
     this.campaignCommands = campaignCommands;
     this.settings = settings;
     this.commands = commands;
@@ -133,7 +139,9 @@ class EncounterController {
             form.envelope(),
             form.optional("name"),
             form.flag("inLair"),
-            form.spellChoiceId("mapId"));
+            form.spellChoiceId("mapId"),
+            form.optional("soundId"),
+            form.optional("endSoundId"));
     return CampaignWeb.go(
         request, path(campaign, UUID.fromString(result.data().path("encounterId").asString())));
   }
@@ -1760,8 +1768,36 @@ class EncounterController {
       String fragment) {
     if (CampaignWeb.htmx(request)) {
       populate(campaign, id, actor, model, Long.MAX_VALUE, 50);
-      model.addAttribute("result", result.data());
+      var payload = result.data();
+      if (result.replay() && payload.has("triggerCues")) {
+        var replay = (tools.jackson.databind.node.ObjectNode) payload.deepCopy();
+        replay.remove("triggerCues");
+        payload = replay;
+      }
+      model.addAttribute("result", payload);
       model.addAttribute("replay", result.replay());
+      boolean sound = result.data().path("soundStateChanged").asBoolean(false);
+      boolean cue = !result.replay() && result.data().path("triggerCues").isArray();
+      boolean recap = result.data().has("recap");
+      if (!sound && !cue && !recap) return "demo-encounter :: " + fragment;
+      var fragments =
+          org.springframework.web.servlet.view.FragmentsRendering.with(
+              "demo-encounter :: " + fragment);
+      if (sound) {
+        model.addAttribute("soundState", ambience.view(campaign, actor));
+        model.addAttribute("soundCampaignId", campaign);
+        fragments.fragment("fragments/sound-state :: state");
+      }
+      if (cue) {
+        model.addAttribute("triggerCues", result.data().path("triggerCues"));
+        fragments.fragment("map-triggers :: trigger-cue");
+      }
+      if (recap) {
+        model.addAttribute("storyPrompt", reminders.next(campaign, actor).orElse(null));
+        model.addAttribute("reminderCampaignId", campaign);
+        fragments.fragment("fragments/story-prompt :: prompt");
+      }
+      return fragments.build();
     }
     return CampaignWeb.region(request, "demo-encounter :: " + fragment, path(campaign, id));
   }

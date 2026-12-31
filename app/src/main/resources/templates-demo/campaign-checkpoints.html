@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Campaign checkpoints</title></head>
+<body>
+<main id="checkpoints" th:fragment="checkpoints">
+  <h1>Campaign checkpoints</h1>
+  <a th:href="@{/campaigns/{id}(id=${campaign.id})}">Campaign table</a>
+  <a th:href="@{/imports}">Import a campaign</a>
+  <form method="post" th:action="@{/campaigns/{id}/checkpoints(id=${campaign.id})}">
+    <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+    <label>Label <input name="label" maxlength="80"></label>
+    <label>Slot <input name="slot" type="number" min="1" max="10"></label>
+    <button type="submit">Save checkpoint</button>
+  </form>
+  <form method="post" th:action="@{/campaigns/{id}/exports(id=${campaign.id})}">
+    <p>The export includes member names and private campaign information. Keep the file private.</p>
+    <button type="submit">Download campaign export</button>
+  </form>
+  <ul>
+    <li th:each="save : ${checkpoints}">
+      <span th:if="${save.slot != null}" th:text="|Slot ${save.slot}|"></span>
+      <strong th:text="${save.label == null ? save.reason : save.label}"></strong>
+      <time th:text="${save.createdAt}"></time>
+      <span th:text="|${save.sizeBytes} bytes|"></span>
+      <form method="post" th:if="${save.slot != null}"
+            th:action="@{/campaigns/{id}/checkpoints(id=${campaign.id})}">
+        <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+        <input type="hidden" name="slot" th:value="${save.slot}">
+        <input type="hidden" name="replaceCheckpointId" th:value="${save.checkpointId}">
+        <label>New label <input name="label" maxlength="80"></label>
+        <button type="submit" th:text="|Replace slot ${save.slot}|">Replace save</button>
+      </form>
+      <form method="post"
+            th:action="@{/campaigns/{id}/checkpoints/{saved}/restorations(id=${campaign.id},saved=${save.checkpointId})}">
+        <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+        <p>The current campaign state will be saved before this checkpoint is restored.</p>
+        <label>Type the campaign name <input name="confirmName" required maxlength="80"></label>
+        <button type="submit">Restore checkpoint</button>
+      </form>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

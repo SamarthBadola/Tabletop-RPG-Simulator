@@ -29,10 +29,10 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
                 return true;
               }
             })
-        .addPathPatterns("/campaigns", "/campaigns/**", "/join", "/register");
+        .addPathPatterns("/campaigns", "/campaigns/**", "/join", "/register", "/imports");
   }
 
-  private static void checkOrigin(HttpServletRequest request) {
+  static void checkOrigin(HttpServletRequest request) {
     String origin = request.getHeader("Origin");
     if (origin == null) {
       return;
@@ -55,10 +55,11 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
     throw new CampaignException(CampaignException.Code.CSRF_INVALID);
   }
 
-  /** Only the image upload routes take a file; every other command is a urlencoded form. */
+  /** The documented upload routes take multipart forms. Other commands take urlencoded forms. */
   private static final java.util.regex.Pattern UPLOAD =
       java.util.regex.Pattern.compile(
-          "/campaigns/[0-9a-f-]{36}/(?:monsters/[^/]+/images|characters(?:/[0-9a-f-]{36}/portraits)?)");
+          "/campaigns/[0-9a-f-]{36}/(?:monsters/[^/]+/images|characters(?:/[0-9a-f-]{36}/portraits)?"
+              + "|scenes/[0-9a-f-]{36}/images|sounds|handouts|packs)|/imports");
 
   private static void checkType(HttpServletRequest request) {
     String contentType = request.getContentType();
@@ -71,7 +72,7 @@ class CampaignRequestPolicy implements WebMvcConfigurer {
         return;
       }
       if (MediaType.MULTIPART_FORM_DATA.includes(type)
-          && UPLOAD.matcher(request.getRequestURI()).matches()) {
+          && UPLOAD.matcher(ArchiveMultipartFilter.path(request)).matches()) {
         return;
       }
     } catch (IllegalArgumentException ignored) {

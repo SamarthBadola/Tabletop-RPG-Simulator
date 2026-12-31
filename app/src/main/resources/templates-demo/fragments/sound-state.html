@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div id="sound-state" hidden hx-swap-oob="true" th:fragment="state"
+     th:attr="data-revision=${soundState.revision},data-track-name=${soundState.name},
+         data-track-url=${soundState.soundId == null} ? null : @{/campaigns/{id}/sounds/{track}(id=${soundCampaignId},track=${soundState.soundId})}">
+  <th:block th:if="${effectCues != null}">
+    <span th:each="cue : ${effectCues}" th:attr="data-effect-sequence=${cue.sequence},data-effect-url=${cue.trackId == null} ? null : @{/campaigns/{id}/sounds/{track}(id=${soundCampaignId},track=${cue.trackId})}"></span>
+  </th:block>
+</div>
+</body>
+</html>

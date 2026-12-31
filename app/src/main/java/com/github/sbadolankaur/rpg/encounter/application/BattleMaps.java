@@ -119,6 +119,11 @@ public class BattleMaps {
             throw invalid("structureCell", "OUT_OF_RANGE");
           if (squares.fogCell() != null && !grid.contains(squares.fogCell()))
             throw invalid("fogCell", "OUT_OF_RANGE");
+          if (maps.hasTrigger(map, squares.obstacle())) throw invalid("obstacle", "INCORRECT");
+          if (squares.structure() != null
+              && squares.structure().blocksMovement()
+              && maps.hasTrigger(map, List.of(squares.structureCell())))
+            throw invalid("structureCell", "INCORRECT");
           maps.mark(map, squares.erase(), squares.obstacle(), squares.difficult());
           if (squares.structure() != null)
             maps.structure(map, squares.structureCell(), squares.structure(), squares.hidden());

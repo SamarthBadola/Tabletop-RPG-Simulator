@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section id="map-editor" th:fragment="map-editor">
+  <h2>Map triggers</h2>
+  <p th:text="|${#lists.size(triggers)} triggers|"></p>
+  <form method="post" th:action="@{/campaigns/{id}/maps/{map}/triggers(id=${campaignId},map=${mapId})}">
+    <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+    <label>Trigger name <input name="name" maxlength="40" required></label>
+    <label>Cell as column,row <input name="cells" required></label>
+    <label>Another cell <input name="cells"></label>
+    <label>Private note <textarea name="note" maxlength="300"></textarea></label>
+    <button type="submit">Mark trigger</button>
+  </form>
+  <ul>
+    <li th:each="cue : ${triggers}">
+      <details>
+        <summary th:text="${cue.name}"></summary>
+        <div th:replace="~{map-triggers :: manual-cue(${cue})}"></div>
+      </details>
+      <form method="post" th:action="@{/campaigns/{id}/maps/{map}/triggers/removals(id=${campaignId},map=${mapId})}">
+        <th:block th:replace="~{fragments/command :: envelope}"></th:block>
+        <input type="hidden" name="triggerId" th:value="${cue.id}">
+        <button type="submit">Remove trigger</button>
+      </form>
+    </li>
+  </ul>
+</section>
+<th:block th:if="${false}">
+<div th:fragment="manual-cue(cue)">
+  <p th:if="${cue.note != null}" th:text="${cue.note}"></p>
+  <audio th:if="${cue.soundId != null}" controls preload="none" aria-label="Play cue"
+         th:src="@{/campaigns/{id}/sounds/{track}(id=${campaignId},track=${cue.soundId})}"></audio>
+  <a th:if="${cue.encounterId != null}" th:href="@{/campaigns/{id}/encounters/{fight}(id=${campaignId},fight=${cue.encounterId})}">Open encounter</a>
+</div>
+<section id="trigger-cue" th:fragment="trigger-cue" hx-swap-oob="afterbegin:body" aria-live="polite">
+  <details open th:each="entry : ${triggerCues}" th:with="cue=${entry.path('cue')}">
+    <summary th:text="|${entry.path('token').asString()} stepped on ${cue.path('name').asString()}.|"></summary>
+    <p th:if="${!cue.path('note').isNull()}" th:text="${cue.path('note').asString('')}"></p>
+    <audio th:if="${cue.path('soundId').isString()}" controls preload="none" aria-label="Play cue"
+           th:src="@{/campaigns/{id}/sounds/{track}(id=${campaignId},track=${cue.path('soundId').asString()})}"></audio>
+    <a th:if="${cue.path('encounterId').isString()}"
+        th:href="@{/campaigns/{id}/encounters/{fight}(id=${campaignId},fight=${cue.path('encounterId').asString()})}">Open encounter</a>
+  </details>
+</section>
+</th:block>
+</body>
+</html>

@@ -4,6 +4,7 @@
 <body>
 <section id="rest-preview" th:fragment="rest-preview">
   <h2>Review rest</h2>
+  <section th:replace="~{fragments/reminder-crossings :: reminder-crossings}"></section>
   <p th:if="${preview.interrupted}" th:text="${preview.interruptionOutcome}"></p>
   <p th:if="${restReview != null}" th:text="|${restReview.replied} of ${restReview.replies.size()} replies received|"></p>
   <form method="post" th:action="@{/campaigns/{campaign}/rests(campaign=${campaign.id})}">
@@ -41,11 +42,11 @@
         <input type="hidden" th:each="choice : ${input.arcaneRecovery.get(character.id)}" th:name="|arcaneRecovery[${character.id}][${choice.key}]|" th:value="${choice.value}">
       </th:block>
     </fieldset>
-    <label th:if="${preview.requiresConfirmation()}">
+    <label th:if="${preview.requiresConfirmation() or (reminderCrossings != null and !reminderCrossings.isEmpty())}">
       <input type="checkbox" name="confirmWarnings" value="true"> Continue with these warnings
     </label>
     <button type="submit" th:if="${reviseRestId == null}">Apply rest</button>
-    <button type="submit" th:if="${restReview == null}" th:formaction="@{/campaigns/{campaign}/rests/openings(campaign=${campaign.id})}" th:text="${reviseRestId == null ? 'Ask for plans' : 'Update plan requests'}">Ask for plans</button>
+    <button type="submit" th:if="${restPlanning and restReview == null}" th:formaction="@{/campaigns/{campaign}/rests/openings(campaign=${campaign.id})}" th:text="${reviseRestId == null ? 'Ask for plans' : 'Update plan requests'}">Ask for plans</button>
   </form>
   <a th:href="@{/campaigns/{campaign}/rests/new(campaign=${campaign.id},revise=${restReview != null or reviseRestId != null})}">Revise rest</a>
 </section>

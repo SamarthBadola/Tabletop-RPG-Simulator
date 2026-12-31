@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -96,9 +97,18 @@ class LiveStreamsIT {
   @LocalServerPort private int port;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private Campaigns campaigns;
+
+  @Autowired
+  private com.github.sbadolankaur.rpg.campaign.application.CampaignExports archiveService;
+
   @Autowired private RegistrationService registration;
   @Autowired private CampaignCommands commands;
   @Autowired private LiveStreams streams;
+  @Autowired private com.github.sbadolankaur.rpg.campaign.application.Invites invites;
+
+  @Autowired
+  private com.github.sbadolankaur.rpg.campaign.application.ReminderPreview reminderPreview;
+
   @Autowired private EncounterStore encounters;
   @Autowired private Encounters combat;
   @Autowired private CampaignPlay play;
@@ -464,6 +474,30 @@ class LiveStreamsIT {
       }
 
       String base = "/campaigns/" + campaign;
+      UUID place =
+          scene(
+              campaign,
+              owner,
+              "Save point",
+              "Private camp notes",
+              new Presentation("Public camp", null));
+      play.activateScene(campaign, owner, key(campaign, owner), place);
+      String reminders = base + "/reminders";
+      assertThat(
+              post(dm, reminders, "trigger=rest&note=Check+the+fire", key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      UUID reminder =
+          jdbc.queryForObject(
+              "SELECT id FROM story_reminder WHERE campaign_id = ?", UUID.class, campaign);
+      assertThat(
+              post(
+                      dm,
+                      reminders + "/" + reminder + "/decisions",
+                      "decision=later",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
       String rests = base + "/rests";
       String fields = "kind=short&durationMinutes=60&participantIds=" + character;
       assertThat(post(dm, rests + "/openings", fields, key(campaign, owner)).statusCode())
@@ -504,23 +538,7 @@ class LiveStreamsIT {
                   .statusCode())
           .isEqualTo(409);
 
-      int firstPort = port;
-      try (var restarted =
-          new SpringApplicationBuilder(RpgApplication.class)
-              .run(
-                  "--server.port=0",
-                  "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
-                  "--spring.datasource.username=" + POSTGRES.getUsername(),
-                  "--spring.datasource.password=" + POSTGRES.getPassword(),
-                  "--app.instance-key=" + INSTANCE_KEY,
-                  "--features.player-live-view=true")) {
-        port = ((ServletWebServerApplicationContext) restarted).getWebServer().getPort();
-        try (var restartedPlayer = login("liverestplayer")) {
-          assertThat(html(restartedPlayer, base + "/table")).contains(decision, "Pending HP");
-        }
-      } finally {
-        port = firstPort;
-      }
+      assertPendingAfterRestart(base, decision);
 
       try (var reconnected = login("liverestplayer");
           var stream = body(connect(reconnected, base + "/events"))) {
@@ -529,12 +547,20 @@ class LiveStreamsIT {
         String actions = rests + "/" + rest + "/decisions";
         String choice = "characterId=" + character + "&decisionId=" + decision + "&decision=stop";
         assertThat(post(other, actions, choice, key(campaign, owner)).statusCode()).isEqualTo(403);
-        var playerStop = key(campaign, owner);
         String held =
             jdbc.queryForObject(
                 "SELECT execution::text FROM live_rest_plan WHERE campaign_id = ?",
                 String.class,
                 campaign);
+        String saves = base + "/checkpoints";
+        assertThat(post(dm, saves, "label=While+resting", key(campaign, owner)).statusCode())
+            .isEqualTo(303);
+        UUID checkpoint =
+            jdbc.queryForObject(
+                "SELECT id FROM campaign_checkpoint WHERE campaign_id = ? AND slot = 1",
+                UUID.class,
+                campaign);
+        var playerStop = key(campaign, owner);
         jdbc.execute(
             "ALTER TABLE player_rest_result ADD CONSTRAINT reject_live_result CHECK (character_id <> '"
                 + character
@@ -597,7 +623,78 @@ class LiveStreamsIT {
                     Integer.class,
                     character))
             .isEqualTo(spent);
+        assertThat(
+                post(
+                        dm,
+                        reminders + "/" + reminder + "/decisions",
+                        "decision=dismiss",
+                        key(campaign, owner))
+                    .statusCode())
+            .isEqualTo(303);
+        UUID otherPlace = scene(campaign, owner, "Other room", null, null);
+        play.activateScene(campaign, owner, key(campaign, owner), otherPlace);
+        var stale = key(campaign, owner);
+        assertThat(
+                post(
+                        dm,
+                        saves + "/" + checkpoint + "/restorations",
+                        "confirmName=Live+rest",
+                        key(campaign, owner))
+                    .statusCode())
+            .isEqualTo(303);
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT execution::text FROM live_rest_plan WHERE campaign_id = ?",
+                    String.class,
+                    campaign))
+            .isEqualTo(held);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+        assertThat(html(reconnected, base + "/table")).contains(decision, "Pending HP");
+        assertThat(html(other, base + "/table")).doesNotContain(decision, "Pending HP");
+        assertThat(post(reconnected, actions, choice, stale).statusCode()).isEqualTo(409);
+        assertPendingAfterRestart(base, decision);
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT status FROM story_reminder WHERE campaign_id = ? AND id = ?",
+                    String.class,
+                    campaign,
+                    reminder))
+            .isEqualTo("LATER");
+        assertThat(post(reconnected, actions, choice, key(campaign, owner)).statusCode())
+            .isEqualTo(303);
+        assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(3600);
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT spent FROM pc_hit_dice WHERE player_character_id = ?",
+                    Integer.class,
+                    character))
+            .isEqualTo(1);
       }
+    }
+  }
+
+  private void assertPendingAfterRestart(String base, String decision) throws Exception {
+    int firstPort = port;
+    try (var restarted =
+        new SpringApplicationBuilder(RpgApplication.class)
+            .run(
+                "--server.port=0",
+                "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                "--spring.datasource.username=" + POSTGRES.getUsername(),
+                "--spring.datasource.password=" + POSTGRES.getPassword(),
+                "--app.instance-key=" + INSTANCE_KEY,
+                "--features.player-live-view=true")) {
+      port = ((ServletWebServerApplicationContext) restarted).getWebServer().getPort();
+      try (var player = login("liverestplayer");
+          var other = login("liverestother")) {
+        assertThat(html(player, base + "/table"))
+            .contains(decision, "Pending HP", "Stop here", "Public camp")
+            .doesNotContain("Private camp notes", "Check the fire");
+        assertThat(html(other, base + "/table"))
+            .doesNotContain(decision, "Pending HP", "Stop here");
+      }
+    } finally {
+      port = firstPort;
     }
   }
 
@@ -758,6 +855,1006 @@ class LiveStreamsIT {
   private static double p95Millis(List<Long> times) {
     var sorted = times.stream().sorted().toList();
     return sorted.get((int) Math.ceil(sorted.size() * 0.95) - 1) / 1_000_000d;
+  }
+
+  @Test
+  @Timeout(60)
+  void journalFiltersEntriesAndCursorAnchorsByAudience() throws Exception {
+    try (var dm = register("journaldm");
+        var first = register("journalfirst");
+        var second = register("journalsecond")) {
+      UUID owner = userId("journaldm");
+      UUID campaign = campaigns.create(owner, "Journal table").id();
+      UUID viewer = userId("journalfirst");
+      join(campaign, viewer);
+      join(campaign, userId("journalsecond"));
+      String path = "/campaigns/" + campaign + "/journal";
+      assertThat(
+              post(first, path + "/entries", "kind=entry&title=Forged", key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(403);
+      assertThat(
+              post(
+                      dm,
+                      path + "/entries",
+                      "kind=entry&title=Hidden+map&body=Private+text",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      path + "/entries",
+                      "kind=quest&title=Find+the+gate&body=Follow+the+road&audience=named-players&gameTime=20&playerIds="
+                          + viewer,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      path + "/entries",
+                      "kind=entry&title=Public+arrival&body="
+                          + encode("<strong>Plain text</strong>")
+                          + "&audience=all-players&gameTime=10",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+
+      String page = html(first, path);
+      assertThat(page)
+          .contains("Find the gate", "Quest open", "Public arrival", "&lt;strong&gt;Plain text")
+          .doesNotContain(
+              "Hidden map", "Private text", "<strong>Plain text</strong>", "Chosen players");
+      assertThat(page.indexOf("Find the gate")).isLessThan(page.indexOf("Public arrival"));
+      assertThat(html(second, path))
+          .contains("Public arrival")
+          .doesNotContain("Find the gate", "Hidden map");
+      assertThat(html(dm, path))
+          .contains("Hidden map", "Chosen players", "Private text", "Edit entry");
+      UUID hidden =
+          jdbc.queryForObject(
+              "SELECT id FROM journal_entry WHERE campaign_id = ? AND title = ?",
+              UUID.class,
+              campaign,
+              "Hidden map");
+      assertThat(
+              second
+                  .send(get(path + "?before=" + hidden), HttpResponse.BodyHandlers.discarding())
+                  .statusCode())
+          .isEqualTo(400);
+      UUID quest =
+          jdbc.queryForObject(
+              "SELECT id FROM journal_entry WHERE campaign_id = ? AND title = ?",
+              UUID.class,
+              campaign,
+              "Find the gate");
+      assertThat(html(first, path + "?before=" + quest))
+          .contains("Public arrival")
+          .doesNotContain("Find the gate");
+      var edit = key(campaign, owner);
+      String editUrl = path + "/entries/" + quest + "/edits";
+      String editing = "kind=quest&title=Gate+found&status=done&audience=dm-only";
+      assertThat(post(dm, editUrl, editing, edit).statusCode()).isEqualTo(303);
+      assertThat(post(dm, editUrl, editing, edit).statusCode()).isEqualTo(303);
+      assertThat(html(first, path)).doesNotContain("Find the gate", "Gate found");
+      assertThat(html(dm, path)).contains("Gate found", "Quest done");
+    }
+  }
+
+  @Test
+  @Timeout(60)
+  void heldCharactersTransferOnJoinAndOnlyTheDmCanDiscardThem() throws Exception {
+    try (var dm = register("holddm");
+        var joining = register("holdjoin");
+        var other = register("holdother")) {
+      UUID owner = userId("holddm");
+      UUID viewer = userId("holdjoin");
+      UUID campaign = campaigns.create(owner, "Held party").id();
+      join(campaign, userId("holdother"));
+      UUID character = restCharacter(campaign, owner);
+      UUID discard = restCharacter(campaign, owner);
+      jdbc.update(
+          "UPDATE player_character SET name = 'Waiting Ranger', held_owner_username = 'holdjoin' WHERE id = ?",
+          character);
+      jdbc.update(
+          "UPDATE player_character SET name = 'Other Ranger', held_owner_username = 'accountmissing' WHERE id = ?",
+          discard);
+      String base = "/campaigns/" + campaign;
+      assertThat(html(dm, base + "/players"))
+          .contains("Account missing", "Waiting Ranger", "holdjoin");
+      String url = base + "/characters/" + discard + "/discards";
+      assertThat(post(other, url, "confirmName=Other+Ranger", key(campaign, owner)).statusCode())
+          .isEqualTo(403);
+      assertThat(post(dm, url, "confirmName=Wrong", key(campaign, owner)).statusCode())
+          .isEqualTo(400);
+      assertThat(post(dm, url, "confirmName=Other+Ranger", key(campaign, owner)).statusCode())
+          .isEqualTo(200);
+      String code = invites.issue(campaign, owner, 1, 7);
+      assertThat(invites.join(viewer, code)).isEqualTo(campaign);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, character))
+          .isEqualTo(viewer);
+      assertThat(html(joining, base + "/characters")).contains("Waiting Ranger");
+      assertThat(html(dm, base + "/players")).doesNotContain("Account missing", "Other Ranger");
+      assertThat(
+              jdbc.queryForObject(
+                  """
+          SELECT count(*) FROM campaign_event WHERE campaign_id = ?
+            AND type IN ('HeldCharactersHandedOver', 'HeldCharacterDiscarded')
+          """,
+                  Integer.class,
+                  campaign))
+          .isEqualTo(2);
+    }
+  }
+
+  @Test
+  @Timeout(60)
+  void manualCheckpointsAllocateTheLowestFreeSlotAndRequireTheCurrentSaveToReplace()
+      throws Exception {
+    try (var dm = register("slotdm");
+        var otherSession = login("slotdm");
+        var player = register("slotplayer");
+        var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      UUID owner = userId("slotdm");
+      UUID campaign = campaigns.create(owner, "Slot table").id();
+      join(campaign, userId("slotplayer"));
+      String path = "/campaigns/" + campaign + "/checkpoints";
+      assertThat(player.send(get(path), HttpResponse.BodyHandlers.discarding()).statusCode())
+          .isEqualTo(403);
+      assertThat(post(player, path, "label=Forbidden", key(campaign, owner)).statusCode())
+          .isEqualTo(403);
+      assertThat(post(dm, path, "slot=0", key(campaign, owner)).statusCode()).isEqualTo(400);
+      assertThat(post(dm, path, "slot=3&label=Third", key(campaign, owner)).statusCode())
+          .isEqualTo(303);
+
+      var firstKey = key(campaign, owner);
+      var secondKey = key(campaign, owner);
+      var ready = new CyclicBarrier(2);
+      var one =
+          executor.submit(
+              () -> {
+                ready.await(10, TimeUnit.SECONDS);
+                return post(dm, path, "label=First+contender", firstKey).statusCode();
+              });
+      var two =
+          executor.submit(
+              () -> {
+                ready.await(10, TimeUnit.SECONDS);
+                return post(otherSession, path, "label=Second+contender", secondKey).statusCode();
+              });
+      assertThat(List.of(one.get(20, TimeUnit.SECONDS), two.get(20, TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder(303, 409);
+      assertThat(post(dm, path, "label=Second+slot", key(campaign, owner)).statusCode())
+          .isEqualTo(303);
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT slot FROM campaign_checkpoint WHERE campaign_id = ? ORDER BY slot",
+                  Integer.class,
+                  campaign))
+          .containsExactly(1, 2, 3);
+      for (int slot = 4; slot <= 10; slot++)
+        assertThat(post(dm, path, "slot=" + slot, key(campaign, owner)).statusCode())
+            .isEqualTo(303);
+
+      var full = post(dm, path, "label=Full", key(campaign, owner));
+      assertThat(full.statusCode()).isEqualTo(400);
+      UUID current =
+          jdbc.queryForObject(
+              "SELECT id FROM campaign_checkpoint WHERE campaign_id = ? AND slot = 3",
+              UUID.class,
+              campaign);
+      assertThat(post(dm, path, "slot=3&label=Implicit", key(campaign, owner)).statusCode())
+          .isEqualTo(400);
+      var replace = key(campaign, owner);
+      String overwrite = "slot=3&label=Replacement&replaceCheckpointId=" + current;
+      assertThat(post(dm, path, overwrite, replace).statusCode()).isEqualTo(303);
+      assertThat(post(dm, path, overwrite, replace).statusCode()).isEqualTo(303);
+      assertThat(post(dm, path, overwrite, key(campaign, owner)).statusCode()).isEqualTo(400);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT id FROM campaign_checkpoint WHERE campaign_id = ? AND slot = 3",
+                  UUID.class,
+                  campaign))
+          .isNotEqualTo(current);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign_checkpoint WHERE campaign_id = ?",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(10);
+      assertThat(html(dm, path))
+          .contains("Slot 3", "Replacement")
+          .doesNotContain(current.toString());
+      for (int sessionNumber = 0; sessionNumber < 31; sessionNumber++) {
+        var session = play.start(campaign, owner, key(campaign, owner));
+        play.transition(
+            campaign,
+            owner,
+            key(campaign, owner),
+            UUID.fromString(session.data().path("sessionId").asString()),
+            Transition.END);
+      }
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign_checkpoint WHERE campaign_id = ? AND slot IS NULL",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(30);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign_checkpoint WHERE campaign_id = ? AND slot IS NOT NULL",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(10);
+    }
+  }
+
+  @Test
+  @Timeout(60)
+  void checkpointsRestoreCampaignStateWhilePreservingCurrentCharacterOwnership() throws Exception {
+    try (var dm = register("checkpointdm");
+        var player = register("checkpointplayer");
+        var later = register("checkpointlater")) {
+      UUID owner = userId("checkpointdm");
+      UUID viewer = userId("checkpointplayer");
+      UUID joinedLater = userId("checkpointlater");
+      UUID campaign = campaigns.create(owner, "Checkpoint table").id();
+      join(campaign, viewer);
+      UUID character = restCharacter(campaign, viewer);
+      var session = play.start(campaign, owner, key(campaign, owner));
+      String path = "/campaigns/" + campaign + "/checkpoints";
+      assertThat(post(dm, path, "label=Before+changes", key(campaign, owner)).statusCode())
+          .isEqualTo(303);
+      UUID save =
+          jdbc.queryForObject(
+              "SELECT id FROM campaign_checkpoint WHERE campaign_id = ? AND slot = 1",
+              UUID.class,
+              campaign);
+      play.advance(campaign, owner, key(campaign, owner), 2, CampaignPlay.ClockUnit.MINUTES);
+      join(campaign, joinedLater);
+      jdbc.update(
+          "UPDATE player_character SET hp_current = 7, owner_id = ? WHERE id = ?",
+          joinedLater,
+          character);
+      play.transition(
+          campaign,
+          owner,
+          key(campaign, owner),
+          UUID.fromString(session.data().path("sessionId").asString()),
+          Transition.END);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign_checkpoint WHERE campaign_id = ? AND reason = 'session-end'",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(1);
+      var stale = key(campaign, owner);
+      var restore = key(campaign, owner);
+      String url = path + "/" + save + "/restorations";
+      assertThat(post(player, url, "confirmName=Checkpoint+table", restore).statusCode())
+          .isEqualTo(403);
+      assertThat(post(dm, url, "confirmName=Wrong", restore).statusCode()).isEqualTo(400);
+      assertThat(post(dm, url, "confirmName=Checkpoint+table", restore).statusCode())
+          .isEqualTo(303);
+      assertThat(post(dm, url, "confirmName=Checkpoint+table", restore).statusCode())
+          .isEqualTo(303);
+      assertThat(post(dm, path, "label=Stale", stale).statusCode()).isEqualTo(409);
+      assertThat(commands.readClock(campaign, owner).version())
+          .isGreaterThan(restore.expectedVersion());
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT owner_id FROM player_character WHERE id = ?", UUID.class, character))
+          .isEqualTo(joinedLater);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT hp_current FROM player_character WHERE id = ?", Integer.class, character))
+          .isEqualTo(5);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign_checkpoint WHERE campaign_id = ? AND reason = 'before-restore'",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(1);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign_event WHERE campaign_id = ? AND type = 'CheckpointRestored'",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(1);
+    }
+  }
+
+  @Test
+  @Timeout(60)
+  void reviewsJournalCandidatesAtomicallyAndSignalsOnlyTheSelectedAudience() throws Exception {
+    try (var dm = register("candidatedm");
+        var chosen = register("candidatechosen");
+        var other = register("candidateother")) {
+      UUID owner = userId("candidatedm");
+      UUID viewer = userId("candidatechosen");
+      UUID campaign = campaigns.create(owner, "Candidate table").id();
+      UUID unrelatedCampaign = campaigns.create(owner, "Other table").id();
+      join(campaign, viewer);
+      join(campaign, userId("candidateother"));
+      var session = play.start(campaign, owner, key(campaign, owner));
+      write(
+          campaign,
+          owner,
+          List.of(
+              new Event(
+                  "SceneSpellEvent",
+                  123,
+                  Audience.DM,
+                  Map.of("eventType", "CreatureDied", "displayName", "Private mimic"))));
+      String path = "/campaigns/" + campaign;
+      String journal = path + "/journal";
+      UUID death = journalCandidate(campaign, "SceneSpellEvent");
+      UUID start = journalCandidate(campaign, "SessionStarted");
+      String review = journal + "/candidates/" + death + "/decisions";
+      assertThat(html(dm, journal))
+          .contains("Pending journal candidates", "Creature death", "Session started");
+      assertThat(html(chosen, journal))
+          .doesNotContain(death.toString(), "Creature death", "Pending journal candidates");
+      assertThat(post(chosen, review, "decision=keep", key(campaign, owner)).statusCode())
+          .isEqualTo(403);
+      assertThat(
+              post(
+                      dm,
+                      "/campaigns/"
+                          + unrelatedCampaign
+                          + "/journal/candidates/"
+                          + death
+                          + "/decisions",
+                      "decision=keep",
+                      key(unrelatedCampaign, owner))
+                  .statusCode())
+          .isEqualTo(404);
+      assertThat(post(dm, review, "", key(campaign, owner)).statusCode()).isEqualTo(400);
+      assertThat(
+              post(
+                      dm,
+                      review,
+                      "decision=keep&audience=named-players&playerIds=" + owner,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(400);
+
+      try (var viewing = body(connect(chosen, path + "/events"));
+          var bystander = body(connect(other, path + "/events"))) {
+        assertThat(event(viewing)).contains("event:state");
+        assertThat(event(bystander)).contains("event:state");
+        String keep = "decision=keep&audience=named-players&playerIds=" + viewer;
+        var action = key(campaign, owner);
+        long sequence = death.getLeastSignificantBits();
+        jdbc.execute(
+            "ALTER TABLE journal_candidate_review ADD CONSTRAINT reject_candidate_test "
+                + "CHECK (source_sequence <> "
+                + sequence
+                + ")");
+        try {
+          assertThat(post(dm, review, keep, action).statusCode()).isEqualTo(500);
+        } finally {
+          jdbc.execute(
+              "ALTER TABLE journal_candidate_review DROP CONSTRAINT reject_candidate_test");
+        }
+        assertThat(html(chosen, journal)).doesNotContain("Creature death");
+        streams.heartbeat();
+        assertThat(frame(viewing)).startsWith(":heartbeat");
+        assertThat(frame(bystander)).startsWith(":heartbeat");
+
+        assertThat(post(dm, review, keep, action).statusCode()).isEqualTo(303);
+        assertThat(event(viewing))
+            .contains("event:changed")
+            .doesNotContain(death.toString(), "Private mimic");
+        assertThat(post(dm, review, keep, action).statusCode()).isEqualTo(303);
+        streams.heartbeat();
+        assertThat(frame(viewing)).startsWith(":heartbeat");
+        assertThat(frame(bystander)).startsWith(":heartbeat");
+      }
+
+      assertThat(html(chosen, journal))
+          .contains("A creature died during play.")
+          .doesNotContain("Private mimic", death.toString());
+      assertThat(html(other, journal)).doesNotContain("Creature death");
+      assertThat(
+              jdbc.queryForObject(
+                  """
+          SELECT e.game_time_seconds FROM journal_candidate_review r JOIN journal_entry e
+            ON e.id = r.journal_entry_id
+          WHERE r.campaign_id = ? AND r.source_sequence = ? AND r.decision = 'KEEP'
+          """,
+                  Long.class,
+                  campaign,
+                  death.getLeastSignificantBits()))
+          .isEqualTo(123L);
+      assertThat(post(dm, review, "decision=dismiss", key(campaign, owner)).statusCode())
+          .isEqualTo(422);
+
+      String close = journal + "/candidates/" + start + "/decisions";
+      var action = key(campaign, owner);
+      assertThat(post(dm, close, "decision=dismiss", action).statusCode()).isEqualTo(303);
+      assertThat(post(dm, close, "decision=dismiss", action).statusCode()).isEqualTo(303);
+      assertThat(html(dm, journal)).doesNotContain("Pending journal candidates", "Session started");
+      assertThat(
+              jdbc.queryForObject(
+                  """
+          SELECT journal_entry_id IS NULL FROM journal_candidate_review
+          WHERE campaign_id = ? AND source_sequence = ? AND decision = 'DISMISS'
+          """,
+                  Boolean.class,
+                  campaign,
+                  start.getLeastSignificantBits()))
+          .isTrue();
+      assertThat(post(dm, close, "decision=keep", key(campaign, owner)).statusCode())
+          .isEqualTo(422);
+
+      play.transition(
+          campaign,
+          owner,
+          key(campaign, owner),
+          UUID.fromString(session.data().path("sessionId").asText()),
+          Transition.END);
+      String end =
+          journal + "/candidates/" + journalCandidate(campaign, "SessionEnded") + "/decisions";
+      assertThat(post(dm, end, "decision=keep", key(campaign, owner)).statusCode()).isEqualTo(303);
+      assertThat(html(dm, journal)).contains("The group ended a session.");
+      assertThat(html(chosen, journal)).doesNotContain("Session ended");
+    }
+  }
+
+  @Test
+  @Timeout(60)
+  void concurrentCandidateDecisionsCommitOneTerminalResult() throws Exception {
+    try (var dm = register("candidateracedm");
+        var otherSession = login("candidateracedm");
+        var player = register("candidateraceplayer");
+        var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      UUID owner = userId("candidateracedm");
+      UUID campaign = campaigns.create(owner, "Candidate race").id();
+      join(campaign, userId("candidateraceplayer"));
+      play.start(campaign, owner, key(campaign, owner));
+      UUID candidate = journalCandidate(campaign, "SessionStarted");
+      String journal = "/campaigns/" + campaign + "/journal";
+      String review = journal + "/candidates/" + candidate + "/decisions";
+      var keepKey = key(campaign, owner);
+      var dismissKey = key(campaign, owner);
+      var ready = new CyclicBarrier(2);
+      var keep =
+          executor.submit(
+              () -> {
+                ready.await(10, TimeUnit.SECONDS);
+                return post(dm, review, "decision=keep", keepKey).statusCode();
+              });
+      var dismiss =
+          executor.submit(
+              () -> {
+                ready.await(10, TimeUnit.SECONDS);
+                return post(otherSession, review, "decision=dismiss", dismissKey).statusCode();
+              });
+      int kept = keep.get(20, TimeUnit.SECONDS);
+      assertThat(List.of(kept, dismiss.get(20, TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder(303, 409);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT decision FROM journal_candidate_review WHERE campaign_id = ?",
+                  String.class,
+                  campaign))
+          .isEqualTo(kept == 303 ? "KEEP" : "DISMISS");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM journal_entry WHERE campaign_id = ?",
+                  Integer.class,
+                  campaign))
+          .isEqualTo(kept == 303 ? 1 : 0);
+      assertThat(html(player, journal)).doesNotContain("Session started");
+      assertThat(html(dm, journal)).doesNotContain("Pending journal candidates");
+    }
+  }
+
+  private UUID journalCandidate(UUID campaign, String type) {
+    return new UUID(
+        0,
+        jdbc.queryForObject(
+            "SELECT log_sequence FROM campaign_event WHERE campaign_id = ? AND type = ?",
+            Long.class,
+            campaign,
+            type));
+  }
+
+  @Test
+  @Timeout(60)
+  void previewsRestCrossingsAndRevealsOnlyThePublicTextOnce() throws Exception {
+    try (var dm = register("reminderdm");
+        var first = register("reminderfirst");
+        var second = register("remindersecond")) {
+      UUID owner = userId("reminderdm");
+      UUID viewer = userId("reminderfirst");
+      UUID campaign = campaigns.create(owner, "Watch table").id();
+      join(campaign, viewer);
+      join(campaign, userId("remindersecond"));
+      play.start(campaign, owner, key(campaign, owner));
+      UUID character = restCharacter(campaign, viewer);
+      String path = "/campaigns/" + campaign;
+      String reminders = path + "/reminders";
+      assertThat(first.send(get(reminders), HttpResponse.BodyHandlers.discarding()).statusCode())
+          .isEqualTo(403);
+      assertThat(
+              post(dm, reminders, "trigger=time&gameTime=0&note=At+the+start", key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      String rest = "kind=short&durationMinutes=60&participantIds=" + character;
+      var beforeReminder = post(dm, path + "/rests/previews", rest, key(campaign, owner));
+      assertThat(beforeReminder.statusCode()).isEqualTo(200);
+      assertThat(beforeReminder.body()).doesNotContain("After 39 min");
+      assertThat(
+              post(
+                      dm,
+                      reminders,
+                      "trigger=time&gameTime=2340&note=Private+watch+change"
+                          + "&publicText=The+guard+has+changed&audience=named-players&playerIds="
+                          + viewer,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      reminders,
+                      "trigger=time&gameTime=3600&note=At+the+end",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      var entire = reminderPreview.crossings(campaign, owner, 0, 3600);
+      assertThat(entire)
+          .extracting(crossing -> crossing.note())
+          .containsExactly("Private watch change", "At the end");
+      var divided = new java.util.ArrayList<>(reminderPreview.crossings(campaign, owner, 0, 2340));
+      divided.addAll(reminderPreview.crossings(campaign, owner, 2340, 3600));
+      assertThat(divided)
+          .extracting(crossing -> crossing.id())
+          .containsExactlyElementsOf(entire.stream().map(crossing -> crossing.id()).toList());
+      assertThat(reminderPreview.crossings(campaign, owner, 2340, 2340)).isEmpty();
+      assertThat(
+              post(
+                      dm,
+                      path + "/rests",
+                      rest + "&spendCount[" + character + "]=1",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(400);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT spent FROM pc_hit_dice WHERE player_character_id = ?",
+                  Integer.class,
+                  character))
+          .isZero();
+      var preview = post(dm, path + "/rests/previews", rest, key(campaign, owner));
+      assertThat(preview.statusCode()).as(preview.body()).isEqualTo(200);
+      assertThat(preview.body())
+          .contains("After 39 min", "Private watch change", "At the end", "confirmWarnings")
+          .doesNotContain("At the start");
+      assertThat(post(dm, path + "/rests", rest, key(campaign, owner)).statusCode()).isEqualTo(400);
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+      var interrupted =
+          post(
+              dm,
+              path + "/rests",
+              "kind=short&durationMinutes=39&interrupted=true&confirmWarnings=true&participantIds="
+                  + character,
+              key(campaign, owner));
+      assertThat(interrupted.statusCode()).as(interrupted.body()).isEqualTo(200);
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(2340);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT spent FROM pc_hit_dice WHERE player_character_id = ?",
+                  Integer.class,
+                  character))
+          .isZero();
+      assertThat(html(dm, reminders)).contains("Next reminder", "Private watch change");
+      assertThat(html(dm, path)).contains("id=\"story-prompt\"", "Private watch change");
+      assertThat(html(first, path + "/table"))
+          .doesNotContain("story-prompt", "Private watch change");
+      assertThat(html(first, path + "/journal"))
+          .doesNotContain("Private watch change", "The guard has changed");
+      UUID id =
+          jdbc.queryForObject(
+              "SELECT id FROM story_reminder WHERE campaign_id = ? AND game_time_seconds = 2340",
+              UUID.class,
+              campaign);
+      String decide = reminders + "/" + id + "/decisions";
+      assertThat(post(first, decide, "decision=reveal", key(campaign, owner)).statusCode())
+          .isEqualTo(403);
+      assertThat(post(dm, decide, "decision=later", key(campaign, owner)).statusCode())
+          .isEqualTo(303);
+      assertThat(html(dm, reminders))
+          .contains("Private watch change")
+          .doesNotContain("Next reminder");
+      var action = key(campaign, owner);
+      assertThat(post(dm, decide, "decision=reveal", action).statusCode()).isEqualTo(303);
+      assertThat(post(dm, decide, "decision=reveal", action).statusCode()).isEqualTo(303);
+      assertThat(post(dm, decide, "decision=reveal", key(campaign, owner)).statusCode())
+          .isEqualTo(303);
+      assertThat(html(first, path + "/journal"))
+          .contains("The guard has changed")
+          .doesNotContain("Private watch change");
+      assertThat(html(second, path + "/journal"))
+          .doesNotContain("The guard has changed", "Private watch change");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM journal_entry WHERE campaign_id = ?", Long.class, campaign))
+          .isEqualTo(1L);
+      UUID end = entire.getLast().id();
+      assertThat(
+              post(
+                      dm,
+                      reminders + "/" + end + "/decisions",
+                      "decision=dismiss",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      UUID place = scene(campaign, owner, "Watch post", null, new Presentation("Waystation", null));
+      assertThat(
+              post(
+                      dm,
+                      reminders,
+                      "trigger=arrival&note=Private+arrival&sceneId=" + place,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(
+              post(
+                      dm,
+                      reminders,
+                      "trigger=rest&note=Private+rest&sceneId=" + place,
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(html(dm, path)).doesNotContain("Private arrival", "Private rest");
+      assertThat(
+              post(dm, path + "/scenes/" + place + "/activations", "", key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(html(dm, path)).contains("Private arrival").doesNotContain("Private rest");
+      UUID arrival =
+          jdbc.queryForObject(
+              "SELECT id FROM story_reminder WHERE campaign_id = ? AND trigger = 'ARRIVAL'",
+              UUID.class,
+              campaign);
+      assertThat(
+              post(
+                      dm,
+                      reminders + "/" + arrival + "/decisions",
+                      "decision=dismiss",
+                      key(campaign, owner))
+                  .statusCode())
+          .isEqualTo(303);
+      assertThat(post(dm, path + "/rests", rest, key(campaign, owner)).statusCode()).isEqualTo(200);
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isEqualTo(5940);
+      assertThat(html(dm, path))
+          .contains("Private rest")
+          .doesNotContain("Private arrival", "At the end");
+      assertThat(html(first, path + "/table"))
+          .contains("Waystation")
+          .doesNotContain("Private rest");
+    }
+  }
+
+  @Test
+  @Timeout(40)
+  void manualExplorationCueDoesNotAdvanceTheClockOrStartAnEncounter() throws Exception {
+    try (var dm = register("manualcuedm");
+        var player = register("manualcueplayer")) {
+      UUID owner = userId("manualcuedm");
+      UUID campaign = campaigns.create(owner, "Cue table").id();
+      join(campaign, userId("manualcueplayer"));
+      play.start(campaign, owner, key(campaign, owner));
+      UUID place = scene(campaign, owner, "Cue room", null, new Presentation("Room", null));
+      play.activateScene(campaign, owner, key(campaign, owner), place);
+      String path = "/campaigns/" + campaign;
+      var created =
+          post(
+              dm,
+              path + "/maps/blank-grids",
+              "name=Cue+map&columns=8&rows=8",
+              key(campaign, owner));
+      assertThat(created.statusCode()).as(created.body()).isEqualTo(200);
+      UUID map =
+          jdbc.queryForObject(
+              "SELECT id FROM battle_map WHERE campaign_id = ?", UUID.class, campaign);
+      UUID encounter = commands.newActionId();
+      encounters.create(campaign, encounter, "Cue encounter", false, null);
+      jdbc.update(
+          "UPDATE encounter SET scene_id = ?, map_id = ? WHERE id = ?", place, map, encounter);
+      String preview = path + "/scenes?previewSceneId=" + place;
+      assertThat(html(player, path + "/table"))
+          .contains("Room")
+          .doesNotContain("Hidden bell", "Private cue");
+      try (var observing = body(connect(player, path + "/events"))) {
+        assertThat(event(observing)).contains("event:state");
+        var marked =
+            post(
+                dm,
+                path + "/maps/" + map + "/triggers",
+                "name=Hidden+bell&cells=1%2C0&note=Private+cue",
+                key(campaign, owner));
+        assertThat(marked.statusCode()).as(marked.body()).isEqualTo(200);
+        assertThat(html(dm, preview)).contains("Hidden bell", "Private cue");
+        assertThat(html(dm, preview)).contains("Hidden bell", "Private cue");
+        streams.heartbeat();
+        assertThat(frame(observing)).startsWith(":heartbeat");
+      }
+      assertThat(html(player, path + "/table"))
+          .contains("Room")
+          .doesNotContain("Hidden bell", "Private cue");
+      assertThat(player.send(get(preview), HttpResponse.BodyHandlers.discarding()).statusCode())
+          .isEqualTo(403);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM map_trigger_use WHERE encounter_id = ?",
+                  Integer.class,
+                  encounter))
+          .isZero();
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT state FROM encounter WHERE id = ?", String.class, encounter))
+          .isEqualTo("SETUP");
+      assertThat(commands.readClock(campaign, owner).gameSeconds()).isZero();
+    }
+  }
+
+  @Test
+  @Timeout(90)
+  void streamsLargeArchivesOnTheTwoAuthorizedRoutes(
+      @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    try (var dm = register("largearchivedm");
+        var player = register("largearchiveplayer")) {
+      UUID owner = userId("largearchivedm");
+      UUID campaign = campaigns.create(owner, "Large archive test").id();
+      join(campaign, userId("largearchiveplayer"));
+      String base = "/campaigns/" + campaign;
+      String packs = base + "/packs";
+      String form = html(dm, packs);
+      var fields = Map.of("formToken", input(form, "formToken"), "_csrf", input(form, "_csrf"));
+
+      var pack = dir.resolve("pack.zip");
+      try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(pack))) {
+        var sample = java.nio.file.Path.of("src/test/resources/content-fixtures/sample-v1");
+        try (var contents = java.nio.file.Files.walk(sample)) {
+          for (var file : contents.filter(java.nio.file.Files::isRegularFile).toList()) {
+            zip.putNextEntry(
+                new java.util.zip.ZipEntry(
+                    sample.relativize(file).toString().replace((char) 92, '/')));
+            java.nio.file.Files.copy(file, zip);
+            zip.closeEntry();
+          }
+        }
+        byte[] padding = new byte[64 * 1024];
+        for (int entry = 0; entry < 304; entry++) stored(zip, "__MACOSX/" + entry, padding);
+      }
+      var installed = uploadArchive(dm, packs, fields, pack);
+      assertThat(installed.statusCode()).as(installed.body()).isEqualTo(200);
+      assertThat(installed.body()).contains("Example test pack");
+      assertThat(
+              jdbc.queryForObject(
+                  """
+          SELECT octet_length(bytes) FROM content_pack_archive a JOIN content_pack p ON p.id = a.pack_id
+          WHERE p.pack_key = 'sample-pack'
+          """,
+                  Long.class))
+          .isEqualTo(java.nio.file.Files.size(pack));
+
+      var archive = dir.resolve("campaign.zip");
+      try (var source = archiveService.create(campaign, owner);
+          var original = new java.util.zip.ZipFile(source.path().toFile());
+          var zip =
+              new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(archive))) {
+        try (var manifest = original.getInputStream(original.getEntry("manifest.json"))) {
+          stored(zip, "manifest.json", manifest.readAllBytes());
+        }
+        try (var state = original.getInputStream(original.getEntry("state.json"))) {
+          byte[] document = state.readAllBytes();
+          byte[] padded = java.util.Arrays.copyOf(document, 27 * 1024 * 1024);
+          java.util.Arrays.fill(padded, document.length, padded.length, (byte) ' ');
+          stored(zip, "state.json", padded);
+        }
+      }
+      String importForm = html(dm, "/imports");
+      var importFields =
+          Map.of(
+              "formToken",
+              input(importForm, "formToken"),
+              "_csrf",
+              input(importForm, "_csrf"),
+              "name",
+              "Large archive imported");
+      var preview = uploadArchive(dm, "/imports", importFields, archive);
+      assertThat(preview.statusCode()).as(preview.body()).isEqualTo(200);
+      assertThat(preview.body()).contains("Review import", "Large archive imported");
+      var confirmation =
+          Map.of(
+              "formToken",
+              input(preview.body(), "formToken"),
+              "_csrf",
+              input(preview.body(), "_csrf"),
+              "name",
+              "Large archive imported");
+      assertThat(uploadArchive(dm, "/imports", confirmation, archive).statusCode()).isEqualTo(303);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM campaign WHERE name = 'Large archive imported'",
+                  Integer.class))
+          .isEqualTo(1);
+
+      assertThat(earlyArchiveResponse(player, packs, java.nio.file.Files.size(pack), null))
+          .contains("403", "FORBIDDEN");
+      var noCsrf =
+          uploadArchive(
+              dm, "/imports", Map.of("formToken", input(importForm, "formToken")), archive);
+      assertThat(noCsrf.statusCode()).isEqualTo(403);
+      assertThat(noCsrf.body()).contains("CSRF_INVALID");
+      var wrongCsrf =
+          uploadArchive(
+              dm,
+              "/imports",
+              Map.of("formToken", input(importForm, "formToken"), "_csrf", "wrong"),
+              archive);
+      assertThat(wrongCsrf.statusCode()).isEqualTo(403);
+      assertThat(wrongCsrf.body()).contains("CSRF_INVALID");
+      assertThat(earlyArchiveResponse(dm, base + "/sounds", 27L * 1024 * 1024, fields.get("_csrf")))
+          .contains("422", "ASSET_INVALID");
+      assertThat(earlyArchiveResponse(dm, packs, 21L * 1024 * 1024, null))
+          .contains("422", "CONTENT_INVALID");
+      assertThat(earlyArchiveResponse(dm, "/imports", 257L * 1024 * 1024, null))
+          .contains("422", "CONTENT_INVALID");
+
+      var oversized = dir.resolve("oversized.zip");
+      try (var file = new java.io.RandomAccessFile(oversized.toFile(), "rw")) {
+        file.setLength(20L * 1024 * 1024 + 1);
+      }
+      var overFileLimit = uploadArchive(dm, packs, fields, oversized, false);
+      assertThat(overFileLimit.statusCode()).as(overFileLimit.body()).isEqualTo(422);
+      assertThat(overFileLimit.body()).contains("CONTENT_INVALID");
+
+      // The successful pack upload and import preview already used two of the five attempts.
+      for (int attempt = 0; attempt < 3; attempt++) {
+        String next = html(dm, "/imports");
+        var another =
+            uploadArchive(
+                dm,
+                "/imports",
+                Map.of("formToken", input(next, "formToken"), "_csrf", input(next, "_csrf")),
+                archive);
+        assertThat(another.statusCode()).as(another.body()).isEqualTo(200);
+      }
+      String packForm = html(dm, packs);
+      var packLimited =
+          uploadArchive(
+              dm,
+              packs,
+              Map.of("formToken", input(packForm, "formToken"), "_csrf", input(packForm, "_csrf")),
+              pack);
+      assertThat(packLimited.statusCode()).isEqualTo(429);
+      assertThat(packLimited.body()).contains("RATE_LIMITED");
+      String next = html(dm, "/imports");
+      var importLimited =
+          uploadArchive(
+              dm,
+              "/imports",
+              Map.of("formToken", input(next, "formToken"), "_csrf", input(next, "_csrf")),
+              archive);
+      assertThat(importLimited.statusCode()).isEqualTo(429);
+      assertThat(importLimited.body()).contains("RATE_LIMITED");
+    }
+  }
+
+  private static void stored(java.util.zip.ZipOutputStream zip, String name, byte[] bytes)
+      throws java.io.IOException {
+    var crc = new java.util.zip.CRC32();
+    crc.update(bytes);
+    var entry = new java.util.zip.ZipEntry(name);
+    entry.setMethod(java.util.zip.ZipEntry.STORED);
+    entry.setSize(bytes.length);
+    entry.setCrc(crc.getValue());
+    zip.putNextEntry(entry);
+    zip.write(bytes);
+    zip.closeEntry();
+  }
+
+  private HttpResponse<String> uploadArchive(
+      HttpClient client, String path, Map<String, String> fields, java.nio.file.Path file)
+      throws Exception {
+    return uploadArchive(client, path, fields, file, true);
+  }
+
+  private HttpResponse<String> uploadArchive(
+      HttpClient client,
+      String path,
+      Map<String, String> fields,
+      java.nio.file.Path file,
+      boolean declareLength)
+      throws Exception {
+    String boundary = "RpgArchiveTestBoundary";
+    String start =
+        "--"
+            + boundary
+            + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"archive.zip\"\r\n"
+            + "Content-Type: application/zip\r\n\r\n";
+    var end = new StringBuilder();
+    fields.forEach(
+        (field, value) ->
+            end.append("\r\n--")
+                .append(boundary)
+                .append("\r\nContent-Disposition: form-data; name=\"")
+                .append(field)
+                .append("\"\r\n\r\n")
+                .append(value));
+    end.append("\r\n--").append(boundary).append("--\r\n");
+    var request =
+        HttpRequest.newBuilder(uri(path))
+            .timeout(Duration.ofSeconds(30))
+            .expectContinue(true)
+            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+            .header("Accept", "text/html, application/problem+json");
+    var body =
+        HttpRequest.BodyPublishers.concat(
+            HttpRequest.BodyPublishers.ofString(start),
+            HttpRequest.BodyPublishers.ofFile(file),
+            HttpRequest.BodyPublishers.ofString(end.toString()));
+    var publisher = declareLength ? body : HttpRequest.BodyPublishers.fromPublisher(body);
+    return client.send(request.POST(publisher).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private String earlyArchiveResponse(HttpClient client, String path, long length, String csrf)
+      throws Exception {
+    try (var socket = new java.net.Socket("127.0.0.1", port)) {
+      socket.setSoTimeout(5_000);
+      var headers =
+          new StringBuilder()
+              .append("POST ")
+              .append(path)
+              .append(" HTTP/1.1\r\n")
+              .append("Host: 127.0.0.1:")
+              .append(port)
+              .append("\r\n")
+              .append("Connection: close\r\nExpect: 100-continue\r\n")
+              .append("Accept: application/problem+json\r\n")
+              .append("Content-Type: multipart/form-data; boundary=RpgArchiveTestBoundary\r\n")
+              .append("Content-Length: ")
+              .append(length)
+              .append("\r\n");
+      if (csrf != null) headers.append("X-CSRF-TOKEN: ").append(csrf).append("\r\n");
+      client
+          .cookieHandler()
+          .orElseThrow()
+          .get(uri(path), Map.of())
+          .forEach(
+              (header, values) ->
+                  headers
+                      .append(header)
+                      .append(": ")
+                      .append(String.join("; ", values))
+                      .append("\r\n"));
+      socket
+          .getOutputStream()
+          .write(headers.append("\r\n").toString().getBytes(StandardCharsets.US_ASCII));
+      var wire =
+          new java.io.BufferedReader(
+              new java.io.InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+      String status = wire.readLine();
+      if (status != null && status.startsWith("HTTP/1.1 100")) {
+        String header;
+        do {
+          header = wire.readLine();
+        } while (header != null && !header.isEmpty());
+        status = wire.readLine();
+      }
+      assertThat(status).startsWith("HTTP/1.1 ");
+      return status + "\n" + String.join("\n", wire.lines().toList());
+    }
   }
 
   private void join(UUID campaign, UUID player) {

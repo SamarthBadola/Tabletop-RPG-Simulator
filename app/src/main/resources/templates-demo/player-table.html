@@ -16,11 +16,14 @@
       th:data-table="@{/campaigns/{campaign}/table(campaign=${campaignId})}">
   <nav aria-label="Campaign">
     <a th:href="@{/campaigns/{campaign}/settings(campaign=${campaignId})}">Campaign rules</a>
+    <a th:href="@{/campaigns/{campaign}/journal(campaign=${campaignId})}">Journal</a>
   </nav>
   <h1>Table</h1>
   <section id="scene" th:if="${place != null}">
     <h2 th:text="${place.name}">Current location</h2>
     <p th:if="${place.introduction != null}" th:text="${place.introduction}"></p>
+    <img th:if="${place.imageId != null}" th:alt="${place.name}"
+         th:src="@{/campaigns/{campaign}/assets/{asset}(campaign=${campaignId},asset=${place.imageId})}">
   </section>
   <p id="clock" th:if="${gameTimeSeconds != null}" th:text="|Game time ${gameTimeSeconds} seconds|"></p>
   <p th:if="${lastPlace != null}">

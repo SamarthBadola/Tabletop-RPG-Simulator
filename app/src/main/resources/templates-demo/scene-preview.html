@@ -10,12 +10,27 @@
   <p th:if="${preview.notes != null}" th:text="${preview.notes}"></p>
   <h2 th:text="${preview.presentation.publicName ?: 'Current location'}">Current location</h2>
   <p th:if="${preview.presentation.introduction != null}" th:text="${preview.presentation.introduction}"></p>
+  <img th:if="${preview.imageId != null}" alt="Scene preview"
+       th:src="@{/campaigns/{campaign}/assets/{asset}(campaign=${campaignId},asset=${preview.imageId})}">
+  <form method="post" enctype="multipart/form-data"
+        th:action="@{/campaigns/{campaign}/scenes/{scene}/images(campaign=${campaignId},scene=${preview.id})}">
+    <th:block th:replace="~{fragments/command :: fields}"></th:block>
+    <label>Private preview image <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required></label>
+    <button type="submit">Upload preview</button>
+  </form>
   <form method="post" th:action="@{/campaigns/{campaign}/scenes/{scene}/activations(campaign=${campaignId},scene=${preview.id})}">
     <input type="hidden" name="actionId" th:value="${actionId}">
     <input type="hidden" name="expectedVersion" th:value="${expectedVersion}">
     <button type="submit">Activate scene</button>
   </form>
   <a th:href="@{/campaigns/{campaign}/scenes(campaign=${campaignId})}">Back to scenes</a>
+  <section th:if="${manualCues != null and !manualCues.isEmpty()}">
+    <h2>Exploration cues</h2>
+    <details th:each="cue : ${manualCues}">
+      <summary th:text="${cue.name}"></summary>
+      <div th:replace="~{map-triggers :: manual-cue(${cue})}"></div>
+    </details>
+  </section>
 </main>
 </body>
 </html>

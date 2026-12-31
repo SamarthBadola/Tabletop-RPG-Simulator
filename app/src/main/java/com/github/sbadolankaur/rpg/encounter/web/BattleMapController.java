@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/campaigns/{campaign}/maps")
 class BattleMapController {
   private final BattleMaps maps;
+  private final com.github.sbadolankaur.rpg.encounter.application.MapTriggers triggers;
   private final CampaignCommands commands;
   private final Campaigns campaigns;
   private final AccountDirectory accounts;
@@ -32,11 +33,13 @@ class BattleMapController {
 
   BattleMapController(
       BattleMaps maps,
+      com.github.sbadolankaur.rpg.encounter.application.MapTriggers triggers,
       CampaignCommands commands,
       Campaigns campaigns,
       AccountDirectory accounts,
       EncounterController encounters) {
     this.maps = maps;
+    this.triggers = triggers;
     this.commands = commands;
     this.campaigns = campaigns;
     this.accounts = accounts;
@@ -87,6 +90,51 @@ class BattleMapController {
                 optionalCell(form, "fogCell"),
                 fog(form)));
     return fragment(campaign, actor, mapId, form.spellChoiceId("encounterId"), model, reply);
+  }
+
+  @PostMapping("/{mapId}/triggers")
+  String markTrigger(
+      @PathVariable UUID campaign,
+      @PathVariable UUID mapId,
+      @RequestParam MultiValueMap<String, String> values,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(values);
+    triggers.mark(
+        campaign,
+        actor,
+        form.envelope(),
+        mapId,
+        new com.github.sbadolankaur.rpg.encounter.application.MapTriggers.Placement(
+            cells(values, "cells"),
+            form.optional("name"),
+            form.spellChoiceId("soundId"),
+            form.spellChoiceId("encounterId"),
+            form.optional("note")));
+    return triggerEditor(campaign, actor, mapId, model);
+  }
+
+  @PostMapping("/{mapId}/triggers/removals")
+  String removeTrigger(
+      @PathVariable UUID campaign,
+      @PathVariable UUID mapId,
+      @RequestParam MultiValueMap<String, String> values,
+      Principal principal,
+      Model model) {
+    UUID actor = dm(campaign, principal);
+    var form = new Fields(values);
+    triggers.remove(campaign, actor, form.envelope(), mapId, form.uuid("triggerId"));
+    return triggerEditor(campaign, actor, mapId, model);
+  }
+
+  private String triggerEditor(UUID campaign, UUID dm, UUID map, Model model) {
+    model.addAttribute("triggers", triggers.forMap(campaign, dm, map));
+    model.addAttribute("campaignId", campaign);
+    model.addAttribute("mapId", map);
+    model.addAttribute("ids", commands);
+    model.addAttribute("version", commands.readClock(campaign, dm).version());
+    return "map-triggers :: map-editor";
   }
 
   private String fragment(
